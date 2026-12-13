@@ -1,16 +1,12 @@
 import Foundation
 
-/// Une seule musique à la fois : la dernière lancée gagne.
-///
-/// macOS n'envoie ses commandes qu'à l'application « en cours de lecture ». Quand
-/// Apple Music démarre par-dessus YouTube (ou une autre app), on met donc Music en
-/// pause le temps que le système redonne la main à l'autre, on la met en pause,
-/// puis on relance Music.
+/// Une seule musique à la fois : quand une autre app (YouTube…) démarre, Apple
+/// Music se met en pause. L'inverse n'est pas encore possible : macOS n'envoie ses
+/// commandes qu'à l'application « en cours de lecture », qui est alors Music.
 final class OneAtATime {
     private let system: SystemSource
     private var other: String?          // l'autre application qui joue
     private var musicPlaying = false
-    private var working = false
     private var waitingForStart: (source: String, item: DispatchWorkItem)?
 
     init(system: SystemSource) {
@@ -33,7 +29,7 @@ final class OneAtATime {
 
     /// À chaque changement signalé par le système.
     func systemChanged() {
-        guard !working, let source, source != Player.music.rawValue else { return }
+        guard let source, source != Player.music.rawValue else { return }
         if !sourcePlaying {
             if other == source { other = nil }
             cancelStart()
@@ -63,38 +59,12 @@ final class OneAtATime {
     }
 
     private func music(_ playing: Bool) {
-        guard !working else { return }
         let started = playing && !musicPlaying
         musicPlaying = playing
         if started { cancelStart() }
-        guard started, let other, Settings.shared.oneAtATime else { return }
-        working = true
-        log("Music démarre alors que \(other) joue")
-        musicCommand("pause")
-        waitForOther(other, tries: 15)
-    }
-
-    /// Attend que le système redonne la main à `bundle` (1,5 s au plus).
-    private func waitForOther(_ bundle: String, tries: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [self] in
-            if source == bundle, sourcePlaying {
-                system.send(1)          // pause (jamais « lecture/pause », qui pourrait relancer)
-                log("\(bundle) mis en pause")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.resumeMusic() }
-            } else if tries > 0 {
-                waitForOther(bundle, tries: tries - 1)
-            } else {
-                log("\(bundle) non repris (source du système : \(source ?? "aucune"), joue : \(sourcePlaying))")
-                resumeMusic()
-            }
-        }
-    }
-
-    private func resumeMusic() {
-        other = nil
-        musicCommand("play")
-        // Les annonces de Music liées à notre pause et reprise sont ignorées.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.working = false }
+        // Music démarre par-dessus une autre app : macOS ne permet plus de lui parler
+        // (essayé : mettre Music en pause ne redonne pas la main). On le note seulement.
+        if started, let other { log("Music démarre alors que \(other) joue encore") }
     }
 
     private func musicCommand(_ command: String) {
