@@ -1,0 +1,22 @@
+import SwiftUI
+
+// Toutes les tailles et les animations sont ici : c'est le fichier à modifier
+// pour changer l'allure de l'îlot. Les valeurs sont en points.
+enum Theme {
+    // Replié : ce qui dépasse de chaque côté de l'encoche.
+    static let wing: CGFloat = 36
+    static let hoverGrow = CGSize(width: 10, height: 3)
+
+    // Étendu.
+    static let expandedWidth: CGFloat = 372
+    static let expandedExtraHeight: CGFloat = 148   // sous l'encoche
+
+    // Coins : (haut évasé, bas arrondi)
+    static let collapsedCorners: (top: CGFloat, bottom: CGFloat) = (8, 12)
+    static let expandedCorners: (top: CGFloat, bottom: CGFloat) = (14, 30)
+
+    // Ressorts. response = durée ressentie, damping = 1 sans rebond.
+    static let open = Animation.spring(response: 0.42, dampingFraction: 0.76)
+    static let close = Animation.spring(response: 0.36, dampingFraction: 0.9)
+    static let hover = Animation.spring(response: 0.3, dampingFraction: 0.65)
+}

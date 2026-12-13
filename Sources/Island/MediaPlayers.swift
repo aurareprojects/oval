@@ -1,0 +1,257 @@
+import AppKit
+
+// D'où vient le morceau : macOS désigne la source active (SystemSource).
+// Si c'est Apple Music ou Spotify, on les interroge en plus par AppleScript
+// (favori, shuffle, qualité, pochette). macOS demande une fois l'autorisation
+// « Automatisation » pour chacun.
+
+enum Player: String, CaseIterable {
+    case music = "com.apple.Music"
+    case spotify = "com.spotify.client"
+
+    var name: String { self == .music ? "Music" : "Spotify" }
+    /// Message envoyé par l'app à chaque changement (morceau, pause…).
+    var notification: String {
+        self == .music ? "com.apple.Music.playerInfo" : "com.spotify.client.PlaybackStateChanged"
+    }
+    // Important : parler à une app fermée l'ouvrirait. On vérifie avant.
+    var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: rawValue).isEmpty }
+}
+
+final class MediaPlayers {
+    private let model: IslandModel
+    // Un seul script à la fois, hors du fil de l'interface.
+    private let queue = DispatchQueue(label: "island.players")
+    private var timer: Timer?
+    private var artworkKey = ""
+    private var artwork: (image: NSImage, tint: NSColor)?
+
+    let system = SystemSource()
+    private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
+
+    init(model: IslandModel) {
+        self.model = model
+        for player in Player.allCases {
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(player.notification), object: nil, queue: .main
+            ) { [weak self] _ in self?.refresh() }
+        }
+        // Filet de sécurité : shuffle, favori ou position changés dans l'app.
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+        system.onChange = { [weak self] in self?.refresh() }
+        system.start()
+        refresh()
+    }
+
+    /// À appeler sur le fil principal.
+    func refresh() {
+        let info = system.info
+        let previous = model.track?.player
+        queue.async { [self] in
+            let track: NowPlaying?
+            if let source = sourceID(info) {
+                if let player = Player(rawValue: source), player.isRunning {
+                    track = read(player) ?? systemTrack(info, source)
+                } else {
+                    track = systemTrack(info, source)
+                }
+            } else {
+                // Le système ne dit rien : Music ou Spotify, celui qui joue d'abord.
+                let found = Player.allCases.filter(\.isRunning).compactMap(read)
+                track = found.first(where: \.isPlaying) ?? found.first { $0.player == previous } ?? found.first
+            }
+            DispatchQueue.main.async { if !self.model.scrubbing { self.model.track = track } }
+        }
+    }
+
+    /// Exécute un script (« playpause »…) pour Music et Spotify, puis relit l'état.
+    func send(_ script: String, to player: Player) {
+        queue.async { [self] in
+            if player.isRunning { _ = run("tell application id \"\(player.rawValue)\" to \(script)") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.refresh() }
+        }
+    }
+
+    // MARK: - Source du système
+
+    private func sourceID(_ info: [String: Any]) -> String? {
+        // Safari joue via un processus annexe : l'app « parente » est la bonne.
+        info["parentApplicationBundleIdentifier"] as? String ?? info["bundleIdentifier"] as? String
+    }
+
+    private func systemTrack(_ info: [String: Any], _ source: String) -> NowPlaying? {
+        guard let title = info["title"] as? String, !title.isEmpty else { return nil }
+        func number(_ key: String) -> Double { (info[key] as? NSNumber)?.doubleValue ?? 0 }
+        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source)
+        let name = app.map { FileManager.default.displayName(atPath: $0.path) } ?? source
+
+        var track = NowPlaying(sourceName: name.replacingOccurrences(of: ".app", with: ""), title: title,
+                               artist: info["artist"] as? String ?? "", album: info["album"] as? String ?? "")
+        track.duration = number("durationMicros") / 1_000_000
+        track.position = number("elapsedTimeMicros") / 1_000_000
+        let stamp = number("timestampEpochMicros") / 1_000_000
+        track.updatedAt = stamp > 0 ? Date(timeIntervalSince1970: stamp) : Date()
+        track.isPlaying = info["playing"] as? Bool ?? false
+
+        // La miniature peut arriver un peu après le titre.
+        let data = info["artworkData"] as? String ?? ""
+        let key = "\(source)|\(title)|\(data.count)"
+        if key != systemArtwork.key {
+            var image = Data(base64Encoded: data, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:))
+            // Pas d'image : l'icône de l'app.
+            if image == nil, let app { image = NSWorkspace.shared.icon(forFile: app.path) }
+            systemArtwork = (key, image)
+        }
+        track.artwork = systemArtwork.image
+        track.tint = systemArtwork.image?.tint
+        return track
+    }
+
+    // MARK: - Lecture
+
+    private func read(_ player: Player) -> NowPlaying? {
+        // Les champs reviennent séparés par le caractère n° 31, dans cet ordre :
+        // état, titre, artiste, album, durée, position, shuffle, repeat,
+        // favori, débit, échantillonnage, pochette (identifiant ou adresse).
+        let fields: String
+        if player == .music {
+            fields = """
+            set t to current track
+            set fav to ""
+            set br to ""
+            set sr to ""
+            try
+              set fav to favorited of t as text
+            end try
+            try
+              set br to bit rate of t as text
+            end try
+            try
+              set sr to sample rate of t as text
+            end try
+            set out to {player state as text, name of t, artist of t, album of t, duration of t, ¬
+              player position, shuffle enabled, song repeat as text, fav, br, sr, database ID of t}
+            """
+        } else {
+            fields = """
+            set t to current track
+            set out to {player state as text, name of t, artist of t, album of t, (duration of t) / 1000, ¬
+              player position, shuffling, repeating, "", "", "", artwork url of t}
+            """
+        }
+        let script = """
+        tell application id "\(player.rawValue)"
+        \(fields)
+        end tell
+        set AppleScript's text item delimiters to character id 31
+        return out as text
+        """
+        let start = Date()
+        guard let output = run(script) else { return nil }
+        let f = output.components(separatedBy: "\u{1F}")
+        guard f.count == 12, f[0] != "stopped" else { return nil }
+        // En français, AppleScript écrit les décimales avec une virgule.
+        func number(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+
+        var track = NowPlaying(player: player, sourceName: player.name, title: f[1], artist: f[2], album: f[3])
+        track.duration = number(f[4])
+        track.position = number(f[5])
+        track.updatedAt = start
+        track.isPlaying = f[0] == "playing"
+        track.shuffle = f[6] == "true"
+        track.repeatMode = ["all": .all, "true": .all, "one": .one][f[7]] ?? .off
+        track.favorite = f[8].isEmpty ? nil : f[8] == "true"
+        // Qualité : seulement ce que l'app donne (souvent rien en streaming).
+        var quality: [String] = []
+        if number(f[9]) > 0 { quality.append("\(Int(number(f[9]))) kbit/s") }
+        if number(f[10]) > 0 {
+            quality.append(String(format: "%g kHz", number(f[10]) / 1000).replacingOccurrences(of: ".", with: ","))
+        }
+        track.quality = quality.isEmpty ? nil : quality.joined(separator: " · ")
+
+        let key = "\(player.rawValue)|\(f[11])|\(f[3])"
+        if key != artworkKey {
+            artworkKey = key
+            var image = loadArtwork(player, url: f[11])
+            // Streaming : Music ne donne rien, on demande au catalogue d'Apple.
+            if image == nil, player == .music { image = catalogArtwork(f[1], f[2], f[3]) }
+            artwork = image.map { ($0, $0.tint) }
+        }
+        track.artwork = artwork?.image
+        track.tint = artwork?.tint
+        return track
+    }
+
+    private func loadArtwork(_ player: Player, url: String) -> NSImage? {
+        if player == .spotify {
+            guard let url = URL(string: url), url.scheme == "https",
+                  let data = try? Data(contentsOf: url) else { return nil }
+            return NSImage(data: data)
+        }
+        // Music ne donne pas d'adresse : on lui fait écrire l'image dans un fichier.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("island-artwork")
+        try? FileManager.default.removeItem(at: file)
+        _ = run("""
+        tell application id "com.apple.Music" to set d to raw data of artwork 1 of current track
+        set f to open for access POSIX file "\(file.path)" with write permission
+        write d to f
+        close access f
+        """)
+        return (try? Data(contentsOf: file)).flatMap(NSImage.init(data:))
+    }
+
+    /// Pochette trouvée dans le catalogue public d'Apple (iTunes Search).
+    /// Envoie à Apple le titre et l'artiste, rien d'autre.
+    private func catalogArtwork(_ title: String, _ artist: String, _ album: String) -> NSImage? {
+        struct Result: Decodable {
+            struct Song: Decodable { let trackName, collectionName, artworkUrl100: String? }
+            let results: [Song]
+        }
+        var url = URLComponents(string: "https://itunes.apple.com/search")!
+        url.queryItems = [.init(name: "term", value: "\(artist) \(title)"), .init(name: "entity", value: "song"),
+                          .init(name: "limit", value: "15"),
+                          .init(name: "country", value: Locale.current.region?.identifier ?? "FR")]
+        guard let address = url.url, let data = try? Data(contentsOf: address),
+              let songs = try? JSONDecoder().decode(Result.self, from: data).results else { return nil }
+        // Même titre obligatoire (mieux vaut pas de pochette qu'une fausse) ; même album de préférence.
+        func same(_ a: String?, _ b: String) -> Bool { a?.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        let matches = songs.filter { same($0.trackName, title) }
+        let song = matches.first { same($0.collectionName, album) } ?? matches.first
+        guard let small = song?.artworkUrl100,
+              let big = URL(string: small.replacingOccurrences(of: "100x100", with: "600x600")),
+              let image = try? Data(contentsOf: big) else { return nil }
+        return NSImage(data: image)
+    }
+
+    private func run(_ script: String) -> String? {
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", script]
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
+    }
+}
+
+extension NSImage {
+    /// Couleur moyenne de l'image, éclaircie pour rester lisible sur le noir.
+    var tint: NSColor {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard let image = cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return .white }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let average = NSColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
+                              blue: CGFloat(pixel[2]) / 255, alpha: 1)
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        average.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return NSColor(hue: h, saturation: min(s, 0.55), brightness: max(b, 0.8), alpha: 1)
+    }
+}
