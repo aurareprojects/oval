@@ -1,0 +1,31 @@
+#!/bin/sh
+# Fabrique android/island.apk avec les outils Android du Mac (sans Gradle).
+set -e
+cd "$(dirname "$0")"
+SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+TOOLS="$SDK/build-tools/36.1.0"
+JAR="$SDK/platforms/android-36/android.jar"
+OUT=build
+KEYS="$HOME/Library/Application Support/Island"
+rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$KEYS"
+# Le certificat de ce Mac (créé par Island à la première « Connecter mon téléphone »).
+[ -f "$KEYS/tls/authority.crt" ] || { echo "Pas encore de certificat : ouvre « Connecter mon téléphone » une fois."; exit 1; }
+cp -R res "$OUT/res" && mkdir -p "$OUT/res/raw" && cp "$KEYS/tls/authority.crt" "$OUT/res/raw/mac_ca.crt"
+"$TOOLS/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
+"$TOOLS/aapt2" link -o "$OUT/base.apk" -I "$JAR" --manifest AndroidManifest.xml "$OUT/res.zip" \
+  --java "$OUT/gen" --version-code "$(cat VERSION)" --version-name "0.$(cat VERSION)" --replace-version --min-sdk-version 30 --target-sdk-version 36
+javac -nowarn -source 11 -target 11 -classpath "$JAR" -d "$OUT/classes" \
+  src/app/aurare/island/*.java "$OUT/gen/app/aurare/island/R.java"
+"$TOOLS/d8" --lib "$JAR" --min-api 30 --output "$OUT" $(find "$OUT/classes" -name '*.class')
+(cd "$OUT" && zip -q base.apk classes.dex)
+"$TOOLS/zipalign" -f 4 "$OUT/base.apk" "$OUT/aligned.apk"
+# La clé de signature reste sur ce Mac (hors du code). Sans elle, plus de mise à jour.
+if [ ! -f "$KEYS/android.keystore" ]; then
+  umask 077
+  openssl rand -hex 16 > "$KEYS/android.pass"
+  keytool -genkeypair -keystore "$KEYS/android.keystore" -storepass:file "$KEYS/android.pass" \
+    -keypass:file "$KEYS/android.pass" -alias island -keyalg RSA -keysize 2048 -validity 9000 -dname "CN=Island"
+fi
+"$TOOLS/apksigner" sign --ks "$KEYS/android.keystore" --ks-pass "file:$KEYS/android.pass" --out island.apk "$OUT/aligned.apk"
+rm -f island.apk.idsig
+echo "android/island.apk prêt"

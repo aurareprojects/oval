@@ -171,8 +171,11 @@ final class RemoteServer: ObservableObject {
             var type = "text/html; charset=utf-8"
             switch (secure, path) {
             case (false, "/"): body = file("setup.html")
+            case (false, "/island.apk"): body = file("island.apk"); type = "application/vnd.android.package-archive"
             case (false, "/island.crt"): body = Certificate.authority; type = "application/x-x509-ca-cert"
             case (true, "/"): body = file("remote.html")
+            case (true, "/island.apk"): body = file("island.apk"); type = "application/vnd.android.package-archive"
+            case (true, "/android.version"): body = file("android.version"); type = "text/plain"
             case (true, "/ping"): body = Data("ok".utf8); type = "text/plain"
             case (true, "/manifest.webmanifest"): body = file("manifest.webmanifest"); type = "application/manifest+json"
             case (true, "/icon-192.png"), (true, "/icon-512.png"): body = file(String(path.dropFirst())); type = "image/png"
@@ -279,6 +282,12 @@ final class RemoteServer: ObservableObject {
             return
         }
 
+        // La bibliothèque a besoin de Music : on l'ouvre en arrière-plan puis on répond.
+        if ["playlists", "albums", "artists", "search", "group", "playlist"].contains(type), !Player.music.isRunning {
+            openMusic { [weak self] in self?.handle(message, from: connection, {}) }
+            return
+        }
+
         switch type {
         case "ping": send(["type": "pong"], to: connection)
         case "artwork_get":
@@ -289,7 +298,6 @@ final class RemoteServer: ObservableObject {
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
         case "playlists":
-            guard Player.music.isRunning else { return send(["type": "playlists", "items": []], to: connection) }
             Library.playlists { [weak self] items in self?.send(["type": "playlists", "items": items], to: connection) }
         case "playlist":
             Library.songs(inPlaylist: message["playlist"] as? String ?? "") { [weak self] songs in
@@ -299,14 +307,27 @@ final class RemoteServer: ObservableObject {
             Library.search(message["query"] as? String ?? "") { [weak self] songs in
                 self?.sendSongs(songs, context: "search", to: connection)
             }
+        case "albums", "artists":
+            let kind = type == "albums" ? Library.Kind.album : .artist
+            Library.groups(kind) { [weak self] items in
+                self?.send(["type": "groups", "kind": kind.rawValue, "items": items], to: connection)
+            }
+        case "group":
+            guard let kind = Library.Kind(rawValue: message["kind"] as? String ?? "") else { return }
+            Library.songs(kind, message["key"] as? String ?? "") { [weak self] songs in
+                self?.sendSongs(songs, context: "playlist", to: connection)
+            }
         case "play_list":
             guard let songs = lists[id], let index = message["index"] as? Int else { return }
             pauseOthers()
             queue.play(songs, from: index)
         case "queue_add":
-            if let song = (message["song"] as? Int).flatMap({ known[$0] }) {
-                if !queue.active { pauseOthers() }
-                queue.add(song, first: message["first"] as? Bool ?? false)
+            guard let song = (message["song"] as? Int).flatMap({ known[$0] }) else { return }
+            let first = message["first"] as? Bool ?? false
+            if !queue.active { pauseOthers() }
+            queue.add(song, first: first, following: macUpNext) { [weak self] place in
+                let text = place == 0 ? "Lecture lancée" : place == 1 ? "Sera joué juste après" : "Ajouté à la file, en \(place)e position"
+                self?.send(["type": "notice", "text": "\(song.title) : \(text.lowercased())"], to: connection)
             }
         case "queue_jump", "queue_remove", "queue_top":
             guard let index = message["index"] as? Int else { return }
@@ -334,6 +355,18 @@ final class RemoteServer: ObservableObject {
     }
 
     // MARK: - Bibliothèque et file d'attente
+
+    private func openMusic(then: @escaping () -> Void) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Player.music.rawValue) else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        configuration.hides = true
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { app, _ in
+            // Si l'ouverture échoue, on ne réessaie pas en boucle.
+            guard app != nil else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: then)
+        }
+    }
 
     private func sendSongs(_ songs: [Song], context: String, to connection: NWConnection) {
         guard clients[ObjectIdentifier(connection)] != nil else { return }

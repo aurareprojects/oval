@@ -1,5 +1,6 @@
 #!/bin/sh
-# Compile et fabrique Island.app, puis la lance.  Usage : ./build.sh
+# Compile Island.app, remplace la version installée dans Applications et la relance.
+# Usage : ./build.sh
 set -e
 cd "$(dirname "$0")"
 swift build -c release
@@ -9,6 +10,11 @@ cp "$(swift build -c release --show-bin-path)/Island" Island.app/Contents/MacOS/
 cp Info.plist Island.app/Contents/Info.plist
 mkdir -p Island.app/Contents/Resources
 cp web/* Island.app/Contents/Resources/
+# Appli Android (voir android/build.sh), proposée au téléphone si elle est là.
+if [ -f android/island.apk ]; then
+  cp android/island.apk Island.app/Contents/Resources/
+  cp android/VERSION Island.app/Contents/Resources/android.version
+fi
 
 # Lecteur de la source système (voir SystemSource.swift), avec sa licence BSD.
 V=vendor/mediaremote-adapter
@@ -24,4 +30,8 @@ codesign --force --sign - $R/MediaRemoteAdapter.framework/MediaRemoteAdapter
 codesign --force --sign - Island.app
 pkill -x Island 2>/dev/null || true
 while pgrep -x Island >/dev/null; do sleep 0.2; done   # sinon « open » rate la relance
-open Island.app
+# La version « installée », celle qui s'ouvre au démarrage du Mac.
+rm -rf /Applications/Island.app
+ditto Island.app /Applications/Island.app
+rm -rf Island.app
+open /Applications/Island.app

@@ -1,0 +1,79 @@
+package app.aurare.island;
+
+import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageInstaller;
+import android.os.Build;
+import java.io.*;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+
+/**
+ * À l'ouverture : si le Mac propose une version plus récente de l'appli, on la
+ * télécharge et Android l'installe (il peut demander une confirmation).
+ * Android refuse tout paquet qui n'est pas signé avec la même clé que l'appli.
+ */
+final class Updater {
+    static final String RESULT = "app.aurare.island.INSTALL";
+    private static volatile boolean busy;
+
+    static void check(Activity activity, String host) {
+        if (busy || host.isEmpty()) return;
+        busy = true;
+        new Thread(() -> {
+            try {
+                String base = "https://" + host + ":" + Link.PAGE_PORT;
+                long latest = Long.parseLong(text(base + "/android.version").trim());
+                long mine = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).getLongVersionCode();
+                if (latest > mine) install(activity, base + "/island.apk");
+            } catch (Exception ignored) {
+                // Mac éteint ou pas de paquet : on réessaiera à la prochaine ouverture.
+            } finally {
+                busy = false;
+            }
+        }).start();
+    }
+
+    private static InputStream open(String url) throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(url).openConnection();
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(15000);
+        if (connection.getResponseCode() != 200) throw new IOException("introuvable");
+        return connection.getInputStream();
+    }
+
+    private static String text(String url) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(open(url)))) {
+            return reader.readLine();
+        }
+    }
+
+    private static void install(Activity activity, String url) throws IOException {
+        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(activity.getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int id = installer.createSession(params);
+        try (PackageInstaller.Session session = installer.openSession(id)) {
+            try (InputStream in = open(url); OutputStream out = session.openWrite("island", 0, -1)) {
+                byte[] buffer = new byte[65536];
+                for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+                session.fsync(out);
+            }
+            Intent result = new Intent(activity, MainActivity.class).setAction(RESULT);
+            session.commit(PendingIntent.getActivity(activity, 2, result,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender());
+        }
+    }
+
+    /** Android demande une confirmation : on l'affiche. */
+    static boolean handle(Activity activity, Intent intent) {
+        if (!RESULT.equals(intent.getAction())) return false;
+        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) activity.startActivity(confirm);
+        }
+        return true;
+    }
+}

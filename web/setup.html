@@ -14,6 +14,9 @@
 </head>
 <body>
 <h1>Island, une seule fois</h1>
+<p><b>Android :</b> prends plutôt l'appli (volume, lecteur dans les notifications).
+  <a id="apk">Télécharger l'appli</a><a id="app">L'appli est installée : la connecter</a></p>
+<p><small>Sinon, la version navigateur :</small></p>
 <ol>
   <li>Télécharge le certificat de ton Mac.<a href="/island.crt" download="island.crt">Télécharger le certificat</a></li>
   <li>Réglages Android → cherche « certificat » → <b>Installer un certificat</b> →
@@ -26,8 +29,10 @@ certificat ajouté à la main. Celui-ci ne vaut que pour des adresses de réseau
 <script>
   const secure = `https://${location.hostname}:${Number(location.port) + 1}/`;
   document.getElementById("open").href = secure + location.hash;
-  // Déjà installé ? On y va directement.
-  fetch(secure + "ping", { mode: "no-cors" }).then(() => location.replace(secure + location.hash), () => {});
+  // Le premier téléchargement passe en http : le certificat n'est pas encore connu.
+  document.getElementById("apk").href = "/island.apk";
+  const pin = location.hash.match(/pin=(\d{6})/)?.[1] || "";
+  document.getElementById("app").href = `island://pair?host=${location.hostname}&pin=${pin}`;
 </script>
 </body>
 </html>

@@ -38,9 +38,15 @@ final class PlayQueue {
         start(last)
     }
 
-    func add(_ song: Song, first: Bool) {
-        if first { upcoming.insert(song, at: 0) } else { upcoming.append(song) }
-        if current == nil { adoptOrStart() } else { onChange() }
+    /// `following` : la suite déjà prévue sur le Mac, à garder. `done` reçoit la
+    /// place du titre dans la file (0 : lancé tout de suite).
+    func add(_ song: Song, first: Bool, following: [Song], done: @escaping (Int) -> Void) {
+        if current != nil {
+            upcoming.insert(song, at: first ? 0 : upcoming.count)
+            onChange()
+            return done(first ? 1 : upcoming.count)
+        }
+        adopt(song, first: first, following: following, done: done)
     }
 
     func remove(_ index: Int) {
@@ -94,12 +100,12 @@ final class PlayQueue {
         onChange()
     }
 
-    /// Ajout alors qu'Island ne pilote pas : on suit le morceau en cours et on
-    /// prend la suite à sa fin. Si rien ne joue, on démarre tout de suite.
-    private func adoptOrStart() {
+    /// Ajout alors qu'Island ne pilote pas : on suit le morceau en cours (même en
+    /// pause) et on prend la suite à sa fin. Si Music est arrêtée, on démarre.
+    private func adopt(_ song: Song, first: Bool, following: [Song], done: @escaping (Int) -> Void) {
         AppleScript.run("""
         tell application id "com.apple.Music"
-          if player state is not playing then return ""
+          if player state is stopped then return ""
           set t to current track
           set s to character id 31
           set k to database ID of t
@@ -110,14 +116,17 @@ final class PlayQueue {
         end tell
         """) { [self] output in
             let f = (output ?? "").components(separatedBy: "\u{1F}")
-            if f.count == 4, let id = Int(f[0]) {
-                current = Song(id: id, title: f[1], artist: f[2], album: f[3])
-                ignoreUntil = Date()
-                watch()
-                onChange()
-            } else if !upcoming.isEmpty {
-                start(upcoming.removeFirst())
+            guard f.count == 4, let id = Int(f[0]) else {
+                start(song)
+                return done(0)
             }
+            current = Song(id: id, title: f[1], artist: f[2], album: f[3])
+            upcoming = following
+            upcoming.insert(song, at: first ? 0 : upcoming.count)
+            ignoreUntil = Date()
+            watch()
+            onChange()
+            done(first ? 1 : upcoming.count)
         }
     }
 

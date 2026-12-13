@@ -1,0 +1,248 @@
+package app.aurare.island;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaMetadata;
+import android.media.VolumeProvider;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.*;
+import android.util.Base64;
+import java.util.concurrent.*;
+import org.json.JSONObject;
+
+/**
+ * Tourne en arrière-plan : tient la liaison avec le Mac et la présente à Android
+ * comme un lecteur « distant ». C'est ce qui donne le lecteur dans les
+ * notifications (et la Now Bar) et les boutons de volume sur le volume du Mac.
+ */
+public class RemoteService extends Service {
+    private static final String CHANNEL = "lecture";
+    private static final int STEPS = 20;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService sender = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService pinger = Executors.newSingleThreadScheduledExecutor();
+    private volatile Link link;
+    private volatile boolean running;
+    private Thread thread;
+
+    private MediaSession session;
+    private VolumeProvider volume;
+    private String title = "Connexion au Mac…", artist = "", artworkId = "";
+    private Bitmap artwork;
+    private long duration, position;
+    private boolean playing;
+    private int commandId;
+
+    @Override public void onCreate() {
+        super.onCreate();
+        NotificationChannel channel = new NotificationChannel(CHANNEL, "Lecture sur le Mac", NotificationManager.IMPORTANCE_LOW);
+        getSystemService(NotificationManager.class).createNotificationChannel(channel);
+
+        session = new MediaSession(this, "Island");
+        session.setSessionActivity(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
+                PendingIntent.FLAG_IMMUTABLE));
+        session.setCallback(new MediaSession.Callback() {
+            @Override public void onPlay() { command("play", null); }
+            @Override public void onPause() { command("pause", null); }
+            @Override public void onSkipToNext() { command("next", null); }
+            @Override public void onSkipToPrevious() { command("previous", null); }
+            @Override public void onSeekTo(long ms) { command("seek", ms / 1000.0); }
+            @Override public void onStop() { stopSelf(); }
+        });
+        // Volume « distant » : les boutons du téléphone règlent le Mac.
+        volume = new VolumeProvider(VolumeProvider.VOLUME_CONTROL_ABSOLUTE, STEPS, STEPS / 2) {
+            @Override public void onSetVolumeTo(int value) { setVolume(value); }
+            @Override public void onAdjustVolume(int direction) {
+                if (direction != 0) setVolume(getCurrentVolume() + Integer.signum(direction));
+            }
+        };
+        session.setPlaybackToRemote(volume);
+        session.setActive(true);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        String action = intent == null ? null : intent.getAction();
+        if ("quit".equals(action)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if ("volumeUp".equals(action)) volume.onAdjustVolume(1);
+        if ("volumeDown".equals(action)) volume.onAdjustVolume(-1);
+        if (!running) {
+            running = true;
+            thread = new Thread(this::run, "island-link");
+            thread.start();
+            pinger.scheduleWithFixedDelay(() -> send("ping", new JSONObject()), 15, 15, TimeUnit.SECONDS);
+        }
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        running = false;
+        if (link != null) link.close();
+        if (thread != null) thread.interrupt();
+        pinger.shutdownNow();
+        sender.shutdownNow();
+        session.release();
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    // --- Liaison ---------------------------------------------------------
+
+    private void run() {
+        long delay = 1000;
+        while (running) {
+            SharedPreferences prefs = getSharedPreferences("island", MODE_PRIVATE);
+            String host = prefs.getString("host", null), token = prefs.getString("token", null);
+            if (host == null || token == null) break;
+            try (Link l = new Link(host)) {
+                link = l;
+                l.send(new JSONObject().put("type", "auth").put("token", token));
+                while (running) {
+                    JSONObject message = l.read();
+                    if ("error".equals(message.optString("type")) && "unauthorized".equals(message.optString("code"))) {
+                        prefs.edit().remove("token").apply();
+                        running = false;
+                    }
+                    delay = 1000;
+                    main.post(() -> receive(message));
+                }
+            } catch (Exception e) {
+                if (!running) break;
+                main.post(() -> {
+                    title = "Mac injoignable";
+                    artist = "Nouvel essai…";
+                    artwork = null;
+                    artworkId = "";
+                    playing = false;
+                    publish();
+                });
+            }
+            link = null;
+            try {
+                Thread.sleep(delay);
+            } catch (InterruptedException e) {
+                break;
+            }
+            delay = Math.min(delay * 2, 30000);
+        }
+        if (getSharedPreferences("island", MODE_PRIVATE).getString("token", null) == null) main.post(this::stopSelf);
+    }
+
+    private void send(String type, JSONObject message) {
+        if (sender.isShutdown()) return;
+        sender.execute(() -> {
+            Link l = link;
+            if (l == null) return;
+            try {
+                l.send(message.put("type", type));
+            } catch (Exception e) {
+                l.close(); // la boucle de lecture se reconnecte
+            }
+        });
+    }
+
+    private void command(String action, Double value) {
+        try {
+            JSONObject message = new JSONObject().put("id", ++commandId).put("action", action);
+            if (value != null) message.put("value", (double) value);
+            send("command", message);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void setVolume(int value) {
+        int step = Math.max(0, Math.min(STEPS, value));
+        volume.setCurrentVolume(step);
+        command("volume", step / (double) STEPS);
+    }
+
+    // --- Affichage -------------------------------------------------------
+
+    private void receive(JSONObject message) {
+        switch (message.optString("type")) {
+            case "state": {
+                if (!message.isNull("volume")) volume.setCurrentVolume((int) Math.round(message.optDouble("volume") * STEPS));
+                JSONObject media = message.optJSONObject("media");
+                if (media == null) {
+                    title = "Rien en lecture";
+                    artist = "";
+                    artwork = null;
+                    artworkId = "";
+                    duration = position = 0;
+                    playing = false;
+                } else {
+                    title = media.optString("title");
+                    artist = media.optString("artist");
+                    duration = (long) (media.optDouble("duration", 0) * 1000);
+                    position = (long) (media.optDouble("position", 0) * 1000);
+                    playing = media.optDouble("rate", 0) > 0;
+                    String id = media.optString("artworkId", "");
+                    if (!id.equals(artworkId)) {
+                        artworkId = id;
+                        artwork = null;
+                        if (!id.isEmpty()) {
+                            try {
+                                send("artwork_get", new JSONObject().put("artworkId", id));
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    }
+                }
+                publish();
+                break;
+            }
+            case "artwork":
+                if (artworkId.equals(message.optString("artworkId"))) {
+                    byte[] data = Base64.decode(message.optString("data"), Base64.DEFAULT);
+                    artwork = BitmapFactory.decodeByteArray(data, 0, data.length);
+                    publish();
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void publish() {
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, duration > 0 ? duration : -1);
+        if (artwork != null) metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
+        session.setMetadata(metadata.build());
+        session.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
+                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                        | PlaybackState.ACTION_SEEK_TO)
+                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, position, playing ? 1f : 0f)
+                .addCustomAction("quit", "Fermer", android.R.drawable.ic_menu_close_clear_cancel)
+                .build());
+        getSystemService(NotificationManager.class).notify(1, notification());
+    }
+
+    private Notification notification() {
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent quit = PendingIntent.getService(this, 1, new Intent(this, RemoteService.class).setAction("quit"),
+                PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(title)
+                .setContentText(artist)
+                .setLargeIcon(artwork)
+                .setContentIntent(open)
+                .setDeleteIntent(quit)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setOnlyAlertOnce(true)
+                .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()))
+                .build();
+    }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fait confiance au certificat de CE Mac, embarqué dans l'appli par build.sh
+     (rien à installer dans Android). Le trafic en clair est interdit. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/mac_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

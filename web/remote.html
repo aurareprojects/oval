@@ -58,6 +58,11 @@
   .row > button { font-size: 20px; color: #8a8a8e; min-width: 42px; }
   .link { font-size: 14px; color: #8a8a8e; align-self: flex-start; padding: 8px 0; }
   .empty { color: #636366; font-size: 14px; padding: 16px 0; }
+  #kinds { display: flex; gap: 6px; margin-top: 10px; }
+  #kinds button { flex: 1; font-size: 13px; color: #8a8a8e; background: #1c1c1e; border-radius: 10px; }
+  #kinds button.on { background: #3a3a3c; color: #fff; }
+  #toast { position: fixed; left: 20px; right: 20px; bottom: 90px; background: #2c2c2e; border-radius: 14px;
+    padding: 12px 16px; font-size: 14px; text-align: center; }
 </style>
 </head>
 <body>
@@ -102,11 +107,17 @@
 
   <section id="libraryview" hidden>
     <input id="search" type="search" placeholder="Chercher dans ma bibliothèque" autocomplete="off">
-    <button class="link" id="back" hidden>‹ Mes playlists</button>
+    <div id="kinds">
+      <button data-kind="playlists" class="on">Playlists</button>
+      <button data-kind="albums">Albums</button>
+      <button data-kind="artists">Artistes</button>
+    </div>
+    <button class="link" id="back" hidden>‹ Retour</button>
     <h2 id="listtitle">Playlists</h2>
     <div id="list"></div>
   </section>
 </main>
+<div id="toast" hidden></div>
 <nav id="tabs" hidden>
   <button data-tab="player" class="on">Lecture</button>
   <button data-tab="queueview">À suivre</button>
@@ -118,6 +129,8 @@
 // à partir des messages (textContent seulement).
 const $ = id => document.getElementById(id);
 const wsURL = `wss://${location.hostname}:${Number(location.port) + 1}/`;
+const given = location.hash.match(/token=([^&]+)/)?.[1];
+if (given) localStorage.setItem("token", decodeURIComponent(given));
 let ws, token = localStorage.getItem("token"), pin = location.hash.match(/pin=(\d{6})/)?.[1];
 let media = null, receivedAt = 0, delay = 1000, retry, lastSeen = 0, commandId = 0;
 let holdSeek = false, holdVolume = false, artworkId = null;
@@ -170,7 +183,12 @@ function receive(message) {
     showQueue(message);
   } else if (message.type === "playlists") {
     playlists = message.items;
-    if (!searching() && !openPlaylist) showPlaylists();
+    if (!searching() && !openPlaylist && kind === "playlists") showPlaylists();
+  } else if (message.type === "groups") {
+    groups[message.kind + "s"] = message.items;
+    if (!searching() && !openPlaylist && kind === message.kind + "s") showPlaylists();
+  } else if (message.type === "notice") {
+    toast(message.text);
   } else if (message.type === "tracks") {
     if (message.context === "search" ? searching() : openPlaylist && !searching()) showSongs(message.items);
   } else if (message.type === "artwork" && message.artworkId === artworkId) {
@@ -219,7 +237,22 @@ function tick() {
 setInterval(tick, 500);
 
 // --- Onglets, file d'attente, bibliothèque ---------------------------------
-let tab = "player", playlists = [], openPlaylist = null, searchTimer;
+let tab = "player", playlists = [], openPlaylist = null, searchTimer, kind = "playlists", toastTimer;
+const groups = {};
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").hidden = true, 2500);
+}
+for (const button of $("kinds").children) button.onclick = () => {
+  kind = button.dataset.kind;
+  for (const other of $("kinds").children) other.classList.toggle("on", other === button);
+  openPlaylist = null;
+  $("search").value = "";
+  showPlaylists();
+  if (kind !== "playlists" && !groups[kind]) send({ type: kind });
+};
 const searching = () => $("search").value.trim().length > 0;
 
 for (const button of $("tabs").children) button.onclick = () => {
@@ -271,16 +304,22 @@ function showQueue({ source, items }) {
     mine ? "La file est vide." : "Lance un titre depuis la bibliothèque pour gérer la file ici.");
 }
 
+// La liste de premier niveau : playlists, albums ou artistes.
 function showPlaylists() {
-  $("listtitle").textContent = "Playlists";
+  const titles = { playlists: "Playlists", albums: "Albums", artists: "Artistes" };
+  $("listtitle").textContent = titles[kind];
   $("back").hidden = true;
-  fill($("list"), playlists.map(p => row(p.name, "", () => {
+  const items = kind === "playlists" ? playlists : groups[kind];
+  if (!items) return fill($("list"), [], "Chargement…");
+  fill($("list"), items.map(p => row(p.name, p.detail || "", () => {
     openPlaylist = p;
     $("listtitle").textContent = p.name;
     $("back").hidden = false;
     fill($("list"), [], "Chargement…");
-    send({ type: "playlist", playlist: p.id });
-  })), "Aucune playlist (l'app Music doit être ouverte sur le Mac).");
+    send(kind === "playlists" ? { type: "playlist", playlist: p.id }
+                              : { type: "group", kind: kind.slice(0, -1), key: p.key });
+    scrollTo(0, 0);
+  })), "Rien ici (l'app Music doit être ouverte sur le Mac).");
 }
 
 function showSongs(songs) {
@@ -303,6 +342,7 @@ $("search").oninput = () => {
 };
 $("back").onclick = () => { openPlaylist = null; showPlaylists(); };
 $("queueclear").onclick = () => send({ type: "queue_clear" });
+// Appli Android : le Mac passe le jeton après « # ».
 // --------------------------------------------------------------------------
 
 for (const id of ["toggle", "next", "previous", "shuffle", "repeat", "favorite"])

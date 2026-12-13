@@ -44,5 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // « --phone » : ouvre directement la fenêtre d'appairage.
         if CommandLine.arguments.contains("--phone") { pairing?.show() }
         if CommandLine.arguments.contains("--preferences") { preferences.show() }
+        // « --login » : active une fois « Ouvrir au démarrage » (réglable dans les préférences).
+        if CommandLine.arguments.contains("--login") { Settings.shared.launchAtLogin = true }
     }
 }

@@ -123,4 +123,63 @@ enum Library {
             })
         }
     }
+
+    // MARK: - Albums et artistes
+
+    enum Kind: String { case album, artist }
+
+    private struct Track { let song: Song; let disc, number: Int }
+    private static var cache: (date: Date, tracks: [Track]) = (.distantPast, [])
+
+    /// Toute la bibliothèque en une fois, gardée 5 minutes.
+    private static func all(then: @escaping ([Track]) -> Void) {
+        if Date().timeIntervalSince(cache.date) < 300, !cache.tracks.isEmpty { return then(cache.tracks) }
+        AppleScript.run("""
+        tell application id "com.apple.Music"
+          set p to library playlist 1
+          set a to database ID of every track of p
+          set b to name of every track of p
+          set c to artist of every track of p
+          set d to album of every track of p
+          set e to disc number of every track of p
+          set f to track number of every track of p
+        end tell
+        set AppleScript's text item delimiters to character id 31
+        set out to {a as text, b as text, c as text, d as text, e as text, f as text}
+        set AppleScript's text item delimiters to character id 30
+        return out as text
+        """) { output in
+            let c = (output ?? "").components(separatedBy: record).map { $0.components(separatedBy: field) }
+            guard c.count == 6, c.allSatisfy({ $0.count == c[0].count }) else { return then([]) }
+            let tracks = (0..<c[0].count).compactMap { i in
+                Int(c[0][i]).map { Track(song: Song(id: $0, title: c[1][i], artist: c[2][i], album: c[3][i]),
+                                         disc: Int(c[4][i]) ?? 0, number: Int(c[5][i]) ?? 0) }
+            }
+            cache = (Date(), tracks)
+            then(tracks)
+        }
+    }
+
+    private static func key(_ song: Song, _ kind: Kind) -> String { kind == .album ? song.album : song.artist }
+
+    static func groups(_ kind: Kind, then: @escaping ([[String: String]]) -> Void) {
+        all { tracks in
+            let groups = Dictionary(grouping: tracks.filter { !key($0.song, kind).isEmpty }) { key($0.song, kind) }
+            then(groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { name in
+                let songs = groups[name]!
+                let artists = Set(songs.map(\.song.artist))
+                let detail = kind == .album ? (artists.count == 1 ? artists.first! : "Artistes variés")
+                                            : "\(songs.count) titre\(songs.count > 1 ? "s" : "")"
+                return ["key": name, "name": name, "detail": detail]
+            })
+        }
+    }
+
+    static func songs(_ kind: Kind, _ name: String, then: @escaping ([Song]) -> Void) {
+        all { tracks in
+            then(tracks.filter { key($0.song, kind) == name }
+                .sorted { ($0.song.album, $0.disc, $0.number) < ($1.song.album, $1.disc, $1.number) }
+                .prefix(500).map(\.song))
+        }
+    }
 }
