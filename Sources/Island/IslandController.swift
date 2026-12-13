@@ -14,7 +14,7 @@ final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
 }
 
 final class IslandController {
-    private let model = IslandModel()
+    let model = IslandModel()
     private let panel: IslandPanel
     private var monitors: [Any] = []
     private var closeWork: DispatchWorkItem?

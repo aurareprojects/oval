@@ -9,6 +9,10 @@
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <!-- Pas d'icône dans le Dock : l'app vit en haut de l'écran. -->
   <key>LSUIElement</key><true/>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Island se laisse piloter par ton téléphone, sur ton réseau local.</string>
+  <key>NSBonjourServices</key>
+  <array><string>_island._tcp</string></array>
   <key>NSAppleEventsUsageDescription</key>
   <string>Island affiche le morceau en cours et le contrôle.</string>
 </dict></plist>

@@ -19,6 +19,7 @@ Quitter Alcove pendant les essais : il passe par-dessus.
 | `ExpandedContent.swift` | titre, progression, boutons |
 | `IslandModel.swift` | ce qui joue et les commandes |
 | `MediaPlayers.swift` | choix de la source ; Apple Music et Spotify (AppleScript) |
+| `RemoteServer.swift`, `PairingWindow.swift`, `web/remote.html` | télécommande téléphone |
 | `SystemSource.swift` | la source active du système (`vendor/mediaremote-adapter`, BSD-3) |
 | `IslandController.swift` | la fenêtre, la souris, l'écran |
 | `NotchShape.swift` | la silhouette noire |
@@ -39,10 +40,18 @@ Quitter Alcove pendant les essais : il passe par-dessus.
 - [x] 1. Projet + `PROTOCOL.md`
 - [x] 2. Îlot replié / étendu animé (contenu de démo)
 - [x] 3. Now playing + contrôles : source active du système, extras pour Music et Spotify
-- [ ] 4. Serveur WebSocket local + Bonjour
-- [ ] 5. Appairage (QR/PIN) + sécurité
-- [ ] 6. PWA téléphone
+- [x] 4. Serveur WebSocket local + Bonjour
+- [x] 5. Appairage (QR/PIN) + sécurité
+- [x] 6. PWA téléphone
 - [ ] 7. Calendrier (EventKit)
 - [ ] 8. Réglages, HUD volume/luminosité
 - [ ] 9. Windows
 - [ ] 10. (Option) lecteur sur téléphone / MusicKit
+
+## Téléphone
+
+Menu pilule > « Connecter mon téléphone », puis scanner (même Wi-Fi). Si la page ne
+s'ouvre pas sur Android : Réglages > Applis > Chrome > Autorisations > « Appareils à
+proximité ». C'est une page web en http (pas une PWA installable : il faudrait HTTPS),
+et la connexion n'est pas chiffrée : à utiliser sur un Wi-Fi de confiance. Si l'adresse
+du Mac change, il faut rescanner.

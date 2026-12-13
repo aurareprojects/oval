@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Island</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff;
+    font-family: system-ui, -apple-system, Roboto, sans-serif; user-select: none; }
+  main { min-height: 100%; max-width: 460px; margin: auto; padding: 24px 28px 32px;
+    display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  #status { text-align: center; color: #8a8a8e; font-size: 13px; }
+  #art { width: 100%; aspect-ratio: 1; border-radius: 22px; object-fit: cover; background: #1c1c1e; }
+  #art.wide { aspect-ratio: 16 / 9; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .names { flex: 1; min-width: 0; }
+  .names div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #title { font-size: 22px; font-weight: 700; }
+  #artist { font-size: 17px; color: #aeaeb2; }
+  #source { font-size: 12px; color: #636366; margin-top: 2px; }
+  input[type=range] { appearance: none; width: 100%; height: 28px; background: none; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, #fff var(--p, 0%), #3a3a3c var(--p, 0%)); }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px;
+    margin-top: -5px; border-radius: 8px; background: #fff; }
+  .times { display: flex; justify-content: space-between; color: #8a8a8e; font-size: 12px;
+    font-variant-numeric: tabular-nums; }
+  .controls { display: flex; justify-content: space-between; align-items: center; }
+  button { background: none; border: 0; color: #fff; padding: 10px; transition: transform .12s, opacity .12s; }
+  button:active { transform: scale(.85); }
+  button.off { opacity: .35; }
+  button[hidden] { display: block; visibility: hidden; }
+  svg { width: 26px; height: 26px; fill: currentColor; display: block; }
+  .big svg { width: 48px; height: 48px; }
+  .mid svg { width: 34px; height: 34px; }
+  .volume { display: flex; align-items: center; gap: 12px; color: #8a8a8e; }
+  .volume svg { width: 18px; height: 18px; }
+  #pair { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+  #pair input { font-size: 28px; letter-spacing: 8px; text-align: center; background: #1c1c1e;
+    color: #fff; border: 0; border-radius: 14px; padding: 14px; }
+  #pair button { background: #fff; color: #000; border-radius: 14px; font-size: 16px; font-weight: 600; }
+  [hidden], #pair[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div id="status">Connexion…</div>
+
+  <form id="pair" hidden>
+    <div>Code affiché sur l'ordinateur</div>
+    <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off">
+    <button>Connecter</button>
+  </form>
+
+  <div id="player" hidden>
+    <img id="art" alt="">
+    <div class="head" style="margin-top:22px">
+      <div class="names"><div id="title"></div><div id="artist"></div><div id="source"></div></div>
+      <button id="favorite" aria-label="Favori"><svg viewBox="0 0 24 24"><path d="m12 2.6 2.9 6 6.5.9-4.7 4.6 1.1 6.500-5.800-3.1-5.800 3.1 1.1-6.500L2.600 9.500l6.500-.9z"/></svg></button>
+    </div>
+    <div style="margin-top:14px">
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+      <div class="times"><span id="now">0:00</span><span id="left">0:00</span></div>
+    </div>
+    <div class="controls" style="margin-top:8px">
+      <button id="shuffle" aria-label="Aléatoire"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.2l-6 9H3v-2h4.7l6-9H17zM3 7h5.800l1.500 2.200-1.200 1.800L7.700 9H3zm11 6.800 .800 1.200H17v-3l4 4-4 4v-3h-3.300l-1-1.500z"/></svg></button>
+      <button id="previous" class="mid" aria-label="Précédent"><svg viewBox="0 0 24 24"><path d="M11 6v12L2.500 12zm10 0v12L12.500 12z"/></svg></button>
+      <button id="toggle" class="big" aria-label="Lecture"><svg viewBox="0 0 24 24"><path id="playicon" d="M7 4.500v15l13-7.500z"/></svg></button>
+      <button id="next" class="mid" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M3 6l8.500 6L3 18zm10 0l8.500 6-8.500 6z"/></svg></button>
+      <button id="repeat" aria-label="Répéter"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
+    </div>
+    <div class="volume" id="volumerow" style="margin-top:20px">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/></svg>
+      <input id="volume" type="range" min="0" max="100" aria-label="Volume">
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.500 3A4.500 4.500 0 0 0 14 8v8a4.500 4.500 0 0 0 2.500-4zM14 3.200v2.100a7 7 0 0 1 0 13.400v2.100a9 9 0 0 0 0-17.600z"/></svg>
+    </div>
+  </div>
+</main>
+<script>
+"use strict";
+// Télécommande Island. Protocole : voir PROTOCOL.md. Rien n'est écrit en HTML
+// à partir des messages (textContent seulement).
+const $ = id => document.getElementById(id);
+const wsURL = `ws://${location.hostname}:${Number(location.port) + 1}/`;
+let ws, token = localStorage.getItem("token"), pin = location.hash.match(/pin=(\d{6})/)?.[1];
+let media = null, receivedAt = 0, delay = 1000, retry, lastSeen = 0, commandId = 0;
+let holdSeek = false, holdVolume = false, artworkId = null;
+history.replaceState(null, "", location.pathname);
+
+const send = message => ws?.readyState === 1 && ws.send(JSON.stringify({ v: 1, ...message }));
+const command = (action, value) => send({ type: "command", id: ++commandId, action, value });
+
+function connect() {
+  clearTimeout(retry);
+  if (ws) { ws.onclose = null; ws.close(); }
+  if (!token && !pin) return askPin();
+  ws = new WebSocket(wsURL);
+  ws.onopen = () => {
+    lastSeen = Date.now();
+    const name = /Android/.test(navigator.userAgent) ? "Téléphone Android" : "Navigateur";
+    send(token ? { type: "auth", token } : { type: "pair", pin, name });
+  };
+  ws.onmessage = event => receive(JSON.parse(event.data));
+  ws.onclose = () => {
+    $("status").textContent = "Ordinateur injoignable, nouvel essai…";
+    $("status").hidden = false;
+    retry = setTimeout(connect, delay);
+    delay = Math.min(delay * 2, 8000);
+  };
+}
+
+function askPin(message) {
+  $("player").hidden = true;
+  $("pair").hidden = false;
+  $("status").hidden = false;
+  $("status").textContent = message || "Dans le menu d'Island : « Connecter mon téléphone »";
+}
+
+function receive(message) {
+  lastSeen = Date.now();
+  if (message.type === "welcome") {
+    delay = 1000;
+    if (message.token) { token = message.token; localStorage.setItem("token", token); }
+    pin = null;
+    $("pair").hidden = true;
+    $("status").textContent = message.host.name;
+  } else if (message.type === "error" && (message.code === "unauthorized" || message.code === "bad_pin")) {
+    token = null; pin = null; localStorage.removeItem("token");
+    ws.onclose = null; ws.close();
+    askPin(message.code === "bad_pin" ? "Code refusé. Rouvre la fenêtre sur l'ordinateur." : undefined);
+  } else if (message.type === "state") {
+    show(message);
+  } else if (message.type === "artwork" && message.artworkId === artworkId) {
+    $("art").src = `data:${message.mime};base64,${message.data}`;
+  }
+}
+
+function show(state) {
+  media = state.media; receivedAt = Date.now();
+  $("player").hidden = !media;
+  if (!media) { $("status").textContent = "Rien en lecture"; $("status").hidden = false; return; }
+  $("title").textContent = media.title;
+  $("artist").textContent = media.artist;
+  $("source").textContent = [media.app.name, media.quality].filter(Boolean).join(" · ");
+  $("art").classList.toggle("wide", !!media.wide);
+  if (media.artworkId !== artworkId) {
+    artworkId = media.artworkId;
+    $("art").removeAttribute("src");
+    if (artworkId) send({ type: "artwork_get", artworkId });
+  }
+  $("playicon").setAttribute("d", media.rate ? "M6 4h4v16H6zm8 0h4v16h-4z" : "M7 4.500v15l13-7.500z");
+  for (const id of ["shuffle", "repeat", "favorite"]) $(id).hidden = !state.can.includes(id);
+  $("shuffle").classList.toggle("off", !media.shuffle);
+  $("repeat").classList.toggle("off", !media.repeat || media.repeat === "off");
+  $("favorite").classList.toggle("off", !media.favorite);
+  $("volumerow").hidden = !state.can.includes("volume");
+  if (!holdVolume && state.volume != null) paint($("volume"), Math.round(state.volume * 100));
+  tick();
+}
+
+function paint(slider, value) {
+  slider.value = value;
+  slider.style.setProperty("--p", (100 * value / slider.max) + "%");
+}
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function tick() {
+  if (!media || holdSeek) return;
+  const total = media.duration || 0;
+  const now = Math.min(total || Infinity, media.position + media.rate * (Date.now() - receivedAt) / 1000);
+  $("now").textContent = clock(now);
+  $("left").textContent = total ? "-" + clock(total - now) : "direct";
+  paint($("seek"), total ? Math.round(1000 * now / total) : 0);
+}
+setInterval(tick, 500);
+
+for (const id of ["toggle", "next", "previous", "shuffle", "repeat", "favorite"])
+  $(id).onclick = () => { command(id); navigator.vibrate?.(8); };
+
+$("seek").oninput = () => {
+  holdSeek = true; paint($("seek"), $("seek").value);
+  $("now").textContent = clock((media?.duration || 0) * $("seek").value / 1000);
+};
+$("seek").onchange = () => {
+  const position = (media?.duration || 0) * $("seek").value / 1000;
+  command("seek", position);
+  if (media) { media.position = position; receivedAt = Date.now(); }
+  holdSeek = false;
+};
+let volumeTimer;
+$("volume").oninput = () => {
+  holdVolume = true; paint($("volume"), $("volume").value);
+  if (!volumeTimer) volumeTimer = setTimeout(() => { volumeTimer = 0; command("volume", $("volume").value / 100); }, 150);
+};
+$("volume").onchange = () => { command("volume", $("volume").value / 100); setTimeout(() => holdVolume = false, 800); };
+
+$("pair").onsubmit = event => { event.preventDefault(); pin = $("pin").value; token = null; delay = 1000; connect(); };
+
+// Reconnexion : au retour sur la page, et si plus rien n'arrive.
+setInterval(() => {
+  send({ type: "ping" });
+  if (ws?.readyState === 1 && Date.now() - lastSeen > 30000) connect();
+}, 15000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && (ws?.readyState !== 1 || Date.now() - lastSeen > 8000)) { delay = 1000; connect(); }
+});
+connect();
+</script>
+</body>
+</html>

@@ -1,7 +1,8 @@
-# Protocole Island, version 1 (brouillon, rien n'est encore codé)
+# Protocole Island, version 1
 
 Entre l'ordinateur (**hôte** : Mac, plus tard Windows) et une **télécommande** (téléphone).
-WebSocket sur le réseau local, messages JSON en UTF-8, chemin `/ws`.
+Messages JSON en UTF-8 sur WebSocket, réseau local seulement.
+Page de la télécommande : `http://<ip>:8765/` ; WebSocket : `ws://<ip>:8766/`.
 
 ## Enveloppe
 
@@ -16,7 +17,7 @@ WebSocket sur le réseau local, messages JSON en UTF-8, chemin `/ws`.
 - Annonce Bonjour `_island._tcp`, TXT : `v=1`, `name=<nom de l'ordi>`, `id=<uuid de l'hôte>`.
   Utile à une future app native. **Une page web ne sait pas lire Bonjour** : la PWA
   s'ouvre par le QR code, qui contient `http://<ip>:<port>/#pin=123456`.
-- PIN à 6 chiffres, valable 2 minutes, 5 essais. L'hôte rend un jeton aléatoire
+- PIN à 6 chiffres, valable 2 minutes, une seule fois, 5 essais. L'hôte rend un jeton aléatoire
   (32 octets) que le téléphone garde.
 - L'hôte refuse les adresses hors réseau local et tout message avant `auth` ou `pair`.
 - Limite connue : sans TLS, quelqu'un sur le même Wi-Fi pourrait lire le jeton.
@@ -32,7 +33,8 @@ WebSocket sur le réseau local, messages JSON en UTF-8, chemin `/ws`.
 | `ping` | | toutes les 15 s |
 
 `action` : `play`, `pause`, `toggle`, `next`, `previous`,
-`seek` (`value` = position en s), `volume` (`value` = 0 à 1).
+`seek` (`value` = position en s), `volume` (`value` = 0 à 1),
+`shuffle`, `repeat`, `favorite` (bascules ; Music et Spotify seulement, voir `can`).
 
 ## Hôte → télécommande
 
@@ -54,8 +56,10 @@ WebSocket sur le réseau local, messages JSON en UTF-8, chemin `/ws`.
         "duration": 214.0,               // null : direct
         "position": 42.0,                // au moment de l'envoi
         "rate": 1.0,                     // 0 : en pause
-        "artworkId": "a1b2",             // null : pas de pochette
-        "app": { "id": "com.spotify.client", "name": "Spotify" }
+        "artworkId": "a1b2",             // absent : pas de pochette
+        "wide": false,                   // miniature 16:9
+        "shuffle": false, "repeat": "off", "favorite": true, "quality": "96 kHz",   // si disponibles
+        "app": { "name": "Spotify" }
       },
       "volume": 0.6,                     // volume de l'ordinateur
       "can": ["toggle", "next", "previous", "seek", "volume"]

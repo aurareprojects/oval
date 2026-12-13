@@ -4,6 +4,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var island: IslandController?
     private var statusItem: NSStatusItem?
     private var signalSource: DispatchSourceSignal?
+    private var server: RemoteServer?
+    private var pairing: PairingWindow?
+
+    @objc private func connectPhone() { pairing?.show() }
+    @objc private func forgetPhones() { server?.forgetPhones() }
 
     // Arrête aussi le lecteur en arrière-plan.
     func applicationWillTerminate(_ notification: Notification) { island?.stop() }
@@ -20,9 +25,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Petite icône dans la barre des menus : sert surtout à quitter.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "capsule.fill", accessibilityDescription: "Island")
+        let server = RemoteServer(model: island!.model)
+        self.server = server
+        pairing = PairingWindow(server: server)
+
         let menu = NSMenu()
+        menu.addItem(withTitle: "Connecter mon téléphone…", action: #selector(connectPhone), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Oublier les téléphones", action: #selector(forgetPhones), keyEquivalent: "").target = self
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Quitter Island", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
+
+        // « --phone » : ouvre directement la fenêtre d'appairage.
+        if CommandLine.arguments.contains("--phone") { pairing?.show() }
     }
 }

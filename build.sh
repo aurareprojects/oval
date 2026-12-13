@@ -7,6 +7,8 @@ rm -rf Island.app
 mkdir -p Island.app/Contents/MacOS
 cp "$(swift build -c release --show-bin-path)/Island" Island.app/Contents/MacOS/Island
 cp Info.plist Island.app/Contents/Info.plist
+mkdir -p Island.app/Contents/Resources
+cp web/remote.html Island.app/Contents/Resources/
 
 # Lecteur de la source système (voir SystemSource.swift), avec sa licence BSD.
 V=vendor/mediaremote-adapter
