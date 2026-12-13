@@ -306,19 +306,6 @@ function libraryView(view) {
     row.querySelector("svg:last-child").classList.add("chevron");
     view.append(row);
   }
-  if (window.Island) view.append(mirrorRow());
-}
-
-// Seulement dans l'application Android : elle seule peut écouter Apple Music.
-function mirrorRow() {
-  const knob = el("span", "switch");
-  const row = el("button", "mirror", el("div", "names", el("div", "", "Mode miroir"),
-    el("div", "", "Lance dans Apple Music ici, le son sort du Mac")), knob);
-  const draw = () => knob.classList.toggle("on", window.Island.mirrorOn());
-  row.onclick = () => { window.Island.setMirror(!window.Island.mirrorOn()); buzz(); draw(); };
-  document.addEventListener("visibilitychange", draw);
-  draw();
-  return row;
 }
 
 function playlistRow(playlist, redraw) {

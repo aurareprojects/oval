@@ -81,8 +81,11 @@ le catalogue d'Apple, qui reçoit alors titre et artiste ; cache dans `~/Library
 - Stations et catalogue Apple Music (il faudrait un compte développeur Apple).
 - Miniature YouTube nette (Dia ne donne qu'une image de 150 × 83 au système).
 
-## Mode miroir (première version, pas encore essayée avec Apple Music)
+## Partager vers Island
 
-Application Android → Bibliothèque → « Mode miroir », puis autoriser « Island » dans l'accès
-aux notifications (la seule façon de voir le lecteur d'Apple Music ; aucune notification n'est lue).
-Code : `android/src/app/aurare/island/Mirror.java`.
+Apple Music sur le téléphone → appui long sur un titre ou un album → Partager → Island : le Mac
+le joue depuis sa bibliothèque (sinon il ouvre la page dans Music). Le téléphone ne lit rien.
+Code : `Sources/Island/SharedLink.swift` et `ShareActivity.java`.
+
+Le « mode miroir » (lire sur le téléphone, sortir sur le Mac) a été essayé puis retiré : Apple
+n'autorise qu'une lecture à la fois par compte et coupait le Mac.

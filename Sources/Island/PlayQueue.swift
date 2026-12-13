@@ -8,9 +8,6 @@ final class PlayQueue {
     private(set) var upcoming: [Song] = []
     private var history: [Song] = []
     var onChange: () -> Void = {}
-    /// Le dernier titre de la file s'est terminé tout seul.
-    var onFinished: () -> Void = {}
-    var isCurrent: (Int) -> Bool { { [weak self] in self?.current?.id == $0 } }
     var active: Bool { current != nil }
 
     private var timer: Timer?
@@ -149,12 +146,6 @@ final class PlayQueue {
         }
     }
 
-    private func advance() {
-        let last = upcoming.isEmpty
-        next()
-        if last { onFinished() }
-    }
-
     private func watch() {
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
@@ -177,9 +168,9 @@ final class PlayQueue {
             if id == current.id, f[0] == "playing" {
                 nearEnd = duration - position <= 3
             } else if f[0] == "stopped" || (f[0] == "paused" && position < 1) {
-                if nearEnd { advance() } else if f[0] == "stopped" { stop() }
+                if nearEnd { next() } else if f[0] == "stopped" { stop() }
             } else if id != current.id {
-                if nearEnd { advance() } else { stop() }
+                if nearEnd { next() } else { stop() }
             }
         }
     }

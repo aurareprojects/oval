@@ -36,8 +36,6 @@ final class RemoteServer: ObservableObject {
     private var listNumber = 0
     /// Change à chaque lancement : le téléphone sait alors que ses numéros ne valent plus.
     private let boot = UUID().uuidString
-    /// Titre lancé depuis Apple Music sur un téléphone (« mode miroir »).
-    private var mirror: (connection: NWConnection, song: Int)?
     private let covers = Covers()
     private var known: [Int: Song] = [:]
     private var macUpNext: [Song] = []
@@ -102,12 +100,6 @@ final class RemoteServer: ObservableObject {
             DispatchQueue.main.async { self?.trackChanged() }
         }
         queue.onChange = { [weak self] in self?.sendQueue() }
-        queue.onFinished = { [weak self] in
-            // Le téléphone passe au titre suivant de sa file, qui revient ici.
-            guard let self, let mirror else { return }
-            self.mirror = nil
-            send(["type": "mirror_ended"], to: mirror.connection)
-        }
         model.queue = queue
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
@@ -322,8 +314,8 @@ final class RemoteServer: ObservableObject {
         }
 
         // La bibliothèque a besoin de Music : on l'ouvre en arrière-plan puis on répond.
-        if ["playlists", "albums", "artists", "search", "group", "playlist"].contains(type), !Player.music.isRunning,
-           type == "search" || !Library.isLoaded {
+        if ["playlists", "albums", "artists", "search", "group", "playlist", "share"].contains(type), !Player.music.isRunning,
+           type == "search" || type == "share" || !Library.isLoaded {
             openMusic { [weak self] in self?.handle(message, from: connection, {}) }
             return
         }
@@ -364,7 +356,6 @@ final class RemoteServer: ObservableObject {
         case "play_list":
             guard let number = message["list"] as? Int, let songs = lists[number],
                   let index = message["index"] as? Int else { return }
-            mirror = nil
             pauseOthers()
             queue.play(songs, from: index, shuffled: message["shuffle"] as? Bool ?? false)
         case "queue_add":
@@ -388,25 +379,15 @@ final class RemoteServer: ObservableObject {
                 queue.play(macUpNext, from: index)
             }
         case "queue_clear": queue.clear()
-        case "mirror":
-            guard let title = message["title"] as? String, !title.isEmpty else { return }
-            let artist = message["artist"] as? String ?? "", album = message["album"] as? String ?? ""
-            Library.match(title: String(title.prefix(200)), artist: String(artist.prefix(200)),
-                          album: String(album.prefix(200))) { [weak self] song in
+        case "share":
+            SharedLink.open(String((message["url"] as? String ?? "").prefix(500))) { [weak self] songs, text in
                 guard let self else { return }
-                guard let song else {
-                    send(["type": "mirror_missing", "title": title], to: connection)
-                    return
-                }
-                known[song.id] = song
-                mirror = (connection, song.id)
-                if queue.isCurrent(song.id), model.track?.player == .music {
-                    if model.track?.isPlaying == false { model.togglePlay() }   // déjà là : on reprend
-                } else {
+                if !songs.isEmpty {
+                    songs.forEach { self.known[$0.id] = $0 }
                     pauseOthers()
-                    queue.play([song], from: 0)
+                    queue.play(songs, from: 0)
                 }
-                send(["type": "notice", "text": "\(song.title) : joué sur le Mac"], to: connection)
+                send(["type": "shared", "text": text], to: connection)
             }
         default: send(["type": "error", "code": "bad_message"], to: connection)
         }

@@ -105,6 +105,5 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 - `welcome.boot` : change à chaque lancement du Mac (les numéros de liste gardés ne valent plus).
 - `GET /art/p/<playlist>?k=<jeton>` : pochette d'une playlist.
 - `state.media.badge` : `lossless` ou `hires`, seulement si Music le dit.
-- Mode miroir : le téléphone envoie `mirror {title, artist, album}` ; le Mac répond `notice`,
-  ou `mirror_missing {title}` (le téléphone reprend), puis `mirror_ended` quand le titre est fini.
+- `share {url}` (lien music.apple.com) : le Mac répond `shared {text}`.
 - `queue_add` ne coupe plus une autre source (YouTube) : le titre attend dans la file.
