@@ -20,14 +20,31 @@
 
 <main id="views" hidden></main>
 
-<div id="mini" hidden>
+<div id="mini" class="glass" hidden>
   <div class="cover" id="miniart"></div>
   <div class="names"><div id="minititle"></div></div>
   <button id="minitoggle" aria-label="Lecture"></button>
   <button id="mininext" aria-label="Suivant"></button>
 </div>
 
-<nav id="tabs" hidden></nav>
+<div id="dock" hidden>
+  <nav id="tabs" class="glass"></nav>
+  <nav id="searchtab" class="glass"></nav>
+</div>
+<svg width="0" height="0" aria-hidden="true" style="position: absolute">
+    <filter id="lens-tabs" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage x="0" y="0" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="28" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="lens-searchtab" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage x="0" y="0" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="28" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="lens-mini" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage x="0" y="0" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="28" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+</svg>
 
 <section id="player" aria-label="Lecture en cours">
   <div id="backdrop"></div>

@@ -222,24 +222,33 @@ final class MediaPlayers {
     /// Pochette trouvée dans le catalogue public d'Apple (iTunes Search).
     /// Envoie à Apple le titre et l'artiste, rien d'autre.
     static func catalogArtwork(_ title: String, _ artist: String, _ album: String) -> NSImage? {
+        catalogCover(title, artist, album).image
+    }
+
+    /// `refused` : Apple trouve qu'on demande trop vite, à réessayer plus tard.
+    static func catalogCover(_ title: String, _ artist: String, _ album: String) -> (image: NSImage?, refused: Bool) {
         struct Result: Decodable {
-            struct Song: Decodable { let trackName, collectionName, artworkUrl100: String? }
+            struct Song: Decodable { let trackName, artistName, collectionName, artworkUrl100: String? }
             let results: [Song]
         }
         var url = URLComponents(string: "https://itunes.apple.com/search")!
-        url.queryItems = [.init(name: "term", value: "\(artist) \(title)"), .init(name: "entity", value: "song"),
-                          .init(name: "limit", value: "15"),
+        url.queryItems = [.init(name: "term", value: "\(Library.plain(artist)) \(Library.plain(title))"),
+                          .init(name: "entity", value: "song"), .init(name: "limit", value: "15"),
                           .init(name: "country", value: Locale.current.region?.identifier ?? "FR")]
         guard let address = url.url, let data = try? Data(contentsOf: address),
-              let songs = try? JSONDecoder().decode(Result.self, from: data).results else { return nil }
-        // Même titre obligatoire (mieux vaut pas de pochette qu'une fausse) ; même album de préférence.
-        func same(_ a: String?, _ b: String) -> Bool { a?.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
-        let matches = songs.filter { same($0.trackName, title) }
-        let song = matches.first { same($0.collectionName, album) } ?? matches.first
+              let songs = try? JSONDecoder().decode(Result.self, from: data).results else { return (nil, true) }
+        // Même titre et même artiste (mieux vaut pas de pochette qu'une fausse) ; même album de préférence.
+        let wanted = Library.plain(title), by = Library.plain(artist)
+        let matches = songs.filter {
+            let other = Library.plain($0.artistName ?? "")
+            return Library.plain($0.trackName ?? "") == wanted
+                && (by.isEmpty || other.contains(by) || by.contains(other))
+        }
+        let song = matches.first { Library.plain($0.collectionName ?? "") == Library.plain(album) } ?? matches.first
         guard let small = song?.artworkUrl100,
               let big = URL(string: small.replacingOccurrences(of: "100x100", with: "600x600")),
-              let image = try? Data(contentsOf: big) else { return nil }
-        return NSImage(data: image)
+              let image = try? Data(contentsOf: big) else { return (nil, false) }
+        return (NSImage(data: image), false)
     }
 
     private func run(_ script: String) -> String? {

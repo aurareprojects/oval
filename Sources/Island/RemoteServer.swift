@@ -314,7 +314,7 @@ final class RemoteServer: ObservableObject {
         }
 
         // La bibliothèque a besoin de Music : on l'ouvre en arrière-plan puis on répond.
-        if ["playlists", "albums", "artists", "search", "group", "playlist", "share"].contains(type), !Player.music.isRunning,
+        if ["playlists", "albums", "artists", "recent", "search", "group", "playlist", "share"].contains(type), !Player.music.isRunning,
            type == "search" || type == "share" || !Library.isLoaded {
             openMusic { [weak self] in self?.handle(message, from: connection, {}) }
             return
@@ -335,8 +335,10 @@ final class RemoteServer: ObservableObject {
                 self?.send(["type": "playlists", "items": items], to: connection)
             }
         case "playlist":
+            let reverse = message["reverse"] as? Bool ?? false
             Library.songs(inPlaylist: message["playlist"] as? String ?? "") { [weak self] songs in
-                self?.sendSongs(songs, context: "playlist", to: connection)
+                self?.sendSongs(reverse ? songs.reversed() : songs, context: "playlist", to: connection)
+                self?.covers.prepare(songs)
             }
         case "search":
             Library.search(message["query"] as? String ?? "") { [weak self] songs in
@@ -348,6 +350,28 @@ final class RemoteServer: ObservableObject {
                 self?.remember(items)
                 self?.send(["type": "groups", "kind": kind.rawValue, "items": items], to: connection)
             }
+        case "recent":
+            Library.recentAlbums { [weak self] items in
+                self?.remember(items)
+                self?.send(["type": "recent", "items": items], to: connection)
+            }
+        case "queue_list":
+            guard let number = message["list"] as? Int, let songs = lists[number], !songs.isEmpty else { return }
+            let first = message["first"] as? Bool ?? false
+            let text = first ? "\(songs.count) titres juste après" : "\(songs.count) titres ajoutés à la fin"
+            let added = { [weak self] in
+                self?.queue.add(songs, first: first)
+                self?.send(["type": "notice", "text": text], to: connection)
+            }
+            if queue.active || !queue.upcoming.isEmpty { return added() }
+            // Rien dans la file d'Island : on reprend d'abord ce que Music joue.
+            if model.track?.player == .music { queue.takeOver(macUpNext, then: added) }
+            else if model.track?.isPlaying == true { added() }     // ne rien couper
+            else { queue.play(songs, from: 0) }
+        case "queue_move":
+            guard let from = message["from"] as? Int, let to = message["to"] as? Int else { return }
+            if queue.active || !queue.upcoming.isEmpty { queue.move(from, to: to) }
+            else { queue.takeOver(macUpNext) { [weak self] in self?.queue.move(from, to: to) } }
         case "group":
             guard let kind = Library.Kind(rawValue: message["kind"] as? String ?? "") else { return }
             Library.songs(kind, message["key"] as? String ?? "") { [weak self] songs in

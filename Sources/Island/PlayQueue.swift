@@ -57,6 +57,29 @@ final class PlayQueue {
         onChange()
     }
 
+    func move(_ from: Int, to: Int) {
+        guard upcoming.indices.contains(from), upcoming.indices.contains(to) else { return }
+        upcoming.insert(upcoming.remove(at: from), at: to)
+        onChange()
+    }
+
+    /// La suite vient de Music : Island la reprend à son compte, sans rien relancer.
+    func takeOver(_ following: [Song], then: @escaping () -> Void) {
+        currentOfMusic { [self] song in
+            guard let song, current == nil else { return }
+            current = song
+            upcoming = following
+            ignoreUntil = Date()
+            watch()
+            then()
+        }
+    }
+
+    func add(_ songs: [Song], first: Bool) {
+        upcoming.insert(contentsOf: songs, at: first ? 0 : upcoming.count)
+        onChange()
+    }
+
     func moveToTop(_ index: Int) {
         guard upcoming.indices.contains(index) else { return }
         upcoming.insert(upcoming.remove(at: index), at: 0)
@@ -113,6 +136,29 @@ final class PlayQueue {
     /// Ajout alors qu'Island ne pilote pas : on suit le morceau en cours (même en
     /// pause) et on prend la suite à sa fin. Si Music est arrêtée, on démarre.
     private func adopt(_ song: Song, first: Bool, following: [Song], mayStart: Bool, done: @escaping (Int) -> Void) {
+        currentOfMusic { [self] playing in
+            guard let playing else {
+                // Autre chose joue (YouTube…) : on garde le titre sans rien couper.
+                guard mayStart else {
+                    upcoming.insert(song, at: first ? 0 : upcoming.count)
+                    onChange()
+                    return done(-1)
+                }
+                start(song)
+                return done(0)
+            }
+            current = playing
+            upcoming = following
+            upcoming.insert(song, at: first ? 0 : upcoming.count)
+            ignoreUntil = Date()
+            watch()
+            onChange()
+            done(first ? 1 : upcoming.count)
+        }
+    }
+
+    /// Le titre en cours dans Music, même en pause (`nil` : rien).
+    private func currentOfMusic(then: @escaping (Song?) -> Void) {
         AppleScript.run("""
         tell application id "com.apple.Music"
           if player state is stopped then return ""
@@ -124,25 +170,10 @@ final class PlayQueue {
           set c to album of t
           return (k as text) & s & a & s & b & s & c
         end tell
-        """) { [self] output in
+        """) { output in
             let f = (output ?? "").components(separatedBy: "\u{1F}")
-            guard f.count == 4, let id = Int(f[0]) else {
-                // Autre chose joue (YouTube…) : on garde le titre sans rien couper.
-                guard mayStart else {
-                    upcoming.insert(song, at: first ? 0 : upcoming.count)
-                    onChange()
-                    return done(-1)
-                }
-                start(song)
-                return done(0)
-            }
-            current = Song(id: id, title: f[1], artist: f[2], album: f[3])
-            upcoming = following
-            upcoming.insert(song, at: first ? 0 : upcoming.count)
-            ignoreUntil = Date()
-            watch()
-            onChange()
-            done(first ? 1 : upcoming.count)
+            guard f.count == 4, let id = Int(f[0]) else { return then(nil) }
+            then(Song(id: id, title: f[1], artist: f[2], album: f[3]))
         }
     }
 

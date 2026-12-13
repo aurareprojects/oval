@@ -51,8 +51,19 @@ h2 { font-size: 20px; font-weight: 700; margin: 26px 0 8px; }
 .row .actions { position: absolute; top: 0; bottom: 0; display: flex; }
 .row .actions.left { left: 0; }
 .row .actions.right { right: 0; }
-.row .actions button { width: 78px; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; }
+/* Des ronds colorés, détachés du titre qu'on balaie. */
+.row .actions button { width: 62px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 3px; font-size: 10px; font-weight: 600; color: var(--dim); }
+.dot { width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center;
+  color: #fff; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .4); transition: width .18s cubic-bezier(.2, .9, .3, 1.3); }
+.dot svg { width: 21px; height: 21px; }
+.row.far .actions button:first-child .dot { width: 58px; }
+svg.line { fill: none; stroke-width: 2; }
+/* Ligne soulevée par un appui long. */
+.row.lifted { overflow: visible; z-index: 2; content-visibility: visible; }
+.row.lifted .content { background: #2c2c2e; border-radius: 12px; box-shadow: 0 14px 30px rgba(0, 0, 0, .6); }
+.row.making-room { transition: transform .18s ease; }
+.row.playing .names div:first-child { color: var(--accent); }
 .chevron { color: #48484a; }
 
 .menu .content { padding: 13px 0; font-size: 19px; }
@@ -78,16 +89,25 @@ h2 { font-size: 20px; font-weight: 700; margin: 26px 0 8px; }
 .search { width: 100%; font-size: 17px; background: var(--fill); color: #fff; border: 0;
   border-radius: 12px; padding: 12px 14px; outline: none; }
 
-/* Barre d'onglets et mini lecteur, flottants. */
-#tabs, #mini { position: fixed; left: 12px; right: 12px; z-index: 10; background: var(--bar);
-  border: 1px solid rgba(255, 255, 255, .08); backdrop-filter: blur(20px) saturate(1.6); }
-#tabs { bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; border-radius: 32px; padding: 5px; }
-#tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 7px 0; border-radius: 26px; font-size: 11px; font-weight: 600; }
-#tabs button.on { background: rgba(255, 255, 255, .11); color: var(--accent); }
-#mini { touch-action: none; bottom: calc(84px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px;
-  padding: 7px 14px 7px 8px; border-radius: 18px; }
-#mini .cover { width: 42px; height: 42px; border-radius: 8px; }
+/* Verre : capsules flottantes, reflet en haut, bords qui courbent le fond (remote.js). */
+.glass { background: rgba(44, 44, 50, .56); backdrop-filter: blur(16px) saturate(1.8);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 -1px 1px rgba(255, 255, 255, .12),
+    inset 0 0 14px rgba(255, 255, 255, .06), 0 10px 28px rgba(0, 0, 0, .45); }
+#dock { position: fixed; left: 14px; right: 14px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 10;
+  display: flex; gap: 10px; }
+#dock button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 11px; font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+#tabs { flex: 1; display: flex; height: 62px; border-radius: 31px; padding: 4px; }
+#tabs button { flex: 1; border-radius: 27px; }
+#searchtab { width: 62px; height: 62px; border-radius: 31px; padding: 4px; flex: none; }
+#searchtab button { width: 54px; height: 54px; border-radius: 27px; }
+#searchtab span { display: none; }
+[data-tab] svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+[data-tab].on { background: rgba(255, 255, 255, .14); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .22); color: var(--accent); }
+#mini { touch-action: none; position: fixed; left: 14px; right: 14px; z-index: 10;
+  bottom: calc(82px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px;
+  height: 58px; padding: 0 14px 0 9px; border-radius: 29px; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+#mini .cover { width: 42px; height: 42px; border-radius: 21px; }
 #mini button { padding: 8px; }
 
 /* Lecteur plein écran. */
@@ -154,3 +174,17 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 7px; height: 
 .badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, .12);
   border-radius: 5px; padding: 2px 7px; font-weight: 600; }
 .badge svg { width: 12px; height: 12px; }
+
+/* Le même verre pour les autres boutons. */
+.back { display: inline-flex; padding: 8px 14px 8px 9px; margin-left: -6px; border-radius: 20px; }
+.back, .pair-buttons button, .search, .heropin, #toast, .round, .extras button.on {
+  background: rgba(118, 118, 128, .24);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .2), inset 0 -1px 1px rgba(255, 255, 255, .07); }
+.pair-buttons button { border-radius: 24px; }
+.pair-buttons.small button { padding: 9px; font-size: 14px; color: #fff; }
+.pair-buttons.small svg { width: 19px; height: 19px; }
+.search { border-radius: 22px; }
+#toast { backdrop-filter: blur(20px) saturate(1.8); border-radius: 24px; }
+#favorite.on { background: #fff; }
+.order { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; margin: 2px 0 4px; }
+.order svg { width: 16px; height: 16px; }

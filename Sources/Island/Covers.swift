@@ -6,23 +6,64 @@ import CryptoKit
 final class Covers {
     private let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Island/covers", isDirectory: true)
-    /// « Rien trouvé » : on réessaie après 2 minutes (le catalogue refuse parfois
-    /// quand on demande trop vite).
+    /// « Rien trouvé » ou « pas encore » : pas avant cette date.
     private var missing: [String: Date] = [:]
     private let work: OperationQueue = {
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 3
         return queue
     }()
+    /// Le catalogue d'Apple refuse au-delà d'environ 20 demandes par minute : une à la
+    /// fois, espacées, sans faire attendre le téléphone.
+    private let catalog = DispatchQueue(label: "island.covers.catalog", qos: .utility)
+    private var asked: Set<String> = []
+    /// Préparation à l'avance : une à la fois, pour ne pas retarder ce qui est à l'écran.
+    private let background: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        queue.qualityOfService = .utility
+        return queue
+    }()
+    private var prepared: Set<String> = []
 
     init() { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
 
     /// La pochette d'un titre (une seule par album).
-    func jpeg(_ song: Song, done: @escaping (Data?) -> Void) {
-        let album = song.album.isEmpty ? "\(song.id)" : "\(song.artist)|\(song.album)"
-        image(album, done: done) {
-            Self.fromMusic(song)
-                ?? (song.title.isEmpty ? nil : MediaPlayers.catalogArtwork(song.title, song.artist, song.album))
+    func jpeg(_ song: Song, on queue: OperationQueue? = nil, done: @escaping (Data?) -> Void) {
+        let key = Self.key(song)
+        image(key, on: queue ?? work, done: { [weak self] data in
+            if data == nil { self?.askCatalog(key, song) }
+            done(data)
+        }) { Self.fromMusic(song) }
+    }
+
+    /// Prépare à l'avance les pochettes d'une liste qu'on vient d'ouvrir.
+    func prepare(_ songs: [Song]) {
+        for song in songs.prefix(600) where prepared.insert(Self.key(song)).inserted {
+            if !FileManager.default.fileExists(atPath: file(Self.key(song)).path) { jpeg(song, on: background) { _ in } }
+        }
+    }
+
+    private static func key(_ song: Song) -> String {
+        song.album.isEmpty ? "\(song.id)" : "\(song.artist)|\(song.album)"
+    }
+
+    private func file(_ key: String) -> URL {
+        let name = SHA256.hash(data: Data(key.utf8)).prefix(10).map { String(format: "%02x", $0) }.joined()
+        return folder.appendingPathComponent(name + ".jpg")
+    }
+
+    private func askCatalog(_ key: String, _ song: Song) {
+        guard !song.title.isEmpty, asked.insert(key).inserted else { return }
+        let file = file(key)
+        catalog.async {
+            let answer = MediaPlayers.catalogCover(song.title, song.artist, song.album)
+            if let data = answer.image?.jpeg(width: 300) { try? data.write(to: file) }
+            Thread.sleep(forTimeInterval: answer.refused ? 45 : 3)
+            DispatchQueue.main.async {
+                if answer.refused { self.asked.remove(key) }
+                if answer.image != nil { self.missing[key] = nil }
+            }
         }
     }
 
@@ -48,19 +89,16 @@ final class Covers {
         }
     }
 
-    /// `done` est appelé sur le fil principal (`nil` : pas de pochette).
-    private func image(_ key: String, done: @escaping (Data?) -> Void, make: @escaping () -> NSImage?) {
-        let name = SHA256.hash(data: Data(key.utf8)).prefix(10).map { String(format: "%02x", $0) }.joined()
-        let file = folder.appendingPathComponent(name + ".jpg")
-        if let date = missing[name], Date().timeIntervalSince(date) < 120 { return done(nil) }
-        work.addOperation {
-            var data = try? Data(contentsOf: file)
-            if data == nil {
-                data = make()?.jpeg(width: 300)
-                try? data?.write(to: file)
-            }
+    /// `done` est appelé sur le fil principal (`nil` : pas de pochette pour l'instant).
+    private func image(_ key: String, on queue: OperationQueue? = nil, done: @escaping (Data?) -> Void, make: @escaping () -> NSImage?) {
+        let file = file(key)
+        if let data = try? Data(contentsOf: file) { return done(data) }
+        if let date = missing[key], date > Date() { return done(nil) }
+        (queue ?? work).addOperation {
+            let data = make()?.jpeg(width: 300)
+            try? data?.write(to: file)
             DispatchQueue.main.async {
-                if data == nil { self.missing[name] = Date() }
+                if data == nil { self.missing[key] = Date().addingTimeInterval(120) }
                 done(data)
             }
         }

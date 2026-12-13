@@ -31,12 +31,21 @@ const paths = {
   playnext: "M4 5h16v2H4zm7 6h9v2h-9zm0 6h9v2h-9zM3 11l6 4-6 4z",
   playlast: "M4 5h16v2H4zm7 6h9v2h-9zM4 17h16v2H4zM3 9l6 3.500L3 16z",
   remove: "M7 7l10 10-1.400 1.400L5.600 8.400zm8.600-1.400L17 7 7 17l-1.400-1.400z",
+  sort: "M7 4l4 4H8v12H6V8H3zm10 16-4-4h3V4h2v12h3z",
+};
+// Dessinées au trait (pas de remplissage).
+const lines = {
+  playnext: "M4 7h9M4 12h16M4 17h16M17 9V3m-3 3 3-3 3 3",
+  playlast: "M4 7h16M4 12h16M4 17h9M17 15v6m-3-3 3 3 3-3",
+  trash: "M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12",
+  unqueue: "M7 7l10 10M17 7 7 17",
 };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", paths[name]);
+  path.setAttribute("d", lines[name] || paths[name]);
+  if (lines[name]) svg.classList.add("line");
   svg.append(path);
   return svg;
 }
@@ -61,7 +70,7 @@ function picture(box, path) {
   // Le Mac peut mettre du temps à la trouver : deux nouveaux essais.
   image.onerror = () => {
     image.remove();
-    if (++tries < 3) setTimeout(() => { box.append(image); image.src = `${path}?k=${encodeURIComponent(token)}`; }, tries * 8000);
+    if (++tries < 6) setTimeout(() => { box.append(image); image.src = `${path}?k=${encodeURIComponent(token)}`; }, tries * tries * 4000);
   };
   load();
   box.append(image);
@@ -126,7 +135,7 @@ function connect() {
 const status = text => { $("status").textContent = text || ""; $("status").hidden = !text; };
 
 function askPin(message) {
-  $("views").hidden = $("tabs").hidden = $("mini").hidden = true;
+  $("views").hidden = $("dock").hidden = $("mini").hidden = true;
   $("pair").hidden = false;
   status(message || "Sur le Mac : « Connecter mon téléphone »");
 }
@@ -140,7 +149,7 @@ function receive(message) {
       if (message.token) { token = message.token; localStorage.setItem("token", token); }
       pin = null;
       $("pair").hidden = true;
-      $("views").hidden = $("tabs").hidden = false;
+      $("views").hidden = $("dock").hidden = false;
       status("");
       // Mac relancé : les numéros de liste gardés ne valent plus, on repart de zéro.
       if (message.boot !== boot) {
@@ -161,6 +170,7 @@ function receive(message) {
     case "notice": toast(message.text); break;
     case "artwork": if (message.artworkId === artworkId) setArt(`data:${message.mime};base64,${message.data}`); break;
     case "playlists": waiting.playlists?.(message.items); break;
+    case "recent": waiting.recent?.(message.items); break;
     case "groups": waiting.groups?.(message.items, message.kind); break;
     case "tracks": waiting["tracks-" + message.context]?.(message.items, message.list); break;
   }
@@ -175,14 +185,70 @@ function toast(text) {
 }
 
 // --- Lignes et balayage ------------------------------------------------------
-let openedRow = null;
+let openedRow = null, dragging = null;
+document.addEventListener("contextmenu", event => { if (!event.target.closest("input")) event.preventDefault(); });
+// Tant qu'une ligne est soulevée, la page ne défile pas.
+document.addEventListener("touchmove", event => { if (dragging) event.preventDefault(); }, { passive: false });
+
+/** Rend les lignes de `box` déplaçables après un appui long. */
+function sortable(box, done) {
+  let timer, start;
+  const cancel = () => { clearTimeout(timer); timer = 0; };
+  box.addEventListener("pointerdown", event => {
+    const row = event.target.closest(".row");
+    if (!row) return;
+    start = { x: event.clientX, y: event.clientY };
+    cancel();
+    timer = setTimeout(() => {
+      const rows = [...box.children], view = box.closest(".view");
+      dragging = { row, rows, view, from: rows.indexOf(row), to: rows.indexOf(row), y: start.y,
+                   scroll: view.scrollTop, height: row.offsetHeight };
+      row.classList.add("lifted");
+      rows.forEach(r => r !== row && r.classList.add("making-room"));
+      row.setPointerCapture(event.pointerId);
+      navigator.vibrate?.(20);
+    }, 320);
+  });
+  box.addEventListener("pointermove", event => {
+    if (!dragging) {
+      if (timer && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) cancel();
+      return;
+    }
+    const d = dragging;
+    // Près d'un bord, la liste avance toute seule.
+    if (event.clientY < 110) d.view.scrollTop -= 14;
+    if (event.clientY > innerHeight - 190) d.view.scrollTop += 14;
+    const move = event.clientY - d.y + d.view.scrollTop - d.scroll;
+    d.row.style.transform = `translateY(${move}px) scale(1.02)`;
+    const to = Math.max(0, Math.min(d.rows.length - 1, d.from + Math.round(move / d.height)));
+    if (to === d.to) return;
+    d.to = to;
+    buzz();
+    d.rows.forEach((r, i) => {
+      if (r === d.row) return;
+      const shift = i > d.from && i <= to ? -d.height : i < d.from && i >= to ? d.height : 0;
+      r.style.transform = shift ? `translateY(${shift}px)` : "";
+    });
+  });
+  const drop = () => {
+    cancel();
+    const d = dragging;
+    if (!d) return;
+    d.rows.forEach(r => { r.classList.remove("lifted", "making-room"); r.style.transform = ""; });
+    // Le clic qui suit le lâcher ne doit rien lancer.
+    setTimeout(() => dragging = null, 60);
+    done(d.from, d.to);
+  };
+  box.addEventListener("pointerup", drop);
+  box.addEventListener("pointercancel", drop);
+}
 
 /** Ligne qu'on balaie : `left` apparaît en glissant vers la droite, `right` vers la gauche.
     Un grand balayage déclenche la première action sans autre geste. */
 function swipeRow(children, onTap, left = [], right = []) {
   const content = el("div", "content", ...children);
   const row = el("div", "row");
-  const widths = { left: left.length * 78, right: right.length * 78 };
+  const widths = { left: left.length * 62 + 10, right: right.length * 62 + 10 };
   const place = (x, settle) => {
     content.classList.toggle("settle", !!settle);
     content.style.transform = x ? `translateX(${x}px)` : "";
@@ -195,8 +261,9 @@ function swipeRow(children, onTap, left = [], right = []) {
     if (!list.length || row.querySelector(".actions." + side)) return;
     const box = el("div", "actions " + side);
     for (const action of list) {
-      const button = el("button", "", icon(action.icon), el("span", "", action.label));
-      button.style.background = `var(--${action.color})`;
+      const dot = el("span", "dot", icon(action.icon));
+      dot.style.background = `var(--${action.color})`;
+      const button = el("button", "", dot, el("span", "", action.label));
       button.onclick = () => { buzz(); reset(); action.run(); };
       box.append(button);
     }
@@ -208,7 +275,7 @@ function swipeRow(children, onTap, left = [], right = []) {
     start = { x: event.clientX, y: event.clientY }; from = offset; moved = false;
   });
   content.addEventListener("pointermove", event => {
-    if (!start || (!left.length && !right.length)) return;
+    if (!start || dragging || (!left.length && !right.length)) return;
     const dx = event.clientX - start.x, dy = event.clientY - start.y;
     if (!moved) {
       if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
@@ -222,10 +289,12 @@ function swipeRow(children, onTap, left = [], right = []) {
     const far = Math.abs(x) > row.clientWidth * .6;
     if (far !== (Math.abs(offset) > row.clientWidth * .6)) buzz();
     place(x);
+    row.classList.toggle("far", far);
   });
   const end = () => {
     if (!start) return;
     start = null;
+    row.classList.remove("far");
     if (!moved) return;
     const side = offset > 0 ? "left" : "right", list = side === "left" ? left : right;
     if (Math.abs(offset) > row.clientWidth * .6 && list.length) { buzz(); reset(); list[0].run(); return; }
@@ -236,7 +305,7 @@ function swipeRow(children, onTap, left = [], right = []) {
   content.addEventListener("pointerup", end);
   content.addEventListener("pointercancel", end);
   content.addEventListener("click", () => {
-    if (moved) return;
+    if (moved || dragging) return;
     if (offset) return reset();
     buzz();
     onTap();
@@ -249,9 +318,15 @@ const queueActions = song => [
   { icon: "playnext", label: "Ensuite", color: "next", run: () => send({ type: "queue_add", song: song.id, first: true }) },
   { icon: "playlast", label: "À la fin", color: "last", run: () => send({ type: "queue_add", song: song.id }) },
 ];
-const songRow = (song, list, index) => swipeRow(
-  [cover(song.id), el("div", "names", el("div", "", song.title), el("div", "", song.artist))],
-  () => send({ type: "play_list", list, index }), queueActions(song));
+const songRow = (song, list, index) => {
+  const row = swipeRow(
+    [cover(song.id), el("div", "names", el("div", "", song.title), el("div", "", song.artist))],
+    () => send({ type: "play_list", list, index }), queueActions(song));
+  row.dataset.song = song.title + "\n" + song.artist;
+  row.classList.toggle("playing", row.dataset.song === nowPlaying());
+  return row;
+};
+const nowPlaying = () => media ? media.title + "\n" + media.artist : "";
 
 const plain = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** Champ qui filtre les lignes déjà affichées dans `box`. */
@@ -306,6 +381,9 @@ function libraryView(view) {
     row.querySelector("svg:last-child").classList.add("chevron");
     view.append(row);
   }
+  const recent = el("div", "grid");
+  view.append(el("h2", "", "Ajouts récents"), recent);
+  cached({ type: "recent" }, "recent", items => fill(recent, items.map(g => albumTile(g)), "Rien ici."));
 }
 
 function playlistRow(playlist, redraw) {
@@ -318,6 +396,15 @@ function playlistRow(playlist, redraw) {
                              () => playlistCover(playlist), playlist)),
     [{ icon: pinned ? "unpin" : "pin", label: pinned ? "Détacher" : "Épingler", color: "last",
        run: () => { togglePin(playlist); redraw(); } }]);
+}
+
+function openGroup(kind, g) {
+  push(v => listView(v, g.name, g.detail, { type: "group", kind, key: g.key }, () => cover(g.art, kind === "artist")));
+}
+function albumTile(g) {
+  const tile = el("button", "tile", cover(g.art), el("div", "", g.name), el("div", "", g.detail));
+  tile.onclick = () => { buzz(); openGroup("album", g); };
+  return tile;
 }
 
 function sectionView(view, key, label) {
@@ -342,16 +429,9 @@ function sectionView(view, key, label) {
     });
     return;
   }
-  const kind = key.slice(0, -1);
   cached({ type: key }, "groups", items => {
-    const open = g => push(v => listView(v, g.name, g.detail, { type: "group", kind, key: g.key },
-                                         () => cover(g.art, kind === "artist")));
-    fill(box, items.map(g => {
-      if (key === "artists") return swipeRow([cover(g.art, true), el("div", "names", el("div", "", g.name))], () => open(g));
-      const tile = el("button", "tile", cover(g.art), el("div", "", g.name), el("div", "", g.detail));
-      tile.onclick = () => { buzz(); open(g); };
-      return tile;
-    }), nothing);
+    fill(box, items.map(g => key === "albums" ? albumTile(g)
+      : swipeRow([cover(g.art, true), el("div", "names", el("div", "", g.name))], () => openGroup("artist", g))), nothing);
     search.apply();
   });
 }
@@ -361,7 +441,11 @@ function listView(view, name, detail, request, art, playlist) {
   const play = el("button", "", icon("play"), "Lecture"), mix = el("button", "", icon("shuffle"), "Aléatoire");
   const box = el("div"), search = filterField(box, "Chercher un titre ou un artiste");
   const hero = el("div", "hero", art(), el("h2", "", name), el("p", "", detail));
-  view.append(hero, el("div", "pair-buttons", play, mix), search, box);
+  const next = el("button", "", icon("playnext"), "Ensuite"), last = el("button", "", icon("playlast"), "À la fin");
+  const order = el("button", "order", icon("sort"), el("span"));
+  view.append(hero, el("div", "pair-buttons", play, mix), el("div", "pair-buttons small", next, last), search);
+  if (playlist) view.append(order);
+  view.append(box);
   if (playlist) {
     const pin = el("button", "heropin");
     const draw = () => { delete pin.dataset.shown; setIcon(pin, pins?.includes(playlist.id) ? "unpin" : "pin"); };
@@ -376,12 +460,22 @@ function listView(view, name, detail, request, art, playlist) {
     view.append(pin);
   }
   fill(box, [], "Chargement…");
-  cached(request, "tracks-playlist", (songs, list) => {
+  const flipped = () => localStorage.getItem("order:" + playlist?.id) === "1";
+  const load = () => cached(flipped() ? { ...request, reverse: true } : request, "tracks-playlist", (songs, list) => {
+    order.lastChild.textContent = `${songs.length} titres · ${flipped() ? "ordre inversé" : "ordre de Music"}`;
+    next.onclick = () => { buzz(); send({ type: "queue_list", list, first: true }); };
+    last.onclick = () => { buzz(); send({ type: "queue_list", list }); };
     play.onclick = () => { buzz(); send({ type: "play_list", list, index: 0 }); };
     mix.onclick = () => { buzz(); send({ type: "play_list", list, index: 0, shuffle: true }); };
     fill(box, songs.map((song, i) => songRow(song, list, i)), "Aucun titre.");
     search.apply();
   });
+  order.onclick = () => {
+    buzz();
+    localStorage.setItem("order:" + playlist.id, flipped() ? "" : "1");
+    load();
+  };
+  load();
 }
 
 function searchView(view) {
@@ -403,19 +497,27 @@ function searchView(view) {
 }
 
 function queueView(view) {
-  const head = el("h1", "", "À suivre"), note = el("div", "empty"), clear = el("button", "back", "Vider la file"), box = el("div");
+  const head = el("h1", "", "À suivre"), note = el("div", "empty"), clear = el("button", "back clear", "Vider la file"), box = el("div", "queue");
   clear.onclick = () => send({ type: "queue_clear" });
   view.append(head, clear, note, box);
+  sortable(box, (from, to) => {
+    if (from !== to) {
+      send({ type: "queue_move", from, to });
+      queue.items.splice(to, 0, ...queue.items.splice(from, 1));
+    }
+    drawQueue?.();
+  });
   drawQueue = () => {
+    if (dragging?.row.isConnected && dragging.row.classList.contains("lifted")) return;
     const mine = queue.source === "island";
     clear.hidden = !mine || !queue.items.length;
-    note.hidden = mine || !queue.items.length;
-    note.textContent = "Suite de la playlist jouée sur le Mac.";
+    note.hidden = !queue.items.length;
+    note.textContent = "Appui long pour changer l'ordre.";
     fill(box, queue.items.map((song, index) => swipeRow(
       [cover(song.id), el("div", "names", el("div", "", song.title), el("div", "", song.artist))],
       () => send({ type: "queue_jump", index }),
       mine ? [{ icon: "playnext", label: "Ensuite", color: "next", run: () => send({ type: "queue_top", index }) }] : [],
-      mine ? [{ icon: "remove", label: "Retirer", color: "remove", run: () => send({ type: "queue_remove", index }) }] : [])),
+      mine ? [{ icon: "unqueue", label: "Retirer", color: "remove", run: () => send({ type: "queue_remove", index }) }] : [])),
       "La file est vide. Lance un titre, ou balaie-en un vers la droite.");
   };
   drawQueue();
@@ -428,12 +530,12 @@ for (const [key, label, image] of tabs) {
   const button = el("button", "", icon(image), el("span", "", label));
   button.onclick = () => openTab(key);
   button.dataset.tab = key;
-  $("tabs").append(button);
+  $(key === "search" ? "searchtab" : "tabs").append(button);
 }
 function openTab(key) {
   const again = key === tab && stacks[key]?.length > 1;
   tab = key;
-  for (const button of $("tabs").children) button.classList.toggle("on", button.dataset.tab === key);
+  for (const button of document.querySelectorAll("[data-tab]")) button.classList.toggle("on", button.dataset.tab === key);
   if (again) stacks[key].splice(1).forEach(v => v.remove());     // retoucher l'onglet : retour au début
   if (!stacks[key]?.length) push(tabs.find(t => t[0] === key)[3], false);
   for (const [name, stack] of Object.entries(stacks)) stack.forEach(v => { v.hidden = name !== key; v.classList.remove("pushed"); });
@@ -495,6 +597,7 @@ function show(state) {
     : [[media.app.name, media.quality].filter(Boolean).join(" · ")]);
   $("art").classList.toggle("wide", !!media.wide);
   $("art").classList.toggle("paused", !playing);
+  for (const row of document.querySelectorAll(".row[data-song]")) row.classList.toggle("playing", row.dataset.song === nowPlaying());
   setIcon($("toggle"), playing ? "pause" : "play");
   setIcon($("minitoggle"), playing ? "pause" : "play");
   if (media.artworkId !== artworkId) {
@@ -628,3 +731,35 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && (ws?.readyState !== 1 || Date.now() - lastSeen > 8000)) { delay = 1000; connect(); }
 });
 connect();
+
+// --- « Liquid glass » : les bords du verre courbent ce qui passe derrière. ---
+// On dessine une carte de déplacement à la taille de l'élément (rouge : gauche-droite,
+// vert : haut-bas ; 128 = rien ne bouge), lue par un filtre SVG.
+function lens(element, id) {
+  const width = element.offsetWidth, height = element.offsetHeight;
+  if (!width || element.dataset.lens === width + "x" + height) return;
+  element.dataset.lens = width + "x" + height;
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const context = canvas.getContext("2d"), image = context.createImageData(width, height);
+  const radius = Math.min(height / 2, parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0), edge = 16;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const cx = Math.max(radius - x - .5, 0, x + .5 - (width - radius)), sx = x + .5 < width / 2 ? -1 : 1;
+    const cy = Math.max(radius - y - .5, 0, y + .5 - (height - radius)), sy = y + .5 < height / 2 ? -1 : 1;
+    let depth, nx, ny;                       // distance au bord, et direction vers l'extérieur
+    if (cx && cy) { const d = Math.hypot(cx, cy); depth = radius - d; nx = sx * cx / d; ny = sy * cy / d; }
+    else {
+      const h = Math.min(x + .5, width - x - .5), v = Math.min(y + .5, height - y - .5);
+      depth = Math.min(h, v); nx = h < v ? sx : 0; ny = h < v ? 0 : sy;
+    }
+    const bend = Math.pow(1 - Math.min(Math.max(depth, 0), edge) / edge, 2), i = 4 * (y * width + x);
+    image.data.set([128 - nx * bend * 127, 128 - ny * bend * 127, 128, 255], i);
+  }
+  context.putImageData(image, 0, 0);
+  const map = document.querySelector(`#${id} feImage`);
+  map.setAttribute("width", width);
+  map.setAttribute("height", height);
+  map.setAttribute("href", canvas.toDataURL());
+  element.style.backdropFilter = `url(#${id}) blur(9px) saturate(1.8)`;
+}
+const glass = new ResizeObserver(entries => entries.forEach(e => lens(e.target, "lens-" + e.target.id)));
+for (const id of ["tabs", "searchtab", "mini"]) glass.observe($(id));

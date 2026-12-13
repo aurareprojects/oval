@@ -124,7 +124,7 @@ enum Library {
                 if cached == nil { then([]) }
                 return
             }
-            let songs = (0..<min(columns[0].count, 2000)).compactMap { i in
+            let songs = (0..<min(columns[0].count, 5000)).compactMap { i in
                 Int(columns[0][i]).map { Song(id: $0, title: columns[1][i], artist: columns[2][i], album: columns[3][i], playlist: id, index: i + 1) }
             }
             songCache[id] = (Date(), songs)
@@ -271,13 +271,30 @@ enum Library {
         }
     }
 
+    /// Les albums ajoutés en dernier. Music numérote les titres dans l'ordre d'arrivée.
+    static func recentAlbums(then: @escaping ([[String: Any]]) -> Void) {
+        all { tracks in
+            let albums = Dictionary(grouping: tracks.filter { !$0.song.album.isEmpty }) { $0.song.album }
+            let newest = albums.map { (name: $0.key, songs: $0.value, last: $0.value.map(\.song.id).max() ?? 0) }
+                .sorted { $0.last > $1.last }.prefix(20)
+            then(newest.map { album in
+                let artists = Set(album.songs.map(\.song.artist))
+                return ["key": album.name, "name": album.name, "art": album.songs[0].song.id,
+                        "detail": artists.count == 1 ? artists.first! : "Artistes variés"]
+            })
+        }
+    }
+
+    /// Comparaison souple : sans accents, sans « (feat. …) », « [Remix] » ni « - suite ».
+    static func plain(_ s: String) -> String {
+        s.replacingOccurrences(of: #"\s*[\(\[].*?[\)\]]"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+-\s.*$"#, with: "", options: .regularExpression)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
     /// Le titre de la bibliothèque qui correspond à ce que joue le téléphone.
     static func match(title: String, artist: String, album: String, then: @escaping (Song?) -> Void) {
-        func plain(_ s: String) -> String {
-            s.replacingOccurrences(of: #"\s*[\(\[].*?[\)\]]"#, with: "", options: .regularExpression)
-                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-                .trimmingCharacters(in: .whitespaces)
-        }
         all { tracks in
             let title = plain(title), artist = plain(artist), album = plain(album)
             let same = tracks.map(\.song).filter {

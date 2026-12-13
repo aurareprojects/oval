@@ -107,3 +107,9 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 - `state.media.badge` : `lossless` ou `hires`, seulement si Music le dit.
 - `share {url}` (lien music.apple.com) : le Mac répond `shared {text}`.
 - `queue_add` ne coupe plus une autre source (YouTube) : le titre attend dans la file.
+
+## File, listes et accueil (14/12/2026)
+
+- `queue_move {from, to}` ; `queue_list {list, first?}` : toute une liste à la file.
+- `recent` → `recent {items}` : les albums ajoutés en dernier (d'après les numéros de Music).
+- `playlist {playlist, reverse?}`.
