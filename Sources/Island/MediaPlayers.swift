@@ -138,14 +138,18 @@ final class MediaPlayers {
             try
               set sr to sample rate of t as text
             end try
+            set kd to ""
+            try
+              set kd to kind of t
+            end try
             set out to {player state as text, name of t, artist of t, album of t, duration of t, ¬
-              player position, shuffle enabled, song repeat as text, fav, br, sr, database ID of t}
+              player position, shuffle enabled, song repeat as text, fav, br, sr, database ID of t, kd}
             """
         } else {
             fields = """
             set t to current track
             set out to {player state as text, name of t, artist of t, album of t, (duration of t) / 1000, ¬
-              player position, shuffling, repeating, "", "", "", artwork url of t}
+              player position, shuffling, repeating, "", "", "", artwork url of t, ""}
             """
         }
         let script = """
@@ -158,7 +162,7 @@ final class MediaPlayers {
         let start = Date()
         guard let output = run(script) else { return nil }
         let f = output.components(separatedBy: "\u{1F}")
-        guard f.count == 12, f[0] != "stopped" else { return nil }
+        guard f.count == 13, f[0] != "stopped" else { return nil }
         // En français, AppleScript écrit les décimales avec une virgule.
         func number(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
@@ -177,6 +181,12 @@ final class MediaPlayers {
             quality.append(String(format: "%g kHz", number(f[10]) / 1000).replacingOccurrences(of: ".", with: ","))
         }
         track.quality = quality.isEmpty ? nil : quality.joined(separator: " · ")
+
+        // Sans perte : seulement si Music le dit (Dolby Atmos n'est pas lisible).
+        let kind = f[12].lowercased()
+        if kind.contains("lossless") || kind.contains("sans perte") {
+            track.badge = number(f[10]) > 48_000 ? "hires" : "lossless"
+        }
 
         let key = "\(player.rawValue)|\(f[11])|\(f[3])"
         if key != artworkKey {

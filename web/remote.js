@@ -11,8 +11,8 @@ history.replaceState(null, "", location.pathname);
 
 // --- Icônes ------------------------------------------------------------------
 const paths = {
-  play: "M7 4.500v15l13-7.500z", pause: "M6 4h4v16H6zm8 0h4v16h-4z",
-  next: "M3 6l8.500 6L3 18zm10 0l8.500 6-8.500 6z", previous: "M11 6v12L2.500 12zm10 0v12L12.500 12z",
+  play: "M7 5.200v13.600L18.200 12z", pause: "M6.800 5h2.400v14H6.800zm8 0h2.400v14h-2.400z",
+  next: "M2.500 7v10l8-5zm10.500 0v10l8-5z", previous: "M11 7v10l-8-5zm10.500 0v10l-8-5z",
   star: "m12 3 2.700 5.600 6.100.8-4.500 4.300 1.100 6.100-5.400-3-5.400 3 1.100-6.100-4.500-4.300 6.100-.8z",
   shuffle: "M17 3l4 4-4 4V8h-2.200l-6 9H3v-2h4.700l6-9H17zM3 7h5.800l1.500 2.200-1.200 1.800L7.700 9H3zm11 6.800.8 1.200H17v-3l4 4-4 4v-3h-3.300l-1-1.500z",
   repeat: "M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z",
@@ -23,6 +23,10 @@ const paths = {
   playlist: "M3 5h13v2H3zm0 5h13v2H3zm0 5h8v2H3zm15-5h4v2h-2v6.500a2.500 2.500 0 1 1-2-2.450z",
   artist: "M14 2.500a5.500 5.500 0 0 1 3.600 9.600L12 6.500A5.500 5.500 0 0 1 14 2.500zM10.700 8l5.300 5.300-2 .7-7.500 7-1.500-1.500 5-8.500z",
   album: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  starline: "m12 5.400 1.900 3.900 4.300.6-3.100 3 .7 4.300-3.800-2-3.800 2 .7-4.300-3.100-3 4.300-.6z",
+  pin: "M8 3h8v2h-1v6l3 3v2h-5v5l-1 1-1-1v-5H6v-2l3-3V5H8z",
+  unpin: "M4 4.300 5.300 3 21 18.700 19.700 20 15.700 16H13v5l-1 1-1-1v-5H6v-2l3-3v-.7zM9 3h7v2h-1v6l1.500 1.500-1.400 1.400L9 7.800z",
+  wave: "M3 10h2v4H3zm4-4h2v12H7zm4-3h2v18h-2zm4 5h2v8h-2zm4 2h2v4h-2z",
   chevron: "M9 5l7 7-7 7-1.400-1.400L13.200 12 7.600 6.400z", back: "M15 5l-7 7 7 7 1.400-1.400L10.800 12l5.600-5.600z",
   playnext: "M4 5h16v2H4zm7 6h9v2h-9zm0 6h9v2h-9zM3 11l6 4-6 4z",
   playlast: "M4 5h16v2H4zm7 6h9v2h-9zM4 17h16v2H4zM3 9l6 3.500L3 16z",
@@ -47,22 +51,38 @@ function el(tag, className, ...children) {
   node.append(...children.filter(c => c !== null && c !== ""));
   return node;
 }
+const isFavorites = name => /^(favou?rite songs|morceaux favoris|titres favoris)$/i.test(name);
+function picture(box, path) {
+  const image = el("img");
+  image.loading = "lazy";
+  image.alt = "";
+  let tries = 0;
+  const load = () => image.src = `${path}?k=${encodeURIComponent(token)}${tries ? "&" : ""}`;
+  // Le Mac peut mettre du temps à la trouver : deux nouveaux essais.
+  image.onerror = () => {
+    image.remove();
+    if (++tries < 3) setTimeout(() => { box.append(image); image.src = `${path}?k=${encodeURIComponent(token)}`; }, tries * 8000);
+  };
+  load();
+  box.append(image);
+}
 function cover(id, round) {
   const box = el("div", round ? "cover round" : "cover");
-  if (id) {
-    const image = el("img");
-    image.loading = "lazy";
-    image.alt = "";
-    image.onerror = () => image.remove();
-    image.src = `/art/${id}?k=${encodeURIComponent(token)}`;
-    box.append(image);
-  }
+  if (id) picture(box, "/art/" + id);
+  return box;
+}
+function playlistCover(playlist) {
+  const box = el("div", "cover");
+  if (isFavorites(playlist.name)) {
+    box.classList.add("favorites");
+    box.append(icon("star"));
+  } else picture(box, "/art/p/" + playlist.id);
   return box;
 }
 const buzz = () => navigator.vibrate?.(8);
 
 // --- Liaison -----------------------------------------------------------------
-let ws, delay = 1000, retry, lastSeen = 0, commandId = 0;
+let ws, delay = 1000, retry, lastSeen = 0, commandId = 0, boot = null;
 const send = message => ws?.readyState === 1 && ws.send(JSON.stringify({ v: 1, ...message }));
 const command = (action, value) => send({ type: "command", id: ++commandId, action, value });
 // Qui attend quelle réponse : la dernière demande de chaque sorte gagne.
@@ -70,6 +90,20 @@ const waiting = {};
 function ask(message, reply, then) {
   waiting[reply] = then;
   send(message);
+}
+const memory = new Map(JSON.parse(localStorage.getItem("cache") || "[]"));
+/** Montre d'abord la dernière réponse connue, puis celle du Mac si elle a changé. */
+function cached(message, reply, then) {
+  const key = JSON.stringify(message), old = memory.get(key);
+  if (old) then(...old);
+  ask(message, reply, (...answer) => {
+    const same = old && JSON.stringify(old[0]) === JSON.stringify(answer[0]);
+    memory.set(key, answer);
+    if (!message.type.match(/^(playlist|group)$/))     // l'index de la bibliothèque est aussi écrit sur le téléphone
+      try { localStorage.setItem("cache", JSON.stringify([...memory].filter(([k]) => !/"type":"(playlist|group)"/.test(k)))); } catch {}
+    // Les listes de titres portent un numéro neuf : toujours les prendre.
+    if (!same || answer.length > 1 && typeof answer[1] === "number") then(...answer);
+  });
 }
 
 function connect() {
@@ -108,6 +142,12 @@ function receive(message) {
       $("pair").hidden = true;
       $("views").hidden = $("tabs").hidden = false;
       status("");
+      // Mac relancé : les numéros de liste gardés ne valent plus, on repart de zéro.
+      if (message.boot !== boot) {
+        boot = message.boot;
+        for (const key of [...memory.keys()]) if (/"type":"(playlist|group)"/.test(key)) memory.delete(key);
+        resetTabs();
+      }
       openTab(tab);
       break;
     case "error":
@@ -213,18 +253,33 @@ const songRow = (song, list, index) => swipeRow(
   [cover(song.id), el("div", "names", el("div", "", song.title), el("div", "", song.artist))],
   () => send({ type: "play_list", list, index }), queueActions(song));
 
+const plain = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Champ qui filtre les lignes déjà affichées dans `box`. */
+function filterField(box, placeholder) {
+  const input = el("input", "search");
+  input.type = "search";
+  input.placeholder = placeholder;
+  input.oninput = () => {
+    const words = plain(input.value.trim());
+    for (const node of box.children) node.hidden = !plain(node.textContent).includes(words);
+  };
+  input.apply = () => input.value && input.oninput();
+  return input;
+}
+
 // --- Écrans ------------------------------------------------------------------
-const views = [];
+const stacks = {};
 let tab = "library", queue = { source: "mac", items: [] }, drawQueue = null;
 
 function push(build, animated = true) {
+  const stack = stacks[tab] ||= [];
   const view = el("div", animated ? "view pushed" : "view");
-  if (views.length) {
+  if (stack.length) {
     const back = el("button", "back", icon("back"), "Retour");
     back.onclick = () => window.islandBack();
     view.append(back);
   }
-  views.push(view);
+  stack.push(view);
   $("views").append(view);
   build(view);
 }
@@ -235,6 +290,13 @@ function fill(box, nodes, empty) {
 
 const sections = [["playlists", "Playlists", "playlist"], ["artists", "Artistes", "artist"], ["albums", "Albums", "album"]];
 
+let pins = JSON.parse(localStorage.getItem("pins") || "null");
+const savePins = () => localStorage.setItem("pins", JSON.stringify(pins));
+function togglePin(playlist) {
+  pins = pins.includes(playlist.id) ? pins.filter(id => id !== playlist.id) : [...pins, playlist.id];
+  savePins();
+}
+
 function libraryView(view) {
   view.append(el("h1", "", "Bibliothèque"));
   for (const [key, label, image] of sections) {
@@ -244,42 +306,94 @@ function libraryView(view) {
     row.querySelector("svg:last-child").classList.add("chevron");
     view.append(row);
   }
+  if (window.Island) view.append(mirrorRow());
+}
+
+// Seulement dans l'application Android : elle seule peut écouter Apple Music.
+function mirrorRow() {
+  const knob = el("span", "switch");
+  const row = el("button", "mirror", el("div", "names", el("div", "", "Mode miroir"),
+    el("div", "", "Lance dans Apple Music ici, le son sort du Mac")), knob);
+  const draw = () => knob.classList.toggle("on", window.Island.mirrorOn());
+  row.onclick = () => { window.Island.setMirror(!window.Island.mirrorOn()); buzz(); draw(); };
+  document.addEventListener("visibilitychange", draw);
+  draw();
+  return row;
+}
+
+function playlistRow(playlist, redraw) {
+  const pinned = pins.includes(playlist.id);
+  const names = el("div", "names", el("div", "", playlist.name));
+  const mark = pinned ? icon("pin") : null;
+  mark?.classList.add("pinned");
+  return swipeRow([playlistCover(playlist), names, mark].filter(Boolean),
+    () => push(v => listView(v, playlist.name, "Playlist", { type: "playlist", playlist: playlist.id },
+                             () => playlistCover(playlist), playlist)),
+    [{ icon: pinned ? "unpin" : "pin", label: pinned ? "Détacher" : "Épingler", color: "last",
+       run: () => { togglePin(playlist); redraw(); } }]);
 }
 
 function sectionView(view, key, label) {
   const box = el("div", key === "albums" ? "grid" : "");
-  view.append(el("h1", "", label), box);
+  const search = filterField(box, "Chercher dans " + label.toLowerCase());
+  view.append(el("h1", "", label), search, box);
   fill(box, [], "Chargement…");
   const nothing = "Rien ici.";
   if (key === "playlists") {
-    ask({ type: "playlists" }, "playlists", items => fill(box, items.map(p => swipeRow(
-      [cover(p.art), el("div", "names", el("div", "", p.name))],
-      () => push(v => listView(v, p.name, "Playlist", { type: "playlist", playlist: p.id }, p.art)))), nothing));
+    let items = [];
+    const draw = () => {
+      // Épinglées d'abord, dans l'ordre où on les a épinglées.
+      const rank = p => pins.includes(p.id) ? pins.indexOf(p.id) : Infinity;
+      fill(box, [...items].sort((a, b) => (rank(a) - rank(b)) || 0).map(p => playlistRow(p, draw)), nothing);
+      search.apply();
+    };
+    view.redraw = () => items.length && draw();
+    cached({ type: "playlists" }, "playlists", received => {
+      items = received;
+      if (!pins) { pins = items.filter(p => isFavorites(p.name)).map(p => p.id); savePins(); }
+      draw();
+    });
     return;
   }
   const kind = key.slice(0, -1);
-  ask({ type: key }, "groups", items => {
-    const open = g => push(v => listView(v, g.name, g.detail, { type: "group", kind, key: g.key }, g.art, kind === "artist"));
+  cached({ type: key }, "groups", items => {
+    const open = g => push(v => listView(v, g.name, g.detail, { type: "group", kind, key: g.key },
+                                         () => cover(g.art, kind === "artist")));
     fill(box, items.map(g => {
       if (key === "artists") return swipeRow([cover(g.art, true), el("div", "names", el("div", "", g.name))], () => open(g));
       const tile = el("button", "tile", cover(g.art), el("div", "", g.name), el("div", "", g.detail));
       tile.onclick = () => { buzz(); open(g); };
       return tile;
     }), nothing);
+    search.apply();
   });
 }
 
 // Une playlist, un album ou un artiste.
-function listView(view, name, detail, request, art, round) {
+function listView(view, name, detail, request, art, playlist) {
   const play = el("button", "", icon("play"), "Lecture"), mix = el("button", "", icon("shuffle"), "Aléatoire");
-  const box = el("div");
-  view.append(el("div", "hero", cover(art, round), el("h2", "", name), el("p", "", detail)),
-    el("div", "pair-buttons", play, mix), box);
+  const box = el("div"), search = filterField(box, "Chercher un titre ou un artiste");
+  const hero = el("div", "hero", art(), el("h2", "", name), el("p", "", detail));
+  view.append(hero, el("div", "pair-buttons", play, mix), search, box);
+  if (playlist) {
+    const pin = el("button", "heropin");
+    const draw = () => { delete pin.dataset.shown; setIcon(pin, pins?.includes(playlist.id) ? "unpin" : "pin"); };
+    pin.setAttribute("aria-label", "Épingler");
+    pin.onclick = () => {
+      pins ||= [];
+      togglePin(playlist); draw(); buzz();
+      toast(pins.includes(playlist.id) ? "Épinglée en haut des playlists" : "Détachée");
+      stacks[tab].forEach(v => v.redraw?.());
+    };
+    draw();
+    view.append(pin);
+  }
   fill(box, [], "Chargement…");
-  ask(request, "tracks-playlist", (songs, list) => {
+  cached(request, "tracks-playlist", (songs, list) => {
     play.onclick = () => { buzz(); send({ type: "play_list", list, index: 0 }); };
     mix.onclick = () => { buzz(); send({ type: "play_list", list, index: 0, shuffle: true }); };
     fill(box, songs.map((song, i) => songRow(song, list, i)), "Aucun titre.");
+    search.apply();
   });
 }
 
@@ -330,19 +444,24 @@ for (const [key, label, image] of tabs) {
   $("tabs").append(button);
 }
 function openTab(key) {
+  const again = key === tab && stacks[key]?.length > 1;
   tab = key;
   for (const button of $("tabs").children) button.classList.toggle("on", button.dataset.tab === key);
-  views.splice(0).forEach(v => v.remove());
+  if (again) stacks[key].splice(1).forEach(v => v.remove());     // retoucher l'onglet : retour au début
+  if (!stacks[key]?.length) push(tabs.find(t => t[0] === key)[3], false);
+  for (const [name, stack] of Object.entries(stacks)) stack.forEach(v => { v.hidden = name !== key; v.classList.remove("pushed"); });
+}
+function resetTabs() {
+  for (const key of Object.keys(stacks)) { stacks[key].forEach(v => v.remove()); delete stacks[key]; }
   drawQueue = null;
-  push(tabs.find(t => t[0] === key)[3], false);
 }
 
 // Bouton retour d'Android (et « ‹ Retour »). Rend false s'il n'y a plus rien à fermer.
 window.islandBack = () => {
-  if ($("player").classList.contains("open")) { $("player").classList.remove("open"); return true; }
-  if (views.length < 2) return false;
-  const view = views.pop();
-  if (tab === "queue") drawQueue = null;
+  if ($("player").classList.contains("open")) { openPlayer(false); return true; }
+  const stack = stacks[tab] || [];
+  if (stack.length < 2) return false;
+  const view = stack.pop();
   view.classList.remove("pushed");
   view.classList.add("leaving");
   setTimeout(() => view.remove(), 220);
@@ -358,14 +477,35 @@ function setArt(source) {
   $("miniart").replaceChildren(Object.assign(el("img"), { src: source, alt: "" }));
 }
 
+// Ce qu'on vient de demander : les anciennes valeurs du Mac sont ignorées quelques secondes.
+const pending = {};
+const expect = (key, value) => pending[key] = { value, at: Date.now() };
+function settle(state) {
+  const media = state.media;
+  if (!media) return;
+  for (const [key, { value, at }] of Object.entries(pending)) {
+    const age = (Date.now() - at) / 1000;
+    const now = key === "position" ? value + (media.rate > 0 ? age : 0) : value;
+    const done = key === "position" ? Math.abs(media.position - now) < 1.5 : media[key] === value;
+    if (done || age > 4) delete pending[key];
+    else media[key] = now;
+  }
+}
+
+let lastState = null;
 function show(state) {
+  settle(state);
+  if (media && state.media && media.title !== state.media.title) delete pending.position;
+  lastState = state;
   media = state.media; receivedAt = Date.now();
   $("mini").hidden = !media;
-  if (!media) { $("player").classList.remove("open"); return; }
+  if (!media) { openPlayer(false); return; }
   const playing = media.rate > 0;
   $("minititle").textContent = $("title").textContent = media.title;
   $("artist").textContent = media.artist;
-  $("quality").textContent = [media.app.name, media.quality].filter(Boolean).join(" · ");
+  const badge = { lossless: "Lossless", hires: "Hi-Res Lossless" }[media.badge];
+  $("quality").replaceChildren(...badge ? [el("span", "badge", icon("wave"), badge)]
+    : [[media.app.name, media.quality].filter(Boolean).join(" · ")]);
   $("art").classList.toggle("wide", !!media.wide);
   $("art").classList.toggle("paused", !playing);
   setIcon($("toggle"), playing ? "pause" : "play");
@@ -380,7 +520,8 @@ function show(state) {
   for (const id of ["shuffle", "repeat", "favorite"]) $(id).style.visibility = state.can.includes(id) ? "" : "hidden";
   $("shuffle").classList.toggle("on", !!media.shuffle);
   $("repeat").classList.toggle("on", !!media.repeat && media.repeat !== "off");
-  $("favorite").style.color = media.favorite ? "var(--accent)" : "";
+  $("favorite").classList.toggle("on", !!media.favorite);
+  setIcon($("favorite"), media.favorite ? "star" : "starline");
   $("volumerow").hidden = !state.can.includes("volume");
   if (!holdVolume && state.volume != null) paint($("volume"), Math.round(state.volume * 100));
   tick();
@@ -401,25 +542,77 @@ function tick() {
 }
 setInterval(tick, 500);
 
-for (const [id, name] of [["previous", "previous"], ["next", "next"], ["mininext", "next"], ["favorite", "star"],
+for (const [id, name] of [["previous", "previous"], ["next", "next"], ["mininext", "next"], ["favorite", "starline"],
                           ["shuffle", "shuffle"], ["repeat", "repeat"], ["queuebutton", "queue"]]) setIcon($(id), name);
 setIcon($("toggle"), "play");
 setIcon($("minitoggle"), "play");
 for (const holder of document.querySelectorAll("[data-icon]")) holder.append(icon(holder.dataset.icon));
 
-for (const id of ["toggle", "next", "previous", "shuffle", "repeat", "favorite"])
-  $(id).onclick = () => { command(id); buzz(); };
-$("minitoggle").onclick = event => { event.stopPropagation(); command("toggle"); buzz(); };
-$("mininext").onclick = event => { event.stopPropagation(); command("next"); buzz(); };
-$("mini").onclick = () => { $("player").classList.add("open"); tick(); };
-$("close").onclick = () => $("player").classList.remove("open");
-$("queuebutton").onclick = () => { $("player").classList.remove("open"); openTab("queue"); };
+/** Commande, avec l'effet affiché sans attendre le Mac. */
+function press(id) {
+  buzz();
+  if (media) {
+    const now = media.position + media.rate * (Date.now() - receivedAt) / 1000;
+    if (id === "toggle") { expect("position", now); expect("rate", media.rate > 0 ? 0 : 1); }
+    if (id === "favorite") expect("favorite", !media.favorite);
+    if (id === "shuffle") expect("shuffle", !media.shuffle);
+    if (id === "toggle" || id === "favorite" || id === "shuffle") show(lastState);
+    if (id === "favorite" && media.favorite) { $("favorite").classList.remove("pop"); void $("favorite").offsetWidth; $("favorite").classList.add("pop"); }
+  }
+  command(id);
+}
+for (const id of ["toggle", "next", "previous", "shuffle", "repeat", "favorite"]) $(id).onclick = () => press(id);
+$("minitoggle").onclick = event => { event.stopPropagation(); press("toggle"); };
+$("mininext").onclick = event => { event.stopPropagation(); press("next"); };
+$("queuebutton").onclick = () => { openPlayer(false); openTab("queue"); };
 
-// Glisser le lecteur vers le bas le referme.
-let pull = null;
-$("artbox").addEventListener("pointerdown", e => pull = e.clientY);
-$("artbox").addEventListener("pointermove", e => { if (pull !== null && e.clientY - pull > 80) { pull = null; $("player").classList.remove("open"); } });
-$("artbox").style.touchAction = "none";
+// --- Ouvrir et fermer le lecteur : il suit le doigt. ---
+function openPlayer(open) {
+  const player = $("player");
+  player.style.transform = player.style.transition = player.style.visibility = "";
+  player.classList.toggle("open", open);
+  if (open) tick();
+}
+let dragged = false;
+function draggable(handle, opening) {
+  let start = null, last = 0, speed = 0, time = 0;
+  handle.addEventListener("pointerdown", e => {
+    if (e.target.closest("input, button:not(#close)")) return;
+    start = last = e.clientY; time = e.timeStamp; speed = 0; dragged = false;
+    // Sans capture, un geste vif sortirait de la zone avant d'être reconnu.
+    if (!e.target.closest("button")) handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener("pointermove", e => {
+    if (start === null) return;
+    const move = e.clientY - start;
+    if (!dragged) {
+      if (Math.abs(move) < 8) return;
+      dragged = true;
+      handle.setPointerCapture(e.pointerId);
+      $("player").style.transition = "none";
+      $("player").style.visibility = "visible";
+    }
+    speed = (e.clientY - last) / Math.max(1, e.timeStamp - time);
+    last = e.clientY; time = e.timeStamp;
+    const top = opening ? innerHeight + move : move;
+    $("player").style.transform = `translateY(${Math.max(0, top)}px)`;
+  });
+  const end = () => {
+    if (start === null) return;
+    const move = last - start;
+    start = null;
+    if (!dragged) return;
+    // Un geste vif ou long d'un quart d'écran suffit.
+    const far = Math.abs(move) > innerHeight * .25 || Math.abs(speed) > .5;
+    openPlayer(opening ? far && move < 0 : !(far && move > 0));
+  };
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
+}
+draggable($("mini"), true);
+draggable(document.querySelector(".sheet"), false);
+$("mini").onclick = () => { if (!dragged) openPlayer(true); dragged = false; };
+$("close").onclick = () => { if (!dragged) openPlayer(false); dragged = false; };
 
 $("seek").oninput = () => {
   holdSeek = true; paint($("seek"), $("seek").value);
@@ -428,8 +621,9 @@ $("seek").oninput = () => {
 $("seek").onchange = () => {
   const position = (media?.duration || 0) * $("seek").value / 1000;
   command("seek", position);
-  if (media) { media.position = position; receivedAt = Date.now(); }
+  if (media) { expect("position", position); media.position = position; receivedAt = Date.now(); }
   holdSeek = false;
+  tick();
 };
 let volumeTimer;
 $("volume").oninput = () => {

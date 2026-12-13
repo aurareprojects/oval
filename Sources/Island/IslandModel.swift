@@ -20,6 +20,7 @@ struct NowPlaying {
     var repeatMode: Repeat?
     var favorite: Bool?
     var quality: String?
+    var badge: String?          // « lossless » ou « hires »
     var artwork: NSImage?
     var tint: NSColor?
 
@@ -27,7 +28,7 @@ struct NowPlaying {
     func looksLike(_ o: NowPlaying) -> Bool {
         title == o.title && artist == o.artist && sourceName == o.sourceName && isPlaying == o.isPlaying
             && duration == o.duration && shuffle == o.shuffle && repeatMode == o.repeatMode
-            && favorite == o.favorite && quality == o.quality && artwork === o.artwork
+            && favorite == o.favorite && quality == o.quality && badge == o.badge && artwork === o.artwork
             && abs(position(at: Date()) - o.position(at: Date())) < 1.5
     }
 

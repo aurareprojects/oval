@@ -8,6 +8,9 @@ final class PlayQueue {
     private(set) var upcoming: [Song] = []
     private var history: [Song] = []
     var onChange: () -> Void = {}
+    /// Le dernier titre de la file s'est terminé tout seul.
+    var onFinished: () -> Void = {}
+    var isCurrent: (Int) -> Bool { { [weak self] in self?.current?.id == $0 } }
     var active: Bool { current != nil }
 
     private var timer: Timer?
@@ -42,13 +45,13 @@ final class PlayQueue {
 
     /// `following` : la suite déjà prévue sur le Mac, à garder. `done` reçoit la
     /// place du titre dans la file (0 : lancé tout de suite).
-    func add(_ song: Song, first: Bool, following: [Song], done: @escaping (Int) -> Void) {
+    func add(_ song: Song, first: Bool, following: [Song], mayStart: Bool, done: @escaping (Int) -> Void) {
         if current != nil {
             upcoming.insert(song, at: first ? 0 : upcoming.count)
             onChange()
             return done(first ? 1 : upcoming.count)
         }
-        adopt(song, first: first, following: following, done: done)
+        adopt(song, first: first, following: following, mayStart: mayStart, done: done)
     }
 
     func remove(_ index: Int) {
@@ -101,18 +104,18 @@ final class PlayQueue {
             try
               play (first track of library playlist 1 whose database ID is k) once true
             on error
-              play (first track of (first playlist whose persistent ID is (item 2 of argv)) whose database ID is k) once true
+              play track ((item 3 of argv) as integer) of (first playlist whose persistent ID is (item 2 of argv)) once true
             end try
           end tell
         end run
-        """, ["\(song.id)", song.playlist ?? ""])
+        """, ["\(song.id)", song.playlist ?? "", "\(song.index)"])
         watch()
         onChange()
     }
 
     /// Ajout alors qu'Island ne pilote pas : on suit le morceau en cours (même en
     /// pause) et on prend la suite à sa fin. Si Music est arrêtée, on démarre.
-    private func adopt(_ song: Song, first: Bool, following: [Song], done: @escaping (Int) -> Void) {
+    private func adopt(_ song: Song, first: Bool, following: [Song], mayStart: Bool, done: @escaping (Int) -> Void) {
         AppleScript.run("""
         tell application id "com.apple.Music"
           if player state is stopped then return ""
@@ -127,6 +130,12 @@ final class PlayQueue {
         """) { [self] output in
             let f = (output ?? "").components(separatedBy: "\u{1F}")
             guard f.count == 4, let id = Int(f[0]) else {
+                // Autre chose joue (YouTube…) : on garde le titre sans rien couper.
+                guard mayStart else {
+                    upcoming.insert(song, at: first ? 0 : upcoming.count)
+                    onChange()
+                    return done(-1)
+                }
                 start(song)
                 return done(0)
             }
@@ -138,6 +147,12 @@ final class PlayQueue {
             onChange()
             done(first ? 1 : upcoming.count)
         }
+    }
+
+    private func advance() {
+        let last = upcoming.isEmpty
+        next()
+        if last { onFinished() }
     }
 
     private func watch() {
@@ -162,9 +177,9 @@ final class PlayQueue {
             if id == current.id, f[0] == "playing" {
                 nearEnd = duration - position <= 3
             } else if f[0] == "stopped" || (f[0] == "paused" && position < 1) {
-                if nearEnd { next() } else if f[0] == "stopped" { stop() }
+                if nearEnd { advance() } else if f[0] == "stopped" { stop() }
             } else if id != current.id {
-                if nearEnd { next() } else { stop() }
+                if nearEnd { advance() } else { stop() }
             }
         }
     }

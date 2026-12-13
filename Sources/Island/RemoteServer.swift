@@ -30,10 +30,14 @@ final class RemoteServer: ObservableObject {
     private var volume: Double?
     private var artworks: [String: Data] = [:]
     private let queue = PlayQueue()
-    /// Les dernières listes envoyées à chaque téléphone, par numéro
-    /// (pour « joue le 3e titre de la liste n° 12 », même après un retour en arrière).
-    private var lists: [ObjectIdentifier: [Int: [Song]]] = [:]
+    /// Les dernières listes envoyées, par numéro (« joue le 3e titre de la liste n° 12 »,
+    /// même après un retour en arrière ou une reconnexion).
+    private var lists: [Int: [Song]] = [:]
     private var listNumber = 0
+    /// Change à chaque lancement : le téléphone sait alors que ses numéros ne valent plus.
+    private let boot = UUID().uuidString
+    /// Titre lancé depuis Apple Music sur un téléphone (« mode miroir »).
+    private var mirror: (connection: NWConnection, song: Int)?
     private let covers = Covers()
     private var known: [Int: Song] = [:]
     private var macUpNext: [Song] = []
@@ -98,6 +102,12 @@ final class RemoteServer: ObservableObject {
             DispatchQueue.main.async { self?.trackChanged() }
         }
         queue.onChange = { [weak self] in self?.sendQueue() }
+        queue.onFinished = { [weak self] in
+            // Le téléphone passe au titre suivant de sa file, qui revient ici.
+            guard let self, let mirror else { return }
+            self.mirror = nil
+            send(["type": "mirror_ended"], to: mirror.connection)
+        }
         model.queue = queue
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
@@ -200,6 +210,12 @@ final class RemoteServer: ObservableObject {
         case (true, "/ping"): reply(Data("ok".utf8), "text/plain", "no-store")
         case (true, "/manifest.webmanifest"): file("manifest.webmanifest", "application/manifest+json")
         case (true, "/icon-192.png"), (true, "/icon-512.png"): file(String(path.dropFirst()), "image/png")
+        case (true, _) where path.hasPrefix("/art/p/"):
+            let parts = path.dropFirst(7).components(separatedBy: "?k=")
+            guard parts.count == 2, !parts[0].isEmpty, parts[0].allSatisfy(\.isHexDigit),
+                  let token = parts[1].removingPercentEncoding, tokens.contains(digest(token))
+            else { return reply(nil, "text/plain", "no-store") }
+            covers.playlist(parts[0], first: Library.firstOfPlaylist[parts[0]]) { reply($0, "image/jpeg", "private, max-age=86400") }
         case (true, _) where path.hasPrefix("/art/"):
             // « /art/<titre>?k=<jeton> » : réservé aux téléphones appairés.
             let parts = path.dropFirst(5).components(separatedBy: "?k=")
@@ -246,7 +262,6 @@ final class RemoteServer: ObservableObject {
             case .failed, .cancelled:
                 done()
                 self?.clients[id] = nil
-                self?.lists[id] = nil
                 self?.connected = self?.clients.count ?? 0
             default: break
             }
@@ -294,7 +309,9 @@ final class RemoteServer: ObservableObject {
             done()
             clients[id] = connection
             connected = clients.count
-            var welcome: [String: Any] = ["type": "welcome", "host": ["name": Host.current().localizedName ?? "Mac", "os": "macOS"]]
+            var welcome: [String: Any] = ["type": "welcome", "boot": boot,
+                                          "host": ["name": Host.current().localizedName ?? "Mac", "os": "macOS"]]
+            Library.preload()
             welcome["token"] = newToken
             send(welcome, to: connection)
             send(state(), to: connection)
@@ -305,7 +322,8 @@ final class RemoteServer: ObservableObject {
         }
 
         // La bibliothèque a besoin de Music : on l'ouvre en arrière-plan puis on répond.
-        if ["playlists", "albums", "artists", "search", "group", "playlist"].contains(type), !Player.music.isRunning {
+        if ["playlists", "albums", "artists", "search", "group", "playlist"].contains(type), !Player.music.isRunning,
+           type == "search" || !Library.isLoaded {
             openMusic { [weak self] in self?.handle(message, from: connection, {}) }
             return
         }
@@ -344,29 +362,52 @@ final class RemoteServer: ObservableObject {
                 self?.sendSongs(songs, context: "playlist", to: connection)
             }
         case "play_list":
-            guard let number = message["list"] as? Int, let songs = lists[id]?[number],
+            guard let number = message["list"] as? Int, let songs = lists[number],
                   let index = message["index"] as? Int else { return }
+            mirror = nil
             pauseOthers()
             queue.play(songs, from: index, shuffled: message["shuffle"] as? Bool ?? false)
         case "queue_add":
             guard let song = (message["song"] as? Int).flatMap({ known[$0] }) else { return }
             let first = message["first"] as? Bool ?? false
-            if !queue.active { pauseOthers() }
-            queue.add(song, first: first, following: macUpNext) { [weak self] place in
-                let text = place == 0 ? "Lecture lancée" : place == 1 ? "Sera joué juste après" : "Ajouté à la file, en \(place)e position"
-                self?.send(["type": "notice", "text": "\(song.title) : \(text.lowercased())"], to: connection)
+            // Ajouter à la file ne coupe jamais ce qui joue.
+            let elsewhere = model.track.map { $0.player != .music && $0.isPlaying } ?? false
+            queue.add(song, first: first, following: macUpNext, mayStart: !elsewhere) { [weak self] place in
+                let text = place < 0 ? "en attente dans « À suivre »" : place == 0 ? "lecture lancée"
+                    : place == 1 ? "sera joué juste après" : "ajouté à la file, en \(place)e position"
+                self?.send(["type": "notice", "text": "\(song.title) : \(text)"], to: connection)
             }
         case "queue_jump", "queue_remove", "queue_top":
             guard let index = message["index"] as? Int else { return }
             // File d'Island : on agit dedans. Sinon la liste affichée est celle du Mac.
-            if queue.active {
-                if type == "queue_jump" { queue.jump(index) }
+            if queue.active || !queue.upcoming.isEmpty {
+                if type == "queue_jump" { pauseOthers(); queue.jump(index) }
                 if type == "queue_remove" { queue.remove(index) }
                 if type == "queue_top" { queue.moveToTop(index) }
             } else if type == "queue_jump" {
                 queue.play(macUpNext, from: index)
             }
         case "queue_clear": queue.clear()
+        case "mirror":
+            guard let title = message["title"] as? String, !title.isEmpty else { return }
+            let artist = message["artist"] as? String ?? "", album = message["album"] as? String ?? ""
+            Library.match(title: String(title.prefix(200)), artist: String(artist.prefix(200)),
+                          album: String(album.prefix(200))) { [weak self] song in
+                guard let self else { return }
+                guard let song else {
+                    send(["type": "mirror_missing", "title": title], to: connection)
+                    return
+                }
+                known[song.id] = song
+                mirror = (connection, song.id)
+                if queue.isCurrent(song.id), model.track?.player == .music {
+                    if model.track?.isPlaying == false { model.togglePlay() }   // déjà là : on reprend
+                } else {
+                    pauseOthers()
+                    queue.play([song], from: 0)
+                }
+                send(["type": "notice", "text": "\(song.title) : joué sur le Mac"], to: connection)
+            }
         default: send(["type": "error", "code": "bad_message"], to: connection)
         }
     }
@@ -406,8 +447,8 @@ final class RemoteServer: ObservableObject {
     private func sendSongs(_ songs: [Song], context: String, to connection: NWConnection) {
         guard clients[ObjectIdentifier(connection)] != nil else { return }
         listNumber += 1
-        lists[ObjectIdentifier(connection), default: [:]][listNumber] = songs
-        lists[ObjectIdentifier(connection)]?[listNumber - 20] = nil      // les 20 dernières
+        lists[listNumber] = songs
+        lists[listNumber - 100] = nil      // les 100 dernières
         songs.forEach { known[$0.id] = $0 }
         send(["type": "tracks", "context": context, "list": listNumber, "items": songs.map(\.json)], to: connection)
     }
@@ -418,9 +459,10 @@ final class RemoteServer: ObservableObject {
     }
 
     private func queueMessage() -> [String: Any] {
-        let songs = queue.active ? queue.upcoming : macUpNext
+        let mine = queue.active || !queue.upcoming.isEmpty
+        let songs = mine ? queue.upcoming : macUpNext
         songs.forEach { known[$0.id] = $0 }
-        return ["type": "queue", "source": queue.active ? "island" : "mac", "items": songs.prefix(100).map(\.json)]
+        return ["type": "queue", "source": mine ? "island" : "mac", "items": songs.prefix(100).map(\.json)]
     }
 
     private func sendQueue() {
@@ -468,6 +510,7 @@ final class RemoteServer: ObservableObject {
                 "app": ["name": t.sourceName], "wide": t.isWide,
             ]
             media["quality"] = t.quality
+            media["badge"] = t.badge
             media["shuffle"] = t.shuffle
             media["repeat"] = t.repeatMode?.rawValue
             media["favorite"] = t.favorite
@@ -484,19 +527,13 @@ final class RemoteServer: ObservableObject {
 
     private var lastArtwork: (image: NSImage?, id: String?) = (nil, nil)
 
-    /// Réduit la pochette (600 px) et lui donne un identifiant.
+    /// Prépare la pochette (1280 px au plus) et lui donne un identifiant.
     private func artworkID(_ image: NSImage?) -> String? {
         if image === lastArtwork.image { return lastArtwork.id }
         var id: String?
-        if let image, image.size.width > 0 {
-            let scale = min(1, 600 / image.size.width)
-            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-            let small = NSImage(size: size, flipped: false) { image.draw(in: $0); return true }
-            if let tiff = small.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-               let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) {
-                id = SHA256.hash(data: jpeg).prefix(6).map { String(format: "%02x", $0) }.joined()
-                artworks = [id!: jpeg]
-            }
+        if let jpeg = image?.jpeg(width: 1280, quality: 0.88) {
+            id = SHA256.hash(data: jpeg).prefix(6).map { String(format: "%02x", $0) }.joined()
+            artworks = [id!: jpeg]
         }
         lastArtwork = (image, id)
         return id

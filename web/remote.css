@@ -9,7 +9,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: #fff; overfl
 button { background: none; border: 0; color: inherit; font: inherit; padding: 0; cursor: pointer;
   transition: transform .14s ease, opacity .14s ease; }
 button:active { transform: scale(.9); opacity: .7; }
-svg { width: 24px; height: 24px; fill: currentColor; display: block; flex: none; }
+svg { width: 24px; height: 24px; fill: currentColor; stroke: currentColor; stroke-width: 1.6;
+  stroke-linejoin: round; stroke-linecap: round; display: block; flex: none; }
 [hidden] { display: none !important; }
 
 #status { position: fixed; inset: 0 0 auto 0; z-index: 30; padding: 10px; text-align: center;
@@ -84,7 +85,7 @@ h2 { font-size: 20px; font-weight: 700; margin: 26px 0 8px; }
 #tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 7px 0; border-radius: 26px; font-size: 11px; font-weight: 600; }
 #tabs button.on { background: rgba(255, 255, 255, .11); color: var(--accent); }
-#mini { bottom: calc(84px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px;
+#mini { touch-action: none; bottom: calc(84px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px;
   padding: 7px 14px 7px 8px; border-radius: 18px; }
 #mini .cover { width: 42px; height: 42px; border-radius: 8px; }
 #mini button { padding: 8px; }
@@ -100,6 +101,7 @@ h2 { font-size: 20px; font-weight: 700; margin: 26px 0 8px; }
   padding: 10px 30px calc(18px + env(safe-area-inset-bottom)); }
 #close { align-self: center; padding: 8px 30px; opacity: .7; }
 #close::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: #fff; opacity: .6; }
+.sheet { touch-action: none; }
 #artbox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
 #art { width: min(100cqw, 100cqh - 20px); aspect-ratio: 1; object-fit: cover; border-radius: 14px;
   box-shadow: 0 24px 50px rgba(0, 0, 0, .55); transition: transform .34s cubic-bezier(.2, .9, .3, 1.3); }
@@ -132,3 +134,35 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 7px; height: 
   background: rgba(44, 44, 46, .96); border-radius: 16px; padding: 12px 16px; font-size: 14px; text-align: center;
   animation: drop .25s ease; }
 @keyframes drop { from { transform: translateY(-12px); opacity: 0; } }
+
+/* Recherche dans une liste */
+.view > .search { margin-bottom: 8px; }
+
+/* Playlists : épingles et Favourite Songs */
+.pinned { width: 16px; height: 16px; color: var(--dim); }
+.heropin { position: absolute; top: 14px; right: 16px; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--fill); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.heropin svg { width: 19px; height: 19px; }
+.cover.favorites { background: linear-gradient(160deg, #fff, #e9e9ee); display: flex; align-items: center; justify-content: center; }
+.cover.favorites svg { width: 56%; height: 56%; color: var(--accent); }
+
+/* Favori, façon Music */
+#favorite.on { background: #fff; color: var(--accent); }
+#favorite.pop { animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pop { 40% { transform: scale(1.3); } }
+
+.badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, .12);
+  border-radius: 5px; padding: 2px 7px; font-weight: 600; }
+.badge svg { width: 12px; height: 12px; }
+
+/* Mode miroir */
+.mirror { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 28px; padding: 14px 16px;
+  background: var(--fill); border-radius: 14px; text-align: left; }
+.mirror:active { transform: none; }
+.mirror .names div + div { white-space: normal; }
+.switch { width: 51px; height: 31px; border-radius: 16px; background: #39393d; flex: none; position: relative;
+  transition: background .2s ease; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: #fff; transition: transform .2s ease; }
+.switch.on { background: #34c759; }
+.switch.on::after { transform: translateX(20px); }

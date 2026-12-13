@@ -78,4 +78,11 @@ le catalogue d'Apple, qui reçoit alors titre et artiste ; cache dans `~/Library
 
 - Photos d'artistes (aujourd'hui : pochette d'un de leurs albums), paroles.
 - File d'attente plus fiable.
-- « Mode miroir » : lancer depuis Apple Music sur le téléphone, jouer sur le Mac.
+- Stations et catalogue Apple Music (il faudrait un compte développeur Apple).
+- Miniature YouTube nette (Dia ne donne qu'une image de 150 × 83 au système).
+
+## Mode miroir (première version, pas encore essayée avec Apple Music)
+
+Application Android → Bibliothèque → « Mode miroir », puis autoriser « Island » dans l'accès
+aux notifications (la seule façon de voir le lecteur d'Apple Music ; aucune notification n'est lue).
+Code : `android/src/app/aurare/island/Mirror.java`.

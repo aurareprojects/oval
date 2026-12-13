@@ -130,6 +130,8 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        // Le seul pont entre la page du Mac et le téléphone : l'interrupteur du mode miroir.
+        web.addJavascriptInterface(new Bridge(), "Island");
         web.setWebViewClient(new WebViewClient() {
             // On reste sur la page du Mac.
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -161,6 +163,24 @@ public class MainActivity extends Activity {
         web.loadUrl("https://" + address + ":" + Link.PAGE_PORT + "/#token=" + Uri.encode(token));
     }
 
+    private final class Bridge {
+        @JavascriptInterface public boolean mirrorOn() {
+            return prefs.getBoolean("mirror", false) && Mirror.allowed(MainActivity.this);
+        }
+
+        @JavascriptInterface public void setMirror(boolean on) {
+            prefs.edit().putBoolean("mirror", on).apply();
+            runOnUiThread(() -> {
+                if (on && !Mirror.allowed(MainActivity.this)) {
+                    Toast.makeText(MainActivity.this, "Active « Island » dans la liste, puis reviens.", Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                } else {
+                    startForegroundService(new Intent(MainActivity.this, RemoteService.class));
+                }
+            });
+        }
+    }
+
     /** Appli ouverte : les boutons de volume vont au Mac. */
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
@@ -179,6 +199,8 @@ public class MainActivity extends Activity {
         // Jeton refusé ou oublié par le Mac : retour à l'appairage.
         if (web != null && prefs.getString("token", null) == null) show();
         Updater.check(this, prefs.getString("host", ""));
+        // Au retour des réglages Android : le mode miroir démarre si l'accès vient d'être donné.
+        if (web != null) startForegroundService(new Intent(this, RemoteService.class));
     }
 
     @Override public void onBackPressed() {

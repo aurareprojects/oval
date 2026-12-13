@@ -31,6 +31,8 @@ public class RemoteService extends Service {
     private Thread thread;
 
     private MediaSession session;
+    private Mirror mirror;
+    private volatile boolean connected;
     private VolumeProvider volume;
     private String title = "Connexion au Mac…", artist = "", artworkId = "";
     private Bitmap artwork;
@@ -63,6 +65,11 @@ public class RemoteService extends Service {
         };
         session.setPlaybackToRemote(volume);
         session.setActive(true);
+        mirror = new Mirror(this, main, (type, message) -> {
+            if (!connected) return false;
+            send(type, message);
+            return true;
+        });
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -72,6 +79,7 @@ public class RemoteService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        mirror.update();
         if ("volumeUp".equals(action)) volume.onAdjustVolume(1);
         if ("volumeDown".equals(action)) volume.onAdjustVolume(-1);
         if (!running) {
@@ -89,6 +97,7 @@ public class RemoteService extends Service {
         if (thread != null) thread.interrupt();
         pinger.shutdownNow();
         sender.shutdownNow();
+        mirror.stop();
         session.release();
         super.onDestroy();
     }
@@ -113,6 +122,7 @@ public class RemoteService extends Service {
                         running = false;
                     }
                     delay = 1000;
+                    if ("welcome".equals(message.optString("type"))) connected = true;
                     main.post(() -> receive(message));
                 }
             } catch (Exception e) {
@@ -127,6 +137,7 @@ public class RemoteService extends Service {
                 });
             }
             link = null;
+            connected = false;
             try {
                 Thread.sleep(delay);
             } catch (InterruptedException e) {
@@ -206,6 +217,14 @@ public class RemoteService extends Service {
                     artwork = BitmapFactory.decodeByteArray(data, 0, data.length);
                     publish();
                 }
+                break;
+            case "mirror_missing":
+                mirror.missing(message.optString("title"));
+                android.widget.Toast.makeText(this, "« " + message.optString("title")
+                        + " » n'est pas dans la bibliothèque du Mac", android.widget.Toast.LENGTH_LONG).show();
+                break;
+            case "mirror_ended":
+                mirror.ended();
                 break;
             default:
                 break;

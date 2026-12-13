@@ -5,6 +5,7 @@ struct Song {
     let id: Int          // « database ID » de Music
     let title, artist, album: String
     var playlist: String?    // identifiant de la playlist d'où il vient (titres hors bibliothèque)
+    var index = 1            // et sa place dedans (à partir de 1)
     var json: [String: Any] { ["id": id, "title": title, "artist": artist, "album": album] }
 }
 
@@ -12,9 +13,28 @@ struct Song {
 enum Library {
     private static let field = "\u{1F}", record = "\u{1E}"
 
-    private static var firstTracks: [Int: Song] = [:]
+    private(set) static var firstTracks: [Int: Song] = [:]
+    static var firstOfPlaylist: [String: Song] = [:]
+    // Tout est gardé en mémoire : on répond tout de suite, puis on relit derrière.
+    private static var playlistCache: (date: Date, items: [[String: Any]]) = (.distantPast, [])
+    private static var songCache: [String: (date: Date, songs: [Song])] = [:]
+
+    /// Peut-on répondre sans Music ?
+    static var isLoaded: Bool { !cache.tracks.isEmpty && !playlistCache.items.isEmpty }
+
+    static func preload() {
+        guard Player.music.isRunning else { return }
+        all { _ in }
+        playlists { _ in }
+    }
 
     static func playlists(then: @escaping ([[String: Any]]) -> Void) {
+        let cached = !playlistCache.items.isEmpty
+        if cached {
+            then(playlistCache.items)
+            guard Date().timeIntervalSince(playlistCache.date) > 60, Player.music.isRunning else { return }
+            playlistCache.date = Date()
+        }
         AppleScript.run("""
         tell application id "com.apple.Music"
           set theLists to (every user playlist whose special kind is none)
@@ -58,17 +78,32 @@ enum Library {
         return a & z & b & z & c & z & d & z & e & z & f
         """) { output in
             let c = (output ?? "").components(separatedBy: record).map { $0.components(separatedBy: field) }
-            guard c.count == 6, c.allSatisfy({ $0.count == c[0].count }), !c[0][0].isEmpty else { return then([]) }
-            then((0..<c[0].count).map { i in
+            guard c.count == 6, c.allSatisfy({ $0.count == c[0].count }), !c[0][0].isEmpty else {
+                if !cached { then([]) }
+                return
+            }
+            let items: [[String: Any]] = (0..<c[0].count).map { i in
                 let art = Int(c[2][i]) ?? 0
-                if art > 0 { firstTracks[art] = Song(id: art, title: c[3][i], artist: c[4][i], album: c[5][i], playlist: c[0][i]) }
+                if art > 0 {
+                    let song = Song(id: art, title: c[3][i], artist: c[4][i], album: c[5][i], playlist: c[0][i])
+                    firstTracks[art] = song
+                    firstOfPlaylist[c[0][i]] = song
+                }
                 return ["id": c[0][i], "name": c[1][i], "art": art]
-            })
+            }
+            playlistCache = (Date(), items)
+            if !cached { then(items) }
         }
     }
 
     static func songs(inPlaylist id: String, then: @escaping ([Song]) -> Void) {
         guard !id.isEmpty, id.allSatisfy(\.isHexDigit) else { return then([]) }
+        let cached = songCache[id]
+        if let cached {
+            then(cached.songs)
+            guard Date().timeIntervalSince(cached.date) > 60, Player.music.isRunning else { return }
+            songCache[id] = (Date(), cached.songs)
+        }
         AppleScript.run("""
         on run argv
           tell application id "com.apple.Music"
@@ -85,10 +120,15 @@ enum Library {
         end run
         """, [id]) { output in
             let columns = (output ?? "").components(separatedBy: record).map { $0.components(separatedBy: field) }
-            guard columns.count == 4, columns.allSatisfy({ $0.count == columns[0].count }) else { return then([]) }
-            then((0..<min(columns[0].count, 500)).compactMap { i in
-                Int(columns[0][i]).map { Song(id: $0, title: columns[1][i], artist: columns[2][i], album: columns[3][i], playlist: id) }
-            })
+            guard columns.count == 4, columns.allSatisfy({ $0.count == columns[0].count }) else {
+                if cached == nil { then([]) }
+                return
+            }
+            let songs = (0..<min(columns[0].count, 2000)).compactMap { i in
+                Int(columns[0][i]).map { Song(id: $0, title: columns[1][i], artist: columns[2][i], album: columns[3][i], playlist: id, index: i + 1) }
+            }
+            songCache[id] = (Date(), songs)
+            if cached == nil { then(songs) }
         }
     }
 
@@ -165,9 +205,21 @@ enum Library {
     private struct Track { let song: Song; let disc, number: Int }
     private static var cache: (date: Date, tracks: [Track]) = (.distantPast, [])
 
-    /// Toute la bibliothèque en une fois, gardée 5 minutes.
+    private static var waiting: [([Track]) -> Void] = []
+
+    /// Toute la bibliothèque en une fois ; relue derrière après 5 minutes.
     private static func all(then: @escaping ([Track]) -> Void) {
-        if Date().timeIntervalSince(cache.date) < 300, !cache.tracks.isEmpty { return then(cache.tracks) }
+        if !cache.tracks.isEmpty {
+            then(cache.tracks)
+            if Date().timeIntervalSince(cache.date) > 300, waiting.isEmpty, Player.music.isRunning { load { _ in } }
+            return
+        }
+        load(then: then)
+    }
+
+    private static func load(then: @escaping ([Track]) -> Void) {
+        waiting.append(then)
+        guard waiting.count == 1 else { return }
         AppleScript.run("""
         tell application id "com.apple.Music"
           set p to library playlist 1
@@ -184,13 +236,15 @@ enum Library {
         return out as text
         """) { output in
             let c = (output ?? "").components(separatedBy: record).map { $0.components(separatedBy: field) }
-            guard c.count == 6, c.allSatisfy({ $0.count == c[0].count }) else { return then([]) }
+            let done = waiting
+            waiting = []
+            guard c.count == 6, c.allSatisfy({ $0.count == c[0].count }) else { return done.forEach { $0(cache.tracks) } }
             let tracks = (0..<c[0].count).compactMap { i in
                 Int(c[0][i]).map { Track(song: Song(id: $0, title: c[1][i], artist: c[2][i], album: c[3][i]),
                                          disc: Int(c[4][i]) ?? 0, number: Int(c[5][i]) ?? 0) }
             }
             cache = (Date(), tracks)
-            then(tracks)
+            done.forEach { $0(tracks) }
         }
     }
 
@@ -214,6 +268,23 @@ enum Library {
             then(tracks.filter { key($0.song, kind) == name }
                 .sorted { ($0.song.album, $0.disc, $0.number) < ($1.song.album, $1.disc, $1.number) }
                 .prefix(500).map(\.song))
+        }
+    }
+
+    /// Le titre de la bibliothèque qui correspond à ce que joue le téléphone.
+    static func match(title: String, artist: String, album: String, then: @escaping (Song?) -> Void) {
+        func plain(_ s: String) -> String {
+            s.replacingOccurrences(of: #"\s*[\(\[].*?[\)\]]"#, with: "", options: .regularExpression)
+                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .trimmingCharacters(in: .whitespaces)
+        }
+        all { tracks in
+            let title = plain(title), artist = plain(artist), album = plain(album)
+            let same = tracks.map(\.song).filter {
+                let other = plain($0.artist)
+                return plain($0.title) == title && (other.contains(artist) || artist.contains(other))
+            }
+            then(same.first { plain($0.album) == album } ?? same.first)
         }
     }
 

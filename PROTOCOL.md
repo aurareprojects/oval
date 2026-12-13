@@ -99,3 +99,12 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 - `GET https://<mac>:8766/art/<databaseID>?k=<jeton>` : pochette JPEG (300 px), 404 sinon.
 - `tracks` porte un numéro `list` ; `play_list` renvoie `{list, index, shuffle?}`.
 - `playlists` et `groups` portent `art` (titre dont on affiche la pochette).
+
+## Ajouts du 14/12/2026 (suite)
+
+- `welcome.boot` : change à chaque lancement du Mac (les numéros de liste gardés ne valent plus).
+- `GET /art/p/<playlist>?k=<jeton>` : pochette d'une playlist.
+- `state.media.badge` : `lossless` ou `hires`, seulement si Music le dit.
+- Mode miroir : le téléphone envoie `mirror {title, artist, album}` ; le Mac répond `notice`,
+  ou `mirror_missing {title}` (le téléphone reprend), puis `mirror_ended` quand le titre est fini.
+- `queue_add` ne coupe plus une autre source (YouTube) : le titre attend dans la file.
