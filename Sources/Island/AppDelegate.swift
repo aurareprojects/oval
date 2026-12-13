@@ -10,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func connectPhone() { pairing?.show() }
     @objc private func forgetPhones() { server?.forgetPhones() }
 
+    private let preferences = SettingsWindow()
+    @objc private func showPreferences() { preferences.show() }
+
     // Arrête aussi le lecteur en arrière-plan.
     func applicationWillTerminate(_ notification: Notification) { island?.stop() }
 
@@ -32,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "Connecter mon téléphone…", action: #selector(connectPhone), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Oublier les téléphones", action: #selector(forgetPhones), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Préférences…", action: #selector(showPreferences), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quitter Island", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
@@ -39,5 +43,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // « --phone » : ouvre directement la fenêtre d'appairage.
         if CommandLine.arguments.contains("--phone") { pairing?.show() }
+        if CommandLine.arguments.contains("--preferences") { preferences.show() }
     }
 }

@@ -4,8 +4,9 @@ import CryptoKit
 import Network
 
 // La télécommande (voir PROTOCOL.md) : un petit serveur sur le réseau local.
-//   - port 8765 : sert la page web du téléphone (web/remote.html)
-//   - port 8766 : WebSocket (état en direct et commandes)
+//   - port 8765 (http)  : page d'installation et certificat, rien d'autre
+//   - port 8766 (https) : l'application du téléphone
+//   - port 8767 (wss)   : état en direct et commandes, chiffrés
 // Il ne répond qu'aux adresses du réseau local et aux téléphones appairés.
 // Tout tourne sur le fil principal (très peu de trafic).
 
@@ -17,6 +18,7 @@ final class RemoteServer: ObservableObject {
     @Published private(set) var connected = 0
 
     private let model: IslandModel
+    private var setup: NWListener?
     private var web: NWListener?
     private var socket: NWListener?
     private var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
@@ -27,6 +29,15 @@ final class RemoteServer: ObservableObject {
     private var timer: Timer?
     private var volume: Double?
     private var artworks: [String: Data] = [:]
+    private let queue = PlayQueue()
+    /// La liste affichée sur chaque téléphone (pour « joue le 3e titre »).
+    private var lists: [ObjectIdentifier: [Song]] = [:]
+    private var known: [Int: Song] = [:]
+    private var macUpNext: [Song] = []
+    private var lastTitle = ""
+    private let network = NWPathMonitor()
+    private var servedAddress: String?
+    private var wanted = false
 
     // On ne garde que l'empreinte des jetons.
     private var tokens: [String] {
@@ -36,29 +47,67 @@ final class RemoteServer: ObservableObject {
 
     init(model: IslandModel) {
         self.model = model
-        if !tokens.isEmpty { start() }
+        wanted = !tokens.isEmpty
+        // Au démarrage du Mac le Wi-Fi peut arriver après nous, et l'adresse
+        // peut changer : on (re)lance le serveur à chaque changement de réseau.
+        network.pathUpdateHandler = { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.networkChanged() }
+        }
+        network.start(queue: .main)
+    }
+
+    private func networkChanged() {
+        guard wanted, Self.address != servedAddress else { return }
+        stop()
+        start()
+    }
+
+    private func stop() {
+        setup?.cancel(); web?.cancel(); socket?.cancel()
+        setup = nil; web = nil; socket = nil
+        clients.values.forEach { $0.cancel() }
+        clients = [:]
+        connected = 0
+        timer?.invalidate()
+        watch = nil
+        servedAddress = nil
     }
 
     func start() {
-        guard web == nil else { return }
-        web = listen(Self.port, NWParameters.tcp) { [weak self] in self?.servePage($0) }
+        wanted = true
+        guard web == nil, let address = Self.address,
+              let identity = Certificate.identity(for: address),
+              let secIdentity = sec_identity_create(identity) else { return }
 
-        let parameters = NWParameters.tcp
+        servedAddress = address
+        setup = listen(Self.port, NWParameters.tcp) { [weak self] in self?.serve($0, secure: false) }
+        web = listen(Self.port + 1, NWParameters(tls: Self.tls(secIdentity))) { [weak self] in self?.serve($0, secure: true) }
+
+        let parameters = NWParameters(tls: Self.tls(secIdentity))
         let options = NWProtocolWebSocket.Options()
         options.autoReplyPing = true
         options.maximumMessageSize = 4096
         parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
-        socket = listen(Self.port + 1, parameters) { [weak self] in self?.accept($0) }
+        socket = listen(Self.port + 2, parameters) { [weak self] in self?.accept($0) }
         socket?.service = NWListener.Service(type: "_island._tcp")
 
         watch = model.$track.sink { [weak self] track in
-            DispatchQueue.main.async { self?.broadcast() }
+            DispatchQueue.main.async { self?.trackChanged() }
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
+        queue.onChange = { [weak self] in self?.sendQueue() }
+        model.queue = queue
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
             readVolume()
         }
         readVolume()
+    }
+
+    private static func tls(_ identity: sec_identity_t) -> NWProtocolTLS.Options {
+        let options = NWProtocolTLS.Options()
+        sec_protocol_options_set_local_identity(options.securityProtocolOptions, identity)
+        sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, .TLSv12)
+        return options
     }
 
     private func listen(_ port: UInt16, _ parameters: NWParameters,
@@ -107,19 +156,33 @@ final class RemoteServer: ObservableObject {
         return found.sorted { $0.key < $1.key }.first?.value
     }
 
-    // MARK: - Page web
+    // MARK: - Pages
 
-    private func servePage(_ connection: NWConnection) {
+    /// Liste fermée de fichiers : aucun chemin demandé n'est lu sur le disque.
+    private func serve(_ connection: NWConnection, secure: Bool) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { connection.cancel() }
         connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
-            let request = String(decoding: data ?? Data(), as: UTF8.self)
-            let page = Bundle.main.url(forResource: "remote", withExtension: "html").flatMap { try? Data(contentsOf: $0) }
-            let found = request.hasPrefix("GET / ") ? page : nil
-            let body = found ?? Data("Introuvable".utf8)
-            let head = "HTTP/1.1 \(found == nil ? "404 Not Found" : "200 OK")\r\n"
-                + "Content-Type: text/html; charset=utf-8\r\nContent-Length: \(body.count)\r\n"
+            let words = String(decoding: data ?? Data(), as: UTF8.self).split(separator: " ", maxSplits: 2)
+            let path = words.count > 1 && words[0] == "GET" ? String(words[1]) : ""
+            func file(_ name: String) -> Data? {
+                Bundle.main.url(forResource: name, withExtension: nil).flatMap { try? Data(contentsOf: $0) }
+            }
+            var body: Data?
+            var type = "text/html; charset=utf-8"
+            switch (secure, path) {
+            case (false, "/"): body = file("setup.html")
+            case (false, "/island.crt"): body = Certificate.authority; type = "application/x-x509-ca-cert"
+            case (true, "/"): body = file("remote.html")
+            case (true, "/ping"): body = Data("ok".utf8); type = "text/plain"
+            case (true, "/manifest.webmanifest"): body = file("manifest.webmanifest"); type = "application/manifest+json"
+            case (true, "/icon-192.png"), (true, "/icon-512.png"): body = file(String(path.dropFirst())); type = "image/png"
+            default: break
+            }
+            let status = body == nil ? "404 Not Found" : "200 OK"
+            let content = body ?? Data("Introuvable".utf8)
+            let head = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(content.count)\r\n"
                 + "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
-            connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+            connection.send(content: Data(head.utf8) + content, completion: .contentProcessed { _ in connection.cancel() })
         }
     }
 
@@ -128,7 +191,7 @@ final class RemoteServer: ObservableObject {
     func startPairing() {
         start()
         pin = String(format: "%06d", Int.random(in: 0...999_999))
-        pinExpires = Date().addingTimeInterval(120)
+        pinExpires = Date().addingTimeInterval(600)   // le temps d'installer le certificat
         pinAttempts = 0
     }
 
@@ -158,6 +221,7 @@ final class RemoteServer: ObservableObject {
             case .failed, .cancelled:
                 done()
                 self?.clients[id] = nil
+                self?.lists[id] = nil
                 self?.connected = self?.clients.count ?? 0
             default: break
             }
@@ -209,6 +273,8 @@ final class RemoteServer: ObservableObject {
             welcome["token"] = newToken
             send(welcome, to: connection)
             send(state(), to: connection)
+            send(queueMessage(), to: connection)
+            readUpNext()
             readVolume()
             return
         }
@@ -222,6 +288,37 @@ final class RemoteServer: ObservableObject {
         case "command":
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
+        case "playlists":
+            guard Player.music.isRunning else { return send(["type": "playlists", "items": []], to: connection) }
+            Library.playlists { [weak self] items in self?.send(["type": "playlists", "items": items], to: connection) }
+        case "playlist":
+            Library.songs(inPlaylist: message["playlist"] as? String ?? "") { [weak self] songs in
+                self?.sendSongs(songs, context: "playlist", to: connection)
+            }
+        case "search":
+            Library.search(message["query"] as? String ?? "") { [weak self] songs in
+                self?.sendSongs(songs, context: "search", to: connection)
+            }
+        case "play_list":
+            guard let songs = lists[id], let index = message["index"] as? Int else { return }
+            pauseOthers()
+            queue.play(songs, from: index)
+        case "queue_add":
+            if let song = (message["song"] as? Int).flatMap({ known[$0] }) {
+                if !queue.active { pauseOthers() }
+                queue.add(song, first: message["first"] as? Bool ?? false)
+            }
+        case "queue_jump", "queue_remove", "queue_top":
+            guard let index = message["index"] as? Int else { return }
+            // File d'Island : on agit dedans. Sinon la liste affichée est celle du Mac.
+            if queue.active {
+                if type == "queue_jump" { queue.jump(index) }
+                if type == "queue_remove" { queue.remove(index) }
+                if type == "queue_top" { queue.moveToTop(index) }
+            } else if type == "queue_jump" {
+                queue.play(macUpNext, from: index)
+            }
+        case "queue_clear": queue.clear()
         default: send(["type": "error", "code": "bad_message"], to: connection)
         }
     }
@@ -234,6 +331,52 @@ final class RemoteServer: ObservableObject {
                                                   metadata: [NWProtocolWebSocket.Metadata(opcode: .text)])
         connection.send(content: data, contentContext: context, isComplete: true,
                         completion: .contentProcessed { _ in then() })
+    }
+
+    // MARK: - Bibliothèque et file d'attente
+
+    private func sendSongs(_ songs: [Song], context: String, to connection: NWConnection) {
+        guard clients[ObjectIdentifier(connection)] != nil else { return }
+        lists[ObjectIdentifier(connection)] = songs
+        songs.forEach { known[$0.id] = $0 }
+        send(["type": "tracks", "context": context, "items": songs.map(\.json)], to: connection)
+    }
+
+    /// Évite deux sons en même temps (YouTube qui continue pendant que Music démarre).
+    private func pauseOthers() {
+        if let t = model.track, t.player == nil, t.isPlaying { model.togglePlay() }
+    }
+
+    private func queueMessage() -> [String: Any] {
+        let songs = queue.active ? queue.upcoming : macUpNext
+        songs.forEach { known[$0.id] = $0 }
+        return ["type": "queue", "source": queue.active ? "island" : "mac", "items": songs.prefix(100).map(\.json)]
+    }
+
+    private func sendQueue() {
+        let message = queueMessage()
+        clients.values.forEach { send(message, to: $0) }
+    }
+
+    private func readUpNext() {
+        guard !queue.active, model.track?.player == .music else {
+            macUpNext = []
+            return sendQueue()
+        }
+        Library.upNextOnMac { [weak self] songs in
+            self?.macUpNext = songs
+            self?.sendQueue()
+        }
+    }
+
+    private func trackChanged() {
+        guard !clients.isEmpty else { return }
+        broadcast()
+        let title = (model.track?.sourceName ?? "") + (model.track?.title ?? "")
+        if title != lastTitle {
+            lastTitle = title
+            readUpNext()
+        }
     }
 
     // MARK: - État et commandes

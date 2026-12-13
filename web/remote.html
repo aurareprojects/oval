@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Island</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #000; color: #fff;
@@ -42,6 +44,20 @@
     color: #fff; border: 0; border-radius: 14px; padding: 14px; }
   #pair button { background: #fff; color: #000; border-radius: 14px; font-size: 16px; font-weight: 600; }
   [hidden], #pair[hidden] { display: none; }
+  main { padding-bottom: 96px; }
+  main.browsing { justify-content: flex-start; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 8px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #000; border-top: 1px solid #1c1c1e; }
+  nav button { flex: 1; max-width: 140px; font-size: 13px; color: #8a8a8e; border-radius: 12px; }
+  nav button.on { background: #1c1c1e; color: #fff; }
+  h2 { font-size: 13px; color: #8a8a8e; font-weight: 600; margin: 14px 0 4px; }
+  #search { width: 100%; font-size: 16px; background: #1c1c1e; color: #fff; border: 0; border-radius: 12px; padding: 13px; }
+  .row { display: flex; align-items: center; border-bottom: 1px solid #1c1c1e; }
+  .row .names { padding: 11px 0; }
+  .row .names div + div { font-size: 13px; color: #8a8a8e; }
+  .row > button { font-size: 20px; color: #8a8a8e; min-width: 42px; }
+  .link { font-size: 14px; color: #8a8a8e; align-self: flex-start; padding: 8px 0; }
+  .empty { color: #636366; font-size: 14px; padding: 16px 0; }
 </style>
 </head>
 <body>
@@ -77,13 +93,31 @@
       <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.500 3A4.500 4.500 0 0 0 14 8v8a4.500 4.500 0 0 0 2.500-4zM14 3.200v2.100a7 7 0 0 1 0 13.400v2.100a9 9 0 0 0 0-17.600z"/></svg>
     </div>
   </div>
+
+  <section id="queueview" hidden>
+    <h2 id="queuetitle">À suivre</h2>
+    <div id="queuelist"></div>
+    <button class="link" id="queueclear">Vider la file</button>
+  </section>
+
+  <section id="libraryview" hidden>
+    <input id="search" type="search" placeholder="Chercher dans ma bibliothèque" autocomplete="off">
+    <button class="link" id="back" hidden>‹ Mes playlists</button>
+    <h2 id="listtitle">Playlists</h2>
+    <div id="list"></div>
+  </section>
 </main>
+<nav id="tabs" hidden>
+  <button data-tab="player" class="on">Lecture</button>
+  <button data-tab="queueview">À suivre</button>
+  <button data-tab="libraryview">Bibliothèque</button>
+</nav>
 <script>
 "use strict";
 // Télécommande Island. Protocole : voir PROTOCOL.md. Rien n'est écrit en HTML
 // à partir des messages (textContent seulement).
 const $ = id => document.getElementById(id);
-const wsURL = `ws://${location.hostname}:${Number(location.port) + 1}/`;
+const wsURL = `wss://${location.hostname}:${Number(location.port) + 1}/`;
 let ws, token = localStorage.getItem("token"), pin = location.hash.match(/pin=(\d{6})/)?.[1];
 let media = null, receivedAt = 0, delay = 1000, retry, lastSeen = 0, commandId = 0;
 let holdSeek = false, holdVolume = false, artworkId = null;
@@ -132,6 +166,13 @@ function receive(message) {
     askPin(message.code === "bad_pin" ? "Code refusé. Rouvre la fenêtre sur l'ordinateur." : undefined);
   } else if (message.type === "state") {
     show(message);
+  } else if (message.type === "queue") {
+    showQueue(message);
+  } else if (message.type === "playlists") {
+    playlists = message.items;
+    if (!searching() && !openPlaylist) showPlaylists();
+  } else if (message.type === "tracks") {
+    if (message.context === "search" ? searching() : openPlaylist && !searching()) showSongs(message.items);
   } else if (message.type === "artwork" && message.artworkId === artworkId) {
     $("art").src = `data:${message.mime};base64,${message.data}`;
   }
@@ -139,7 +180,8 @@ function receive(message) {
 
 function show(state) {
   media = state.media; receivedAt = Date.now();
-  $("player").hidden = !media;
+  $("tabs").hidden = false;
+  $("player").hidden = !media || tab !== "player";
   if (!media) { $("status").textContent = "Rien en lecture"; $("status").hidden = false; return; }
   $("title").textContent = media.title;
   $("artist").textContent = media.artist;
@@ -175,6 +217,93 @@ function tick() {
   paint($("seek"), total ? Math.round(1000 * now / total) : 0);
 }
 setInterval(tick, 500);
+
+// --- Onglets, file d'attente, bibliothèque ---------------------------------
+let tab = "player", playlists = [], openPlaylist = null, searchTimer;
+const searching = () => $("search").value.trim().length > 0;
+
+for (const button of $("tabs").children) button.onclick = () => {
+  tab = button.dataset.tab;
+  for (const other of $("tabs").children) other.classList.toggle("on", other === button);
+  $("player").hidden = tab !== "player" || !media;
+  $("queueview").hidden = tab !== "queueview";
+  $("libraryview").hidden = tab !== "libraryview";
+  document.querySelector("main").classList.toggle("browsing", tab !== "player");
+  if (tab === "libraryview" && !playlists.length) send({ type: "playlists" });
+  scrollTo(0, 0);
+};
+
+// Une ligne de liste. Tout passe par textContent.
+function row(title, subtitle, onTap, buttons = []) {
+  const line = document.createElement("div"), names = document.createElement("div");
+  line.className = "row"; names.className = "names";
+  for (const text of [title, subtitle]) {
+    if (!text) continue;
+    const part = document.createElement("div");
+    part.textContent = text;
+    names.append(part);
+  }
+  names.onclick = () => { onTap(); navigator.vibrate?.(8); };
+  line.append(names);
+  for (const [label, name, action] of buttons) {
+    const button = document.createElement("button");
+    button.textContent = label; button.setAttribute("aria-label", name);
+    button.onclick = () => { action(); navigator.vibrate?.(8); };
+    line.append(button);
+  }
+  return line;
+}
+function fill(container, lines, empty) {
+  if (lines.length) return container.replaceChildren(...lines);
+  const note = document.createElement("div");
+  note.className = "empty"; note.textContent = empty;
+  container.replaceChildren(note);
+}
+
+function showQueue({ source, items }) {
+  const mine = source === "island";
+  $("queuetitle").textContent = mine ? "À suivre" : "À suivre dans la playlist du Mac";
+  $("queueclear").hidden = !mine || !items.length;
+  fill($("queuelist"), items.map((song, index) => row(song.title, song.artist,
+    () => send({ type: "queue_jump", index }),
+    mine ? [["↑", "Jouer ensuite", () => send({ type: "queue_top", index })],
+            ["×", "Retirer", () => send({ type: "queue_remove", index })]] : [])),
+    mine ? "La file est vide." : "Lance un titre depuis la bibliothèque pour gérer la file ici.");
+}
+
+function showPlaylists() {
+  $("listtitle").textContent = "Playlists";
+  $("back").hidden = true;
+  fill($("list"), playlists.map(p => row(p.name, "", () => {
+    openPlaylist = p;
+    $("listtitle").textContent = p.name;
+    $("back").hidden = false;
+    fill($("list"), [], "Chargement…");
+    send({ type: "playlist", playlist: p.id });
+  })), "Aucune playlist (l'app Music doit être ouverte sur le Mac).");
+}
+
+function showSongs(songs) {
+  $("listtitle").textContent = searching() ? "Résultats" : openPlaylist.name;
+  fill($("list"), songs.map((song, index) => row(song.title, song.artist,
+    () => send({ type: "play_list", index }),
+    [["⤒", "Jouer ensuite", () => send({ type: "queue_add", song: song.id, first: true })],
+     ["+", "Ajouter à la file", () => send({ type: "queue_add", song: song.id })]])), "Rien trouvé.");
+}
+
+$("search").oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    openPlaylist = null;
+    $("back").hidden = true;
+    if (!searching()) return showPlaylists();
+    fill($("list"), [], "Recherche…");
+    send({ type: "search", query: $("search").value.trim() });
+  }, 400);
+};
+$("back").onclick = () => { openPlaylist = null; showPlaylists(); };
+$("queueclear").onclick = () => send({ type: "queue_clear" });
+// --------------------------------------------------------------------------
 
 for (const id of ["toggle", "next", "previous", "shuffle", "repeat", "favorite"])
   $(id).onclick = () => { command(id); navigator.vibrate?.(8); };

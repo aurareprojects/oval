@@ -4,21 +4,28 @@ import SwiftUI
 /// (La pochette et les barres sont posées par IslandView, pour pouvoir glisser.)
 struct ExpandedContent: View {
     @ObservedObject var model: IslandModel
+    @ObservedObject var settings = Settings.shared
 
     var body: some View {
         if let track = model.track {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(track.title).font(.system(size: 15, weight: .semibold))
+                        Text(displayTitle(track)).font(.system(size: 15, weight: .semibold))
                         Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary)
-                        Text([track.sourceName, track.quality].compactMap { $0 }.joined(separator: " · "))
+                        Text([track.sourceName, settings.badge == "format" ? track.quality : nil].compactMap { $0 }.joined(separator: " · "))
                             .font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary)
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if let favorite = track.favorite {
+                    if settings.showCopy {
+                        ControlButton(symbol: "doc.on.doc", size: 13) {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString("\(track.title) · \(track.artist)", forType: .string)
+                        }
+                    }
+                    if settings.showFavorite, let favorite = track.favorite {
                         ControlButton(symbol: favorite ? "star.fill" : "star", size: 14,
                                       action: model.toggleFavorite)
                     }
@@ -31,19 +38,30 @@ struct ExpandedContent: View {
 
                 HStack(spacing: 20) {
                     ControlButton(symbol: "shuffle", size: 14, on: track.shuffle, action: model.toggleShuffle)
-                        .opacity(track.shuffle == nil ? 0 : 1)
+                        .opacity(track.shuffle == nil || !settings.showShuffle ? 0 : 1)
+                        .disabled(!settings.showShuffle)
                     ControlButton(symbol: "backward.fill", size: 18, action: model.previous)
                     ControlButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 26,
                                   action: model.togglePlay)
                     ControlButton(symbol: "forward.fill", size: 18, action: model.next)
                     ControlButton(symbol: track.repeatMode == .one ? "repeat.1" : "repeat", size: 14,
                                   on: track.repeatMode.map { $0 != .off }, action: model.cycleRepeat)
-                        .opacity(track.repeatMode == nil ? 0 : 1)
+                        .opacity(track.repeatMode == nil || !settings.showRepeat ? 0 : 1)
+                        .disabled(!settings.showRepeat)
                 }
             }
             .padding(.horizontal, 32)
             .foregroundStyle(.white)
         }
+    }
+
+    /// Sans « (Remastered) », « [feat. …] », « - Radio Edit »… si demandé.
+    private func displayTitle(_ track: NowPlaying) -> String {
+        guard settings.hideTitleExtras else { return track.title }
+        let clean = track.title.replacingOccurrences(
+            of: #"\s*([\(\[][^\)\]]*[\)\]]|-\s[^-]*(Remaster|Edit|Version|Mix|Live)[^-]*$)"#,
+            with: "", options: [.regularExpression, .caseInsensitive])
+        return clean.isEmpty ? track.title : clean
     }
 }
 
@@ -60,7 +78,8 @@ struct ProgressRow: View {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.18))
-                        Capsule().fill(.white.opacity(0.85))
+                        Capsule().fill(LinearGradient(colors: barColors(track).map(Color.init(nsColor:)),
+                                                      startPoint: .leading, endPoint: .trailing))
                             .frame(width: g.size.width * (total > 0 ? now / total : 0))
                     }
                     .frame(height: 6)

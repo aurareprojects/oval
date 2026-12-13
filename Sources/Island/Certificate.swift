@@ -1,0 +1,90 @@
+import Foundation
+import Security
+
+/// Le certificat qui chiffre la télécommande (HTTPS / WSS), créé sur ce Mac.
+///
+/// Sécurité : l'autorité créée ne peut signer que des adresses du réseau local,
+/// et sa clé privée est EFFACÉE juste après avoir signé le certificat du Mac.
+/// Personne ne peut donc fabriquer un autre certificat que ton téléphone croirait.
+/// Contrepartie : si l'adresse du Mac change, il faut réinstaller sur le téléphone.
+enum Certificate {
+    private static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Island/tls", isDirectory: true)
+    static var authority: Data? { try? Data(contentsOf: folder.appendingPathComponent("authority.crt")) }
+
+    static func identity(for address: String) -> SecIdentity? {
+        if read("address") != address || load() == nil { create(address) }
+        return load()
+    }
+
+    private static func read(_ name: String) -> String? {
+        try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+    }
+
+    private static func load() -> SecIdentity? {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("mac.p12")),
+              let password = read("password") else { return nil }
+        var options: [String: Any] = [kSecImportExportPassphrase as String: password]
+        if #available(macOS 15, *) { options[kSecImportToMemoryOnly as String] = true }
+        var items: CFArray?
+        guard SecPKCS12Import(data as CFData, options as CFDictionary, &items) == errSecSuccess,
+              let item = (items as? [[String: Any]])?.first,
+              let identity = item[kSecImportItemIdentity as String] else { return nil }
+        return (identity as! SecIdentity)
+    }
+
+    private static func create(_ address: String) {
+        let files = FileManager.default
+        try? files.removeItem(at: folder)
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true,
+                                   attributes: [.posixPermissions: 0o700])
+        func write(_ name: String, _ text: String) {
+            files.createFile(atPath: folder.appendingPathComponent(name).path, contents: Data(text.utf8),
+                             attributes: [.posixPermissions: 0o600])
+        }
+        let password = (0..<24).map { _ in String(format: "%x", Int.random(in: 0...15)) }.joined()
+        write("password", password)
+        write("ca.cnf", """
+        [req]
+        distinguished_name = dn
+        x509_extensions = ext
+        prompt = no
+        [dn]
+        CN = Island (\(Host.current().localizedName ?? "Mac"))
+        [ext]
+        basicConstraints = critical,CA:TRUE,pathlen:0
+        keyUsage = critical,keyCertSign
+        nameConstraints = critical,permitted;IP:192.168.0.0/255.255.0.0,permitted;IP:10.0.0.0/255.0.0.0,permitted;IP:172.16.0.0/255.240.0.0
+        """)
+        write("mac.cnf", """
+        basicConstraints = CA:FALSE
+        keyUsage = critical,digitalSignature,keyEncipherment
+        extendedKeyUsage = serverAuth
+        subjectAltName = IP:\(address)
+        """)
+        let steps = [
+            ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "825",
+             "-config", "ca.cnf", "-keyout", "ca.key", "-out", "authority.crt"],
+            ["req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=Island", "-keyout", "mac.key", "-out", "mac.csr"],
+            ["x509", "-req", "-sha256", "-days", "825", "-in", "mac.csr", "-CA", "authority.crt", "-CAkey", "ca.key",
+             "-set_serial", "\(Int.random(in: 1...Int(Int32.max)))", "-extfile", "mac.cnf", "-out", "mac.crt"],
+            ["pkcs12", "-export", "-inkey", "mac.key", "-in", "mac.crt", "-passout", "file:password", "-out", "mac.p12"],
+        ]
+        var ok = true
+        for arguments in steps where ok {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl")
+            process.arguments = arguments
+            process.currentDirectoryURL = folder
+            process.standardError = FileHandle.nullDevice
+            ok = (try? process.run()) != nil
+            process.waitUntilExit()
+            ok = ok && process.terminationStatus == 0
+        }
+        // La clé de l'autorité (et les intermédiaires) disparaissent.
+        for name in ["ca.key", "mac.key", "mac.csr", "ca.cnf", "mac.cnf"] {
+            try? files.removeItem(at: folder.appendingPathComponent(name))
+        }
+        if ok { write("address", address) }
+    }
+}

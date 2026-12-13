@@ -2,7 +2,9 @@
 
 Entre l'ordinateur (**hôte** : Mac, plus tard Windows) et une **télécommande** (téléphone).
 Messages JSON en UTF-8 sur WebSocket, réseau local seulement.
-Page de la télécommande : `http://<ip>:8765/` ; WebSocket : `ws://<ip>:8766/`.
+- `http://<ip>:8765/` : installation et certificat seulement
+- `https://<ip>:8766/` : la télécommande (application installable)
+- `wss://<ip>:8767/` : les messages, chiffrés
 
 ## Enveloppe
 
@@ -17,10 +19,12 @@ Page de la télécommande : `http://<ip>:8765/` ; WebSocket : `ws://<ip>:8766/`.
 - Annonce Bonjour `_island._tcp`, TXT : `v=1`, `name=<nom de l'ordi>`, `id=<uuid de l'hôte>`.
   Utile à une future app native. **Une page web ne sait pas lire Bonjour** : la PWA
   s'ouvre par le QR code, qui contient `http://<ip>:<port>/#pin=123456`.
-- PIN à 6 chiffres, valable 2 minutes, une seule fois, 5 essais. L'hôte rend un jeton aléatoire
+- PIN à 6 chiffres, valable 10 minutes, une seule fois, 5 essais. L'hôte rend un jeton aléatoire
   (32 octets) que le téléphone garde.
 - L'hôte refuse les adresses hors réseau local et tout message avant `auth` ou `pair`.
-- Limite connue : sans TLS, quelqu'un sur le même Wi-Fi pourrait lire le jeton.
+- TLS avec une autorité créée par le Mac, limitée aux adresses locales, dont la
+  clé est effacée aussitôt (voir `Certificate.swift`). Le certificat se télécharge
+  en http : à faire sur son propre Wi-Fi.
 
 ## Télécommande → hôte
 
@@ -68,6 +72,22 @@ Page de la télécommande : `http://<ip>:8765/` ; WebSocket : `ws://<ip>:8766/`.
 Envoyé après `welcome`, à chaque changement, et toutes les 5 s pendant la lecture.
 Entre deux, la télécommande calcule `position + rate × temps écoulé depuis la réception`
 (les horloges des deux appareils n'ont pas besoin d'être réglées pareil).
+
+## Bibliothèque et file d'attente
+
+| Téléphone → hôte | champs | réponse |
+|---|---|---|
+| `playlists` | | `playlists` `{ items: [{ id, name }] }` |
+| `playlist` | `playlist` (id) | `tracks` `{ context: "playlist", items }` |
+| `search` | `query` | `tracks` `{ context: "search", items }` |
+| `play_list` | `index` | joue la dernière liste reçue à partir de ce titre |
+| `queue_add` | `song` (id), `first?` | ajoute à la file |
+| `queue_jump`, `queue_top`, `queue_remove` | `index` | |
+| `queue_clear` | | |
+
+`items` de `tracks` et `queue` : `{ id, title, artist, album }`. L'hôte envoie
+`queue` `{ source, items }` à chaque changement : `island` = file modifiable,
+`mac` = suite de la playlist jouée par Music (lecture seule, vide en aléatoire).
 
 ## Reconnexion
 

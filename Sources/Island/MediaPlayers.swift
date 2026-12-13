@@ -37,7 +37,11 @@ final class MediaPlayers {
             ) { [weak self] _ in self?.refresh() }
         }
         // Filet de sécurité : shuffle, favori ou position changés dans l'app.
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            // Inutile quand la source est un navigateur : le système prévient tout seul.
+            guard let self, model.track?.player != nil || system.info.isEmpty else { return }
+            refresh()
+        }
         system.onChange = { [weak self] in self?.refresh() }
         system.start()
         refresh()
@@ -60,7 +64,12 @@ final class MediaPlayers {
                 let found = Player.allCases.filter(\.isRunning).compactMap(read)
                 track = found.first(where: \.isPlaying) ?? found.first { $0.player == previous } ?? found.first
             }
-            DispatchQueue.main.async { if !self.model.scrubbing { self.model.track = track } }
+            DispatchQueue.main.async {
+                guard !self.model.scrubbing else { return }
+                if let old = self.model.track, let track, old.looksLike(track) { return }
+                if self.model.track == nil && track == nil { return }
+                self.model.track = track
+            }
         }
     }
 
@@ -85,7 +94,7 @@ final class MediaPlayers {
         let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source)
         let name = app.map { FileManager.default.displayName(atPath: $0.path) } ?? source
 
-        var track = NowPlaying(sourceName: name.replacingOccurrences(of: ".app", with: ""), title: title,
+        var track = NowPlaying(sourceName: name.replacingOccurrences(of: ".app", with: ""), bundleID: source, title: title,
                                artist: info["artist"] as? String ?? "", album: info["album"] as? String ?? "")
         track.duration = number("durationMicros") / 1_000_000
         track.position = number("elapsedTimeMicros") / 1_000_000
@@ -153,7 +162,7 @@ final class MediaPlayers {
         // En français, AppleScript écrit les décimales avec une virgule.
         func number(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
-        var track = NowPlaying(player: player, sourceName: player.name, title: f[1], artist: f[2], album: f[3])
+        var track = NowPlaying(player: player, sourceName: player.name, bundleID: player.rawValue, title: f[1], artist: f[2], album: f[3])
         track.duration = number(f[4])
         track.position = number(f[5])
         track.updatedAt = start

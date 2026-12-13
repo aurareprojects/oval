@@ -21,6 +21,7 @@ Quitter Alcove pendant les essais : il passe par-dessus.
 | `MediaPlayers.swift` | choix de la source ; Apple Music et Spotify (AppleScript) |
 | `RemoteServer.swift`, `PairingWindow.swift`, `web/remote.html` | télécommande téléphone |
 | `SystemSource.swift` | la source active du système (`vendor/mediaremote-adapter`, BSD-3) |
+| `Settings.swift`, `SettingsWindow.swift` | préférences |
 | `IslandController.swift` | la fenêtre, la souris, l'écran |
 | `NotchShape.swift` | la silhouette noire |
 
@@ -50,8 +51,13 @@ Quitter Alcove pendant les essais : il passe par-dessus.
 
 ## Téléphone
 
-Menu pilule > « Connecter mon téléphone », puis scanner (même Wi-Fi). Si la page ne
-s'ouvre pas sur Android : Réglages > Applis > Chrome > Autorisations > « Appareils à
-proximité ». C'est une page web en http (pas une PWA installable : il faudrait HTTPS),
-et la connexion n'est pas chiffrée : à utiliser sur un Wi-Fi de confiance. Si l'adresse
-du Mac change, il faut rescanner.
+Menu pilule > « Connecter mon téléphone », scanner (même Wi-Fi), suivre la page :
+certificat une seule fois, puis « Ajouter à l'écran d'accueil ». Trois onglets :
+lecture, à suivre, bibliothèque. Si la page ne s'ouvre pas sur Android : Réglages >
+Applis > Chrome > Autorisations > « Appareils à proximité ».
+
+- **File d'attente** : exacte pour ce qui est lancé depuis le téléphone (Island
+  enchaîne lui-même, petit blanc possible entre deux titres). Titres de la
+  bibliothèque seulement, pas le catalogue complet.
+- **Adresse du Mac** : si elle change, le certificat change aussi. La fixer dans
+  les réglages de la box (bail DHCP réservé).

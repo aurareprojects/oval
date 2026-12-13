@@ -5,6 +5,7 @@ import SwiftUI
 
 struct IslandView: View {
     @ObservedObject var model: IslandModel
+    @ObservedObject var settings = Settings.shared
 
     var body: some View {
         let open = model.expanded
@@ -17,41 +18,56 @@ struct IslandView: View {
         let art: CGSize = wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
                                : (open ? CGSize(width: 60, height: 60) : CGSize(width: 20, height: 20))
         let artOrigin = open
-            ? CGPoint(x: 32, y: model.notch.height + 8)
-            : CGPoint(x: Theme.collapsedCorners.top + 8, y: (size.height - art.height) / 2)
+            ? CGPoint(x: 32, y: model.adjustedNotch.height + 8)
+            : CGPoint(x: Theme.collapsedCorners.top + 8, y: (model.adjustedNotch.height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: size.width - 32 - 22, y: model.notch.height + 30)
-            : CGPoint(x: size.width - Theme.collapsedCorners.top - 8 - 22, y: (size.height - 14) / 2)
+            ? CGPoint(x: size.width - 32 - 22, y: model.adjustedNotch.height + 30)
+            : CGPoint(x: size.width - Theme.collapsedCorners.top - 8 - 22, y: (model.adjustedNotch.height - 14) / 2)
 
         ZStack(alignment: .topLeading) {
             shape.fill(.black)
 
             if open, model.track != nil {
                 ExpandedContent(model: model)
-                    .padding(.top, model.notch.height + 8)
+                    .padding(.top, model.adjustedNotch.height + 8)
                     .frame(width: Theme.expandedWidth, alignment: .top)
-                    .transition(.modifier(active: Appear(progress: 0), identity: Appear(progress: 1)))
+                    .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
+                                          identity: Appear(progress: 1, blur: settings.progressiveBlur)))
             }
 
-            if let track = model.track {
+            if !open, model.peeking, model.showsWings, let track = model.track {
+                Text(track.artist.isEmpty ? track.title : "\(track.title) · \(track.artist)")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+                    .padding(.horizontal, 24)
+                    .frame(width: size.width, height: 24)
+                    .offset(y: model.adjustedNotch.height - 1)
+                    .transition(.opacity)
+            }
+
+            if let track = model.track, open || model.showsWings {
                 Artwork(image: track.artwork)
                     .frame(width: art.width, height: art.height)
                     .clipShape(RoundedRectangle(cornerRadius: open ? 12 : 5, style: .continuous))
                     .offset(x: artOrigin.x, y: artOrigin.y)
 
-                Equalizer(playing: track.isPlaying, tint: track.tint.map(Color.init(nsColor:)) ?? .white)
-                    .frame(width: 22, height: 14)
-                    .offset(x: barsOrigin.x, y: barsOrigin.y)
+                if open || !settings.noCompactWaveform {
+                    Equalizer(playing: track.isPlaying, colors: barColors(track))
+                        .frame(width: 22, height: 14)
+                        .offset(x: barsOrigin.x, y: barsOrigin.y)
+                }
             } else if open {
                 Text("Rien en lecture")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
-                    .frame(width: size.width, height: size.height - model.notch.height)
-                    .offset(y: model.notch.height)
+                    .frame(width: size.width, height: size.height - model.adjustedNotch.height)
+                    .offset(y: model.adjustedNotch.height)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipShape(shape)
+        .overlay { if settings.contrastOutline { shape.stroke(.white.opacity(0.18), lineWidth: 1) } }
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
         .onTapGesture {
@@ -65,10 +81,11 @@ struct IslandView: View {
 /// Le contenu déplié arrive avec un léger flou, comme les animations d'Apple.
 struct Appear: ViewModifier {
     var progress: CGFloat
+    var blur = true
     func body(content: Content) -> some View {
         content
             .opacity(progress)
-            .blur(radius: (1 - progress) * 8)
+            .blur(radius: blur ? (1 - progress) * 8 : 0)
             .scaleEffect(0.9 + 0.1 * progress, anchor: .top)
     }
 }
@@ -95,24 +112,62 @@ struct Artwork: View {
     }
 }
 
-/// Barres qui dansent pendant la lecture (animation décorative, pas le vrai son).
-struct Equalizer: View {
+/// Barres qui dansent pendant la lecture (décoratif, pas le vrai son).
+/// Animées par Core Animation : l'app ne redessine rien à chaque image.
+struct Equalizer: NSViewRepresentable {
     var playing: Bool
-    var tint: Color
+    var colors: [NSColor]
 
-    var body: some View {
-        // `paused` : aucun calcul quand rien ne joue.
-        TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 2) {
-                ForEach(0..<5, id: \.self) { i in
-                    let wave = abs(sin(t * (3.1 + Double(i) * 0.9) + Double(i) * 1.7))
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: 2.5, height: playing ? 4 + 10 * wave : 3)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    func makeNSView(context: Context) -> BarsView { BarsView() }
+    func updateNSView(_ view: BarsView, context: Context) { view.update(playing: playing, colors: colors) }
+}
+
+final class BarsView: NSView {
+    private let bars = (0..<5).map { _ in CALayer() }
+    private var playing: Bool?
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        for (i, bar) in bars.enumerated() {
+            bar.cornerRadius = 1.25
+            bar.frame = CGRect(x: 1.25 + CGFloat(i) * 4.5, y: 0, width: 2.5, height: 14)
+            layer?.addSublayer(bar)
         }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func update(playing: Bool, colors: [NSColor]) {
+        // Une couleur, ou deux pour un dégradé d'une barre à l'autre.
+        for (i, bar) in bars.enumerated() {
+            let mix = colors[0].blended(withFraction: CGFloat(i) / 4, of: colors[colors.count - 1]) ?? colors[0]
+            bar.backgroundColor = mix.cgColor
+        }
+        guard playing != self.playing else { return }
+        self.playing = playing
+        for (i, bar) in bars.enumerated() {
+            bar.removeAllAnimations()
+            bar.transform = CATransform3DMakeScale(1, playing ? 0.5 : 0.2, 1)
+            guard playing else { continue }
+            let wave = CABasicAnimation(keyPath: "transform.scale.y")
+            wave.fromValue = 0.25
+            wave.toValue = 1
+            wave.duration = 0.32 + Double((i * 3) % 5) * 0.07
+            wave.autoreverses = true
+            wave.repeatCount = .infinity
+            wave.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
+            bar.add(wave, forKey: "wave")
+        }
+    }
+}
+
+/// Couleurs des barres et de la progression, selon le réglage.
+func barColors(_ track: NowPlaying) -> [NSColor] {
+    let tint = track.tint ?? .white
+    switch Settings.shared.barStyle {
+    case "mono": return [NSColor(white: 0.85, alpha: 1)]
+    case "gradient": return [tint, NSColor(red: 0.95, green: 0.6, blue: 0.4, alpha: 1)]
+    default: return [tint]
     }
 }

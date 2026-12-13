@@ -1,0 +1,152 @@
+import Foundation
+
+/// La file d'attente d'Island. Celle de l'app Music n'est pas lisible : quand on
+/// lance un titre depuis le téléphone, c'est Island qui enchaîne les morceaux
+/// (« play … once » : Music s'arrête à la fin, et on lance le suivant).
+final class PlayQueue {
+    private(set) var current: Song?
+    private(set) var upcoming: [Song] = []
+    private var history: [Song] = []
+    var onChange: () -> Void = {}
+    var active: Bool { current != nil }
+
+    private var timer: Timer?
+    private var nearEnd = false
+    private var ignoreUntil = Date.distantPast
+
+    // MARK: - Commandes
+
+    func play(_ songs: [Song], from index: Int) {
+        guard songs.indices.contains(index) else { return }
+        history = Array(songs[..<index])
+        upcoming = Array(songs[(index + 1)...])
+        start(songs[index])
+    }
+
+    func next() {
+        guard !upcoming.isEmpty else { return stop() }
+        if let current { history.append(current) }
+        start(upcoming.removeFirst())
+    }
+
+    func previous() {
+        guard let last = history.popLast() else {
+            if let current { start(current) }
+            return
+        }
+        if let current { upcoming.insert(current, at: 0) }
+        start(last)
+    }
+
+    func add(_ song: Song, first: Bool) {
+        if first { upcoming.insert(song, at: 0) } else { upcoming.append(song) }
+        if current == nil { adoptOrStart() } else { onChange() }
+    }
+
+    func remove(_ index: Int) {
+        guard upcoming.indices.contains(index) else { return }
+        upcoming.remove(at: index)
+        onChange()
+    }
+
+    func moveToTop(_ index: Int) {
+        guard upcoming.indices.contains(index) else { return }
+        upcoming.insert(upcoming.remove(at: index), at: 0)
+        onChange()
+    }
+
+    func jump(_ index: Int) {
+        guard upcoming.indices.contains(index) else { return }
+        if let current { history.append(current) }
+        history += upcoming[..<index]
+        let song = upcoming[index]
+        upcoming.removeSubrange(...index)
+        start(song)
+    }
+
+    func clear() {
+        upcoming = []
+        onChange()
+    }
+
+    /// Quelque chose d'autre a pris la main : on oublie la file.
+    func stop() {
+        current = nil
+        upcoming = []
+        history = []
+        timer?.invalidate()
+        timer = nil
+        onChange()
+    }
+
+    // MARK: - Enchaînement
+
+    private func start(_ song: Song) {
+        current = song
+        nearEnd = false
+        ignoreUntil = Date().addingTimeInterval(2.5)
+        AppleScript.run("""
+        on run argv
+          tell application id "com.apple.Music" to play (first track of library playlist 1 whose database ID is ((item 1 of argv) as integer)) once true
+        end run
+        """, ["\(song.id)"])
+        watch()
+        onChange()
+    }
+
+    /// Ajout alors qu'Island ne pilote pas : on suit le morceau en cours et on
+    /// prend la suite à sa fin. Si rien ne joue, on démarre tout de suite.
+    private func adoptOrStart() {
+        AppleScript.run("""
+        tell application id "com.apple.Music"
+          if player state is not playing then return ""
+          set t to current track
+          set s to character id 31
+          set k to database ID of t
+          set a to name of t
+          set b to artist of t
+          set c to album of t
+          return (k as text) & s & a & s & b & s & c
+        end tell
+        """) { [self] output in
+            let f = (output ?? "").components(separatedBy: "\u{1F}")
+            if f.count == 4, let id = Int(f[0]) {
+                current = Song(id: id, title: f[1], artist: f[2], album: f[3])
+                ignoreUntil = Date()
+                watch()
+                onChange()
+            } else if !upcoming.isEmpty {
+                start(upcoming.removeFirst())
+            }
+        }
+    }
+
+    private func watch() {
+        guard timer == nil else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
+    }
+
+    private func check() {
+        guard active, Date() > ignoreUntil, Player.music.isRunning else { return }
+        AppleScript.run("""
+        tell application id "com.apple.Music"
+          if player state is stopped then return "stopped|0|0|0"
+          set k to database ID of current track
+          set a to player position
+          set b to duration of current track
+          return (player state as text) & "|" & (k as text) & "|" & ((round a) as text) & "|" & ((round b) as text)
+        end tell
+        """) { [self] output in
+            let f = (output ?? "").components(separatedBy: "|")
+            guard f.count == 4, let current, Date() > ignoreUntil,
+                  let id = Int(f[1]), let position = Int(f[2]), let duration = Int(f[3]) else { return }
+            if id == current.id, f[0] == "playing" {
+                nearEnd = duration - position <= 3
+            } else if f[0] == "stopped" || (f[0] == "paused" && position < 1) {
+                if nearEnd { next() } else if f[0] == "stopped" { stop() }
+            } else if id != current.id {
+                if nearEnd { next() } else { stop() }
+            }
+        }
+    }
+}

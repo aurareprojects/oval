@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Fenêtre sans bordure, posée par-dessus la barre des menus.
@@ -18,6 +19,11 @@ final class IslandController {
     private let panel: IslandPanel
     private var monitors: [Any] = []
     private var closeWork: DispatchWorkItem?
+    private var openWork: DispatchWorkItem?
+    private var settingsWatch: AnyCancellable?
+    private var settings: Settings { .shared }
+    private var swipe = CGSize.zero
+    private var swiped = false
 
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
@@ -29,7 +35,6 @@ final class IslandController {
         panel = IslandPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
@@ -38,9 +43,15 @@ final class IslandController {
         panel.contentView = FirstClickHostingView(rootView: IslandView(model: model))
 
         _ = model.players          // commence à lire la musique
-        place()
+        applySettings()
         panel.orderFrontRegardless()
         watchMouse()
+        watchScroll()
+        settingsWatch = settings.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.applySettings() }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in self?.checkFront() }
 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in self?.place() }
@@ -49,16 +60,61 @@ final class IslandController {
         if CommandLine.arguments.contains("--expanded") { model.expanded = true }
     }
 
-    /// Centre la fenêtre en haut de l'écran à encoche (sinon l'écran principal).
+    private func applySettings() {
+        var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
+        behavior.insert(settings.hideInMissionControl ? .transient : .stationary)
+        if !settings.hideInFullscreen { behavior.insert(.fullScreenAuxiliary) }
+        panel.collectionBehavior = behavior
+        panel.sharingType = settings.hideFromCapture ? .none : .readOnly
+        place()
+        checkFront()
+    }
+
+    private func checkFront() {
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let value = front != nil && front == model.track?.bundleID
+        if value != model.sourceIsFront { withAnimation(Theme.close) { model.sourceIsFront = value } }
+    }
+
+    /// Gestes à deux doigts sur l'îlot.
+    private func watchScroll() {
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            self?.scrolled(event)
+            return event
+        }
+        if let monitor { monitors.append(monitor) }
+    }
+
+    private func scrolled(_ event: NSEvent) {
+        guard event.window === panel, event.hasPreciseScrollingDeltas, event.momentumPhase == [] else { return }
+        if event.phase == .began { swipe = .zero; swiped = false }
+        // Ramené au mouvement des doigts, quel que soit le réglage de défilement du Mac.
+        var sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        if settings.naturalMovement { sign = -sign }
+        swipe.width += event.scrollingDeltaX * sign
+        swipe.height += event.scrollingDeltaY * sign
+        guard !swiped else { return }
+        if abs(swipe.height) > 40, abs(swipe.height) > abs(swipe.width), settings.swipeToOpen {
+            swiped = true
+            setExpanded(swipe.height > 0)
+        } else if abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height), settings.swipeToSkip {
+            swiped = true
+            if swipe.width < 0 { model.next() } else { model.previous() }
+        }
+    }
+
+    /// Centre la fenêtre en haut de l'écran choisi.
     private func place() {
-        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
+        let notched = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
+        let main = NSScreen.screens.first       // l'écran principal (celui de la barre des menus)
+        guard let screen = settings.display == "main" ? main : (notched ?? main) else { return }
         var centerX = screen.frame.midX
-        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+        if !settings.simulatedNotch, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             model.notch = CGSize(width: right.minX - left.maxX, height: screen.safeAreaInsets.top)
             centerX = (left.maxX + right.minX) / 2
         } else {
             // Pas d'encoche : on en dessine une de la hauteur de la barre des menus.
-            let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+            let menuBar = max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY)
             model.notch = CGSize(width: 185, height: max(menuBar, 24))
         }
         panel.setFrame(NSRect(x: centerX - panelSize.width / 2, y: screen.frame.maxY - panelSize.height,
@@ -92,8 +148,16 @@ final class IslandController {
 
         withAnimation(Theme.hover) { model.hovering = inside }
         closeWork?.cancel()
+        openWork?.cancel()
         if inside {
-            if !model.expanded { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+            if !model.expanded && settings.haptics {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
+            if settings.expandOnHover {
+                let work = DispatchWorkItem { [weak self] in self?.setExpanded(true) }
+                openWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+            }
         } else if model.expanded {
             // Se referme un instant après que la souris est partie.
             let work = DispatchWorkItem { [weak self] in self?.setExpanded(false) }

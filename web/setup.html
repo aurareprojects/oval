@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Island : installation</title>
+<style>
+  body { margin: 0 auto; max-width: 460px; padding: 32px 24px; background: #000; color: #fff;
+    font-family: system-ui, Roboto, sans-serif; line-height: 1.5; }
+  h1 { font-size: 24px; } li { margin-bottom: 18px; color: #c7c7cc; }
+  a { display: block; margin-top: 8px; padding: 14px; border-radius: 14px; background: #fff; color: #000;
+    text-align: center; font-weight: 600; text-decoration: none; }
+  small { color: #8a8a8e; }
+</style>
+</head>
+<body>
+<h1>Island, une seule fois</h1>
+<ol>
+  <li>Télécharge le certificat de ton Mac.<a href="/island.crt" download="island.crt">Télécharger le certificat</a></li>
+  <li>Réglages Android → cherche « certificat » → <b>Installer un certificat</b> →
+    <b>Certificat CA</b> → « Installer quand même » → choisis <b>island.crt</b>.</li>
+  <li>Reviens ici et ouvre l'application.<a id="open">Ouvrir Island</a></li>
+  <li>Dans Chrome : menu ⋮ → <b>Ajouter à l'écran d'accueil</b> → Installer.</li>
+</ol>
+<small>Android affichera ensuite que « le réseau peut être surveillé » : c'est son message pour tout
+certificat ajouté à la main. Celui-ci ne vaut que pour des adresses de réseau local.</small>
+<script>
+  const secure = `https://${location.hostname}:${Number(location.port) + 1}/`;
+  document.getElementById("open").href = secure + location.hash;
+  // Déjà installé ? On y va directement.
+  fetch(secure + "ping", { mode: "no-cors" }).then(() => location.replace(secure + location.hash), () => {});
+</script>
+</body>
+</html>
