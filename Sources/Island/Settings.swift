@@ -23,6 +23,7 @@ final class Settings: ObservableObject {
     @Published var hideFromCapture = bool("hideFromCapture", false) { didSet { save(hideFromCapture, "hideFromCapture") } }
     @Published var simulatedNotch = bool("simulatedNotch", false) { didSet { save(simulatedNotch, "simulatedNotch") } }
     /// « auto » (écran à encoche) ou « main » (écran principal).
+    @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
     @Published var display = text("display", "auto") { didSet { save(display, "display") } }
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.
     @Published var idleActivity = text("idleActivity", "playing") { didSet { save(idleActivity, "idleActivity") } }

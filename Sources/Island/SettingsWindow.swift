@@ -120,6 +120,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Section {
             Toggle("Ouvrir au démarrage", isOn: $settings.launchAtLogin)
+            Toggle("Une seule musique à la fois", isOn: $settings.oneAtATime)
             Toggle("Cacher en plein écran", isOn: $settings.hideInFullscreen)
             Toggle("Cacher dans Mission Control", isOn: $settings.hideInMissionControl)
             Toggle("Cacher des captures d'écran", isOn: $settings.hideFromCapture)

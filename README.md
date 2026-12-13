@@ -89,3 +89,8 @@ Code : `Sources/Island/SharedLink.swift` et `ShareActivity.java`.
 
 Le « mode miroir » (lire sur le téléphone, sortir sur le Mac) a été essayé puis retiré : Apple
 n'autorise qu'une lecture à la fois par compte et coupait le Mac.
+
+## Une seule musique à la fois
+
+La dernière lancée gagne (`Sources/Island/OneAtATime.swift`, réglage dans Préférences → Général).
+Journal : `~/Library/Logs/Island.log`.

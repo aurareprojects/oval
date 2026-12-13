@@ -27,6 +27,7 @@ final class MediaPlayers {
     private var artwork: (image: NSImage, tint: NSColor)?
 
     let system = SystemSource()
+    private lazy var oneAtATime = OneAtATime(system: system)
     private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
     init(model: IslandModel) {
@@ -42,7 +43,11 @@ final class MediaPlayers {
             guard let self, model.track?.player != nil || system.info.isEmpty else { return }
             refresh()
         }
-        system.onChange = { [weak self] in self?.refresh() }
+        _ = oneAtATime
+        system.onChange = { [weak self] in
+            self?.oneAtATime.systemChanged()
+            self?.refresh()
+        }
         system.start()
         refresh()
     }
