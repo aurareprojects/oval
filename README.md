@@ -67,10 +67,15 @@ Applis > Chrome > Autorisations > « Appareils à proximité ».
 - **Adresse du Mac** : si elle change, le certificat change aussi. La fixer dans
   les réglages de la box (bail DHCP réservé).
 
-## Demandé, pas encore fait (14/12/2026)
+## Télécommande (14/12/2026)
 
-- Interface du téléphone façon Apple Music (iOS 27) : pochettes des titres et albums,
-  photos d'artistes, lecteur plein écran.
-- Glisser un titre vers la droite : ajouter à la file ; plus loin : jouer ensuite.
-- File d'attente fiable (elle se perd si on change de morceau côté Mac).
-- Essai « mode miroir » : choisir dans l'Apple Music natif du téléphone, le Mac joue.
+`web/remote.html` (structure), `web/remote.css` (apparence, couleurs en haut), `web/remote.js`
+(comportement). Balayer un titre vers la droite : « Ensuite » ou « À la fin » ; un grand
+balayage met directement « Ensuite ». Pochettes : `Sources/Island/Covers.swift` (Music, sinon
+le catalogue d'Apple, qui reçoit alors titre et artiste ; cache dans `~/Library/Caches/Island`).
+
+## Demandé, pas encore fait
+
+- Photos d'artistes (aujourd'hui : pochette d'un de leurs albums), paroles.
+- File d'attente plus fiable.
+- « Mode miroir » : lancer depuis Apple Music sur le téléphone, jouer sur le Mac.

@@ -30,8 +30,11 @@ final class RemoteServer: ObservableObject {
     private var volume: Double?
     private var artworks: [String: Data] = [:]
     private let queue = PlayQueue()
-    /// La liste affichée sur chaque téléphone (pour « joue le 3e titre »).
-    private var lists: [ObjectIdentifier: [Song]] = [:]
+    /// Les dernières listes envoyées à chaque téléphone, par numéro
+    /// (pour « joue le 3e titre de la liste n° 12 », même après un retour en arrière).
+    private var lists: [ObjectIdentifier: [Int: [Song]]] = [:]
+    private var listNumber = 0
+    private let covers = Covers()
     private var known: [Int: Song] = [:]
     private var macUpNext: [Song] = []
     private var lastTitle = ""
@@ -159,33 +162,52 @@ final class RemoteServer: ObservableObject {
     // MARK: - Pages
 
     /// Liste fermée de fichiers : aucun chemin demandé n'est lu sur le disque.
+    /// La connexion reste ouverte pour les demandes suivantes (images).
     private func serve(_ connection: NWConnection, secure: Bool) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { connection.cancel() }
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
-            let words = String(decoding: data ?? Data(), as: UTF8.self).split(separator: " ", maxSplits: 2)
+        let idle = DispatchWorkItem { connection.cancel() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: idle)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, _, error in
+            idle.cancel()
+            guard let self, error == nil, let data, !data.isEmpty else { return connection.cancel() }
+            let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
             let path = words.count > 1 && words[0] == "GET" ? String(words[1]) : ""
-            func file(_ name: String) -> Data? {
-                Bundle.main.url(forResource: name, withExtension: nil).flatMap { try? Data(contentsOf: $0) }
+            route(path, secure: secure) { body, type, cache in
+                let status = body == nil ? "404 Not Found" : "200 OK"
+                let content = body ?? Data("Introuvable".utf8)
+                let head = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(content.count)\r\n"
+                    + "Cache-Control: \(cache)\r\nReferrer-Policy: no-referrer\r\n\r\n"
+                connection.send(content: Data(head.utf8) + content, completion: .contentProcessed { error in
+                    if error == nil { self.serve(connection, secure: secure) } else { connection.cancel() }
+                })
             }
-            var body: Data?
-            var type = "text/html; charset=utf-8"
-            switch (secure, path) {
-            case (false, "/"): body = file("setup.html")
-            case (false, "/island.apk"): body = file("island.apk"); type = "application/vnd.android.package-archive"
-            case (false, "/island.crt"): body = Certificate.authority; type = "application/x-x509-ca-cert"
-            case (true, "/"): body = file("remote.html")
-            case (true, "/island.apk"): body = file("island.apk"); type = "application/vnd.android.package-archive"
-            case (true, "/android.version"): body = file("android.version"); type = "text/plain"
-            case (true, "/ping"): body = Data("ok".utf8); type = "text/plain"
-            case (true, "/manifest.webmanifest"): body = file("manifest.webmanifest"); type = "application/manifest+json"
-            case (true, "/icon-192.png"), (true, "/icon-512.png"): body = file(String(path.dropFirst())); type = "image/png"
-            default: break
-            }
-            let status = body == nil ? "404 Not Found" : "200 OK"
-            let content = body ?? Data("Introuvable".utf8)
-            let head = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(content.count)\r\n"
-                + "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
-            connection.send(content: Data(head.utf8) + content, completion: .contentProcessed { _ in connection.cancel() })
+        }
+    }
+
+    private func route(_ path: String, secure: Bool, _ reply: @escaping (Data?, String, String) -> Void) {
+        func file(_ name: String, _ type: String) {
+            reply(Bundle.main.url(forResource: name, withExtension: nil).flatMap { try? Data(contentsOf: $0) },
+                  type, "no-store")
+        }
+        let apk = "application/vnd.android.package-archive"
+        switch (secure, path) {
+        case (false, "/"): file("setup.html", "text/html; charset=utf-8")
+        case (false, "/island.apk"), (true, "/island.apk"): file("island.apk", apk)
+        case (false, "/island.crt"): reply(Certificate.authority, "application/x-x509-ca-cert", "no-store")
+        case (true, "/"): file("remote.html", "text/html; charset=utf-8")
+        case (true, "/remote.css"): file("remote.css", "text/css; charset=utf-8")
+        case (true, "/remote.js"): file("remote.js", "text/javascript; charset=utf-8")
+        case (true, "/android.version"): file("android.version", "text/plain")
+        case (true, "/ping"): reply(Data("ok".utf8), "text/plain", "no-store")
+        case (true, "/manifest.webmanifest"): file("manifest.webmanifest", "application/manifest+json")
+        case (true, "/icon-192.png"), (true, "/icon-512.png"): file(String(path.dropFirst()), "image/png")
+        case (true, _) where path.hasPrefix("/art/"):
+            // « /art/<titre>?k=<jeton> » : réservé aux téléphones appairés.
+            let parts = path.dropFirst(5).components(separatedBy: "?k=")
+            guard parts.count == 2, let id = Int(parts[0]), let song = known[id],
+                  let token = parts[1].removingPercentEncoding, tokens.contains(digest(token))
+            else { return reply(nil, "text/plain", "no-store") }
+            covers.jpeg(song) { reply($0, "image/jpeg", "private, max-age=86400") }
+        default: reply(nil, "text/plain", "no-store")
         }
     }
 
@@ -298,7 +320,10 @@ final class RemoteServer: ObservableObject {
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
         case "playlists":
-            Library.playlists { [weak self] items in self?.send(["type": "playlists", "items": items], to: connection) }
+            Library.playlists { [weak self] items in
+                self?.remember(items)
+                self?.send(["type": "playlists", "items": items], to: connection)
+            }
         case "playlist":
             Library.songs(inPlaylist: message["playlist"] as? String ?? "") { [weak self] songs in
                 self?.sendSongs(songs, context: "playlist", to: connection)
@@ -310,6 +335,7 @@ final class RemoteServer: ObservableObject {
         case "albums", "artists":
             let kind = type == "albums" ? Library.Kind.album : .artist
             Library.groups(kind) { [weak self] items in
+                self?.remember(items)
                 self?.send(["type": "groups", "kind": kind.rawValue, "items": items], to: connection)
             }
         case "group":
@@ -318,9 +344,10 @@ final class RemoteServer: ObservableObject {
                 self?.sendSongs(songs, context: "playlist", to: connection)
             }
         case "play_list":
-            guard let songs = lists[id], let index = message["index"] as? Int else { return }
+            guard let number = message["list"] as? Int, let songs = lists[id]?[number],
+                  let index = message["index"] as? Int else { return }
             pauseOthers()
-            queue.play(songs, from: index)
+            queue.play(songs, from: index, shuffled: message["shuffle"] as? Bool ?? false)
         case "queue_add":
             guard let song = (message["song"] as? Int).flatMap({ known[$0] }) else { return }
             let first = message["first"] as? Bool ?? false
@@ -368,11 +395,21 @@ final class RemoteServer: ObservableObject {
         }
     }
 
+    /// Les images demandées ensuite doivent correspondre à des titres connus.
+    private func remember(_ items: [[String: Any]]) {
+        for item in items {
+            guard let id = item["art"] as? Int, id > 0, known[id] == nil else { continue }
+            Library.song(id) { [weak self] song in self?.known[id] = song }
+        }
+    }
+
     private func sendSongs(_ songs: [Song], context: String, to connection: NWConnection) {
         guard clients[ObjectIdentifier(connection)] != nil else { return }
-        lists[ObjectIdentifier(connection)] = songs
+        listNumber += 1
+        lists[ObjectIdentifier(connection), default: [:]][listNumber] = songs
+        lists[ObjectIdentifier(connection)]?[listNumber - 20] = nil      // les 20 dernières
         songs.forEach { known[$0.id] = $0 }
-        send(["type": "tracks", "context": context, "items": songs.map(\.json)], to: connection)
+        send(["type": "tracks", "context": context, "list": listNumber, "items": songs.map(\.json)], to: connection)
     }
 
     /// Évite deux sons en même temps (YouTube qui continue pendant que Music démarre).

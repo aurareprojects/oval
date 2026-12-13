@@ -93,3 +93,9 @@ Entre deux, la télécommande calcule `position + rate × temps écoulé depuis 
 
 La télécommande réessaie après 1, 2, 4 puis 8 s au maximum, et tout de suite
 quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
+
+## Ajouts du 14/12/2026
+
+- `GET https://<mac>:8766/art/<databaseID>?k=<jeton>` : pochette JPEG (300 px), 404 sinon.
+- `tracks` porte un numéro `list` ; `play_list` renvoie `{list, index, shuffle?}`.
+- `playlists` et `groups` portent `art` (titre dont on affiche la pochette).

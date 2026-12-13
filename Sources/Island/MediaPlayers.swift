@@ -183,7 +183,7 @@ final class MediaPlayers {
             artworkKey = key
             var image = loadArtwork(player, url: f[11])
             // Streaming : Music ne donne rien, on demande au catalogue d'Apple.
-            if image == nil, player == .music { image = catalogArtwork(f[1], f[2], f[3]) }
+            if image == nil, player == .music { image = Self.catalogArtwork(f[1], f[2], f[3]) }
             artwork = image.map { ($0, $0.tint) }
         }
         track.artwork = artwork?.image
@@ -211,7 +211,7 @@ final class MediaPlayers {
 
     /// Pochette trouvée dans le catalogue public d'Apple (iTunes Search).
     /// Envoie à Apple le titre et l'artiste, rien d'autre.
-    private func catalogArtwork(_ title: String, _ artist: String, _ album: String) -> NSImage? {
+    static func catalogArtwork(_ title: String, _ artist: String, _ album: String) -> NSImage? {
         struct Result: Decodable {
             struct Song: Decodable { let trackName, collectionName, artworkUrl100: String? }
             let results: [Song]

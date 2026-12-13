@@ -4,6 +4,7 @@ import Foundation
 struct Song {
     let id: Int          // « database ID » de Music
     let title, artist, album: String
+    var playlist: String?    // identifiant de la playlist d'où il vient (titres hors bibliothèque)
     var json: [String: Any] { ["id": id, "title": title, "artist": artist, "album": album] }
 }
 
@@ -11,25 +12,58 @@ struct Song {
 enum Library {
     private static let field = "\u{1F}", record = "\u{1E}"
 
-    static func playlists(then: @escaping ([[String: String]]) -> Void) {
+    private static var firstTracks: [Int: Song] = [:]
+
+    static func playlists(then: @escaping ([[String: Any]]) -> Void) {
         AppleScript.run("""
         tell application id "com.apple.Music"
-          set theIds to persistent ID of (every user playlist whose special kind is none)
-          set theTitles to name of (every user playlist whose special kind is none)
+          set theLists to (every user playlist whose special kind is none)
           try
-            set theIds to theIds & (persistent ID of every subscription playlist)
-            set theTitles to theTitles & (name of every subscription playlist)
+            set theLists to theLists & (every subscription playlist)
           end try
+          set theIds to {}
+          set theTitles to {}
+          set theFirst to {}
+          set theNames to {}
+          set theArtists to {}
+          set theAlbums to {}
+          repeat with p in theLists
+            set end of theIds to persistent ID of p
+            set end of theTitles to name of p
+            set k to 0
+            set n to ""
+            set r to ""
+            set m to ""
+            try
+              set t to track 1 of p
+              set k to database ID of t
+              set n to name of t
+              set r to artist of t
+              set m to album of t
+            end try
+            set end of theFirst to k
+            set end of theNames to n
+            set end of theArtists to r
+            set end of theAlbums to m
+          end repeat
         end tell
         set AppleScript's text item delimiters to character id 31
         set a to theIds as text
         set b to theTitles as text
-        return a & (character id 30) & b
+        set c to theFirst as text
+        set d to theNames as text
+        set e to theArtists as text
+        set f to theAlbums as text
+        set z to character id 30
+        return a & z & b & z & c & z & d & z & e & z & f
         """) { output in
-            let parts = (output ?? "").components(separatedBy: record)
-            guard parts.count == 2, !parts[0].isEmpty else { return then([]) }
-            then(zip(parts[0].components(separatedBy: field), parts[1].components(separatedBy: field))
-                .map { ["id": $0, "name": $1] })
+            let c = (output ?? "").components(separatedBy: record).map { $0.components(separatedBy: field) }
+            guard c.count == 6, c.allSatisfy({ $0.count == c[0].count }), !c[0][0].isEmpty else { return then([]) }
+            then((0..<c[0].count).map { i in
+                let art = Int(c[2][i]) ?? 0
+                if art > 0 { firstTracks[art] = Song(id: art, title: c[3][i], artist: c[4][i], album: c[5][i], playlist: c[0][i]) }
+                return ["id": c[0][i], "name": c[1][i], "art": art]
+            })
         }
     }
 
@@ -53,7 +87,7 @@ enum Library {
             let columns = (output ?? "").components(separatedBy: record).map { $0.components(separatedBy: field) }
             guard columns.count == 4, columns.allSatisfy({ $0.count == columns[0].count }) else { return then([]) }
             then((0..<min(columns[0].count, 500)).compactMap { i in
-                Int(columns[0][i]).map { Song(id: $0, title: columns[1][i], artist: columns[2][i], album: columns[3][i]) }
+                Int(columns[0][i]).map { Song(id: $0, title: columns[1][i], artist: columns[2][i], album: columns[3][i], playlist: id) }
             })
         }
     }
@@ -162,7 +196,7 @@ enum Library {
 
     private static func key(_ song: Song, _ kind: Kind) -> String { kind == .album ? song.album : song.artist }
 
-    static func groups(_ kind: Kind, then: @escaping ([[String: String]]) -> Void) {
+    static func groups(_ kind: Kind, then: @escaping ([[String: Any]]) -> Void) {
         all { tracks in
             let groups = Dictionary(grouping: tracks.filter { !key($0.song, kind).isEmpty }) { key($0.song, kind) }
             then(groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { name in
@@ -170,7 +204,7 @@ enum Library {
                 let artists = Set(songs.map(\.song.artist))
                 let detail = kind == .album ? (artists.count == 1 ? artists.first! : "Artistes variés")
                                             : "\(songs.count) titre\(songs.count > 1 ? "s" : "")"
-                return ["key": name, "name": name, "detail": detail]
+                return ["key": name, "name": name, "detail": detail, "art": songs[0].song.id]
             })
         }
     }
@@ -181,5 +215,10 @@ enum Library {
                 .sorted { ($0.song.album, $0.disc, $0.number) < ($1.song.album, $1.disc, $1.number) }
                 .prefix(500).map(\.song))
         }
+    }
+
+    /// Un titre par son identifiant (pour sa pochette).
+    static func song(_ id: Int, then: (Song) -> Void) {
+        then(cache.tracks.first { $0.song.id == id }?.song ?? firstTracks[id] ?? Song(id: id, title: "", artist: "", album: ""))
     }
 }

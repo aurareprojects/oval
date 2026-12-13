@@ -182,6 +182,13 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        moveTaskToBack(true);
+        if (web == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        // La page ferme d'abord ce qui est ouvert ; sinon on quitte l'écran.
+        web.evaluateJavascript("window.islandBack ? islandBack() : false", handled -> {
+            if (!"true".equals(handled)) moveTaskToBack(true);
+        });
     }
 }

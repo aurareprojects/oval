@@ -16,7 +16,9 @@ final class PlayQueue {
 
     // MARK: - Commandes
 
-    func play(_ songs: [Song], from index: Int) {
+    func play(_ songs: [Song], from index: Int, shuffled: Bool = false) {
+        var songs = songs, index = index
+        if shuffled { songs.shuffle(); index = 0 }
         guard songs.indices.contains(index) else { return }
         history = Array(songs[..<index])
         upcoming = Array(songs[(index + 1)...])
@@ -91,11 +93,19 @@ final class PlayQueue {
         current = song
         nearEnd = false
         ignoreUntil = Date().addingTimeInterval(2.5)
+        // D'abord la bibliothèque ; sinon la playlist d'origine (titres non ajoutés).
         AppleScript.run("""
         on run argv
-          tell application id "com.apple.Music" to play (first track of library playlist 1 whose database ID is ((item 1 of argv) as integer)) once true
+          set k to (item 1 of argv) as integer
+          tell application id "com.apple.Music"
+            try
+              play (first track of library playlist 1 whose database ID is k) once true
+            on error
+              play (first track of (first playlist whose persistent ID is (item 2 of argv)) whose database ID is k) once true
+            end try
+          end tell
         end run
-        """, ["\(song.id)"])
+        """, ["\(song.id)", song.playlist ?? ""])
         watch()
         onChange()
     }
