@@ -11,7 +11,7 @@ final class OneAtATime {
     private var other: String?          // l'autre application qui joue
     private var musicPlaying = false
     private var working = false
-    private var waitingForStart: DispatchWorkItem?
+    private var waitingForStart: (source: String, item: DispatchWorkItem)?
 
     init(system: SystemSource) {
         self.system = system
@@ -36,29 +36,37 @@ final class OneAtATime {
         guard !working, let source, source != Player.music.rawValue else { return }
         if !sourcePlaying {
             if other == source { other = nil }
-            waitingForStart?.cancel()
+            cancelStart()
             return
         }
-        guard other != source else { return }
+        // Un navigateur envoie plusieurs nouvelles d'affilée : on ne repart pas de zéro.
+        guard other != source, waitingForStart?.source != source else { return }
         // Un bruit de notification ne doit pas couper la musique : on attend 1,5 s.
-        waitingForStart?.cancel()
+        cancelStart()
         let start = DispatchWorkItem { [weak self] in
-            guard let self, self.source == source, sourcePlaying, Settings.shared.oneAtATime else { return }
+            guard let self else { return }
+            waitingForStart = nil
+            guard self.source == source, sourcePlaying, Settings.shared.oneAtATime else { return }
             other = source
             if musicPlaying {
                 log("\(source) démarre : Music en pause")
                 musicCommand("pause")
             }
         }
-        waitingForStart = start
+        waitingForStart = (source, start)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: start)
+    }
+
+    private func cancelStart() {
+        waitingForStart?.item.cancel()
+        waitingForStart = nil
     }
 
     private func music(_ playing: Bool) {
         guard !working else { return }
         let started = playing && !musicPlaying
         musicPlaying = playing
-        waitingForStart?.cancel()
+        if started { cancelStart() }
         guard started, let other, Settings.shared.oneAtATime else { return }
         working = true
         log("Music démarre alors que \(other) joue")
