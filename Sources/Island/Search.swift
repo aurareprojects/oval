@@ -43,7 +43,7 @@ enum Search {
             return typed.allSatisfy { word in there.contains { $0.hasPrefix(word) } }
         }
         let favorites = mine.filter(\.liked)
-        let loved = Set(favorites.map { main($0.artist) })       // les artistes que tu aimes
+        let loved = Set(favorites.flatMap { credits($0.artist) })    // les artistes que tu aimes, invités compris
         // Ce que Music a trouvé chez toi reste, même autrement écrit ; tes likes doivent correspondre.
         let own = mine.filter { !$0.liked || covers($0) }
 
@@ -69,9 +69,12 @@ enum Search {
         if !matching.isEmpty { hits = matching }
         var often: [String: Int] = [:]                          // un artiste qui revient est sans doute le bon
         hits.forEach { often[main($0.artist), default: 0] += 1 }
+        // Tu as tapé le nom d’un artiste que tu as liké : ses morceaux passent avant les titres de ce nom.
+        let asked = loved.contains(fold(query)) ? fold(query) : nil
         let ranked = hits.enumerated().map { index, hit in
             (hit: hit, index: index, group: hit.liked ? 0 : hit.library ? 1 : 2,
-             score: score(hit, query) + (loved.contains(main(hit.artist)) ? 25 : 0) + min(often[main(hit.artist)] ?? 0, 5) * 3)
+             score: score(hit, query) + (asked.map { credits("\(hit.artist),\(featured(hit.title))").contains($0) } == true ? 80 : 0)
+                 + (credits(hit.artist).contains(where: loved.contains) ? 25 : 0) + min(often[main(hit.artist)] ?? 0, 5) * 3)
         }.sorted { ($0.group, -$0.score, $0.index) < ($1.group, -$1.score, $1.index) }.map(\.hit)
         return ranked.filter(\.liked) + ranked.filter { !$0.liked }.prefix(60)
     }
@@ -102,6 +105,18 @@ enum Search {
     /// Le premier artiste cité : « Daft Punk, Pharrell Williams & Nile Rodgers » → « daft punk ».
     private static func main(_ artist: String) -> String {
         fold(artist).components(separatedBy: CharacterSet(charactersIn: ",&")).first?.trimmingCharacters(in: .whitespaces) ?? ""
+    }
+
+    /// Tous les artistes cités : « Fally Ipupa & SDM » → « fally ipupa », « sdm ».
+    private static func credits(_ artist: String) -> [String] {
+        fold(artist).components(separatedBy: CharacterSet(charactersIn: ",&"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+    /// L'invité écrit dans le titre : « Yeye (feat. SDM) » → « SDM ».
+    private static func featured(_ title: String) -> String {
+        guard let found = title.range(of: #"(?<=\b(feat|ft)\.? )[^\)\]]+"#, options: [.regularExpression, .caseInsensitive])
+        else { return "" }
+        return String(title[found])
     }
 
     private static func library(_ query: String, then: @escaping ([Hit]) -> Void) {
