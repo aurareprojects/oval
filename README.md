@@ -90,6 +90,11 @@ La version d'avant (bibliothèque, recherche, playlists, partage) : étiquette g
 La dernière lancée gagne (`Sources/Island/OneAtATime.swift`, réglage dans Préférences → Général).
 Journal : `~/Library/Logs/Island.log`.
 
+Le navigateur a besoin de l'extension du dossier `dia/` pour être mis en pause.
+Installation, une fois : ouvrir `dia://extensions`, activer « Mode développeur »,
+« Charger l'extension non empaquetée », choisir le dossier `dia`. Elle lit seulement
+les onglets qui font du son, pour les mettre en pause quand Island le demande.
+
 ## Plusieurs écrans
 
 Une fenêtre par écran (`IslandController.swift`) : encoche sur le MacBook, pilule façon

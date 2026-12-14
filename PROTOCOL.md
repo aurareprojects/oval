@@ -106,3 +106,14 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 
 `state.volume` est celui de Music ou Spotify quand l'un d'eux joue, sinon celui du Mac ;
 `state.volumeOf` le nomme. `command volume` règle le même.
+
+## Extension du navigateur (14/12/2026)
+
+macOS envoie tout ordre média à la dernière app lancée : impossible de mettre
+YouTube en pause une fois Spotify démarré. L'extension `dia/` s'en charge.
+
+- WebSocket `ws://127.0.0.1:8768`, sur le Mac seulement (jamais sur le réseau).
+  Refusé si l'origine n'est pas `chrome-extension://…` (une page web ne passe pas).
+- Hôte → extension : `{"type":"pause"}` (mets en pause les vidéos et sons qui
+  jouent) et `{"type":"ping"}` toutes les 20 s (Chrome endort l'extension sinon).
+- L'extension n'envoie rien.

@@ -14,6 +14,7 @@ final class OneAtATime {
     private let outputs: AudioOutputs
 
     private let pauseDeezer: () -> Bool
+    private let browser = BrowserBridge()
 
     init(outputs: AudioOutputs, pauseDeezer: @escaping () -> Bool) {
         self.outputs = outputs
@@ -58,6 +59,7 @@ final class OneAtATime {
                 // Seulement ce qu'on sait viser : un ordre général irait à l'app qui vient de démarrer.
                 if let player = Player(rawValue: source.bundle), player.isRunning {
                     AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
+                } else if source.bundle == BrowserBridge.bundle && browser.pause() {
                 } else if source.bundle != DeezerPilot.bundle || !pauseDeezer() {
                     Self.log("\(app) démarre : \(source.bundle) ne peut pas être mis en pause")
                     continue

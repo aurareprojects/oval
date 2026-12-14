@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Island : pause des vidéos",
+  "description": "Met en pause les vidéos quand Island le demande (une autre musique démarre).",
+  "version": "1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["scripting", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" }
+}
