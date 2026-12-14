@@ -1,80 +1,66 @@
 import Foundation
 
-/// Une seule musique à la fois : quand une autre app (YouTube…) démarre, Apple
-/// Music se met en pause. L'inverse n'est pas encore possible : macOS n'envoie ses
-/// commandes qu'à l'application « en cours de lecture », qui est alors Music.
+/// Une seule lecture à la fois : quand une app se met à sortir du son sur le Mac,
+/// les autres qui jouent ici sont mises en pause (YouTube quand Spotify revient du
+/// téléphone, Music quand une vidéo démarre…). Un appareil distant n'est jamais touché.
 final class OneAtATime {
-    private let system: SystemSource
-    private var other: String?          // l'autre application qui joue
-    private var musicPlaying = false
-    private var waitingForStart: (source: String, item: DispatchWorkItem)?
+    static let delay: TimeInterval = 1.2        // un bruit bref ne coupe rien
+    static let quiet: TimeInterval = 4          // le temps qu'une pause demandée arrive
 
-    private let sounds: (String) -> Bool
+    private var active = Set<String>()          // apps qui jouent ici
+    private var paused: [String: Date] = [:]    // mises en pause par nous, et quand
+    private var waiting: (app: String, work: DispatchWorkItem)?
+    private var started = false
+    private let outputs: AudioOutputs
 
-    init(system: SystemSource, sounds: @escaping (String) -> Bool) {
-        self.system = system
-        self.sounds = sounds
-        DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name(Player.music.notification), object: nil, queue: .main
-        ) { [weak self] in self?.music($0.userInfo?["Player State"] as? String == "Playing") }
-        // Music jouait peut-être déjà avant le lancement d'Island.
-        if Player.music.isRunning {
-            AppleScript.run("tell application id \"com.apple.Music\" to get player state as text") { [weak self] in
-                if $0 == "playing" { self?.musicPlaying = true }
-            }
-        }
-    }
+    init(outputs: AudioOutputs) { self.outputs = outputs }
 
-    private var source: String? {
-        system.info["parentApplicationBundleIdentifier"] as? String ?? system.info["bundleIdentifier"] as? String
-    }
-    private var sourcePlaying: Bool { system.info["playing"] as? Bool ?? false }
-
-    /// À chaque changement signalé par le système.
-    func systemChanged() {
-        guard let source, source != Player.music.rawValue else { return }
-        if !sourcePlaying {
-            if other == source { other = nil }
-            cancelStart()
+    /// À chaque nouvelle de la source mise en avant. `here` : elle joue bien sur ce Mac.
+    func observe(_ app: String, playing: Bool, sounds: Bool, here: Bool) {
+        // Au lancement d'Island, ce qui joue déjà ne coupe rien.
+        let launching = !started
+        started = true
+        guard playing, here else {
+            active.remove(app)
+            if waiting?.app == app { cancel() }
             return
         }
-        // Un navigateur envoie plusieurs nouvelles d'affilée : on ne repart pas de zéro.
-        guard other != source, waitingForStart?.source != source else { return }
-        // Un bruit de notification ne doit pas couper la musique : on attend 1,5 s.
-        cancelStart()
-        let start = DispatchWorkItem { [weak self] in
+        // Sans son (blanc entre deux titres) : on ne change pas d'avis.
+        guard sounds, !active.contains(app) else { return }
+        if let date = paused[app], Date().timeIntervalSince(date) < Self.quiet { return }
+        active.insert(app)
+        guard !launching else { return }
+        cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.waiting = nil
+            self?.silenceOthers(than: app)
+        }
+        waiting = (app, work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.delay, execute: work)
+    }
+
+    private func cancel() {
+        waiting?.work.cancel()
+        waiting = nil
+    }
+
+    private func silenceOthers(than app: String) {
+        outputs.read()
+        guard Settings.shared.oneAtATime, active.contains(app), outputs.sounds(app) else { return }
+        NowQueue.sources { [weak self] found in
             guard let self else { return }
-            waitingForStart = nil
-            guard self.source == source, sourcePlaying, Settings.shared.oneAtATime else { return }
-            // Ce qui joue sur un autre appareil ne doit rien couper sur le Mac.
-            guard sounds(source) else { return }
-            other = source
-            if musicPlaying {
-                Self.log("\(source) démarre : Music en pause")
-                musicCommand("pause")
+            for source in found where source.bundle != app && outputs.sounds(source.bundle) {
+                paused[source.bundle] = Date()
+                active.remove(source.bundle)
+                Self.log("\(app) démarre : \(source.bundle) en pause")
+                // Music et Spotify obéissent au script ; les autres à la commande du système (1 : pause).
+                if let player = Player(rawValue: source.bundle), player.isRunning {
+                    AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
+                } else {
+                    NowQueue.send(1, to: source.bundle) {}
+                }
             }
         }
-        waitingForStart = (source, start)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: start)
-    }
-
-    private func cancelStart() {
-        waitingForStart?.item.cancel()
-        waitingForStart = nil
-    }
-
-    private func music(_ playing: Bool) {
-        let started = playing && !musicPlaying
-        musicPlaying = playing
-        if started { cancelStart() }
-        // Music démarre par-dessus une autre app : macOS ne permet plus de lui parler
-        // (essayé : mettre Music en pause ne redonne pas la main). On le note seulement.
-        if started, let other { Self.log("Music démarre alors que \(other) joue encore") }
-    }
-
-    private func musicCommand(_ command: String) {
-        guard Player.music.isRunning else { return }
-        AppleScript.run("tell application id \"com.apple.Music\" to \(command)")
     }
 
     /// Petit journal pour comprendre : ~/Library/Logs/Island.log

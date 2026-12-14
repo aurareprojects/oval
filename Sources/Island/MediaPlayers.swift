@@ -36,10 +36,7 @@ final class MediaPlayers {
     private var artworks: [String: NSImage] = [:]      // « app|titre » → pochette déjà vue
 
     let system = SystemSource()
-    private lazy var oneAtATime = OneAtATime(system: system) { [outputs] in
-        outputs.read()
-        return outputs.sounds($0)
-    }
+    private lazy var oneAtATime = OneAtATime(outputs: outputs)
     private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
     init(model: IslandModel) {
@@ -49,10 +46,8 @@ final class MediaPlayers {
                 forName: Notification.Name(player.notification), object: nil, queue: .main
             ) { [weak self] _ in self?.refresh() }
         }
-        _ = oneAtATime
         outputs.onChange = { [weak self] in self?.refresh() }
         system.onChange = { [weak self] in
-            self?.oneAtATime.systemChanged()
             self?.refresh()
         }
         system.start()
@@ -103,6 +98,7 @@ final class MediaPlayers {
         let sounds = outputs.sounds(track.bundleID)
         let verdict = sources.judge(track.bundleID, isPlaying: track.isPlaying, sounds: sounds)
         note("annoncé \(track.bundleID) lecture:\(track.isPlaying) son:\(sounds) -> \(verdict)")
+        oneAtATime.observe(track.bundleID, playing: track.isPlaying, sounds: sounds, here: verdict == .here)
         switch verdict {
         case .here:
             apply(track)

@@ -11,29 +11,27 @@ struct LocalSources {
     }
     static let patience: TimeInterval = 1.5
 
-    private var local = Set<String>()         // apps dont on a entendu le son
+    private var local = Set<String>()         // apps dont le son vient d'être entendu
+    private var silent = Set<String>()        // annoncées en lecture sans aucun son : ailleurs
     private var playing: [String: Bool] = [:]
     private var silentSince: [String: Date] = [:]
     private var current = ""
-    private var started = false
 
     mutating func judge(_ app: String, isPlaying: Bool, sounds: Bool, now: Date = Date()) -> Verdict {
-        // Au lancement d'Island, une app en pause est supposée être d'ici.
-        let launching = !started
-        started = true
         // « Fraîche » : elle se met à jouer, ou revient au premier plan.
         let fresh = !(playing[app] ?? false) || current != app
         playing[app] = isPlaying
         current = app
         if sounds {
             local.insert(app)
+            silent.remove(app)
             silentSince[app] = nil
             return .here
         }
         guard isPlaying else {
             silentSince[app] = nil
-            if launching { local.insert(app) }
-            return local.contains(app) ? .here : .elsewhere
+            // En pause : seule une app vue « en lecture » sans son reste cachée.
+            return silent.contains(app) ? .elsewhere : .here
         }
         if fresh {
             // Elle doit refaire ses preuves : le son a pu partir sur un autre appareil.
@@ -45,6 +43,8 @@ struct LocalSources {
         let waited = now.timeIntervalSince(since) >= Self.patience
         if waited { local.remove(app) }
         // Un blanc entre deux titres ne fait rien disparaître.
-        return local.contains(app) ? .here : waited ? .elsewhere : .pending
+        if local.contains(app) { return .here }
+        silent.insert(app)
+        return waited ? .elsewhere : .pending
     }
 }
