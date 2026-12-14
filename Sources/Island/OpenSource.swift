@@ -100,7 +100,7 @@ enum OpenSource {
         }
     }
 
-    /// La page publique du morceau nomme son album. Introuvable : on montre juste Spotify.
+    /// La page publique du morceau nomme son album et ses artistes. Introuvable : on montre juste Spotify.
     private static func show(_ what: (meta: String, kind: String), of id: String) {
         guard let page = URL(string: "https://open.spotify.com/track/\(id)") else { return }
         URLSession.shared.dataTask(with: page) { data, _, _ in
