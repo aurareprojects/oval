@@ -178,6 +178,7 @@ function drawQueue() {
     row.onclick = () => {
       if (dragging || closeChoice() || !queue.canPlay) return;
       buzz();
+      preview(song, row.querySelector("img")?.src);
       send({ type: "queue_play", key: song.key });
     };
     if (choosing === song.key) offer(row);
@@ -441,12 +442,29 @@ function settle(state) {
   }
 }
 
+// Le titre demandé s'affiche tout de suite ; le Mac confirme ensuite.
+let coming = null;
+function preview(song, art) {
+  coming = { title: song.title, artist: song.artist, at: Date.now() };
+  $("title").textContent = $("minititle").textContent = song.title;
+  $("artist").textContent = $("miniartist").textContent = song.artist;
+  if (art) setArt(art);
+  artworkId = null;
+  queue.current = song.key;
+  queue.items = queue.items.slice(queue.items.findIndex(s => s.key === song.key) + 1);
+  drawQueue();
+}
+
 let lastState = null;
 function show(state) {
   settle(state);
   if (media && state.media && media.title !== state.media.title) delete pending.position;
   lastState = state;
   media = state.media; receivedAt = Date.now();
+  // Tant que le Mac annonce encore l'ancien titre, on garde celui demandé.
+  const waiting = !!coming && !!media && !media.title.startsWith(coming.title) && Date.now() - coming.at < 4000;
+  if (!waiting) coming = null;
+  else media = { ...media, title: coming.title, artist: coming.artist, position: 0 };
   const playing = !!media && media.rate > 0;
   $("source").textContent = media ? media.app.name : "";
   $("title").textContent = $("minititle").textContent = media ? media.title : "Rien en lecture";
@@ -456,10 +474,13 @@ function show(state) {
   $("art").classList.toggle("paused", !playing);
   setIcon($("toggle"), playing ? "pause" : "play");
   setIcon($("minitoggle"), playing ? "pause" : "play");
-  if (media?.artworkId !== artworkId) {
+  if (!waiting && media?.artworkId !== artworkId) {
     artworkId = media?.artworkId;
-    $("art").removeAttribute("src");
-    $("miniart").replaceChildren();
+    // L'ancienne pochette reste jusqu'à l'arrivée de la nouvelle.
+    if (!artworkId) {
+      $("art").removeAttribute("src");
+      $("miniart").replaceChildren();
+    }
     if (artworkId) send({ type: "artwork_get", artworkId });
   }
   for (const id of ["shuffle", "repeat", "favorite"]) $(id).style.visibility = state.can.includes(id) ? "" : "hidden";

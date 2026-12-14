@@ -8,10 +8,12 @@ import AppKit
 /// se ferme avec lui.
 final class DeezerPilot {
     static let bundle = "com.deezer.deezer-desktop"
-    struct State: Equatable { var shuffle = false, repeatMode = 0, favorite = false }
+    struct State: Equatable { var shuffle = false, repeatMode = 0, favorite = false, title = "", picture = "" }
 
     var onChange: () -> Void = {}
     private(set) var state: State?
+    /// La pochette du titre en cours, en grand : macOS n'en reçoit qu'une de 150 pixels.
+    private(set) var cover: (picture: String, image: NSImage)?
     var connected: Bool { session != nil }
 
     private var child: pid_t = 0
@@ -179,17 +181,44 @@ final class DeezerPilot {
 
     func refresh() {
         run("""
-        JSON.stringify({ shuffle: !!dzPlayer.shuffle, repeat: dzPlayer.repeat || 0,
-          favorite: !!document.querySelector('[data-testid="add_to_favorite_button_on"]') })
+        (() => { const t = (dzPlayer.getTrackList() || [])[dzPlayer.getTrackListIndex()] || {};
+          return JSON.stringify({ shuffle: !!dzPlayer.shuffle, repeat: dzPlayer.repeat || 0,
+            favorite: !!document.querySelector('[data-testid="add_to_favorite_button_on"]'),
+            title: t.SNG_TITLE || "", picture: t.ALB_PICTURE || "" }); })()
         """) { [weak self] value in
             guard let self, let value = value as? [String: Any] else { return }
             let new = State(shuffle: value["shuffle"] as? Bool ?? false, repeatMode: value["repeat"] as? Int ?? 0,
-                            favorite: value["favorite"] as? Bool ?? false)
+                            favorite: value["favorite"] as? Bool ?? false, title: value["title"] as? String ?? "",
+                            picture: value["picture"] as? String ?? "")
+            load(new.picture)
             if new != state {
                 state = new
                 onChange()
             }
         }
+    }
+
+    private var loading = ""
+
+    private static func address(_ picture: String, size: Int) -> String {
+        !picture.isEmpty && picture.allSatisfy(\.isHexDigit)
+            ? "https://cdn-images.dzcdn.net/images/cover/\(picture)/\(size)x\(size)-000000-80-0-0.jpg" : ""
+    }
+
+    private func load(_ picture: String) {
+        guard picture != cover?.picture, picture != loading,
+              let url = URL(string: Self.address(picture, size: 1000)) else { return }
+        loading = picture
+        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 8)) { [weak self] data, _, _ in
+            DispatchQueue.main.async {
+                guard let self, self.loading == picture else { return }
+                self.loading = ""
+                if let image = data.flatMap(NSImage.init(data:)) {
+                    self.cover = (picture, image)
+                    self.onChange()
+                }
+            }
+        }.resume()
     }
 
     enum Button: String { case shuffle = "shuffle_play_button", repeatMode = "repeat_button", favorite = "add_to_favorite_button" }
@@ -214,8 +243,7 @@ final class DeezerPilot {
             state.items = list.compactMap {
                 guard let key = $0["key"] as? String, let title = $0["title"] as? String else { return nil }
                 let picture = $0["picture"] as? String ?? ""
-                let art = picture.allSatisfy(\.isHexDigit) && !picture.isEmpty
-                    ? "https://e-cdns-images.dzcdn.net/images/cover/\(picture)/250x250-000000-80-0-0.jpg" : ""
+                let art = Self.address(picture, size: 250)
                 return NowQueue.Item(key: key, title: title, artist: $0["artist"] as? String ?? "", art: nil,
                                      manual: self.moved.contains($0["id"] as? String ?? ""), artURL: art)
             }

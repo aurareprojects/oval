@@ -75,6 +75,7 @@ final class MediaPlayers {
         let piloted = sourceID(info) == DeezerPilot.bundle
         if piloted { deezer.refresh() }
         let extras = piloted ? deezer.state : nil
+        let cover = piloted ? deezer.cover : nil
         let previous = model.track?.player
         queue.async { [self] in
             let track: NowPlaying?
@@ -94,6 +95,15 @@ final class MediaPlayers {
                 complete?.shuffle = extras.shuffle
                 complete?.repeatMode = [1: .all, 2: .one][extras.repeatMode] ?? .off
                 complete?.favorite = extras.favorite
+                if let title = complete?.title, !extras.title.isEmpty {
+                    if title.hasPrefix(extras.title), let cover, cover.picture == extras.picture {
+                        complete?.artwork = cover.image
+                        complete?.tint = cover.image.tint
+                        complete?.placeholder = false
+                    } else {
+                        complete?.placeholder = true    // la grande pochette arrive
+                    }
+                }
             }
             DispatchQueue.main.async { self.arbitrate(complete) }
         }
@@ -148,7 +158,9 @@ final class MediaPlayers {
         if let old = model.track, unsettled(track, after: old) {
             let work = DispatchWorkItem { [weak self] in self?.show(track) }
             held = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+            // Une pochette qui tarde ne retient presque rien ; un trou entre deux titres, plus.
+            let patience = track?.bundleID == old.bundleID ? 0.5 : 2
+            DispatchQueue.main.asyncAfter(deadline: .now() + patience, execute: work)
         } else {
             show(track)
         }
