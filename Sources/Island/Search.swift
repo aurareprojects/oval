@@ -12,12 +12,19 @@ enum Search {
 
     /// D'abord tes likes qui correspondent, puis le reste de ta bibliothèque, puis Apple Music.
     static func run(_ query: String, then: @escaping ([Hit]) -> Void) {
-        var mine: [Hit] = [], found: [Hit] = [], recent: [Hit] = []
+        var mine: [Hit] = [], found: [Hit] = [], recent: [Hit] = [], popular: [Hit] = []
         let group = DispatchGroup()
         group.enter(); library(query) { mine = $0; group.leave() }
         group.enter(); catalog(query) { found = $0; group.leave() }
         group.enter(); artist(query) { recent = $0; group.leave() }
-        group.notify(queue: .main) { then(merge(query, mine, recent + found)) }
+        group.enter(); deezer(query) { popular = $0; group.leave() }
+        group.notify(queue: .main) {
+            let apple = recent + found
+            // Deezer trouve et classe bien mieux ; quand Apple a le même titre, on garde sa fiche
+            // (son numéro sert à l'ajouter), à la place donnée par Deezer.
+            let best = popular.map { hit in apple.first { same($0, hit) } ?? hit }
+            then(merge(query, mine, best + apple, top: Array(popular.prefix(10))))
+        }
     }
 
     /// Le numéro Apple Music d'un titre de la bibliothèque (`nil` : introuvable).
@@ -36,7 +43,7 @@ enum Search {
 
     /// `mine` : tous tes likes, plus ce que Music trouve dans ta bibliothèque.
     /// Les mots peuvent être dans n'importe quel ordre, entre titre, artiste et album.
-    private static func merge(_ query: String, _ mine: [Hit], _ found: [Hit]) -> [Hit] {
+    private static func merge(_ query: String, _ mine: [Hit], _ found: [Hit], top: [Hit]) -> [Hit] {
         let typed = words(query)
         func covers(_ hit: Hit) -> Bool {
             let there = words("\(hit.title) \(hit.artist) \(hit.album)")
@@ -69,8 +76,10 @@ enum Search {
         if !matching.isEmpty { hits = matching }
         var often: [String: Int] = [:]                          // un artiste qui revient est sans doute le bon
         hits.forEach { often[main($0.artist), default: 0] += 1 }
-        // Tu as tapé le nom d’un artiste que tu as liké : ses morceaux passent avant les titres de ce nom.
-        let asked = loved.contains(fold(query)) ? fold(query) : nil
+        // Tu as tapé un nom d'artiste (l'un des tiens, ou celui qui domine chez Deezer) : ses
+        // morceaux passent avant les titres qui portent ce nom.
+        let known = loved.contains(fold(query)) || top.filter { credits($0.artist).contains(fold(query)) }.count >= 5
+        let asked = known ? fold(query) : nil
         let ranked = hits.enumerated().map { index, hit in
             (hit: hit, index: index, group: hit.liked ? 0 : hit.library ? 1 : 2,
              score: score(hit, query) + (asked.map { credits("\(hit.artist),\(featured(hit.title))").contains($0) } == true ? 80 : 0)
@@ -178,6 +187,26 @@ enum Search {
         }
         let first = typed.split(separator: " ").first.map(String.init) ?? typed
         find(query) { if first == typed { then([]) } else { find(first) { then([]) } } }
+    }
+
+    /// La recherche publique de Deezer (sans compte) : les mots du titre et de l'artiste dans
+    /// n'importe quel ordre, les titres les plus écoutés d'abord. L'ajout reste chez Apple :
+    /// sans numéro, le titre est retrouvé au moment où on le touche (voir `storeID(of:)`).
+    private static func deezer(_ query: String, then: @escaping ([Hit]) -> Void) {
+        var url = URLComponents(string: "https://api.deezer.com/search")!
+        url.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "limit", value: "30")]
+        URLSession.shared.dataTask(with: URLRequest(url: url.url!, timeoutInterval: 8)) { data, _, _ in
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            let hits = (json?["data"] as? [[String: Any]] ?? []).compactMap { result -> Hit? in
+                guard let title = result["title"] as? String,
+                      let artist = (result["artist"] as? [String: Any])?["name"] as? String else { return nil }
+                let album = result["album"] as? [String: Any]
+                let art = album?["cover_medium"] as? String ?? ""
+                return Hit(storeID: "", title: title, artist: artist, art: art.hasPrefix("https://") ? art : "",
+                           album: album?["title"] as? String ?? "")
+            }
+            DispatchQueue.main.async { then(hits) }
+        }.resume()
     }
 
     private static func catalog(_ query: String, then: @escaping ([Hit]) -> Void) {
