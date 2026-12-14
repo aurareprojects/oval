@@ -131,14 +131,16 @@ macOS : « À suivre » ne marche qu'avec Apple Music.
 
 ## Deezer
 
-Oval ne ferme ni ne relance Deezer : il lit et presse les boutons de son lecteur (cœur,
-aléatoire, répétition, lecture) par l'accès Accessibilité (`DeezerButtons.swift`). La fenêtre
-de Deezer doit exister. La grande pochette vient de la recherche publique de Deezer
-(`DeezerCover.swift`, titre et artiste envoyés à Deezer).
+Oval ne ferme ni ne relance Deezer. Il se branche sur l'app ouverte (`DeezerLink.swift`) :
+il ouvre son inspecteur (signal SIGUSR1), y pose `web/deezer-bridge.js`, puis le referme,
+le tout en moins d'une seconde. Il reste une prise locale
+(`~/Library/Application Support/Island/deezer.sock`, réservée à ton compte) qui n'accepte
+que les appels de `web/deezer-page.js` : file, ajout, aléatoire, répétition, favori.
 
-Deezer ne montre ainsi ni sa file ni l'ajout d'un titre. Le réglage « Piloter Deezer »
-(coupé par défaut, `DeezerPilot.swift`) les rend, mais Oval doit alors lancer Deezer lui-même
-avec un canal privé : il est relancé une fois, et se ferme si Oval s'arrête.
+Si une mise à jour de Deezer ferme l'inspecteur, ou si le réglage « Deezer : file d'attente
+et ajout » est coupé, Oval lit et presse seulement les boutons du lecteur par
+l'Accessibilité (`DeezerButtons.swift`). La grande pochette vient alors de la recherche
+publique de Deezer (`DeezerCover.swift`).
 
 ## Donner Oval à quelqu’un
 

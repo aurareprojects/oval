@@ -3,12 +3,14 @@
 (() => {
   if (window.__island) return "déjà là";
   const player = window.dzPlayer;
-  const mine = new Set();                       // titres ajoutés ou déplacés à la main
+  if (!player) return "pas encore";
+  // Gardés sur la fenêtre : reposer le script ne les enveloppe pas deux fois.
+  const mine = window.__islandMine ||= new Set();   // titres ajoutés ou déplacés à la main
   const id = track => String(track.SNG_ID);
   const list = () => player.getTrackList() || [];
   const at = () => player.getTrackListIndex() || 0;
 
-  const original = { set: player.setTrackList, next: player.addNextTracks, end: player.enqueueTracks };
+  const original = window.__islandOriginal ||= { set: player.setTrackList, next: player.addNextTracks, end: player.enqueueTracks };
   // « Lire ensuite » et « Ajouter à la file », d'où qu'ils viennent, comptent comme à la main.
   player.addNextTracks = function (data, context) {
     (data || []).forEach(t => mine.add(id(t)));
@@ -49,6 +51,10 @@
 
   window.__island = {
     resume() { player.control.play(); },
+    press(button) {
+      const known = ["shuffle_play_button", "repeat_button", "add_to_favorite_button"];
+      if (known.includes(button)) document.querySelector(`[data-testid^="${button}"]`)?.click();
+    },
     state() {
       const track = list()[at()] || {};
       return { shuffle: !!player.shuffle, repeat: player.repeat || 0,
