@@ -35,7 +35,7 @@ final class Agenda {
         time.dateFormat = "H:mm"
         return Self.store.events(matching: match).sorted { $0.startDate < $1.startDate }.map { event in
             DayEvent(id: "\(event.calendarItemIdentifier)-\(event.startDate.timeIntervalSince1970)",
-                     title: event.title ?? "Évènement",
+                     title: (event.title ?? "").isEmpty ? "Sans titre" : event.title,
                      time: event.isAllDay ? "Toute la journée"
                          : "\(time.string(from: event.startDate)) – \(time.string(from: event.endDate))",
                      color: Color(nsColor: event.calendar.color),
