@@ -5,3 +5,4 @@ Island.app/
 .DS_Store
 android/build/
 android/island.apk
+.tools/

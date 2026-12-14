@@ -1,14 +1,16 @@
-<!-- Fond de la fenêtre du DMG (660 × 420), rendu par render.sh. L'icône Oval est posée
+<!-- Fond de la fenêtre du DMG (660 × 460), rendu par render.sh. L'icône Oval est posée
      en (190, 292) et le dossier Applications en (470, 292) par package.sh. -->
 <!doctype html><meta charset="utf-8">
 <style>
   @font-face { font-family: G; src: url(space-grotesk-latin-400-normal.woff2); }
-  html, body { margin: 0; width: 660px; height: 420px; overflow: hidden; }
+  html, body { margin: 0; width: 660px; height: 460px; overflow: hidden; }
   body { position: relative; background: #08080a radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px) 0 0 / 20px 20px; }
   i { position: absolute; border-radius: 50%; }
   img { position: absolute; top: 52px; left: 50%; translate: -50% 0; height: 50px; }
   p { position: absolute; left: 0; right: 0; top: 134px; margin: 0; text-align: center; font: 15px G; color: #b4b1c2; }
   svg { position: absolute; left: 262px; top: 286px; }
+  /* Le Finder écrit les noms en noir sur une image : une pastille claire derrière chacun. */
+  b { position: absolute; height: 20px; width: 108px; translate: -50% -50%; border-radius: 99px; background: #cfc4ee; }
 </style>
 <!-- La lumière : de grandes taches très floues, sans contour. -->
 <i style="left:119px;top:-26px;width:297px;height:207px;background:#CBB2FF;opacity:.34;filter:blur(56px)"></i>
@@ -18,3 +20,4 @@
 <img src="wordmark.png" alt="">
 <p>Ta musique, en haut de l’écran.</p>
 <svg width="136" height="12"><path d="M2 6H130M125 1.5L131 6l-6 4.5" fill="none" stroke="#f0eee8" stroke-width="1.5" stroke-linecap="round" opacity=".85"/></svg>
+<b style="left:190px;top:353px"></b><b style="left:470px;top:353px"></b><b style="left:590px;top:141px"></b>

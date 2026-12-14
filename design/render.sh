@@ -12,8 +12,8 @@ shot() {   # page, largeur, hauteur, échelle, image
 shot wordmark.html 714 234 1 wordmark.png
 cp wordmark.png ../web/wordmark.png
 cp wordmark.png ../android/res/drawable-xxxhdpi/wordmark.png
-shot dmg.html 660 420 1 dmg.png
-shot dmg.html 660 420 2 dmg@2x.png
-shot halo.html 390 720 2 halo.png
+shot dmg.html 660 460 1 dmg.png
+shot dmg.html 660 460 2 dmg@2x.png
+shot halo.html 390 960 2 halo.png
 cp halo.png ../web/halo.png
 cp halo.png ../android/res/drawable-xhdpi/halo.png

@@ -3,12 +3,20 @@ import EventKit
 import SwiftUI
 
 /// Fenêtre des préférences : barre latérale à gauche, cartes à droite.
-final class SettingsWindow {
+final class SettingsWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
+
+    // Comme Réglages Système : largeur fixe, hauteur entre deux bornes, pas de plein écran.
+    private static let width: CGFloat = 628
+    private static let heights: ClosedRange<CGFloat> = 600...860
+
+    func windowWillResize(_ sender: NSWindow, to size: NSSize) -> NSSize {
+        NSSize(width: Self.width, height: min(max(size.height, Self.heights.lowerBound), Self.heights.upperBound))
+    }
 
     func show() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 628, height: 690),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 690),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
             w.title = "Préférences d'Oval"
@@ -22,9 +30,11 @@ final class SettingsWindow {
             let host = NSHostingView(rootView: SettingsView(settings: .shared))
             host.sizingOptions = []
             w.contentView = host
-            w.setContentSize(NSSize(width: 628, height: 690))
-            w.contentMinSize = NSSize(width: 628, height: 520)
-            w.contentMaxSize = NSSize(width: 628, height: 2000)
+            w.setContentSize(NSSize(width: Self.width, height: 690))
+            w.contentMinSize = NSSize(width: Self.width, height: Self.heights.lowerBound)
+            w.contentMaxSize = NSSize(width: Self.width, height: Self.heights.upperBound)
+            w.collectionBehavior = [.fullScreenNone]
+            w.delegate = self
             w.center()
             window = w
         }

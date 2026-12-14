@@ -3,13 +3,14 @@
 # contient l'appli Android (le téléphone la télécharge en scannant le QR code).
 set -e
 cd "$(dirname "$0")"
+# L'outil qui met en page la fenêtre du DMG (dmgbuild, licence MIT), installé une fois ici.
+[ -x .tools/bin/dmgbuild ] || { python3 -m venv .tools && .tools/bin/pip install -q dmgbuild; }
 sh android/build.sh
 ./build.sh --tous                          # installe aussi la nouvelle version ici
-rm -rf dist && mkdir -p dist/dmg
-ditto /Applications/Oval.app dist/dmg/Oval.app
-ln -s /Applications dist/dmg/Applications
-cp "Lisez-moi.txt" dist/dmg/
-hdiutil create -quiet -volname Oval -srcfolder dist/dmg -ov -format UDZO dist/Oval.dmg
+rm -rf dist && mkdir -p dist
+# Le fond en deux tailles (écran normal et Retina) dans un seul fichier.
+tiffutil -cathidpicheck design/dmg.png design/dmg@2x.png -out dist/fond.tiff 2>/dev/null
+.tools/bin/dmgbuild -s design/dmg.py -D fond=dist/fond.tiff Oval dist/Oval.dmg >/dev/null
+rm dist/fond.tiff
 cp android/island.apk dist/Oval.apk      # au cas où : envoyer l'appli directement
-rm -rf dist/dmg
 echo "dist/Oval.dmg et dist/Oval.apk prêts"
