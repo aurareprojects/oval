@@ -6,6 +6,10 @@ import AppKit
 enum YouTubeCover {
     private static var found: [String: NSImage] = [:]       // « chaîne|titre » -> grande image
     private static var asked = Set<String>()
+    private static var videos: [String: String] = [:]       // « chaîne|titre » -> identifiant
+
+    /// La vidéo reconnue pour ce titre (rien : pas YouTube, ou pas encore trouvée).
+    static func video(title: String, channel: String) -> String? { videos["\(channel)|\(title)"] }
 
     /// La grande image si on l'a ; sinon on la demande, et `arrived` prévient.
     static func image(title: String, channel: String, small: NSImage?, arrived: @escaping () -> Void) -> NSImage? {
@@ -14,9 +18,10 @@ enum YouTubeCover {
         // Seulement une petite image en 16/9 : la forme des miniatures de YouTube.
         guard !channel.isEmpty, let small = small?.representations.first, small.pixelsWide < 400,
               Double(small.pixelsWide) > 1.5 * Double(small.pixelsHigh), !asked.contains(key) else { return nil }
-        if asked.count > 50 { asked = []; found = [:] }
+        if asked.count > 50 { asked = []; found = [:]; videos = [:] }
         asked.insert(key)
         search(title, channel) { id in
+            videos[key] = id
             load(id, ["maxresdefault", "hq720"]) {
                 found[key] = $0
                 arrived()

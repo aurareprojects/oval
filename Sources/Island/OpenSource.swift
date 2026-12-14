@@ -9,7 +9,8 @@ enum OpenSource {
         switch track.bundleID {
         case Player.music.rawValue: music(track, part)
         case Player.spotify.rawValue: spotify(track, part)
-        case "company.thebrowser.dia", "com.google.Chrome", "com.apple.Safari": tab(track)
+        case "company.thebrowser.dia", "company.thebrowser.Browser", "com.google.Chrome", "com.brave.Browser",
+             "com.microsoft.edgemac", "com.apple.Safari": tab(track)
         default: activate(track.bundleID)
         }
     }
@@ -83,60 +84,52 @@ enum OpenSource {
         }.resume()
     }
 
-    /// Navigateur : on revient sur l'onglet dont le titre contient celui de la vidéo.
+    /// Navigateur : on revient sur l'onglet de ce qui joue. Trois essais, du plus sûr au moins sûr :
+    /// l'onglet qui porte le titre ; celui dont l'adresse est cette vidéo ; et, pour le petit
+    /// lecteur de YouTube (l'onglet s'appelle alors « YouTube »), un onglet YouTube qui n'est
+    /// pas sur une autre vidéo.
     private static func tab(_ track: NowPlaying) {
         let id = track.bundleID
-        let body: String
+        let name = id == "com.apple.Safari" ? "name" : "title"
+        let show: String
         switch id {
-        case "company.thebrowser.dia":
-            body = """
-            repeat with w in windows
-              repeat with t in tabs of w
-                if title of t contains wanted then
-                  focus t
-                  activate
-                  return "ok"
-                end if
-              end repeat
-            end repeat
-            """
-        case "com.apple.Safari":
-            body = """
-            repeat with w in windows
-              repeat with t in tabs of w
-                if name of t contains wanted then
-                  set current tab of w to t
-                  set index of w to 1
-                  activate
-                  return "ok"
-                end if
-              end repeat
-            end repeat
-            """
-        default:
-            body = """
-            repeat with w in windows
-              set i to 0
-              repeat with t in tabs of w
-                set i to i + 1
-                if title of t contains wanted then
-                  set active tab index of w to i
-                  set index of w to 1
-                  activate
-                  return "ok"
-                end if
-              end repeat
-            end repeat
-            """
+        case "company.thebrowser.dia": show = "focus t"
+        case "com.apple.Safari": show = "set current tab of w to t\n            set index of w to 1"
+        default: show = "set active tab index of w to i\n            set index of w to 1"
         }
+        let video = YouTubeCover.video(title: track.title, channel: track.artist) ?? ""
         AppleScript.run("""
         on run argv
           set wanted to item 1 of argv
+          set video to item 2 of argv
           tell application id "\(id)"
-        \(body)
+            repeat with chance from 1 to 3
+              repeat with w in windows
+                set i to 0
+                repeat with t in tabs of w
+                  set i to i + 1
+                  set good to false
+                  if chance is 1 then
+                    set good to (\(name) of t contains wanted)
+                  else if video is not "" then
+                    set address to URL of t
+                    if chance is 2 then
+                      set good to (address contains video)
+                    else
+                      set good to (address contains "youtube.com") and (address does not contain "/watch")
+                    end if
+                  end if
+                  if good then
+                    \(show)
+                    activate
+                    return "ok"
+                  end if
+                end repeat
+              end repeat
+            end repeat
           end tell
           return "none"
         end run
-        """, [track.title]) { if $0 != "ok" { activate(id) } }
+        """, [track.title, video]) { if $0 != "ok" { activate(id) } }
     }
 }
