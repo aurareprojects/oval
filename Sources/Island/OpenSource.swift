@@ -92,6 +92,10 @@ enum OpenSource {
     }
 
     private static func spotify(_ track: NowPlaying, _ part: Part) {
+        if part == .origin {                        // la playlist s'affiche, sans rien lancer
+            if let url = track.from.flatMap({ URL(string: $0.path) }) { NSWorkspace.shared.open(url) }
+            return activate(Player.spotify.rawValue)
+        }
         // Ouvrir le lien d'un morceau le LANCE : on ouvre son album ou son artiste, qui ne font que s'afficher.
         AppleScript.run("tell application id \"com.spotify.client\" to return spotify url of current track") {
             let parts = ($0 ?? "").split(separator: ":")

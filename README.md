@@ -142,6 +142,11 @@ et ajout » est coupé, Oval lit et presse seulement les boutons du lecteur par
 l'Accessibilité (`DeezerButtons.swift`). La grande pochette vient alors de la recherche
 publique de Deezer (`DeezerCover.swift`).
 
+## Spotify : « Lecture depuis »
+
+L'adresse de la playlist ou de l'album en cours est lue dans `list_player_play_request`
+(dossier du compte Spotify), le nom d'une playlist dans sa base locale.
+
 ## Le like de Spotify
 
 Spotify n'offre ni l'action « liker » ni l'état du like. Oval lit l'état dans sa base locale

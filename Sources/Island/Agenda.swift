@@ -39,7 +39,8 @@ final class Agenda {
                      time: event.isAllDay ? "Toute la journée"
                          : "\(time.string(from: event.startDate)) – \(time.string(from: event.endDate))",
                      color: Color(nsColor: event.calendar.color),
-                     past: !event.isAllDay && event.endDate < now)
+                     past: !event.isAllDay && event.endDate < now,
+                     link: URL(string: "ical://ekevent/\(event.calendarItemIdentifier)?method=show&options=more"))
         }
     }
 

@@ -493,7 +493,10 @@ final class MediaPlayers {
         track.favorite = f[8].isEmpty ? nil : f[8] == "true"
         // Spotify ne dit pas si le titre est liké : on le lit dans sa base. Sans
         // l'Accessibilité, on ne pourrait pas presser son raccourci : pas de cœur.
-        if player == .spotify { track.favorite = AXIsProcessTrusted() ? likes.isLiked(f[8]) : nil }
+        if player == .spotify {
+            track.favorite = AXIsProcessTrusted() ? likes.isLiked(f[8]) : nil
+            track.from = likes.origin(of: track)
+        }
         // La playlist en cours ; la bibliothèque entière n'en est pas une.
         if !f[13].isEmpty {
             track.from = f[14].contains("library") ? .init(kind: "ta", name: "bibliothèque") : .init(kind: "la playlist", name: f[13])

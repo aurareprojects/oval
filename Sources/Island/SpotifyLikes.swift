@@ -1,8 +1,9 @@
 import AppKit
 
-/// Le titre est-il dans tes « Titres likés » de Spotify ? Spotify ne le dit à personne,
-/// mais l'écrit dans sa base locale (LevelDB) : on la lit, sans jamais y écrire.
-/// Clé « !col#col#<longueur>spotify:track:ID# » : présente = liké, supprimée = retiré.
+/// Ce que Spotify ne dit à personne mais écrit sur ce Mac, dans sa base locale (LevelDB) et
+/// quelques fichiers à côté : on les lit, sans jamais y écrire.
+/// Le like : clé « !col#col#<longueur>spotify:track:ID# », présente = liké, supprimée = retiré.
+/// Le nom d'une playlist : clé « !pl#attr#<longueur>adresse# ».
 final class SpotifyLikes {
     private let users = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Spotify/PersistentCache/Users")
@@ -10,26 +11,70 @@ final class SpotifyLikes {
     private var ranges: [String: (first: [UInt8], last: [UInt8])] = [:]
 
     /// Une écriture de la clé cherchée : la plus récente (numéro le plus grand) a raison.
-    private struct Entry { var sequence: UInt64 = 0, present = false }
+    private struct Entry { var sequence: UInt64 = 0, present = false, value: [UInt8] = [] }
     private struct Unreadable: Error {}
 
     /// `nil` : base introuvable ou illisible, on ne sait pas.
     func isLiked(_ uri: String) -> Bool? {
-        guard uri.hasPrefix("spotify:track:"), uri.utf8.count < 128, let folder = database() else { return nil }
-        let key = Array("!col#col#".utf8) + [UInt8(uri.utf8.count)] + Array(uri.utf8) + Array("#".utf8)
+        guard uri.hasPrefix("spotify:track:") else { return nil }
         do {
-            var best: Entry?
-            let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            for file in files where file.pathExtension == "log" {
-                try log(Data(contentsOf: file), find: key, into: &best)
-            }
-            for file in files where file.pathExtension == "ldb" {
-                try table(file, find: key, into: &best)
-            }
-            return best?.present ?? false
+            guard let found = try search("!col#col#", uri) else { return nil }
+            return found?.present ?? false
         } catch {
             return nil
         }
+    }
+
+    /// Le nom d'une playlist telle que Spotify l'affiche.
+    private func playlistName(_ uri: String) -> String? {
+        if let name = names[uri] { return name }
+        // La fiche commence par le nom : un octet 0x0A, sa longueur, puis le texte.
+        guard let entry = (try? search("!pl#attr#", uri)) ?? nil, entry.present,
+              entry.value.first == 10 else { return nil }
+        var at = 1
+        guard let size = try? varint(entry.value, &at), size > 0, size <= entry.value.count - at else { return nil }
+        let name = String(decoding: entry.value[at..<(at + size)], as: UTF8.self)
+        names[uri] = name
+        return name
+    }
+    private var names: [String: String] = [:]
+
+    /// D'où vient la lecture : la dernière demande de lecture le note.
+    func origin(of track: NowPlaying) -> NowPlaying.Origin? {
+        guard let account = database()?.deletingLastPathComponent(),
+              let data = try? Data(contentsOf: account.appendingPathComponent("list_player_play_request")) else { return nil }
+        let text = String(decoding: data.map { $0 < 128 ? $0 : 32 }, as: UTF8.self)
+        guard let range = text.range(of: #"spotify:(playlist|album|artist):[A-Za-z0-9]{22}|spotify:(user:[^:"]+:)?collection"#,
+                                     options: .regularExpression) else { return nil }
+        let uri = String(text[range])
+        if uri.hasSuffix(":collection") {
+            return .init(kind: "tes", name: "titres likés", path: "spotify:collection:tracks")
+        }
+        switch uri.split(separator: ":")[1] {
+        case "album": return .init(kind: "l’album", name: track.album, path: uri)
+        case "artist": return .init(kind: "l’artiste", name: track.artist, path: uri)
+        default:
+            return playlistName(uri).map {
+                $0 == "Titres likés" || $0 == "Liked Songs" ? .init(kind: "tes", name: "titres likés", path: uri)
+                    : .init(kind: "la playlist", name: $0, path: uri)
+            }
+        }
+    }
+
+    /// La dernière écriture de la clé « préfixe + longueur + adresse + # ».
+    /// Rien (extérieur) : pas de base. Rien (intérieur) : la clé n'y est pas.
+    private func search(_ prefix: String, _ uri: String) throws -> Entry?? {
+        guard uri.utf8.count < 128, let folder = database() else { return nil }
+        let key = Array(prefix.utf8) + [UInt8(uri.utf8.count)] + Array(uri.utf8) + Array("#".utf8)
+        var best: Entry?
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        for file in files where file.pathExtension == "log" {
+            try log(Data(contentsOf: file), find: key, into: &best)
+        }
+        for file in files where file.pathExtension == "ldb" {
+            try table(file, find: key, into: &best)
+        }
+        return .some(best)
     }
 
     /// La base du compte utilisé en dernier.
@@ -102,9 +147,9 @@ final class SpotifyLikes {
             let kind = bytes[at]
             at += 1
             let found = try slice()
-            if kind == 1 { _ = try slice() }
+            let value = kind == 1 ? try slice() : []
             if found.elementsEqual(key), sequence >= best?.sequence ?? 0 {
-                best = Entry(sequence: sequence, present: kind == 1)
+                best = Entry(sequence: sequence, present: kind == 1, value: Array(value))
             }
             sequence += 1
         }
@@ -140,10 +185,12 @@ final class SpotifyLikes {
             ranges[name] = (first ?? [], end.last)
         }
         for part in index where !part.last.lexicographicallyPrecedes(key) {
-            try entries(block(data, part.offset, part.size)) { found, _ in
+            try entries(block(data, part.offset, part.size)) { found, value in
                 guard found.count >= 8, found.dropLast(8).elementsEqual(key) else { return }
                 let tag = little(Array(found.suffix(8)), 0, 8)      // numéro d'écriture, puis 1 ou 0
-                if tag >> 8 >= best?.sequence ?? 0 { best = Entry(sequence: tag >> 8, present: tag & 0xff == 1) }
+                if tag >> 8 >= best?.sequence ?? 0 {
+                    best = Entry(sequence: tag >> 8, present: tag & 0xff == 1, value: Array(value))
+                }
             }
             if key.lexicographicallyPrecedes(part.last) { break }
         }

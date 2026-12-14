@@ -7,6 +7,7 @@ struct DayEvent: Identifiable {
     let time: String
     let color: Color
     var past = false
+    var link: URL?                  // l'évènement dans l'app Calendrier
 
     /// La hauteur de la colonne : celle du lecteur (pochette, barre, boutons).
     static let height: CGFloat = 126
@@ -52,6 +53,8 @@ struct CalendarColumn: View {
         .frame(height: 34)
         .background(event.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .opacity(event.past ? 0.45 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture { if let link = event.link { NSWorkspace.shared.open(link) } }
     }
 
     var body: some View {
