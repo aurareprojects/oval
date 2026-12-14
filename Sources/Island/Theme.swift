@@ -11,6 +11,7 @@ enum Theme {
     // Étendu.
     static let expandedWidth: CGFloat = 372
     static let expandedExtraHeight: CGFloat = 148   // sous l'encoche
+    static let fromHeight: CGFloat = 18             // « Lecture depuis… », au-dessus du titre
     static let calendarWidth: CGFloat = 180         // ajouté à droite du lecteur
 
     // Coins : (haut évasé, bas arrondi)

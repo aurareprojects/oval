@@ -401,14 +401,20 @@ final class MediaPlayers {
             try
               set kd to kind of t
             end try
+            set pn to ""
+            set pc to ""
+            try
+              set pn to name of current playlist
+              set pc to (class of current playlist) as text
+            end try
             set out to {player state as text, name of t, artist of t, album of t, duration of t, ¬
-              player position, shuffle enabled, song repeat as text, fav, br, sr, database ID of t, kd}
+              player position, shuffle enabled, song repeat as text, fav, br, sr, database ID of t, kd, pn, pc}
             """
         } else {
             fields = """
             set t to current track
             set out to {player state as text, name of t, artist of t, album of t, (duration of t) / 1000, ¬
-              player position, shuffling, repeating, "", "", "", artwork url of t, ""}
+              player position, shuffling, repeating, "", "", "", artwork url of t, "", "", ""}
             """
         }
         let script = """
@@ -421,7 +427,7 @@ final class MediaPlayers {
         let start = Date()
         guard let output = run(script) else { return nil }
         let f = output.components(separatedBy: "\u{1F}")
-        guard f.count == 13, f[0] != "stopped" else { return nil }
+        guard f.count == 15, f[0] != "stopped" else { return nil }
         // En français, AppleScript écrit les décimales avec une virgule.
         func number(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
@@ -433,6 +439,10 @@ final class MediaPlayers {
         track.shuffle = f[6] == "true"
         track.repeatMode = ["all": .all, "true": .all, "one": .one][f[7]] ?? .off
         track.favorite = f[8].isEmpty ? nil : f[8] == "true"
+        // La playlist en cours ; la bibliothèque entière n'en est pas une.
+        if !f[13].isEmpty {
+            track.from = f[14].contains("library") ? .init(kind: "ta", name: "bibliothèque") : .init(kind: "la playlist", name: f[13])
+        }
         // Qualité : seulement ce que l'app donne (souvent rien en streaming).
         var quality: [String] = []
         if number(f[9]) > 0 { quality.append("\(Int(number(f[9]))) kbit/s") }

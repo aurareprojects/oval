@@ -24,13 +24,15 @@ struct IslandView: View {
         let duo = open && model.showsCalendar
         // Ouvert, le lecteur garde sa largeur ; le calendrier s'ajoute à sa droite.
         let playerWidth = open ? Theme.expandedWidth : size.width
+        // La ligne « Lecture depuis… » pousse le lecteur vers le bas.
+        let top = screen.topInset + screen.fromHeight(model)
         let art: CGSize = wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
                                : (open ? CGSize(width: 60, height: 60) : CGSize(width: 20, height: 20))
         let artOrigin = open
-            ? CGPoint(x: screen.sidePad, y: screen.topInset + 8)
+            ? CGPoint(x: screen.sidePad, y: top + 8)
             : CGPoint(x: side, y: (height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: playerWidth - screen.sidePad - 22, y: screen.topInset + 11)     // haut de la pochette
+            ? CGPoint(x: playerWidth - screen.sidePad - 22, y: top + 11)     // haut de la pochette
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
         let notice = open ? nil : model.notice
@@ -66,10 +68,27 @@ struct IslandView: View {
                             .frame(width: Theme.calendarWidth - 1, alignment: .leading)
                     }
                 }
-                    .padding(.top, screen.topInset + 8)
+                    .padding(.top, top + 8)
                     .frame(width: size.width, alignment: .top)
                     .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
                                           identity: Appear(progress: 1, blur: settings.progressiveBlur)))
+            }
+
+            if open, let track = model.track, let from = track.from {
+                HStack(spacing: 3) {
+                    Text("Lecture depuis \(from.kind)").foregroundStyle(.secondary)
+                    Text(from.name).fontWeight(.semibold).foregroundStyle(.white.opacity(0.9))
+                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .font(.system(size: 11))
+                .lineLimit(1)
+                .contentShape(Rectangle())
+                .onTapGesture { OpenSource.open(track, .origin) }
+                .padding(.horizontal, screen.sidePad)
+                .frame(width: playerWidth, height: Theme.fromHeight)
+                .offset(y: screen.topInset + 4)
+                .transition(.opacity)
             }
 
             if !open, notice == nil, model.peeking, model.showsWings, let track = model.track {

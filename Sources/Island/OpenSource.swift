@@ -3,7 +3,7 @@ import AppKit
 /// Clic sur la pochette, le titre ou l'artiste : on ouvre l'album, le morceau,
 /// l'artiste (ou l'onglet de la vidéo) dans l'app qui joue.
 enum OpenSource {
-    enum Part { case album, track, artist }
+    enum Part { case album, track, artist, origin }
 
     static func open(_ track: NowPlaying, _ part: Part) {
         switch track.bundleID {
@@ -21,7 +21,11 @@ enum OpenSource {
     }
 
     private static func music(_ track: NowPlaying, _ part: Part) {
-        guard part == .track else { return catalog(track, part) }
+        // La playlist d'où ça joue ; « ta bibliothèque » : le morceau, dedans.
+        if part == .origin && track.from?.kind == "la playlist" {
+            return AppleScript.run("tell application id \"com.apple.Music\"\nreveal current playlist\nactivate\nend tell")
+        }
+        guard part == .track || part == .origin else { return catalog(track, part) }
         // Dans la bibliothèque : Music montre le morceau lui-même. Sinon, le catalogue.
         AppleScript.run("""
         tell application id "com.apple.Music"

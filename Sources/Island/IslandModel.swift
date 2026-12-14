@@ -23,6 +23,9 @@ struct NowPlaying {
     var shuffle: Bool?
     var repeatMode: Repeat?
     var favorite: Bool?
+    /// D'où vient la lecture, quand l'app le dit (« la playlist », « Chill du soir »).
+    var from: Origin?
+    struct Origin: Equatable { let kind, name: String }
     var quality: String?
     var badge: String?          // « lossless » ou « hires »
     var artwork: NSImage?
@@ -32,7 +35,7 @@ struct NowPlaying {
     func looksLike(_ o: NowPlaying) -> Bool {
         title == o.title && artist == o.artist && sourceName == o.sourceName && isPlaying == o.isPlaying
             && duration == o.duration && shuffle == o.shuffle && repeatMode == o.repeatMode
-            && favorite == o.favorite && quality == o.quality && badge == o.badge && artwork === o.artwork
+            && favorite == o.favorite && from == o.from && quality == o.quality && badge == o.badge && artwork === o.artwork
             && abs(position(at: Date()) - o.position(at: Date())) < 1.5
     }
 
@@ -73,12 +76,15 @@ final class IslandScreen: ObservableObject {
     /// Ce qu'il faut laisser vide en haut de la vue dépliée.
     var topInset: CGFloat { pill ? Theme.pillExpandedTop : adjustedNotch.height }
 
+    /// Place de la ligne « Lecture depuis… », quand il y en a une.
+    func fromHeight(_ model: IslandModel) -> CGFloat { model.track?.from == nil ? 0 : Theme.fromHeight }
+
     /// Taille de l'îlot dans son état actuel (coins compris).
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
             // Le calendrier s'ajoute à droite sans rien grandir : sa liste défile.
             return CGSize(width: Theme.expandedWidth + (model.showsCalendar ? Theme.calendarWidth : 0),
-                          height: topInset + Theme.expandedExtraHeight)
+                          height: topInset + fromHeight(model) + Theme.expandedExtraHeight)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0
