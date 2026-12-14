@@ -43,7 +43,11 @@ extension MediaPlayers {
             oneAtATime.leave(old.bundleID, for: bundle)
         }
         let other = model.others.first { $0.bundle == bundle }
-        let title = other?.title ?? "", artist = other?.artist ?? ""
+        var title = other?.title ?? "", artist = other?.artist ?? ""
+        // Apple Music oublie son titre quand on le quitte : on reprend celui qu'on a retenu.
+        if title.isEmpty, bundle == Player.music.rawValue, let last = UserDefaults.standard.stringArray(forKey: "lastMusic") {
+            (title, artist) = (last[0], last[1])
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             guard let self else { return }
             AppVolume.shared.fadeIn(bundle)

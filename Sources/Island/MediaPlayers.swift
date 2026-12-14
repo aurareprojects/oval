@@ -232,6 +232,10 @@ final class MediaPlayers {
            Date() < wanted.until, track?.favorite != nil {
             track?.favorite = wanted.on
         }
+        // Retenu pour le relancer après qu'Apple Music a été quitté (voir Sources.playMusic).
+        if let track, track.bundleID == Player.music.rawValue, !track.placeholder, !track.title.isEmpty {
+            UserDefaults.standard.set([track.title, track.artist], forKey: "lastMusic")
+        }
         if let track {
             shownApp = track.bundleID
             if let image = track.artwork {
