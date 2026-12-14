@@ -265,7 +265,10 @@ final class IslandModel: ObservableObject {
                 audio.mute(bundle, false)
             }
             afterFade = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+            // Pas avant que l'app se soit vraiment tue : certaines mettent du temps à obéir.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                audio.when({ !audio.hears(bundle) }) { if !work.isCancelled { work.perform() } }
+            }
         }
     }
     func next() { command("next track", code: 4) }

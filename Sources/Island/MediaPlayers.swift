@@ -313,9 +313,10 @@ final class MediaPlayers {
             if image == nil, let app { image = NSWorkspace.shared.icon(forFile: app.path) }
             systemArtwork = (key, image)
         }
-        track.artwork = systemArtwork.image
-        track.placeholder = data.isEmpty
-        track.tint = systemArtwork.image?.tint
+        let large = YouTubeCover.image(title: title, channel: track.artist, small: systemArtwork.image) { [weak self] in self?.refresh() }
+        track.artwork = large ?? systemArtwork.image
+        track.placeholder = large == nil && data.isEmpty
+        track.tint = track.artwork?.tint
         return track
     }
 

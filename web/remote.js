@@ -422,6 +422,13 @@ function measure() {
   const small = parts().map(rect);
   player.classList.remove("split");
   layouts = { full, small, top: small[3].bottom + 10, peek: full[5] };
+  // La feuille prend sa hauteur d'un coup : sans ça, à la première ouverture, elle y glissait
+  // depuis sa hauteur par défaut et se décalait de la suite qui dépasse.
+  const sheet = $("sheet");
+  sheet.style.transition = "none";
+  sheet.style.top = layouts.top + "px";
+  sheet.offsetHeight;
+  sheet.style.transition = "";
 }
 function place_(value) {
   progress = value;

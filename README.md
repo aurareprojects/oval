@@ -115,6 +115,9 @@ iPhone ailleurs (tailles dans `Theme.swift`). Préférences → Général : écr
 
 ## Chercher et ajouter depuis le téléphone
 
+Miniatures YouTube : le navigateur n'en donne qu'une toute petite. Island cherche la vidéo sur
+YouTube (même titre et même chaîne) pour afficher la grande ; le titre est donc envoyé à YouTube.
+
 Dans la file (quand Music joue) : un champ de recherche couvre ta bibliothèque, likes d'abord, et
 tout Apple Music. Balayer une ligne vers la droite propose « En premier » ou « En dernier ».
 

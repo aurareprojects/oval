@@ -28,8 +28,8 @@ final class AppVolume {
     var holding = Set<String>()
     private var waitingIn: [String: UUID] = [:]     // montées qui attendent le son
 
-    /// Montée en fondu : on coupe, puis on ne monte qu'une fois l'app vraiment en train
-    /// de jouer (lancée tout de suite, la montée passait avant le premier son).
+    /// Montée en fondu : on coupe, puis on ne monte qu'une fois le son vraiment là
+    /// (lancée tout de suite, la montée passait avant le premier son).
     func fadeIn(_ bundle: String, over seconds: Double = 0.6) {
         ramps[bundle]?.invalidate()
         holding.insert(bundle)
@@ -37,21 +37,31 @@ final class AppVolume {
         apply()
         let ticket = UUID()
         waitingIn[bundle] = ticket
-        func wait(_ tries: Int) {
-            guard waitingIn[bundle] == ticket else { return }
-            if tries > 0 && !AudioOutputs.playing(bundle) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { wait(tries - 1) }
-                return
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                guard let self, waitingIn[bundle] == ticket else { return }
-                fade(bundle, to: 1, over: seconds) { [weak self] in self?.holding.remove(bundle) }
+        // Après une courte avance : juste après une pause, l'app a encore l'air de jouer.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.when({ self?.hears(bundle) ?? true }) {
+                guard let self, self.waitingIn[bundle] == ticket else { return }
+                self.fade(bundle, to: 1, over: seconds) { [weak self] in self?.holding.remove(bundle) }
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { wait(40) }
+    }
+
+    /// Le son de cette app arrive-t-il, là, maintenant ? (avant notre volume)
+    func hears(_ bundle: String) -> Bool {
+        if #available(macOS 14.2, *), let tap = taps[bundle] as? Tap { return tap.silence < 0.15 }
+        return AudioOutputs.playing(bundle)
+    }
+
+    /// Fait `then` dès que la condition est vraie, et au bout de 2 s dans tous les cas.
+    func when(_ condition: @escaping () -> Bool, tries: Int = 40, then: @escaping () -> Void) {
+        guard tries > 0, !condition() else { return then() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.when(condition, tries: tries - 1, then: then)
+        }
     }
     private var taps: [String: Any] = [:]           // app -> Tap
     private var everyone: Any?                      // Tap de tout le reste
+    private var idle: [String: DispatchWorkItem] = [:]  // débrancher une app, après un moment de calme
     private var release: DispatchWorkItem?          // le débrancher, après un moment de calme
     private let outputs = AudioOutputs()            // prévient quand une app joue ou se tait
 
@@ -113,22 +123,41 @@ final class AppVolume {
         let output = Self.defaultOutput()
         // Une sortie qui a son volume : c'est lui qui sert, pas le nôtre.
         let general = Self.macHasVolume ? 1 : master
-        // Les apps en fondu ont leur propre branchement.
+        // Les apps en fondu ont leur propre branchement, et le GARDENT ensuite tant qu'elles
+        // ont du son ouvert : passer d'un branchement à l'autre à chaque pause s'entendait.
+        var fresh: [(Tap, Float)] = []
+        defer { for (tap, gain) in fresh { tap.gain = gain } }   // une fois les autres écartées
         for bundle in Set(taps.keys).union(faded.keys) {
-            guard let fade = faded[bundle] else { taps[bundle] = nil; continue }
+            if faded[bundle] == nil && !AudioOutputs.playing(bundle) {
+                if idle[bundle] == nil {
+                    let work = DispatchWorkItem { [weak self] in
+                        self?.idle[bundle] = nil
+                        self?.taps[bundle] = nil
+                        self?.apply()
+                    }
+                    idle[bundle] = work
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: work)
+                }
+            } else {
+                idle.removeValue(forKey: bundle)?.cancel()
+            }
             let processes = AudioOutputs.processes(of: bundle)
-            let gain = Self.gain(general * fade)
-            if let tap = taps[bundle] as? Tap, tap.processes == processes, tap.output == output {
+            let gain = Self.gain(general * (faded[bundle] ?? 1))
+            if let tap = taps[bundle] as? Tap, tap.output == output, !processes.isEmpty, tap.update(processes) {
                 tap.gain = gain
             } else {
                 taps[bundle] = nil                  // l'ancien d'abord
-                if !processes.isEmpty { taps[bundle] = Tap(processes: processes, output: output, gain: gain) }
+                // Muet au départ : sinon on s'entendrait deux fois, le temps d'écarter l'app du reste.
+                if !processes.isEmpty, let tap = Tap(processes: processes, output: output, gain: 0) {
+                    taps[bundle] = tap
+                    fresh.append((tap, gain))
+                }
             }
         }
         // Tout le reste du Mac.
         let own = Self.ownProcess()
         var apart = AudioOutputs.processes { names in
-            names.contains { faded[$0] != nil } || names.contains { name in Self.untouched.contains { name.hasPrefix($0) } }
+            names.contains { taps[$0] != nil || faded[$0] != nil } || names.contains { name in Self.untouched.contains { name.hasPrefix($0) } }
         }
         // Island d'abord : réécouter notre propre son le doublerait (« phasing »).
         if let own, !apart.contains(own) { apart = (apart + [own]).sorted() }
@@ -144,7 +173,7 @@ final class AppVolume {
             DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: work)
             return
         }
-        if let tap = everyone as? Tap, tap.output == output, tap.exclude(apart) {
+        if let tap = everyone as? Tap, tap.output == output, tap.update(apart) {
             tap.gain = Self.gain(general)
         } else {
             everyone = nil
@@ -269,9 +298,9 @@ final class Tap {
         guard AudioDeviceStart(device, proc) == noErr else { return nil }
     }
 
-    /// Change la liste des processus laissés de côté, sans rien rebrancher.
+    /// Change la liste des processus (pris, ou laissés de côté), sans rien rebrancher.
     /// Faux si macOS refuse : il faut alors rebrancher.
-    func exclude(_ others: [AudioObjectID]) -> Bool {
+    func update(_ others: [AudioObjectID]) -> Bool {
         if others == processes { return true }
         guard var description else { return false }
         description.processes = others
