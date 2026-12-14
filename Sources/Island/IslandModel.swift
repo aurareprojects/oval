@@ -8,6 +8,8 @@ struct NowPlaying {
     var player: Player?
     /// App que macOS ne met pas en avant : les commandes doivent la viser.
     var detached = false
+    /// La pochette n'est pas encore là : `artwork` est l'icône de l'app.
+    var placeholder = false
     var sourceName: String
     var bundleID = ""
     var title: String

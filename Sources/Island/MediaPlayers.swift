@@ -125,8 +125,30 @@ final class MediaPlayers {
         recheck?.tolerance = delay / 10
     }
 
+    private var held: DispatchWorkItem?
+
+    /// Entre deux titres, l'app se tait un instant et macOS met en avant autre chose
+    /// (une vidéo en pause, rien, un titre sans sa pochette). On laisse passer.
     private func apply(_ track: NowPlaying?) {
         guard !model.scrubbing else { return }
+        held?.cancel()
+        held = nil
+        if let old = model.track, unsettled(track, after: old) {
+            let work = DispatchWorkItem { [weak self] in self?.show(track) }
+            held = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+        } else {
+            show(track)
+        }
+    }
+
+    private func unsettled(_ track: NowPlaying?, after old: NowPlaying) -> Bool {
+        guard let track else { return true }
+        if track.bundleID != old.bundleID { return !track.isPlaying }
+        return track.placeholder && !old.placeholder && track.title != old.title
+    }
+
+    private func show(_ track: NowPlaying?) {
         if let track {
             shownApp = track.bundleID
             if let image = track.artwork {
@@ -214,6 +236,7 @@ final class MediaPlayers {
             systemArtwork = (key, image)
         }
         track.artwork = systemArtwork.image
+        track.placeholder = data.isEmpty
         track.tint = systemArtwork.image?.tint
         return track
     }
