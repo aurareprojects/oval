@@ -116,6 +116,9 @@ final class IslandWindow {
         if settings.naturalMovement { sign = -sign }
         swipe.width += event.scrollingDeltaX * sign
         swipe.height += event.scrollingDeltaY * sign
+        // Au-dessus du calendrier, les doigts font défiler sa liste, rien d'autre.
+        if state.expanded, model.showsCalendar,
+           event.locationInWindow.x > panel.frame.width / 2 + (Theme.expandedWidth - Theme.calendarWidth) / 2 { return }
         guard !swiped else { return }
         if abs(swipe.height) > 40, abs(swipe.height) > abs(swipe.width), settings.swipeToOpen {
             swiped = true

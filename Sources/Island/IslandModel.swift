@@ -76,11 +76,9 @@ final class IslandScreen: ObservableObject {
     /// Taille de l'îlot dans son état actuel (coins compris).
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
-            if model.showsCalendar {
-                return CGSize(width: Theme.expandedWidth + Theme.calendarWidth,
-                              height: topInset + max(Theme.expandedExtraHeight, DayEvent.height(model.events) + 26))
-            }
-            return CGSize(width: Theme.expandedWidth, height: topInset + Theme.expandedExtraHeight)
+            // Le calendrier s'ajoute à droite sans rien grandir : sa liste défile.
+            return CGSize(width: Theme.expandedWidth + (model.showsCalendar ? Theme.calendarWidth : 0),
+                          height: topInset + Theme.expandedExtraHeight)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0

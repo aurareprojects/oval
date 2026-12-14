@@ -58,7 +58,7 @@ struct IslandView: View {
                     if duo {
                         // Le trait se loge dans la marge droite du lecteur.
                         Rectangle().fill(.white.opacity(0.12))
-                            .frame(width: 1, height: max(118, DayEvent.height(model.events)))
+                            .frame(width: 1, height: DayEvent.height)
                             .offset(x: 12 - screen.sidePad)
                         CalendarColumn(events: model.events)
                             .padding(.leading, 24 - screen.sidePad)

@@ -8,19 +8,8 @@ struct DayEvent: Identifiable {
     let color: Color
     var past = false
 
-    /// Ce qui tient dans l'îlot : au-delà de `limit`, les passés partent d'abord.
-    static let limit = 6
-    static func shown(_ all: [DayEvent]) -> [DayEvent] {
-        var list = all
-        while list.count > limit, let i = list.firstIndex(where: \.past) { list.remove(at: i) }
-        return Array(list.prefix(limit))
-    }
-
-    /// Hauteur de la colonne (date + évènements).
-    static func height(_ all: [DayEvent]) -> CGFloat {
-        let count = shown(all).count
-        return 48 + CGFloat(max(count, 1)) * 34 + (all.count > count ? 14 : 0)
-    }
+    /// La hauteur de la colonne : celle du lecteur (pochette, barre, boutons).
+    static let height: CGFloat = 126
 }
 
 /// Moitié droite de l'îlot ouvert : le jour et les prochains évènements.
@@ -34,6 +23,28 @@ struct CalendarColumn: View {
         return f.string(from: Date())
     }
 
+    private func showNext(_ list: ScrollViewProxy) {
+        // Le prochain évènement avec une heure ; à défaut, le premier pas encore fini.
+        let next = events.first { !$0.past && $0.time != "Toute la journée" } ?? events.first { !$0.past } ?? events.last
+        if let next { DispatchQueue.main.async { list.scrollTo(next.id, anchor: .top) } }
+    }
+
+    private func row(_ event: DayEvent) -> some View {
+        HStack(spacing: 6) {
+            Capsule().fill(event.color).frame(width: 2.5)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(event.title).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(event.color)
+                Text(event.time).font(.system(size: 10.5)).foregroundStyle(event.color.opacity(0.7))
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 4).padding(.vertical, 3)
+        .frame(height: 34)
+        .background(event.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .opacity(event.past ? 0.45 : 1)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Self.day("EEEE").uppercased()).font(.system(size: 10, weight: .bold))
@@ -41,27 +52,22 @@ struct CalendarColumn: View {
             Text(Self.day("d")).font(.system(size: 34, weight: .regular)).padding(.top, -6)
             if events.isEmpty {
                 Text("Rien de prévu aujourd'hui").font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
-            }
-            ForEach(DayEvent.shown(events)) { event in
-                HStack(spacing: 6) {
-                    Capsule().fill(event.color).frame(width: 2.5)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(event.title).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(event.color)
-                        Text(event.time).font(.system(size: 10.5)).foregroundStyle(event.color.opacity(0.7))
+                Spacer(minLength: 0)
+            } else {
+                // Toute la journée défile ; on arrive sur le prochain évènement.
+                ScrollViewReader { list in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 4) {
+                            ForEach(events) { event in row(event).id(event.id) }
+                        }
                     }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
+                    .frame(height: 72)          // deux lignes entières, jamais une moitié
+                    .onAppear { showNext(list) }
+                    .onChange(of: events.map(\.id)) { showNext(list) }
                 }
-                .padding(.horizontal, 4).padding(.vertical, 3)
-                .frame(height: 30)
-                .background(event.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .opacity(event.past ? 0.45 : 1)
-            }
-            if events.count > DayEvent.shown(events).count {
-                Text("+ \(events.count - DayEvent.shown(events).count) autres").font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.45))
             }
         }
+        .frame(height: DayEvent.height, alignment: .top)
         .foregroundStyle(.white)
     }
 }

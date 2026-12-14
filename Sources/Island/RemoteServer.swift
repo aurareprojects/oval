@@ -539,6 +539,7 @@ final class RemoteServer: ObservableObject {
             } else {
                 runScript("set volume output volume \(level)")
             }
+            if let app = model.track?.bundleID { model.hudKeys?.volumeReached(level, app) }
             broadcast()      // tous les affichages suivent tout de suite
             return true
         }

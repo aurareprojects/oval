@@ -87,9 +87,10 @@ final class HudKeys {
         guard Settings.shared.sound, let audio = model.audio else { return false }
         // Sortie sans réglage de volume (carte son à molette) : celui de l'app qui joue.
         guard let now = audio.level else { return appVolume(Int((step * 100).rounded())) }
-        let new = min(max(now + step, 0), 1)
-        audio.set(level: new)
-        audio.showVolume(Double(new))        // même en butée, on montre la barre
+        let level = Self.moved(Int((now * 100).rounded()), by: Int((step * 100).rounded()))
+        audio.set(level: Float(level) / 100)
+        audio.showVolume(Double(level) / 100)        // même en butée, on montre la barre
+        if let app = model.track?.bundleID { volumeReached(level, app) }
         return true
     }
 
@@ -118,6 +119,7 @@ final class HudKeys {
             let level = next(Int((AppVolume.shared.level(app) * 100).rounded()), step, app)
             AppVolume.shared.set(Double(level) / 100, of: app)
             model.audio?.showVolume(Double(level) / 100)
+            volumeReached(level, app)
             return true
         }
         if let cached = known[app], Date().timeIntervalSince(cached.at) < 5 {
@@ -135,8 +137,31 @@ final class HudKeys {
         return true
     }
 
+    /// Par crans ronds (0, 10, 20 … 100) ; Maj + Option garde le réglage fin.
+    static func moved(_ now: Int, by step: Int) -> Int {
+        guard abs(step) >= 5 else { return min(max(now + step, 0), 100) }
+        let near = Int((Double(now) / 10).rounded()) * 10
+        let from = abs(now - near) <= 1 ? near : now       // Spotify rend 59 pour 60
+        let level = step > 0 ? from / 10 * 10 + 10 : (from + 9) / 10 * 10 - 10
+        return min(max(level, 0), 100)
+    }
+
+    private var stoppedAtZero: String?
+
+    /// À 0 % la lecture se met en pause ; en remontant, elle repart.
+    func volumeReached(_ level: Int, _ app: String) {
+        guard let track = model.track, track.bundleID == app else { return }
+        if level == 0, track.isPlaying {
+            stoppedAtZero = app
+            model.togglePlay()
+        } else if level > 0, stoppedAtZero == app {
+            stoppedAtZero = nil
+            if !track.isPlaying { model.togglePlay() }
+        }
+    }
+
     private func next(_ now: Int, _ step: Int?, _ app: String) -> Int {
-        if let step { return min(max(now + step, 0), 100) }
+        if let step { return Self.moved(now, by: step) }
         if now > 0 { beforeMute[app] = now; return 0 }
         return beforeMute[app] ?? 50
     }
@@ -148,6 +173,7 @@ final class HudKeys {
         model.audio?.showVolume(Double(level) / 100)
         latest = (player, level)
         send()
+        volumeReached(level, player.rawValue)
         return level
     }
 

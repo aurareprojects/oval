@@ -100,7 +100,8 @@ pause ou qu'on la relance.
 Les autres sources en pause apparaissent à côté du nom de l'app (icônes dans l'îlot,
 pastilles sur le téléphone) : un clic les reprend. Une musique coupée par une vidéo
 repart seule 4 s après la fin ou la pause de la vidéo (réglable). Avec une carte son
-à molette, les touches volume du clavier règlent l'app qui joue, barre dans l'îlot.
+à molette, les touches volume du clavier règlent l'app qui joue, barre dans l'îlot,
+par crans de 10 %. À 0 % la lecture se met en pause, en remontant elle repart.
 
 Chaque coupure et chaque reprise se fait en fondu. RAW, QuickTime, Aperçu, le Finder
 et VLC ne s'annoncent pas à macOS : Island écoute leur niveau (`SoundWatch.swift`).
