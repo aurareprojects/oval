@@ -152,8 +152,13 @@ function mark() {
 const artPath = art => art.startsWith("https://") ? art : "/art/" + art;
 
 function drawQueue() {
-  const next = queue.items[0];
-  $("nexttitle").textContent = next ? `${next.title} · ${next.artist}` : "Rien de prévu";
+  // Les premiers titres, déjà visibles sous le lecteur.
+  const shown = queue.items.slice(0, 4).map(song => {
+    const cover = el("span", "cover");
+    if (song.art) picture(cover, artPath(song.art));
+    return el("span", "", cover, el("span", "names", el("span", "", song.title), el("span", "", song.artist)));
+  });
+  $("peeklist").replaceChildren(...(shown.length ? shown : [el("span", "nothing", "Rien de prévu")]));
   $("q").hidden = !queue.canAdd;
   if (!queue.canAdd && query()) clearSearch();
   if (dragging || sliding) return;          // on redessinera au lâcher

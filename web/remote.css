@@ -35,8 +35,9 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #sources span { font-size: 12px; font-weight: 700; white-space: nowrap; transition: opacity .2s; }
 #sources.dragging button, #sources.dragging img, #sources .jumped { transition: none; }
 
-#hero { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
-#artbox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
+#hero { flex: none; display: flex; flex-direction: column; gap: 16px; }
+/* La pochette reste modeste : le lecteur monte sous le pouce, la suite prend le reste. */
+#artbox { flex: none; height: min(calc(100vw - 100px), 36vh); display: flex; align-items: center; justify-content: center; container-type: size; }
 #art { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); object-fit: cover; border-radius: calc(16px - 6px * var(--k));
   background: #1c1c1e; box-shadow: 0 0 60px 2px color-mix(in srgb, var(--glow) 50%, transparent);
   transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
@@ -80,14 +81,19 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 .volume { display: flex; align-items: center; gap: 12px; color: #ffffff80; }
 .volume i { display: grid; }
 .volume svg { width: 20px; height: 20px; }
-/* Le haut de la suite dépasse en bas : ça remonte les commandes sous le pouce. */
-#peek { flex: none; width: calc(100% + 56px); margin: 6px -28px 0; touch-action: none; background: var(--sheet);
-  border-radius: 30px 30px 0 0; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch;
-  gap: 12px; padding: 10px 26px calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 20px); text-align: left; }
+/* La suite est déjà là, sous les commandes ; on la tire pour la voir en entier. */
+#peek { flex: 1; min-height: 104px; overflow: hidden; width: calc(100% + 56px); margin: 4px -28px 0; touch-action: none;
+  background: var(--sheet); border-radius: 30px 30px 0 0; display: flex; flex-direction: column;
+  justify-content: flex-start; align-items: stretch; padding: 10px 0 0; text-align: left; }
 #peek:active { transform: none; }
-#peek .next { display: flex; gap: 10px; white-space: nowrap; font-size: 15px; font-weight: 600; color: #ffffff8c; }
-#peek b { font-weight: 800; color: #fff; }
-#nexttitle { overflow: hidden; text-overflow: ellipsis; }
+#peek .grabber { flex: none; }
+#peek b { flex: none; font-size: 19px; font-weight: 800; padding: 12px 22px 4px; }
+#peeklist { display: block; }
+#peeklist > span { display: flex; align-items: center; gap: 14px; height: 68px; padding: 8px 20px; }
+#peeklist .names, #peeklist .names span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peeklist .names span:first-child { font-size: 17px; font-weight: 700; }
+#peeklist .names span + span, #peeklist > span.nothing { font-size: 14px; font-weight: 600; color: #ffffff8c; }
+#peeklist .cover { display: block; }
 .grabber { display: block; width: 40px; height: 5px; border-radius: 3px; background: #ffffff40; margin: 0 auto; }
 
 /* La suite ouverte. « split » ne sert qu'à mesurer : remote.js déplace ensuite chaque
