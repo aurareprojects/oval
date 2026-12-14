@@ -164,7 +164,8 @@ public class MainActivity extends Activity {
     /** Appli ouverte : les boutons de volume vont au Mac. */
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
-        if (web != null && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+        if (web != null && !RemoteService.macIdle
+                && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 startForegroundService(new Intent(this, RemoteService.class)
                         .setAction(code == KeyEvent.KEYCODE_VOLUME_UP ? "volumeUp" : "volumeDown"));

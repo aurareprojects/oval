@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 
 // D'où vient le morceau : macOS désigne la source active (SystemSource).
 // Si c'est Apple Music ou Spotify, on les interroge en plus par AppleScript
@@ -25,6 +26,12 @@ final class MediaPlayers {
     private var timer: Timer?
     private var artworkKey = ""
     private var artwork: (image: NSImage, tint: NSColor)?
+
+    // Spotify Connect : l'app du Mac affiche ce que joue le téléphone, sans rien
+    // sortir elle-même. Dans ce cas Island l'ignore.
+    private var elsewhere = false
+    private var silentSince: Date?
+    private var audioCheck: Timer?
 
     let system = SystemSource()
     private lazy var oneAtATime = OneAtATime(system: system)
@@ -76,11 +83,74 @@ final class MediaPlayers {
                 track = found.first(where: \.isPlaying) ?? found.first { $0.player == previous } ?? found.first
             }
             DispatchQueue.main.async {
+                let track = self.hereOnly(track)
                 guard !self.model.scrubbing else { return }
                 if let old = self.model.track, let track, old.looksLike(track) { return }
                 if self.model.track == nil && track == nil { return }
                 self.model.track = track
             }
+        }
+    }
+
+    /// `nil` quand Spotify joue sur un autre appareil. En pause, on garde le dernier avis.
+    private func hereOnly(_ track: NowPlaying?) -> NowPlaying? {
+        audioCheck?.invalidate()
+        audioCheck = nil
+        guard let track, track.bundleID == Player.spotify.rawValue else {
+            elsewhere = false
+            silentSince = nil
+            return track
+        }
+        if track.isPlaying {
+            if Self.outputsSound(track.bundleID) {
+                elsewhere = false
+                silentSince = nil
+            } else {
+                // Le son met un instant à partir : on ne tranche qu'après 1,5 s de silence.
+                let since = silentSince ?? Date()
+                silentSince = since
+                if Date().timeIntervalSince(since) >= 1.5 { elsewhere = true }
+            }
+            watchOutput(track.bundleID, every: elsewhere ? 4 : 2)
+        } else {
+            silentSince = nil
+            if elsewhere { watchOutput(track.bundleID, every: 4) }
+        }
+        return elsewhere ? nil : track
+    }
+
+    /// Le passage Mac ↔ téléphone n'est pas toujours annoncé : on écoute la sortie
+    /// (lecture très légère) et on ne relit Spotify que si la réponse a changé.
+    private func watchOutput(_ bundle: String, every delay: TimeInterval) {
+        audioCheck = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            let sounds = Self.outputsSound(bundle)
+            if sounds == elsewhere || (!sounds && silentSince != nil && !elsewhere) { refresh() }
+            else { watchOutput(bundle, every: delay) }
+        }
+        audioCheck?.tolerance = 0.5
+    }
+
+    /// Un des processus de cette app envoie-t-il du son à une sortie du Mac ?
+    private static func outputsSound(_ bundle: String) -> Bool {
+        guard #available(macOS 14.2, *) else { return true }
+        func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+            AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                       mElement: kAudioObjectPropertyElementMain)
+        }
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        var list = address(kAudioHardwarePropertyProcessObjectList), size = UInt32(0)
+        guard AudioObjectGetPropertyDataSize(system, &list, 0, nil, &size) == noErr else { return true }
+        var processes = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &list, 0, nil, &size, &processes) == noErr else { return true }
+        return processes.contains { process in
+            var id = address(kAudioProcessPropertyBundleID), name: Unmanaged<CFString>?
+            var length = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+            guard AudioObjectGetPropertyData(process, &id, 0, nil, &length, &name) == noErr,
+                  (name?.takeRetainedValue() as String?)?.hasPrefix(bundle) == true else { return false }
+            var output = address(kAudioProcessPropertyIsRunningOutput), running = UInt32(0)
+            length = UInt32(MemoryLayout<UInt32>.size)
+            return AudioObjectGetPropertyData(process, &output, 0, nil, &length, &running) == noErr && running != 0
         }
     }
 

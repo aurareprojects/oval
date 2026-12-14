@@ -89,3 +89,9 @@ iPhone ailleurs (tailles dans `Theme.swift`). Préférences → Général : écr
 
 Dans la file (quand Music joue) : un champ de recherche couvre ta bibliothèque, likes d'abord, et
 tout Apple Music. Balayer une ligne vers la droite propose « En premier » ou « En dernier ».
+
+## Spotify sur le téléphone
+
+Quand Spotify joue ailleurs que sur le Mac (Spotify Connect), l'app du Mac ne sort aucun son :
+Island l'ignore, et les boutons de volume du téléphone restent au téléphone. Spotify ne donne pas
+sa file à macOS : « À suivre » ne marche qu'avec Apple Music.

@@ -5,6 +5,7 @@ import android.content.*;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
 import android.media.MediaMetadata;
 import android.media.VolumeProvider;
 import android.media.session.MediaSession;
@@ -22,6 +23,8 @@ import org.json.JSONObject;
 public class RemoteService extends Service {
     private static final String CHANNEL = "lecture";
     private static final int STEPS = 20;
+    /** Rien sur le Mac : les boutons de volume restent au téléphone. */
+    static volatile boolean macIdle;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService sender = Executors.newSingleThreadExecutor();
@@ -89,6 +92,7 @@ public class RemoteService extends Service {
         if (thread != null) thread.interrupt();
         pinger.shutdownNow();
         sender.shutdownNow();
+        macIdle = false;
         session.release();
         super.onDestroy();
     }
@@ -172,6 +176,7 @@ public class RemoteService extends Service {
             case "state": {
                 if (!message.isNull("volume")) volume.setCurrentVolume((int) Math.round(message.optDouble("volume") * STEPS));
                 JSONObject media = message.optJSONObject("media");
+                hold(media != null);
                 if (media == null) {
                     title = "Rien en lecture";
                     artist = "";
@@ -210,6 +215,15 @@ public class RemoteService extends Service {
             default:
                 break;
         }
+    }
+
+    /** Ne prend les boutons de volume que si le Mac a quelque chose à régler. */
+    private void hold(boolean mac) {
+        if (mac != macIdle) return;
+        macIdle = !mac;
+        if (mac) session.setPlaybackToRemote(volume);
+        else session.setPlaybackToLocal(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA).build());
     }
 
     private void publish() {
