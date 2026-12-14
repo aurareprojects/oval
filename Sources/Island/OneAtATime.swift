@@ -149,6 +149,8 @@ final class OneAtATime {
         if let player = Player(rawValue: bundle), player.isRunning {
             AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
         } else if bundle != DeezerPilot.bundle || !pauseDeezer() {
+            // Le bouton de la page ne suffit pas : celui du petit lecteur YouTube est caché.
+            NowQueue.pause(bundle)
             PagePause.press(bundle)
         }
         confirm(bundle, after: 0.6)
@@ -161,7 +163,10 @@ final class OneAtATime {
             NowQueue.sources { found in
                 if found.contains(where: { $0.bundle == bundle && $0.rate > 0 }) && self.outputs.sounds(bundle) {
                     // Joue toujours, en silence : on réappuie (jamais une relance, voir PagePause).
-                    if tries > 0 { PagePause.press(bundle) }
+                    if tries > 0 {
+                        NowQueue.pause(bundle)
+                        PagePause.press(bundle)
+                    }
                     self.confirm(bundle, after: tries > 0 ? 1.0 : 3, tries: max(tries - 1, 0))
                 } else {
                     AppVolume.shared.mute(bundle, false)
