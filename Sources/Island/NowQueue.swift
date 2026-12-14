@@ -62,6 +62,11 @@ enum NowQueue {
         launch(["ISLAND_ACTION": "pause", "ISLAND_ITEM": bundle], on: others) { _ in }
     }
 
+    /// Relance cette app-là.
+    static func resume(_ bundle: String) {
+        launch(["ISLAND_ACTION": "resume", "ISLAND_ITEM": bundle], on: others) { _ in }
+    }
+
     /// Toutes les apps qui ont une lecture en cours ou en pause.
     struct Source { let bundle, title, artist, album: String; let duration, elapsed, rate, stamp: Double }
     private static let others = DispatchQueue(label: "island.sources")

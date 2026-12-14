@@ -2,7 +2,7 @@
 // de MediaRemote). Chargé dans /usr/bin/perl, comme mediaremote-adapter : seul un
 // programme d'Apple y a droit depuis macOS 15.4. Entrée : variables d'environnement
 // ISLAND_ACTION (sources : toutes les apps qui ont une lecture, voir plus bas ;
-// pause : met en pause la seule app ISLAND_ITEM ;
+// pause, resume : met en pause ou relance la seule app ISLAND_ITEM ;
 // list, play, move, add : ISLAND_ITEM = numéro Apple Music,
 // ISLAND_AFTER = 0 « en premier » ou 1 « en dernier » des titres ajoutés à la main), ISLAND_ITEM, ISLAND_AFTER, ISLAND_ART ("0" = sans les pochettes). Sortie : du JSON.
 #import <Foundation/Foundation.h>
@@ -213,10 +213,10 @@ __attribute__((visibility("default"))) void island_queue(void) {
       fflush(stdout);
       return;
     }
-    if ([wanted isEqual:@"pause"]) {
-      // 1 : « pause » (et non « lecture/pause ») : ne peut jamais relancer quoi que ce soit.
+    if ([wanted isEqual:@"pause"] || [wanted isEqual:@"resume"]) {
+      // 1 « pause », 0 « lecture » (jamais « lecture/pause », qui ferait parfois l'inverse).
       id player = clients()[NSProcessInfo.processInfo.environment[@"ISLAND_ITEM"] ?: @""];
-      if (player) command(requestFor(player), 1, nil);
+      if (player) command(requestFor(player), [wanted isEqual:@"pause"] ? 1 : 0, nil);
       printf("{}");
       fflush(stdout);
       return;
