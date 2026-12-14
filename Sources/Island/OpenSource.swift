@@ -92,29 +92,24 @@ enum OpenSource {
     }
 
     private static func spotify(_ track: NowPlaying, _ part: Part) {
-        if part == .artist {
-            let name = track.artist.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
-            if let url = URL(string: "spotify:search:\(name)") { NSWorkspace.shared.open(url) }
-            return
-        }
-        // Ouvrir le lien d'un morceau le LANCE : on ouvre son album, qui ne fait que s'afficher.
+        // Ouvrir le lien d'un morceau le LANCE : on ouvre son album ou son artiste, qui ne font que s'afficher.
         AppleScript.run("tell application id \"com.spotify.client\" to return spotify url of current track") {
             let parts = ($0 ?? "").split(separator: ":")
             guard parts.count == 3, parts[1] == "track" else { return activate(Player.spotify.rawValue) }
-            showAlbum(of: String(parts[2]))
+            show(part == .artist ? ("musician", "artist") : ("album", "album"), of: String(parts[2]))
         }
     }
 
     /// La page publique du morceau nomme son album. Introuvable : on montre juste Spotify.
-    private static func showAlbum(of id: String) {
+    private static func show(_ what: (meta: String, kind: String), of id: String) {
         guard let page = URL(string: "https://open.spotify.com/track/\(id)") else { return }
         URLSession.shared.dataTask(with: page) { data, _, _ in
             let html = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
-            let album = html.range(of: #"music:album" content="https://open\.spotify\.com/album/[A-Za-z0-9]+"#,
+            let found = html.range(of: "music:\(what.meta)\" content=\"https://open\\.spotify\\.com/\(what.kind)/[A-Za-z0-9]+",
                                    options: .regularExpression)
                 .flatMap { html[$0].split(separator: "/").last }
             DispatchQueue.main.async {
-                if let album, let url = URL(string: "spotify:album:\(album)") { NSWorkspace.shared.open(url) }
+                if let found, let url = URL(string: "spotify:\(what.kind):\(found)") { NSWorkspace.shared.open(url) }
                 activate(Player.spotify.rawValue)
             }
         }.resume()
