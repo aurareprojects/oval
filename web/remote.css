@@ -33,7 +33,6 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #title { font-size: 22px; font-weight: 700; }
 #artist { font-size: 17px; color: #8e8e93; }
 #favorite { width: 40px; height: 40px; }
-svg.line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 
 input[type=range] { width: 100%; height: 24px; appearance: none; touch-action: none; --p: 0%; }
 input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
@@ -45,21 +44,30 @@ input[type=range]:active::-webkit-slider-thumb { width: 10px; height: 10px; }
 #quality { font-weight: 600; }
 
 .controls { display: flex; align-items: center; justify-content: space-between; }
-.controls button { width: 56px; height: 56px; }
-.controls svg { width: 40px; height: 40px; }
-#toggle { width: 72px; height: 64px; }
-#toggle svg { width: 56px; height: 56px; }
-.controls .small { width: 40px; }
-.controls .small svg { width: 22px; height: 22px; opacity: .4; }
+.controls button { width: 60px; height: 60px; }
+.controls svg { width: 48px; height: 48px; }
+#toggle { width: 76px; height: 68px; }
+#toggle svg { width: 60px; height: 60px; }
+.controls .small { position: relative; width: 40px; height: 40px; border-radius: 50%; }
+.controls .small svg { width: 26px; height: 26px; opacity: .4; }
 .controls .small.on svg { opacity: 1; }
+#repeat.one::after { content: "1"; position: absolute; top: 2px; right: 0; font-size: 10px; font-weight: 800; }
 
 .volume { display: flex; align-items: center; gap: 10px; color: #8e8e93; }
 .volume i { display: grid; }
 .volume svg { width: 18px; height: 18px; }
 
-#peek { grid-auto-flow: row; gap: 3px; padding: 6px 0 2px; font-size: 13px; touch-action: none; width: 100%; }
-#peek b { font-weight: 600; }
-#peek #nexttitle { color: #8e8e93; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 17px; }
+#peek { display: block; width: 100%; padding: 0; touch-action: none; }
+#peek:active { transform: scale(.98); }
+#peek .card { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; text-align: left;
+  background: #141416; border-radius: 16px; }
+#peek .names { display: block; }
+#nextmark { flex: none; }
+#peek .cover, #peek .names span, #peek small { display: block; }
+#peek .names span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek small { font-size: 11px; font-weight: 700; color: #8e8e93; text-transform: uppercase; letter-spacing: .5px; }
+#nexttitle { font-size: 15px; font-weight: 600; }
+#nextartist { font-size: 13px; color: #8e8e93; }
 .grabber { display: block; width: 36px; height: 5px; border-radius: 3px; background: #48484a; margin: 0 auto 4px; }
 
 /* La suite : une feuille qui monte par-dessus le lecteur. */
@@ -70,14 +78,18 @@ input[type=range]:active::-webkit-slider-thumb { width: 10px; height: 10px; }
 .mini { display: flex; align-items: center; gap: 12px; margin: 8px 0 18px; }
 .mini button { width: 40px; height: 40px; }
 .mini svg { width: 28px; height: 28px; }
-.cover { width: 48px; height: 48px; flex: none; border-radius: 8px; overflow: hidden; background: #1c1c1e; }
+.cover { width: 52px; height: 52px; flex: none; border-radius: 10px; overflow: hidden; background: #1c1c1e; }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
 .names div + div { color: #8e8e93; font-size: 14px; }
 #sheethead h1 { font-size: 20px; }
 #list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0 calc(env(safe-area-inset-bottom, 0px) + 24px); }
 #empty { padding: 40px 32px; text-align: center; color: #8e8e93; font-size: 14px; }
-.row { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 20px; height: 64px; }
+.row { position: relative; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 20px; height: 68px; }
+.row .names div:first-child { font-weight: 600; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 86px; right: 20px; border-top: 1px solid #ffffff12; }
 .row:active { background: #1c1c1e; }
+.mark { flex: none; display: grid; color: #8e8e93; }
+.mark svg { width: 18px; height: 18px; }
 .row .grip { width: 44px; height: 48px; flex: none; display: grid; place-items: center; color: #636366; touch-action: none; }
 .row .grip svg { width: 20px; height: 20px; }
 .row.making-room { transition: transform .18s ease; }

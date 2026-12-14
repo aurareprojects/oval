@@ -71,8 +71,7 @@ l'app ; elle ne parcourt aucune bibliothèque.
 
 **La file** vient de macOS (`queue/QueueBridge.m`, fonctions privées de MediaRemote, chargées dans
 `/usr/bin/perl`) : Music la donne et accepte qu'on la réordonne. Les autres apps ne la donnent
-pas forcément. Pochettes de la file : `Sources/Island/Covers.swift` (catalogue d'Apple, qui reçoit
-alors titre et artiste ; cache dans `~/Library/Caches/Island`).
+pas forcément. Les pochettes viennent aussi de macOS.
 
 La version d'avant (bibliothèque, recherche, playlists, partage) : étiquette git `avant-lecteur-seul`.
 

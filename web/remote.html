@@ -41,7 +41,14 @@
     <input id="volume" type="range" min="0" max="100" aria-label="Volume">
     <i data-icon="loud"></i>
   </div>
-  <button id="peek" aria-label="Voir la suite"><span class="grabber"></span><b>À suivre</b><span id="nexttitle"></span></button>
+  <button id="peek" aria-label="Voir la suite">
+    <span class="grabber"></span>
+    <span class="card">
+      <span class="cover" id="nextart"></span>
+      <span class="names"><small>À suivre</small><span id="nexttitle"></span><span id="nextartist"></span></span>
+      <span id="nextmark"></span>
+    </span>
+  </button>
 </main>
 
 <section id="sheet" aria-label="À suivre">

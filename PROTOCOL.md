@@ -81,8 +81,9 @@ Entre deux, la télécommande calcule `position + rate × temps écoulé depuis 
 | `queue_play` | `key` | joue ce titre |
 | `queue_move` | `key`, `after` | place `key` juste après `after` (`current` = en premier) |
 
-L'hôte envoie `queue` `{ app, current, canMove, canPlay, items: [{ key, title, artist, art }] }`
-au changement de titre et après chaque demande. `items` ne contient pas le titre en cours.
+L'hôte envoie `queue` `{ app, current, canMove, canPlay, items: [{ key, title, artist, art, manual }] }`
+au changement de titre, après chaque demande, et quand un `volume_get` révèle que la file a
+changé sur l'ordinateur. `manual` : le titre a été ajouté ou déplacé à la main. `items` ne contient pas le titre en cours.
 Les `key` sont ceux de l'app ; l'hôte n'accepte que ceux de la dernière file envoyée.
 
 ## Reconnexion

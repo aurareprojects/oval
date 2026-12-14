@@ -1,7 +1,7 @@
 // File d'attente de l'app qui joue, telle que macOS la connaît (fonctions privées
 // de MediaRemote). Chargé dans /usr/bin/perl, comme mediaremote-adapter : seul un
 // programme d'Apple y a droit depuis macOS 15.4. Entrée : variables d'environnement
-// ISLAND_ACTION (list, play, move), ISLAND_ITEM, ISLAND_AFTER. Sortie : du JSON.
+// ISLAND_ACTION (list, play, move), ISLAND_ITEM, ISLAND_AFTER, ISLAND_ART ("0" = sans les pochettes). Sortie : du JSON.
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 
@@ -47,13 +47,20 @@ static void command(id request, int code, NSDictionary *options) {
   waitDone(done);
 }
 
-static NSDictionary *list(id path, id request) {
+static NSDictionary *list(id path, id request, BOOL pictures) {
   typedef void (*Ask)(id, id, dispatch_queue_t, void (^)(id, NSError *));
   Ask ask = (Ask)dlsym(mr, "MRMediaRemoteRequestNowPlayingPlaybackQueueForPlayer");
   SEL init = NSSelectorFromString(@"initWithRange:");
   id wanted = [NSClassFromString(@"MRPlaybackQueueRequest") alloc];
   wanted = ((id (*)(id, SEL, NSRange))[wanted methodForSelector:init])(wanted, init, NSMakeRange(0, 40));
-  @try { [wanted setValue:@YES forKey:@"includeMetadata"]; } @catch (id e) {}
+  // La taille demandée suffit pour que macOS joigne les pochettes.
+  @try {
+    [wanted setValue:@YES forKey:@"includeMetadata"];
+    if (pictures) {
+      [wanted setValue:@240 forKey:@"artworkWidth"];
+      [wanted setValue:@240 forKey:@"artworkHeight"];
+    }
+  } @catch (id e) {}
   __block NSArray *found = nil;
   dispatch_semaphore_t done = dispatch_semaphore_create(0);
   if (ask && wanted)
@@ -67,9 +74,12 @@ static NSDictionary *list(id path, id request) {
     NSString *key = value(item, @"identifier");
     NSString *title = value(item, @"metadata.title");
     if (![key isKindOfClass:NSString.class] || ![title isKindOfClass:NSString.class]) continue;
-    [items addObject:@{@"key" : key, @"title" : title,
+    NSData *art = value(item, @"artwork.imageData");
+    // Un titre ajouté à la main se reconnaît au « + » de son repère (file+ajout::titre).
+    BOOL manual = [[key componentsSeparatedByString:@"::"].firstObject containsString:@"+"];
+    [items addObject:@{@"key" : key, @"manual" : @(manual), @"title" : title,
                        @"artist" : value(item, @"metadata.trackArtistName") ?: @"",
-                       @"album" : value(item, @"metadata.albumName") ?: @""}];
+                       @"art" : [art isKindOfClass:NSData.class] ? [art base64EncodedStringWithOptions:0] : @""}];
   }
   NSArray *codes = supported(request);
   return @{@"items" : items, @"canMove" : @([codes containsObject:@(kReorder)]),
@@ -95,7 +105,7 @@ __attribute__((visibility("default"))) void island_queue(void) {
     else if ([action isEqual:@"move"] && item && after && itemKey && afterKey)
       command(request, kReorder, @{itemKey : item, afterKey : after});
 
-    NSData *data = [NSJSONSerialization dataWithJSONObject:list(path, request) options:0 error:nil];
+    NSData *data = [NSJSONSerialization dataWithJSONObject:list(path, request, ![env[@"ISLAND_ART"] isEqual:@"0"]) options:0 error:nil];
     fwrite(data.bytes, 1, data.length, stdout);
     fflush(stdout);
   }

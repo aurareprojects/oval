@@ -34,9 +34,11 @@ final class RemoteServer: ObservableObject {
     private var artworks: [String: Data] = [:]
     /// Les dernières listes envoyées, par numéro (« joue le 3e titre de la liste n° 12 »,
     /// même après un retour en arrière ou une reconnexion).
-    private let covers = Covers()
-    private var known: [Int: Song] = [:]
+    /// Pochettes de la dernière file envoyée, par numéro.
+    private var queueArt: [String: Data] = [:]
     private var upNext = NowQueue.State()
+    private var movedKeys = Set<String>()     // titres déplacés depuis le téléphone
+    private var checkingQueue = false
     private var lastTitle = ""
     private let network = NWPathMonitor()
     private var servedAddress: String?
@@ -199,12 +201,12 @@ final class RemoteServer: ObservableObject {
         case (true, "/manifest.webmanifest"): file("manifest.webmanifest", "application/manifest+json")
         case (true, "/icon-192.png"), (true, "/icon-512.png"): file(String(path.dropFirst()), "image/png")
         case (true, _) where path.hasPrefix("/art/"):
-            // « /art/<titre>?k=<jeton> » : réservé aux téléphones appairés.
+            // « /art/<pochette>?k=<jeton> » : réservé aux téléphones appairés.
             let parts = path.dropFirst(5).components(separatedBy: "?k=")
-            guard parts.count == 2, let id = Int(parts[0]), let song = known[id],
+            guard parts.count == 2, let art = queueArt[String(parts[0])],
                   let token = parts[1].removingPercentEncoding, tokens.contains(digest(token))
             else { return reply(nil, "text/plain", "no-store") }
-            covers.jpeg(song) { reply($0, "image/jpeg", "private, max-age=86400") }
+            reply(art, "image/jpeg", "private, max-age=86400")
         default: reply(nil, "text/plain", "no-store")
         }
     }
@@ -307,6 +309,7 @@ final class RemoteServer: ObservableObject {
         case "volume_get":                 // le lecteur est à l'écran : valeurs fraîches
             readVolume()
             model.players.refresh()
+            checkQueue()
         case "artwork_get":
             if let key = message["artworkId"] as? String, let data = artworks[key] {
                 send(["type": "artwork", "artworkId": key, "mime": "image/jpeg", "data": data.base64EncodedString()], to: connection)
@@ -323,6 +326,7 @@ final class RemoteServer: ObservableObject {
                 NowQueue.run("play", item: key) { [weak self] in self?.show($0) }
             } else {
                 guard let after = message["after"] as? String, keys.contains(after) else { return }
+                movedKeys.insert(key)
                 NowQueue.run("move", item: key, after: after) { [weak self] state in
                     self?.show(state)
                     // Music met un instant à ranger sa file.
@@ -350,6 +354,18 @@ final class RemoteServer: ObservableObject {
         NowQueue.run("list") { [weak self] in self?.show($0) }
     }
 
+    /// Un titre ajouté ou déplacé sur le Mac ne prévient personne : tant qu'un
+    /// téléphone regarde, on relit sans les pochettes et on ne renvoie que si ça a bougé.
+    private func checkQueue() {
+        guard !clients.isEmpty, !checkingQueue else { return }
+        checkingQueue = true
+        NowQueue.run("list", pictures: false) { [weak self] state in
+            guard let self else { return }
+            checkingQueue = false
+            if state.items.map(\.key) != upNext.items.map(\.key) { readQueue() }
+        }
+    }
+
     private func show(_ state: NowQueue.State) {
         upNext = state
         clients.values.forEach { send(queueMessage(), to: $0) }
@@ -357,20 +373,18 @@ final class RemoteServer: ObservableObject {
 
     /// Le premier élément est le titre en cours : la suite est ce qui vient après.
     private func queueMessage() -> [String: Any] {
+        queueArt = [:]
         let items: [[String: Any]] = upNext.items.dropFirst().map { item in
-            let art = artNumber(item)
-            return ["key": item.key, "title": item.title, "artist": item.artist, "art": art]
+            var art = ""
+            if let data = item.art {
+                art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
+                queueArt[art] = data
+            }
+            return ["key": item.key, "title": item.title, "artist": item.artist, "art": art,
+                    "manual": item.manual || movedKeys.contains(item.key)]
         }
         return ["type": "queue", "current": upNext.items.first?.key ?? "", "items": items,
                 "app": model.track?.sourceName ?? "", "canMove": upNext.canMove, "canPlay": upNext.canPlay]
-    }
-
-    /// Numéro de pochette d'un titre de la file (cherchée dans le catalogue d'Apple).
-    private func artNumber(_ item: NowQueue.Item) -> Int {
-        let text = Data("\(item.artist)|\(item.album.isEmpty ? item.title : item.album)".utf8)
-        let number = -(SHA256.hash(data: text).prefix(6).reduce(0) { $0 << 8 | Int($1) }) - 1
-        known[number] = Song(id: number, title: item.title, artist: item.artist, album: item.album)
-        return number
     }
 
     private func trackChanged() {

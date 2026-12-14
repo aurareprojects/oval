@@ -10,24 +10,37 @@ let token = localStorage.getItem("token"), pin = location.hash.match(/pin=(\d{6}
 history.replaceState(null, "", location.pathname);
 
 // --- Icônes ------------------------------------------------------------------
-const paths = {
-  play: "M7 5.200v13.600L18.200 12z", pause: "M6.800 5h2.400v14H6.800zm8 0h2.400v14h-2.400z",
-  next: "M2.500 7v10l8-5zm10.500 0v10l8-5z", previous: "M11 7v10l-8-5zm10.500 0v10l-8-5z",
-  star: "m12 3 2.700 5.600 6.100.8-4.500 4.300 1.100 6.100-5.400-3-5.400 3 1.100-6.100-4.500-4.300 6.100-.8z",
-  shuffle: "M17 3l4 4-4 4V8h-2.200l-6 9H3v-2h4.700l6-9H17zM3 7h5.800l1.500 2.200-1.200 1.800L7.700 9H3zm11 6.800.8 1.200H17v-3l4 4-4 4v-3h-3.300l-1-1.500z",
-  repeat: "M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z",
-  quiet: "M4 9v6h4l5 5V4L8 9z", loud: "M3 9v6h4l5 5V4L7 9zm13.500 3A4.500 4.500 0 0 0 14 8v8a4.500 4.500 0 0 0 2.500-4zM14 3.200v2.100a7 7 0 0 1 0 13.400v2.100a9 9 0 0 0 0-17.600z",
-  grip: "M4 8h16v1.800H4zm0 6h16v1.800H4z",
+// Icônes dessinées pour Island, aux angles arrondis. [tracé, épaisseur du contour, plein]
+const icons = {
+  play: [["M8 5.600v12.800L18.600 12z", 2.800, true]],
+  pause: [["M7.200 5.800h1.900v12.400H7.200zm7.700 0h1.900v12.400h-1.900z", 2.200, true]],
+  next: [["M3.200 7.200v9.600l7.600-4.800zm9.600 0v9.600l7.600-4.800z", 2.200, true]],
+  previous: [["M20.800 7.200v9.600L13.200 12zm-9.600 0v9.600L3.600 12z", 2.200, true]],
+  shuffle: [["M3 17h2.400c1.500 0 2.600-.7 3.500-1.900l4.800-6.200C14.600 7.700 15.700 7 17.200 7H19M3 7h2.400c1.500 0 2.600.7 3.500 1.900l4.800 6.200c.9 1.200 2 1.900 3.500 1.900H19", 2.100],
+            ["M18.400 5v4l2.800-2zm0 10v4l2.800-2z", 1.400, true]],
+  repeat: [["M4 12v-.8C4 8.900 5.900 7 8.200 7H17M20 12v.8c0 2.3-1.900 4.200-4.200 4.200H7", 2.100],
+           ["M16.800 5v4l2.800-2zM7.200 15v4l-2.800-2z", 1.400, true]],
+  star: [["m12 4 2.400 4.900 5.400.8-3.900 3.8.9 5.4-4.800-2.5-4.800 2.5.9-5.400-3.9-3.800 5.4-.8z", 1.800, true]],
+  starline: [["m12 4 2.400 4.9 5.400.8-3.9 3.8.9 5.4-4.8-2.500-4.800 2.500.9-5.400-3.900-3.800 5.400-.8z", 1.800]],
+  quiet: [["M5 9.5v5h3l4.500 4V5.500L8 9.500z", 1.400, true]],
+  loud: [["M4 9.500v5h3l4.500 4V5.500L7 9.500z", 1.400, true], ["M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11", 1.800]],
+  grip: [["M5 9h14M5 15h14", 1.800]],
+  added: [["M4 7h16M4 12h8M4 17h8", 2.000], ["M17.500 12.500v7M14 16h7", 2.000]],
 };
-// Dessinées au trait (pas de remplissage).
-const lines = { starline: "m12 3.500 2.600 5.300 5.800.8-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z" };
 function icon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const make = tag => document.createElementNS("http://www.w3.org/2000/svg", tag);
+  const svg = make("svg");
   svg.setAttribute("viewBox", "0 0 24 24");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", lines[name] || paths[name]);
-  if (lines[name]) svg.classList.add("line");
-  svg.append(path);
+  for (const [d, width, solid] of icons[name]) {
+    const path = make("path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", solid ? "currentColor" : "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", width);
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(path);
+  }
   return svg;
 }
 const setIcon = (element, name) => {
@@ -118,8 +131,25 @@ document.addEventListener("contextmenu", event => { if (!event.target.closest("i
 // Tant qu'une ligne est soulevée, la page ne défile pas.
 document.addEventListener("touchmove", event => { if (dragging) event.preventDefault(); }, { passive: false });
 
+/** Repère d'un titre placé là à la main (ajouté ou déplacé). */
+function mark() {
+  const box = el("span", "mark");
+  box.title = "Ajouté à la main";
+  box.append(icon("added"));
+  return box;
+}
+
 function drawQueue() {
-  $("nexttitle").textContent = queue.items[0] ? `${queue.items[0].title} · ${queue.items[0].artist}` : "";
+  const first = queue.items[0];
+  $("nexttitle").textContent = first ? first.title : "Rien à suivre";
+  $("nextartist").textContent = first ? first.artist : "";
+  $("nextmark").replaceChildren(...(first?.manual ? [mark()] : []));
+  const art = first?.art || "";
+  if ($("nextart").dataset.art !== art) {
+    $("nextart").dataset.art = art;
+    $("nextart").replaceChildren();
+    if (art) picture($("nextart"), "/art/" + art);
+  }
   if (dragging) return;          // on redessinera au lâcher
   $("empty").textContent = queue.items.length ? ""
     : media ? `Rien à suivre, ou ${queue.app || "cette app"} ne donne pas sa liste.` : "Rien en lecture.";
@@ -128,6 +158,7 @@ function drawQueue() {
     if (song.art) picture(cover, "/art/" + song.art);
     names.append(el("div", "", song.title), el("div", "", song.artist));
     row.append(cover, names);
+    if (song.manual) row.append(mark());
     if (queue.canMove) {
       const grip = el("div", "grip");
       grip.append(icon("grip"));
@@ -187,19 +218,21 @@ function sortable(box, done) {
     if (!d) return;
     d.rows.forEach(r => { r.classList.remove("lifted", "making-room"); r.style.transform = ""; });
     // Le clic qui suit le lâcher ne doit rien lancer.
-    setTimeout(() => { dragging = null; done(d.from, d.to); }, 60);
+    // Les repères des lignes telles qu'elles étaient : la file a pu changer pendant le geste.
+    setTimeout(() => { dragging = null; done(d.rows.map(r => r.dataset.key), d.from, d.to); }, 60);
   };
   box.addEventListener("pointerup", drop);
   box.addEventListener("pointercancel", drop);
 }
-sortable($("rows"), (from, to) => {
+sortable($("rows"), (keys, from, to) => {
   if (from === to) return drawQueue();
-  const items = [...queue.items];
-  const [song] = items.splice(from, 1);
-  items.splice(to, 0, song);
-  queue.items = items;                 // affiché tout de suite, le Mac confirme ensuite
+  const [key] = keys.splice(from, 1);
+  keys.splice(to, 0, key);
+  // Affiché tout de suite, le Mac confirme ensuite.
+  queue.items = keys.map(k => queue.items.find(song => song.key === k)).filter(Boolean)
+    .map(song => song.key === key ? { ...song, manual: true } : song);
   drawQueue();
-  send({ type: "queue_move", key: song.key, after: to === 0 ? queue.current : items[to - 1].key });
+  send({ type: "queue_move", key, after: to === 0 ? queue.current : keys[to - 1] });
 });
 
 // --- La feuille : elle suit le doigt. ----------------------------------------
@@ -305,6 +338,7 @@ function show(state) {
   for (const id of ["shuffle", "repeat", "favorite"]) $(id).style.visibility = state.can.includes(id) ? "" : "hidden";
   $("shuffle").classList.toggle("on", !!media?.shuffle);
   $("repeat").classList.toggle("on", !!media?.repeat && media.repeat !== "off");
+  $("repeat").classList.toggle("one", media?.repeat === "one");
   setIcon($("favorite"), media?.favorite ? "star" : "starline");
   $("volumerow").style.visibility = state.can.includes("volume") ? "" : "hidden";
   if (!holdVolume && state.volume != null) paint($("volume"), Math.round(state.volume * 100));
