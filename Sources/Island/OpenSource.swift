@@ -84,20 +84,29 @@ enum OpenSource {
         }.resume()
     }
 
+    private static func tab(_ track: NowPlaying) {
+        show(track.bundleID, title: track.title, artist: track.artist) { if $0 == nil { activate(track.bundleID) } }
+    }
+
     /// Navigateur : on revient sur l'onglet de ce qui joue. Trois essais, du plus sûr au moins sûr :
     /// l'onglet qui porte le titre ; celui dont l'adresse est cette vidéo ; et, pour le petit
     /// lecteur de YouTube (l'onglet s'appelle alors « YouTube »), un onglet YouTube qui n'est
-    /// pas sur une autre vidéo.
-    private static func tab(_ track: NowPlaying) {
-        let id = track.bundleID
+    /// pas sur une autre vidéo. Rend l'onglet qui était affiché avant (rien : pas trouvé).
+    static func show(_ id: String, title: String, artist: String, then: @escaping (String?) -> Void) {
         let name = id == "com.apple.Safari" ? "name" : "title"
-        let show: String
+        let before: String, show: String
         switch id {
-        case "company.thebrowser.dia": show = "focus t"
-        case "com.apple.Safari": show = "set current tab of w to t\n            set index of w to 1"
-        default: show = "set active tab index of w to i\n            set index of w to 1"
+        case "company.thebrowser.dia":
+            before = "set previous to id of active tab of w"
+            show = "focus t"
+        case "com.apple.Safari":
+            before = "set previous to index of current tab of w"
+            show = "set current tab of w to t\n            set index of w to 1"
+        default:
+            before = "set previous to active tab index of w"
+            show = "set active tab index of w to i\n            set index of w to 1"
         }
-        let video = YouTubeCover.video(title: track.title, channel: track.artist) ?? ""
+        let video = YouTubeCover.video(title: title, channel: artist) ?? ""
         AppleScript.run("""
         on run argv
           set wanted to item 1 of argv
@@ -120,9 +129,10 @@ enum OpenSource {
                     end if
                   end if
                   if good then
+                    \(before)
                     \(show)
                     activate
-                    return "ok"
+                    return "ok " & previous
                   end if
                 end repeat
               end repeat
@@ -130,6 +140,38 @@ enum OpenSource {
           end tell
           return "none"
         end run
-        """, [track.title, video]) { if $0 != "ok" { activate(id) } }
+        """, [title, video]) { answer in
+            then(answer.flatMap { $0.hasPrefix("ok ") ? String($0.dropFirst(3)) : nil })
+        }
+    }
+
+    /// Remet l'onglet qui était affiché avant `show`.
+    static func back(_ id: String, to previous: String) {
+        let body: String
+        switch id {
+        case "company.thebrowser.dia":
+            body = """
+            repeat with w in windows
+              repeat with t in tabs of w
+                if id of t is wanted then
+                  focus t
+                  return
+                end if
+              end repeat
+            end repeat
+            """
+        case "com.apple.Safari":
+            body = "set current tab of window 1 to tab (wanted as integer) of window 1"
+        default:
+            body = "set active tab index of window 1 to (wanted as integer)"
+        }
+        AppleScript.run("""
+        on run argv
+          set wanted to item 1 of argv
+          tell application id "\(id)"
+        \(body)
+          end tell
+        end run
+        """, [previous])
     }
 }

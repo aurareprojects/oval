@@ -1,7 +1,7 @@
 import AppKit
 
 /// Les autres sources : ce qui est en pause et qu'on peut reprendre d'un clic.
-struct OtherSource: Equatable { let bundle, name, title: String }
+struct OtherSource: Equatable { let bundle, name, title, artist: String }
 
 extension MediaPlayers {
     /// Relit la liste des apps qu'on sait relancer (sans celle affichée).
@@ -14,7 +14,7 @@ extension MediaPlayers {
                 // En « lecture » sans aucun son ici : elle joue sur un autre appareil.
                 guard source.bundle != shown, !(source.rate > 0 && !self.outputs.sounds(source.bundle)),
                       self.canResume(source.bundle) else { return nil }
-                return OtherSource(bundle: source.bundle, name: Self.name(source.bundle), title: source.title)
+                return OtherSource(bundle: source.bundle, name: Self.name(source.bundle), title: source.title, artist: source.artist)
             }.sorted { $0.name < $1.name }
             if list != model.others { model.others = list }
         }
@@ -42,7 +42,8 @@ extension MediaPlayers {
             wait = isFront(old.bundleID) && old.player == nil ? 0.8 : 0.35
             oneAtATime.leave(old.bundleID, for: bundle)
         }
-        let title = model.others.first { $0.bundle == bundle }?.title ?? ""
+        let other = model.others.first { $0.bundle == bundle }
+        let title = other?.title ?? "", artist = other?.artist ?? ""
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             guard let self else { return }
             AppVolume.shared.fadeIn(bundle)
@@ -51,9 +52,32 @@ extension MediaPlayers {
             } else if bundle == DeezerPilot.bundle {
                 deezer.resume()
             } else {
-                PagePause.play(bundle, title: title)
+                Self.playPage(bundle, title: title, artist: artist)
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + wait + 1.2) { [weak self] in self?.refreshOthers() }
+    }
+
+    /// Une vidéo de navigateur : macOS n'a pas d'ordre qui la vise quand une autre app a joué
+    /// après elle. Si son onglet est caché, on l'affiche le temps d'appuyer sur « Lecture »,
+    /// puis on remet l'onglet et l'app d'avant.
+    private static func playPage(_ bundle: String, title: String, artist: String) {
+        // D'abord sans rien bouger, seulement si la fenêtre montre déjà cette vidéo.
+        PagePause.play(bundle, title: title, onlyTitled: true) { done in
+            guard !done else { return }
+            let front = NSWorkspace.shared.frontmostApplication
+            OpenSource.show(bundle, title: title, artist: artist) { previous in
+                guard let previous else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    AppVolume.shared.fadeIn(bundle)
+                    PagePause.play(bundle, title: title, tries: 4) { _ in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                            OpenSource.back(bundle, to: previous)
+                            front?.activate()
+                        }
+                    }
+                }
+            }
+        }
     }
 }

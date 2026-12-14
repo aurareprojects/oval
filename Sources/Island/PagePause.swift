@@ -63,15 +63,16 @@ enum PagePause {
 
     /// Reprend la vidéo en pause : un seul bouton « Lecture », dans la fenêtre qui porte
     /// son titre d'abord.
-    static func play(_ bundle: String, title: String) {
+    static func play(_ bundle: String, title: String, onlyTitled: Bool = false, tries: Int = 1,
+                     then: @escaping (Bool) -> Void) {
         guard AXIsProcessTrusted(),
-              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return }
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return then(false) }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         wake(root)
         queue.async {
             var windows = value(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
             let named = { (w: AXUIElement) in !title.isEmpty && (value(w, kAXTitleAttribute) as? String ?? "").contains(title) }
-            windows = windows.filter(named) + windows.filter { !named($0) }
+            windows = windows.filter(named) + (onlyTitled ? [] : windows.filter { !named($0) })
             var seen = 0
             func visit(_ element: AXUIElement, depth: Int, inPage: Bool) -> Bool {
                 seen += 1
@@ -91,6 +92,13 @@ enum PagePause {
             }
             let done = windows.contains { visit($0, depth: 0, inPage: false) }
             OneAtATime.log("reprise de page : \(done ? "bouton pressé" : "bouton Lecture introuvable")")
+            // Un onglet qu'on vient d'afficher met un instant à se décrire.
+            if !done && tries > 1 {
+                return queue.asyncAfter(deadline: .now() + 0.4) {
+                    play(bundle, title: title, onlyTitled: onlyTitled, tries: tries - 1, then: then)
+                }
+            }
+            DispatchQueue.main.async { then(done) }
         }
     }
 
