@@ -132,7 +132,7 @@ final class MediaPlayers {
     }
 
     /// Un des processus de cette app envoie-t-il du son à une sortie du Mac ?
-    private static func outputsSound(_ bundle: String) -> Bool {
+    static func outputsSound(_ bundle: String) -> Bool {
         guard #available(macOS 14.2, *) else { return true }
         func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
             AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,

@@ -43,6 +43,8 @@ final class OneAtATime {
             guard let self else { return }
             waitingForStart = nil
             guard self.source == source, sourcePlaying, Settings.shared.oneAtATime else { return }
+            // Spotify qui joue sur le téléphone ne doit rien couper sur le Mac.
+            guard source != Player.spotify.rawValue || MediaPlayers.outputsSound(source) else { return }
             other = source
             if musicPlaying {
                 log("\(source) démarre : Music en pause")
