@@ -33,6 +33,10 @@ final class SoundWatch {
             since[bundle] = nil
             report(bundle, false)
         }
+        // Une app déjà écoutée a pu ouvrir un nouveau processus audio (nouvel onglet…).
+        for (bundle, tap) in taps where !((tap as? Tap)?.update(AudioOutputs.processes(of: bundle)) ?? true) {
+            taps[bundle] = nil
+        }
         for bundle in open where taps[bundle] == nil {
             taps[bundle] = Tap(processes: AudioOutputs.processes(of: bundle),
                                output: AppVolume.defaultOutput(), gain: 1, mute: false)

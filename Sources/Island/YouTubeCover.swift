@@ -8,12 +8,17 @@ enum YouTubeCover {
     private static var asked: [String: Date] = [:]          // quand on a demandé (un échec se retente)
     private static var videos: [String: String] = [:]       // « chaîne|titre » -> identifiant
 
+    // Demandé hors du fil de l'interface, rempli sur celui-ci : un seul à la fois.
+    private static let lock = NSLock()
+
     /// La vidéo reconnue pour ce titre (rien : pas YouTube, ou pas encore trouvée).
-    static func video(title: String, channel: String) -> String? { videos["\(channel)|\(title)"] }
+    static func video(title: String, channel: String) -> String? { lock.withLock { videos["\(channel)|\(title)"] } }
 
     /// La grande image si on l'a ; sinon on la demande, et `arrived` prévient.
     static func image(title: String, channel: String, duration: Double, small: NSImage?, arrived: @escaping () -> Void) -> NSImage? {
         let key = "\(channel)|\(title)"
+        lock.lock()
+        defer { lock.unlock() }
         if let image = found[key] { return image }
         // Seulement une petite image en 16/9 : la forme des miniatures de YouTube.
         guard !channel.isEmpty, let small = small?.representations.first, small.pixelsWide < 400,
@@ -25,9 +30,9 @@ enum YouTubeCover {
         // français et l'anglais, car le navigateur n'est pas forcément dans celle du Mac.
         let preferred = Locale.preferredLanguages.map { String($0.prefix(2)) }
         search(title, channel, duration, languages: (preferred + ["fr", "en"]).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }) { id in
-            videos[key] = id
-            load(id, ["maxresdefault", "hq720"]) {
-                found[key] = $0
+            lock.withLock { videos[key] = id }
+            load(id, ["maxresdefault", "hq720"]) { image in
+                lock.withLock { found[key] = image }
                 arrived()
             }
         }

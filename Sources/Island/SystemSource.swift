@@ -13,6 +13,8 @@ final class SystemSource {
 
     private var process: Process?
     private var buffer = Data()
+    private var stopped = false
+    private var failures = 0
 
     private var arguments: [String]? {
         guard let resources = Bundle.main.resourceURL else { return nil }
@@ -23,7 +25,7 @@ final class SystemSource {
     }
 
     func start() {
-        guard let arguments else { return }
+        guard let arguments, !stopped else { return }
         let process = Process()
         let pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
@@ -31,13 +33,34 @@ final class SystemSource {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            self?.receive(handle.availableData)
+            let data = handle.availableData
+            // Vide : le lecteur s'est arrêté. Sans retirer l'écoute, elle tournerait en boucle.
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                DispatchQueue.main.async { self?.restart() }
+                return
+            }
+            self?.receive(data)
         }
+        buffer = Data()
         try? process.run()
         self.process = process
     }
 
-    func stop() { process?.terminate() }
+    func stop() {
+        stopped = true
+        process?.terminate()
+    }
+
+    /// Relancé quelques fois au plus : s'il ne marche pas, Music et Spotify restent lus par AppleScript.
+    private func restart() {
+        guard !stopped, failures < 5 else { return }
+        failures += 1
+        OneAtATime.log("lecteur du système arrêté : relance \(failures)")
+        info = [:]
+        onChange()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.start() }
+    }
 
     /// Les lignes arrivent par morceaux : on attend le retour à la ligne.
     private func receive(_ data: Data) {

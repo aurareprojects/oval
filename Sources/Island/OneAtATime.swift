@@ -180,6 +180,9 @@ final class OneAtATime {
             interrupted = Self.music.contains(app) ? nil : (other, app)
         }
         Self.log("\(app) démarre : \(other) en pause")
+        // Elle était peut-être encore en train de remonter (source changée deux fois de suite) :
+        // sans ça, son son resterait coupé après la pause.
+        AppVolume.shared.holding.remove(other)
         AppVolume.shared.fade(other, to: 0, over: 0.45) { [weak self] in self?.pause(other) }
     }
 
@@ -216,7 +219,8 @@ final class OneAtATime {
         let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Island.log")
         let line = Data("\(ISO8601DateFormatter().string(from: Date()))  \(text)\n".utf8)
         if let file = try? FileHandle(forWritingTo: url) {
-            _ = try? file.seekToEnd()
+            // Au-delà de 1 Mo, on repart de zéro : le journal ne grossit pas sans fin.
+            if let end = try? file.seekToEnd(), end > 1_000_000 { try? file.truncate(atOffset: 0) }
             try? file.write(contentsOf: line)
             try? file.close()
         } else {

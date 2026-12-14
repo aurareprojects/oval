@@ -614,7 +614,7 @@ function skip(side) {
     artworkId = null;
     // Les voisins changent aussi, sans attendre la liste du Mac.
     if (side > 0) { queue.previous = left; queue.items = queue.items.slice(1); }
-    else { queue.items = [left, ...queue.items]; queue.previous = null; }
+    else { queue.items = [left, ...queue.items].filter(Boolean); queue.previous = null; }
   });
 }
 

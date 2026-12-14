@@ -147,6 +147,7 @@ final class DeezerPilot {
     private func attach(tries: Int) {
         guard tries > 0, input >= 0 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard self?.session == nil else { return }
             self?.call("Target.getTargets") { answer in
                 let targets = (answer["result"] as? [String: Any])?["targetInfos"] as? [[String: Any]] ?? []
                 let page = targets.first {
