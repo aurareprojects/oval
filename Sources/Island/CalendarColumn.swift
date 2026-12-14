@@ -15,6 +15,7 @@ struct DayEvent: Identifiable {
 /// Moitié droite de l'îlot ouvert : le jour et les prochains évènements.
 struct CalendarColumn: View {
     let events: [DayEvent]
+    @StateObject private var edges = ScrollEdges()
 
     private static func day(_ format: String) -> String {
         let f = DateFormatter()
@@ -62,6 +63,7 @@ struct CalendarColumn: View {
                         }
                     }
                     .frame(height: 72)          // deux lignes entières, jamais une moitié
+                    .modifier(EdgeFade(edges: edges))
                     .onAppear { showNext(list) }
                     .onChange(of: events.map(\.id)) { showNext(list) }
                 }
@@ -69,6 +71,41 @@ struct CalendarColumn: View {
         }
         .frame(height: DayEvent.height, alignment: .top)
         .foregroundStyle(.white)
+    }
+}
+
+/// Ce qu'il reste à faire défiler au-dessus et en dessous.
+final class ScrollEdges: ObservableObject {
+    @Published var above = false
+    @Published var below = false
+}
+
+/// Un fondu vers le noir du côté où la liste continue, et seulement là.
+struct EdgeFade: ViewModifier {
+    @ObservedObject var edges: ScrollEdges
+
+    func body(content: Content) -> some View {
+        let faded = content.mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(edges.above ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 20)
+                Color.black
+                LinearGradient(colors: [.black, .black.opacity(edges.below ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 20)
+            }
+            .animation(.easeOut(duration: 0.15), value: edges.above)
+            .animation(.easeOut(duration: 0.15), value: edges.below)
+        }
+        if #available(macOS 15, *) {
+            faded.onScrollGeometryChange(for: [Bool].self) { g in
+                [g.contentOffset.y > 1, g.contentOffset.y + g.containerSize.height < g.contentSize.height - 1]
+            } action: { _, now in
+                edges.above = now[0]
+                edges.below = now[1]
+            }
+        } else {
+            content
+        }
     }
 }
 
