@@ -103,7 +103,10 @@ final class MediaPlayers {
             guard let self else { return }
             oneAtATime.observe(bundle, playing: playing, sounds: playing, here: true)
             // Un navigateur garde son affichage habituel (la vidéo annoncée, ou rien).
-            guard !PagePause.browsers.contains(bundle) else { return }
+            guard !PagePause.browsers.contains(bundle) else {
+                if !playing { oneAtATime.soundStopped(bundle) }
+                return
+            }
             // L'îlot la montre tant qu'elle fait du son.
             if playing { live = bundle; apply(nil) } else if live == bundle { live = nil; refresh() }
         }

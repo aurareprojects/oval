@@ -48,14 +48,16 @@ final class SoundWatch {
         guard #available(macOS 14.2, *) else { return }
         for (bundle, tap) in taps {
             let silence = (tap as! Tap).silence
+            // Navigateur : quelqu'un qui parle fait des blancs entre les mots, on les laisse passer.
+            let browser = PagePause.browsers.contains(bundle)
             if silence < 0.25 {
                 // Un bip ne compte pas : il faut que ça dure.
                 let start = since[bundle] ?? Date()
                 since[bundle] = start
                 // Plus long dans un navigateur : une sonnerie de notification ne doit rien couper.
-                let needed = PagePause.browsers.contains(bundle) ? 1.2 : 0.6
+                let needed = browser ? 0.8 : 0.6
                 if Date().timeIntervalSince(start) > needed { report(bundle, true) }
-            } else if silence > 0.3 {
+            } else if silence > (browser ? 1.2 : 0.3) {
                 since[bundle] = nil
                 report(bundle, false)
             }

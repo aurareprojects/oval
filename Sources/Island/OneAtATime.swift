@@ -116,7 +116,13 @@ final class OneAtATime {
         if let cut = interrupted, !outputs.sounds(cut.by) { scheduleComeback() }
     }
 
-    private func scheduleComeback() {
+    /// Le son d'un navigateur s'est arrêté : on reprend sans les 4 s d'attente. Une vidéo
+    /// annoncée comme toujours en lecture reste prioritaire (vérifié au moment de reprendre).
+    func soundStopped(_ bundle: String) {
+        if interrupted?.by == bundle { scheduleComeback(after: 0.2) }
+    }
+
+    private func scheduleComeback(after: TimeInterval? = nil) {
         guard Settings.shared.autoResume, !micOpen else { return }
         comeback?.cancel()
         // Après RAW ou un aperçu, on reprend aussitôt, sans rien interroger.
@@ -141,7 +147,7 @@ final class OneAtATime {
         }
         comeback = work
         // Dans RAW on relance et arrête sans cesse : un court répit suffit.
-        let wait = quick ? 0.05 : 4.0
+        let wait = after ?? (quick ? 0.05 : 4.0)
         DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
     }
 
