@@ -144,6 +144,9 @@ function mark() {
   return box;
 }
 
+// Pochettes de la file : servies par le Mac, ou directement par Deezer.
+const artPath = art => art.startsWith("https://") ? art : "/art/" + art;
+
 function drawQueue() {
   const first = queue.items[0];
   $("nexttitle").textContent = first ? first.title : "Rien à suivre";
@@ -153,7 +156,7 @@ function drawQueue() {
   if ($("nextart").dataset.art !== art) {
     $("nextart").dataset.art = art;
     $("nextart").replaceChildren();
-    if (art) picture($("nextart"), "/art/" + art);
+    if (art) picture($("nextart"), artPath(art));
   }
   $("q").hidden = !queue.canAdd;
   if (!queue.canAdd && query()) clearSearch();
@@ -162,7 +165,7 @@ function drawQueue() {
     : media ? `Rien à suivre, ou ${queue.app || "cette app"} ne donne pas sa liste.` : "Rien en lecture.";
   $("rows").replaceChildren(...queue.items.map(song => {
     const cover = el("div", "cover"), names = el("div", "names"), row = el("div", "row");
-    if (song.art) picture(cover, "/art/" + song.art);
+    if (song.art) picture(cover, artPath(song.art));
     names.append(el("div", "", song.title), el("div", "", song.artist));
     row.append(cover, names);
     if (song.manual) row.append(mark());
