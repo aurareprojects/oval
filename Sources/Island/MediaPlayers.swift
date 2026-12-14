@@ -113,6 +113,12 @@ final class MediaPlayers {
             // L'îlot la montre tant qu'elle fait du son.
             if playing { live = bundle; apply(nil) } else if live == bundle { live = nil; refresh() }
         }
+        // Après une veille, les branchements son gardent une horloge déréglée : le son saute
+        // quatre fois par seconde. On les ferme TOUS (ils partagent la même horloge), puis on refait.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.rewire() }
+        }
         // Un premier événement calme : Island vient de démarrer, rien n'est à couper.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             self?.watched.update()
@@ -124,6 +130,19 @@ final class MediaPlayers {
         }
         system.start()
         refresh()
+    }
+
+    private func rewire() {
+        OneAtATime.log("réveil : branchements son refaits")
+        watched.unplug()
+        oneAtATime.unplug()
+        AppVolume.shared.unplug()
+        // Le temps que la sortie qui sert d'horloge s'arrête vraiment.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            AppVolume.shared.replug()
+            self?.watched.replug()
+            self?.oneAtATime.replug()
+        }
     }
 
     /// Le favori, l'aléatoire et la position changés dans l'app ne sont pas annoncés :

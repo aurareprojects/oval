@@ -124,13 +124,26 @@ final class AppVolume {
 
     /// La carte son a changé de réglage (fréquence, tampon) : tout rebrancher.
     func rebuild() {
-        taps = [:]
-        everyone = nil
-        apply()
+        unplug()
+        replug()
     }
 
+    /// Débranche tout, sans rien rebrancher avant `replug`.
+    func unplug() {
+        unplugged = true
+        taps = [:]
+        everyone = nil
+        joining = [:]
+    }
+
+    func replug() {
+        unplugged = false
+        apply()
+    }
+    private var unplugged = false
+
     private func apply() {
-        guard #available(macOS 14.2, *) else { return }
+        guard #available(macOS 14.2, *), !unplugged else { return }
         let output = Self.defaultOutput()
         // Une sortie qui a son volume : c'est lui qui sert, pas le nôtre.
         let general = Self.macHasVolume ? 1 : master
