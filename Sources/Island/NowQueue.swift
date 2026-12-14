@@ -2,7 +2,7 @@ import Foundation
 
 /// Lit et réordonne la file de l'app qui joue (voir queue/QueueBridge.m).
 enum NowQueue {
-    struct Item { let key, title, artist: String; let art: Data?; let manual: Bool }
+    struct Item { let key, title, artist: String; let art: Data?; let manual: Bool; var artURL: String = "" }
     struct State { var items: [Item] = [], canMove = false, canPlay = false }
 
     private static let queue = DispatchQueue(label: "island.nowqueue")

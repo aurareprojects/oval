@@ -26,6 +26,7 @@ final class Settings: ObservableObject {
     /// Sur un écran sans encoche : « pill » (façon iPhone) ou « notch ».
     @Published var externalStyle = text("externalStyle", "pill") { didSet { save(externalStyle, "externalStyle") } }
     @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
+    @Published var pilotDeezer = bool("pilotDeezer", true) { didSet { save(pilotDeezer, "pilotDeezer") } }
     @Published var display = text("display", "all") { didSet { save(display, "display") } }
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.
     @Published var idleActivity = text("idleActivity", "playing") { didSet { save(idleActivity, "idleActivity") } }

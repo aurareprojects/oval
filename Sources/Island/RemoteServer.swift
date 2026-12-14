@@ -330,7 +330,15 @@ final class RemoteServer: ObservableObject {
             // On n'accepte que des repères de la file qu'on vient d'envoyer.
             let keys = Set(upNext.items.map(\.key))
             guard let key = message["key"] as? String, keys.contains(key) else { return }
-            if type == "queue_play" {
+            if piloted {
+                if type == "queue_play" {
+                    model.players.deezer.play(key)
+                } else {
+                    guard let after = message["after"] as? String, keys.contains(after) else { return }
+                    model.players.deezer.move(key, after: after) { [weak self] in self?.readQueue() }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.readQueue() }
+            } else if type == "queue_play" {
                 NowQueue.run("play", item: key) { [weak self] in self?.show($0) }
             } else {
                 guard let after = message["after"] as? String, keys.contains(after) else { return }
@@ -392,8 +400,12 @@ final class RemoteServer: ObservableObject {
         }
     }
 
+    /// Deezer a sa propre file, lue et rangée par son pilote.
+    private var piloted: Bool { model.track?.bundleID == DeezerPilot.bundle && model.players.deezer.connected }
+
     private func readQueue() {
         guard !clients.isEmpty else { return }
+        if piloted { return model.players.deezer.queue { [weak self] in self?.show($0) } }
         NowQueue.run("list") { [weak self] in self?.show($0) }
     }
 
@@ -401,6 +413,11 @@ final class RemoteServer: ObservableObject {
     /// téléphone regarde, on relit sans les pochettes et on ne renvoie que si ça a bougé.
     private func checkQueue() {
         guard !clients.isEmpty, !checkingQueue else { return }
+        if piloted {
+            return model.players.deezer.queue { [weak self] state in
+                if state.items.map(\.key) != self?.upNext.items.map(\.key) { self?.show(state) }
+            }
+        }
         checkingQueue = true
         NowQueue.run("list", pictures: false) { [weak self] state in
             guard let self else { return }
@@ -419,7 +436,7 @@ final class RemoteServer: ObservableObject {
         queueArt = [:]
         let mine = model.track.map { $0.bundleID == model.players.elected } ?? false
         let items: [[String: Any]] = (mine ? Array(upNext.items.dropFirst()) : []).map { item in
-            var art = ""
+            var art = item.artURL
             if let data = item.art {
                 art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
                 queueArt[art] = data

@@ -97,3 +97,10 @@ sortir de son sur le Mac. Island ne l'affiche pas : il garde ce qui joue vraimen
 dès que le son sort du Mac. La règle vaut pour toutes les apps (`LocalSources.swift`). Les boutons de
 volume du téléphone restent au téléphone quand le Mac n'a rien. Spotify ne donne pas sa file à
 macOS : « À suivre » ne marche qu'avec Apple Music.
+
+## Deezer
+
+Deezer ne donne à macOS ni sa file, ni l'aléatoire, ni le favori. Island le lance lui-même avec un
+canal privé (`DeezerPilot.swift`, aucune porte réseau) et lit son lecteur. Conséquences : ouvert
+depuis le Dock, Deezer est relancé une fois ; si Island s'arrête, Deezer se ferme. Réglage
+« Piloter Deezer » dans les préférences. Pas encore : recherche et ajout à la file.

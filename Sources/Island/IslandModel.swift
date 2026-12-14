@@ -230,10 +230,15 @@ final class IslandModel: ObservableObject {
         guard let t = track, let on = t.shuffle else { return }
         let word = t.player == .music ? "shuffle enabled" : "shuffling"
         command("set \(word) to \(!on)") { $0.shuffle = !on }
+        if t.bundleID == DeezerPilot.bundle { players.deezer.press(.shuffle) }
     }
 
     func cycleRepeat() {
         guard let t = track, let mode = t.repeatMode else { return }
+        if t.bundleID == DeezerPilot.bundle {
+            players.deezer.press(.repeatMode)
+            return
+        }
         if t.player == .spotify {
             let on = mode == .off
             command("set repeating to \(on)") { $0.repeatMode = on ? .all : .off }
@@ -246,6 +251,7 @@ final class IslandModel: ObservableObject {
     func toggleFavorite() {
         guard let on = track?.favorite else { return }
         command("set favorited of current track to \(!on)") { $0.favorite = !on }
+        if track?.bundleID == DeezerPilot.bundle { players.deezer.press(.favorite) }
     }
 
     /// Pendant le glissement : affichage seul.

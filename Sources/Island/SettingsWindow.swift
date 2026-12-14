@@ -161,6 +161,7 @@ private struct GeneralPage: View {
             MenuRow(title: "Sans encoche", choice: $settings.externalStyle,
                     options: [("pill", "Pilule"), ("notch", "Encoche dessinée")])
             SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime)
+            SwitchRow("Piloter Deezer (file, aléatoire, favori)", isOn: $settings.pilotDeezer)
         }
         Card(title: "Activité au repos") {
             TileRow([Tile(id: "none", title: "Aucune", symbol: "nosign"),

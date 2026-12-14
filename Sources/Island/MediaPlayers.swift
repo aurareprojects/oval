@@ -36,6 +36,7 @@ final class MediaPlayers {
     private var artworks: [String: NSImage] = [:]      // « app|titre » → pochette déjà vue
 
     let system = SystemSource()
+    let deezer = DeezerPilot()
     private lazy var oneAtATime = OneAtATime(outputs: outputs)
     private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
@@ -47,6 +48,8 @@ final class MediaPlayers {
             ) { [weak self] _ in self?.refresh() }
         }
         outputs.onChange = { [weak self] in self?.refresh() }
+        deezer.onChange = { [weak self] in self?.refresh() }
+        deezer.start { [outputs] in outputs.sounds(DeezerPilot.bundle) }
         system.onChange = { [weak self] in
             self?.refresh()
         }
@@ -69,6 +72,9 @@ final class MediaPlayers {
     /// À appeler sur le fil principal.
     func refresh() {
         let info = system.info
+        let piloted = sourceID(info) == DeezerPilot.bundle
+        if piloted { deezer.refresh() }
+        let extras = piloted ? deezer.state : nil
         let previous = model.track?.player
         queue.async { [self] in
             let track: NowPlaying?
@@ -83,7 +89,13 @@ final class MediaPlayers {
                 let found = Player.allCases.filter(\.isRunning).compactMap(read)
                 track = found.first(where: \.isPlaying) ?? found.first { $0.player == previous } ?? found.first
             }
-            DispatchQueue.main.async { self.arbitrate(track) }
+            var complete = track
+            if let extras {
+                complete?.shuffle = extras.shuffle
+                complete?.repeatMode = [1: .all, 2: .one][extras.repeatMode] ?? .off
+                complete?.favorite = extras.favorite
+            }
+            DispatchQueue.main.async { self.arbitrate(complete) }
         }
     }
 
