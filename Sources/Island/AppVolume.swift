@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreAudio
 import Foundation
 
@@ -104,8 +105,9 @@ final class AppVolume {
     }
 }
 
-/// Le branchement d'une app : le tap, une sortie virtuelle qui réunit le tap et la
-/// carte son, et la boucle qui recopie l'un vers l'autre.
+/// Le branchement d'une app : le tap, une entrée virtuelle qui ne contient QUE lui
+/// (jamais la carte son : ses micros demanderaient l'accès au micro), et, pour régler
+/// le volume, une sortie ordinaire qui rejoue le son.
 @available(macOS 14.2, *)
 final class Tap {
     let processes: [AudioObjectID]
@@ -118,117 +120,139 @@ final class Tap {
         mach_timebase_info(&base)
         return Double(mach_absolute_time() &- last.pointee) * Double(base.numer) / Double(base.denom) / 1e9
     }
-    private let last = UnsafeMutablePointer<UInt64>.allocate(capacity: 1)
 
     // Lus et écrits par le fil audio : de simples cases mémoire, sans verrou.
+    private static let size = 1 << 15                       // images stéréo en attente
+    private let ring = UnsafeMutablePointer<Float>.allocate(capacity: (1 << 15) * 2)
+    private let written = UnsafeMutablePointer<Int>.allocate(capacity: 1)
+    private let read = UnsafeMutablePointer<Int>.allocate(capacity: 1)
     private let wanted = UnsafeMutablePointer<Float>.allocate(capacity: 1)
     private let current = UnsafeMutablePointer<Float>.allocate(capacity: 1)
     private let signal = UnsafeMutablePointer<Bool>.allocate(capacity: 1)
+    private let last = UnsafeMutablePointer<UInt64>.allocate(capacity: 1)
     private var tap = AudioObjectID(0)
     private var device = AudioObjectID(0)
     private var proc: AudioDeviceIOProcID?
+    private var engine: AVAudioEngine?
 
     /// `mute: false` : on écoute seulement, l'app joue comme d'habitude.
     init?(processes: [AudioObjectID], output: AudioDeviceID, gain: Float, mute: Bool = true) {
         self.processes = processes
         self.output = output
-        wanted.initialize(to: gain)
-        current.initialize(to: gain)
-        signal.initialize(to: false)
-        last.initialize(to: 0)
+        ring.initialize(repeating: 0, count: Self.size * 2)
+        written.initialize(to: 0); read.initialize(to: 0)
+        wanted.initialize(to: gain); current.initialize(to: gain)
+        signal.initialize(to: false); last.initialize(to: 0)
 
         let description = CATapDescription(stereoMixdownOfProcesses: processes)
         description.name = "Island"
         description.isPrivate = true
         description.muteBehavior = mute ? .mutedWhenTapped : .unmuted   // muette tant qu'on lit
-        guard AudioHardwareCreateProcessTap(description, &tap) == noErr,
-              let uid = Self.text(output, kAudioDevicePropertyDeviceUID) else { return nil }
-        let aggregate: [String: Any] = [
+        guard AudioHardwareCreateProcessTap(description, &tap) == noErr else { return nil }
+        var aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Island",
             kAudioAggregateDeviceUIDKey: "app.aurare.island." + description.uuid.uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
-            kAudioAggregateDeviceMainSubDeviceKey: uid,
-            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]],
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString,
                                                kAudioSubTapDriftCompensationKey: true]],
             kAudioAggregateDeviceTapAutoStartKey: true,
         ]
+        // Une horloge matérielle, sans micro : sinon le tap ne rend que des zéros.
+        if let clock = Self.clock() {
+            aggregate[kAudioAggregateDeviceMainSubDeviceKey] = clock
+            aggregate[kAudioAggregateDeviceSubDeviceListKey] = [[kAudioSubDeviceUIDKey: clock]]
+        }
         guard AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &device) == noErr else { return nil }
 
-        // Paire stéréo choisie dans « Configuration audio et MIDI » (1-2 par défaut).
-        var pair: [UInt32] = [1, 2]
-        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyPreferredChannelsForStereo,
-                                                 mScope: kAudioDevicePropertyScopeOutput,
-                                                 mElement: kAudioObjectPropertyElementMain)
-        var size = UInt32(2 * MemoryLayout<UInt32>.size)
-        AudioObjectGetPropertyData(output, &address, 0, nil, &size, &pair)
-        let left = Int(pair[0]) - 1, right = Int(pair[1]) - 1
-
-        let wanted = wanted, current = current, signal = signal, last = last
+        let ring = ring, written = written, signal = signal, last = last, size = Self.size
         let status = AudioDeviceCreateIOProcIDWithBlock(&proc, device, nil) { _, input, _, out, _ in
+            for buffer in UnsafeMutableAudioBufferListPointer(out) {
+                if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) }
+            }
+            // Une seule entrée : le tap, en stéréo entrelacée.
             let sources = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
-            let outputs = UnsafeMutableAudioBufferListPointer(out)
-            for buffer in outputs { if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) } }
-            // Le tap est la dernière entrée, après celles de la carte son. Stéréo entrelacée.
             guard let source = sources.last, source.mNumberChannels >= 2,
                   let samples = source.mData?.assumingMemoryBound(to: Float32.self) else { return }
-            let frames = Int(source.mDataByteSize) / (MemoryLayout<Float32>.size * Int(source.mNumberChannels))
-            for index in 0..<(frames * Int(source.mNumberChannels)) where abs(samples[index]) > 0.0005 {
-                signal.pointee = true
-                last.pointee = mach_absolute_time()
-                break
-            }
-            guard mute else { return }
-            var first = 0                                   // premier canal du tampon de sortie
-            for buffer in outputs {
-                let channels = Int(buffer.mNumberChannels)
-                defer { first += channels }
-                guard let data = buffer.mData?.assumingMemoryBound(to: Float32.self), channels > 0 else { continue }
-                let count = min(frames, Int(buffer.mDataByteSize) / (MemoryLayout<Float32>.size * channels))
-                for (side, target) in [left, right].enumerated() where target >= first && target < first + channels {
-                    var gain = current.pointee
-                    for frame in 0..<count {
-                        gain += (wanted.pointee - gain) * 0.002       // glisse, sans « clic »
-                        let sample = samples[frame * Int(source.mNumberChannels) + side]
-                        data[frame * channels + target - first] = sample * gain
-                    }
-                    if side == 1 { current.pointee = gain }
+            let channels = Int(source.mNumberChannels)
+            let frames = Int(source.mDataByteSize) / (MemoryLayout<Float32>.size * channels)
+            for frame in 0..<frames {
+                let left = samples[frame * channels], right = samples[frame * channels + 1]
+                if abs(left) > 0.0005 || abs(right) > 0.0005 {
+                    signal.pointee = true
+                    last.pointee = mach_absolute_time()
                 }
+                let at = (written.pointee + frame) % size * 2
+                ring[at] = left
+                ring[at + 1] = right
             }
+            written.pointee += frames
         }
         guard status == noErr, let proc else { return nil }
-        closeInputs()
+        if mute, !startPlayback() { return nil }
         guard AudioDeviceStart(device, proc) == noErr else { return nil }
     }
 
-    /// La carte son a aussi des micros : on ne les ouvre pas, seule l'entrée du tap sert.
-    private func closeInputs() {
-        guard let proc else { return }
-        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyIOProcStreamUsage,
-                                                 mScope: kAudioDevicePropertyScopeInput,
-                                                 mElement: kAudioObjectPropertyElementMain)
-        var size = UInt32(0)
-        guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return }
-        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: 8)
-        defer { raw.deallocate() }
-        let usage = raw.assumingMemoryBound(to: AudioHardwareIOProcStreamUsage.self)
-        usage.pointee.mIOProc = unsafeBitCast(proc, to: UnsafeMutableRawPointer.self)
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, raw) == noErr else { return }
-        let count = Int(usage.pointee.mNumberStreams)
-        let flags = (raw + MemoryLayout<AudioHardwareIOProcStreamUsage>.offset(of: \.mStreamIsOn)!)
-            .assumingMemoryBound(to: UInt32.self)
-        for stream in 0..<count { flags[stream] = stream == count - 1 ? 1 : 0 }
-        AudioObjectSetPropertyData(device, &address, 0, nil, size, raw)
+    /// Une sortie sans entrée (haut-parleurs du MacBook d'abord) : elle ne joue rien.
+    private static func clock() -> String? {
+        var list = AudioOutputs.address(kAudioHardwarePropertyDevices), size = UInt32(0)
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(system, &list, 0, nil, &size) == noErr else { return nil }
+        var devices = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &list, 0, nil, &size, &devices) == noErr else { return nil }
+        func streams(_ device: AudioObjectID, _ scope: AudioObjectPropertyScope) -> UInt32 {
+            var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams, mScope: scope, mElement: 0)
+            var bytes = UInt32(0)
+            AudioObjectGetPropertyDataSize(device, &address, 0, nil, &bytes)
+            return bytes / 4
+        }
+        func number(_ device: AudioObjectID, _ selector: AudioObjectPropertySelector) -> UInt32 {
+            var address = AudioOutputs.address(selector), value = UInt32(0), bytes = UInt32(4)
+            AudioObjectGetPropertyData(device, &address, 0, nil, &bytes, &value)
+            return value
+        }
+        let silent = devices.filter { streams($0, kAudioObjectPropertyScopeOutput) > 0 && streams($0, kAudioObjectPropertyScopeInput) == 0 }
+        let best = silent.first { number($0, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn } ?? silent.first
+        guard let best else { return nil }
+        var address = AudioOutputs.address(kAudioDevicePropertyDeviceUID)
+        var value: Unmanaged<CFString>?
+        var bytes = UInt32(MemoryLayout<CFString?>.size)
+        guard withUnsafeMutablePointer(to: &value, { AudioObjectGetPropertyData(best, &address, 0, nil, &bytes, $0) }) == noErr else { return nil }
+        return value?.takeRetainedValue() as String?
     }
 
-    private static func text(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String? {
-        var address = AudioOutputs.address(selector)
-        var value: Unmanaged<CFString>?
-        var size = UInt32(MemoryLayout<CFString?>.size)
-        let status = withUnsafeMutablePointer(to: &value) {
-            AudioObjectGetPropertyData(object, &address, 0, nil, &size, $0)
+    /// La sortie ordinaire du Mac (aucune entrée ouverte) rejoue ce que le tap entend.
+    private func startPlayback() -> Bool {
+        var format = AudioStreamBasicDescription()
+        var address = AudioOutputs.address(kAudioTapPropertyFormat)
+        var bytes = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        AudioObjectGetPropertyData(tap, &address, 0, nil, &bytes, &format)
+        guard let stereo = AVAudioFormat(standardFormatWithSampleRate: format.mSampleRate > 0 ? format.mSampleRate : 44100,
+                                         channels: 2) else { return false }
+        let ring = ring, written = written, read = read, wanted = wanted, current = current, size = Self.size
+        let node = AVAudioSourceNode(format: stereo) { _, _, count, list in
+            let outputs = UnsafeMutableAudioBufferListPointer(list)
+            let frames = Int(count), ready = written.pointee
+            // Trop de retard (pause, reprise…) : on recolle au direct.
+            if ready - read.pointee > frames + 4096 || read.pointee > ready { read.pointee = max(ready - frames - 256, 0) }
+            var gain = current.pointee
+            for frame in 0..<frames {
+                gain += (wanted.pointee - gain) * 0.002          // glisse, sans « clic »
+                let available = read.pointee < ready
+                let at = read.pointee % size * 2
+                for (side, buffer) in outputs.enumerated() where side < 2 {
+                    buffer.mData?.assumingMemoryBound(to: Float32.self)[frame] = available ? ring[at + side] * gain : 0
+                }
+                if available { read.pointee += 1 }
+            }
+            current.pointee = gain
+            return noErr
         }
-        return status == noErr ? value?.takeRetainedValue() as String? : nil
+        let engine = AVAudioEngine()
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: stereo)
+        do { try engine.start() } catch { return false }
+        self.engine = engine
+        return true
     }
 
     deinit {
@@ -236,8 +260,10 @@ final class Tap {
             AudioDeviceStop(device, proc)
             AudioDeviceDestroyIOProcID(device, proc)
         }
+        engine?.stop()
         if device != 0 { AudioHardwareDestroyAggregateDevice(device) }
         if tap != 0 { AudioHardwareDestroyProcessTap(tap) }
+        ring.deallocate(); written.deallocate(); read.deallocate()
         wanted.deallocate(); current.deallocate(); signal.deallocate(); last.deallocate()
     }
 }

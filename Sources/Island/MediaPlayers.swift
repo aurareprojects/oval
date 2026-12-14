@@ -30,6 +30,7 @@ final class MediaPlayers {
     // Island garde alors ce qui joue vraiment sur le Mac.
     let outputs = AudioOutputs()
     private let watched = SoundWatch()
+    private var live: String?          // app sans annonce qui fait du son
     private var sources = LocalSources()
     private var recheck: Timer?
     private var generation = 0
@@ -60,14 +61,17 @@ final class MediaPlayers {
         outputs.onChange = { [weak self] in
             self?.refresh()
             self?.oneAtATime.outputsChanged()
-            if let self { watched.update(outputs) }
         }
+        outputs.onAny = { [weak self] in self?.watched.update() }
         watched.onChange = { [weak self] bundle, playing in
-            self?.oneAtATime.observe(bundle, playing: playing, sounds: playing, here: true)
+            guard let self else { return }
+            oneAtATime.observe(bundle, playing: playing, sounds: playing, here: true)
+            // L'îlot la montre tant qu'elle fait du son.
+            if playing { live = bundle; apply(nil) } else if live == bundle { live = nil; refresh() }
         }
         // Un premier événement calme : Island vient de démarrer, rien n'est à couper.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            if let self { watched.update(outputs) }
+            self?.watched.update()
         }
         deezer.onChange = { [weak self] in self?.refresh() }
         deezer.start { [outputs] in outputs.sounds(DeezerPilot.bundle) }
@@ -178,8 +182,9 @@ final class MediaPlayers {
 
     /// Entre deux titres, l'app se tait un instant et macOS met en avant autre chose
     /// (une vidéo en pause, rien, un titre sans sa pochette). On laisse passer.
-    private func apply(_ track: NowPlaying?) {
+    private func apply(_ real: NowPlaying?) {
         guard !model.scrubbing else { return }
+        let track = live.map(Self.liveTrack) ?? real
         held?.cancel()
         held = nil
         if let old = model.track, unsettled(track, after: old) {
@@ -191,6 +196,19 @@ final class MediaPlayers {
         } else {
             show(track)
         }
+    }
+
+    /// Ce qu'on montre d'une app dont on ne connaît que le son : son nom et son icône.
+    private static func liveTrack(_ bundle: String) -> NowPlaying {
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle)
+        let name = url.map { FileManager.default.displayName(atPath: $0.path) }
+            ?? (bundle.contains("quicklook") ? "Finder" : bundle)
+        var track = NowPlaying(sourceName: name.replacingOccurrences(of: ".app", with: ""), bundleID: bundle,
+                               title: name.replacingOccurrences(of: ".app", with: ""), artist: "En lecture", album: "")
+        track.detached = true
+        track.isPlaying = true
+        track.artwork = url.map { NSWorkspace.shared.icon(forFile: $0.path) }
+        return track
     }
 
     private func unsettled(_ track: NowPlaying?, after old: NowPlaying) -> Bool {

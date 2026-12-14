@@ -96,7 +96,7 @@ final class OneAtATime {
         }
         comeback = work
         // Dans RAW on relance et arrête sans cesse : un court répit suffit.
-        let wait = SoundWatch.apps.contains(interrupted?.by ?? "") ? 2.0 : 4.0
+        let wait = SoundWatch.watches(interrupted?.by ?? "") ? 0.3 : 4.0
         DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
     }
 
@@ -116,7 +116,7 @@ final class OneAtATime {
                 active.remove(other)
                 // Une musique coupée par une vidéo reviendra quand la vidéo s'arrête ;
                 // après RAW (ou un aperçu), tout revient, vidéos comprises.
-                if Self.music.contains(other) || SoundWatch.apps.contains(app) {
+                if Self.music.contains(other) || SoundWatch.watches(app) {
                     comeback?.cancel()
                     interrupted = Self.music.contains(app) ? nil : (other, app)
                 }

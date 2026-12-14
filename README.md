@@ -104,7 +104,7 @@ repart seule 4 s après la fin ou la pause de la vidéo (réglable). Avec une ca
 
 Chaque coupure et chaque reprise se fait en fondu. RAW, QuickTime, Aperçu, le Finder
 et VLC ne s'annoncent pas à macOS : Island écoute leur niveau (`SoundWatch.swift`).
-Du son coupe la musique ; 2 s de silence et elle repart (vidéos comprises).
+Du son coupe la musique ; moins d'une seconde de silence et elle repart (vidéos comprises).
 
 ## Plusieurs écrans
 

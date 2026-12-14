@@ -5,11 +5,20 @@ import CoreAudio
 /// dès que ça change : rien n'est interrogé en boucle.
 final class AudioOutputs {
     var onChange: () -> Void = {}
+    /// À chaque mouvement, même si la liste était déjà relue (pour SoundWatch).
+    var onAny: () -> Void = {}
     private var apps = Set<String>()
     private var watched = Set<AudioObjectID>()
     private lazy var listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-        guard let self, read() else { return }
-        onChange()
+        guard let self else { return }
+        moved()
+        // macOS prévient parfois avant que le son ne soit déclaré : on relit juste après.
+        for delay in [0.5, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.moved() } }
+    }
+
+    private func moved() {
+        if read() { onChange() }
+        onAny()
     }
 
     init() {
@@ -33,6 +42,8 @@ final class AudioOutputs {
             if watched.insert(process).inserted {
                 var output = Self.address(kAudioProcessPropertyIsRunningOutput)
                 AudioObjectAddPropertyListenerBlock(process, &output, .main, listener)
+                var running = Self.address(kAudioProcessPropertyIsRunning)
+                AudioObjectAddPropertyListenerBlock(process, &running, .main, listener)
             }
             guard Self.number(process, kAudioProcessPropertyIsRunningOutput) != 0 else { continue }
             // Les navigateurs jouent par un processus annexe : on remonte à l'app responsable.
@@ -42,15 +53,29 @@ final class AudioOutputs {
         return found != apps
     }
 
+    /// Les apps qui ont une sortie son ouverte, une seule fois chacune (l'app responsable).
+    static func playingApps() -> Set<String> {
+        guard #available(macOS 14.2, *) else { return [] }
+        return Set(processes().filter { number($0, kAudioProcessPropertyIsRunningOutput) != 0 }
+            .compactMap { owners($0).first })
+    }
+
     /// Les processus audio d'une app (ses processus annexes compris).
     static func processes(of bundle: String) -> [AudioObjectID] {
         processes().filter { owners($0).contains(bundle) }.sorted()
     }
 
-    private static func owners(_ process: AudioObjectID) -> [String] {
+    static func owners(_ process: AudioObjectID) -> [String] {
         guard #available(macOS 14.2, *) else { return [] }
         let pid = pid_t(bitPattern: number(process, kAudioProcessPropertyPID))
-        return [pid, responsible?(pid) ?? pid].compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
+        var names = [responsible?(pid) ?? pid, pid].compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
+        // Les services cachés (aperçu du Finder…) n'ont que le nom donné par Core Audio.
+        var address = address(kAudioProcessPropertyBundleID)
+        var value: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<CFString?>.size)
+        if withUnsafeMutablePointer(to: &value, { AudioObjectGetPropertyData(process, &address, 0, nil, &size, $0) }) == noErr,
+           let own = value?.takeRetainedValue() as String?, !own.isEmpty { names.append(own) }
+        return names
     }
 
     /// Un processus audio de cette app envoie-t-il du son en ce moment ?

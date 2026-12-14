@@ -16,6 +16,8 @@
   <string>Island se laisse piloter par ton téléphone, sur ton réseau local.</string>
   <key>NSBonjourServices</key>
   <array><string>_island._tcp</string></array>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Ta carte son sert aussi de micro : macOS le demande pour qu'Island rejoue le son plus bas (volume, fondus). Rien n'est écouté au micro ni enregistré.</string>
   <key>NSAudioCaptureUsageDescription</key>
   <string>Island règle le volume d'une application (YouTube, Deezer…) : son son passe par Island, rien n'est enregistré.</string>
   <key>NSAppleEventsUsageDescription</key>

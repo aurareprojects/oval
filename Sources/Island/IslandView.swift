@@ -30,7 +30,7 @@ struct IslandView: View {
             ? CGPoint(x: screen.sidePad, y: screen.topInset + 8)
             : CGPoint(x: side, y: (height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: playerWidth - screen.sidePad - 22, y: screen.topInset + 30)
+            ? CGPoint(x: playerWidth - screen.sidePad - 22, y: screen.topInset + 11)     // haut de la pochette
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
         let notice = open ? nil : model.notice

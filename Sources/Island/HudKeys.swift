@@ -68,7 +68,7 @@ final class HudKeys {
         let down = (ns.data1 & 0xFF00) >> 8 == 0x0A
         guard down else { return held.remove(key.rawValue) != nil }
         // Maj + Option : quart de cran, comme macOS.
-        let step: Float = ns.modifierFlags.isSuperset(of: [.shift, .option]) ? 1 / 64 : 1 / 16
+        let step: Float = ns.modifierFlags.isSuperset(of: [.shift, .option]) ? 1 / 64 : 1 / 10
         let done: Bool
         switch key {
         case .volumeUp: done = volume(step)
@@ -103,31 +103,62 @@ final class HudKeys {
     }
 
     private var beforeMute: [String: Int] = [:]
+    /// Volume connu de Music / Spotify : on ne le relit pas à chaque appui.
+    private var known: [String: (level: Int, at: Date)] = [:]
+    private var waiting: [Int?] = []       // appuis arrivés pendant la première lecture
+    private var sending = false
+    private var latest: (player: Player, level: Int)?
 
     /// `step` en centièmes, `nil` : muet / non muet. La barre s'affiche dans l'îlot ;
     /// sans rien qui joue, la touche est avalée (pas de barre barrée de macOS).
     private func appVolume(_ step: Int?) -> Bool {
         guard let track = model.track else { return true }
         let app = track.bundleID
-        func next(_ now: Int) -> Int {
-            if let step { return min(max(now + step, 0), 100) }
-            if now > 0 { beforeMute[app] = now; return 0 }
-            return beforeMute[app] ?? 50
-        }
-        if let player = track.player, player.isRunning {
-            let tell = "tell application id \"\(player.rawValue)\" to "
-            AppleScript.run(tell + "get sound volume") { [weak self] text in
-                guard let self, let now = text.flatMap({ Int($0) }) else { return }
-                let level = next(now)
-                AppleScript.run(tell + "set sound volume to \(level)")
-                model.audio?.showVolume(Double(level) / 100)
-            }
-        } else {
-            let level = next(Int((AppVolume.shared.level(app) * 100).rounded()))
+        guard let player = track.player, player.isRunning else {
+            let level = next(Int((AppVolume.shared.level(app) * 100).rounded()), step, app)
             AppVolume.shared.set(Double(level) / 100, of: app)
             model.audio?.showVolume(Double(level) / 100)
+            return true
+        }
+        if let cached = known[app], Date().timeIntervalSince(cached.at) < 5 {
+            change(player, from: cached.level, step)
+            return true
+        }
+        waiting.append(step)
+        guard waiting.count == 1 else { return true }
+        AppleScript.run("tell application id \"\(player.rawValue)\" to get sound volume") { [weak self] text in
+            guard let self else { return }
+            var level = text.flatMap { Int($0) } ?? 50
+            for step in waiting { level = change(player, from: level, step) }
+            waiting = []
         }
         return true
+    }
+
+    private func next(_ now: Int, _ step: Int?, _ app: String) -> Int {
+        if let step { return min(max(now + step, 0), 100) }
+        if now > 0 { beforeMute[app] = now; return 0 }
+        return beforeMute[app] ?? 50
+    }
+
+    /// La barre bouge tout de suite ; l'app suit (un seul ordre en route à la fois).
+    @discardableResult private func change(_ player: Player, from: Int, _ step: Int?) -> Int {
+        let level = next(from, step, player.rawValue)
+        known[player.rawValue] = (level, Date())
+        model.audio?.showVolume(Double(level) / 100)
+        latest = (player, level)
+        send()
+        return level
+    }
+
+    private func send() {
+        guard !sending, let order = latest else { return }
+        latest = nil
+        sending = true
+        AppleScript.run("tell application id \"\(order.player.rawValue)\" to set sound volume to \(order.level)") { [weak self] _ in
+            self?.sending = false
+            self?.send()
+        }
     }
 
     // MARK: - Luminosité (fonctions privées d'Apple : écran du MacBook seulement)

@@ -42,8 +42,8 @@ extension MediaPlayers {
         } else {
             PagePause.play(bundle, title: model.others.first { $0.bundle == bundle }?.title ?? "")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            AppVolume.shared.fade(bundle, to: 1, over: 0.7)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            AppVolume.shared.fade(bundle, to: 1, over: 0.5)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.refreshOthers() }
     }

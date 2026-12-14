@@ -10,20 +10,12 @@ struct ExpandedContent: View {
     var body: some View {
         if let track = model.track {
             VStack(spacing: 10) {
-                HStack(spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         TitleLine(track: track, title: cleanTitle(track.title), size: 15)
                         Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary)
                             .onTapGesture { OpenSource.open(track, .artist) }
-                        HStack(spacing: 5) {
-                            Text(track.sourceName)
-                                .font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary)
-                            // Les autres sources : un clic les reprend.
-                            ForEach(model.others, id: \.bundle) { other in
-                                SourceButton(source: other) { model.players.play(other.bundle) }
-                            }
-                        }
-                        .frame(height: 16)
+                        SourceRow(model: model, track: track)
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -37,13 +29,15 @@ struct ExpandedContent: View {
                     if settings.calendar && Agenda.allowed {
                         ControlButton(symbol: "calendar", size: 14, on: settings.calendarInIsland,
                                       action: model.toggleCalendar)
+                            .frame(height: 20)
                     }
                     if settings.showFavorite, let favorite = track.favorite {
                         ControlButton(symbol: favorite ? "star.fill" : "star", size: 14,
                                       action: model.toggleFavorite)
+                            .frame(height: 20)
                     }
                 }
-                .frame(minHeight: 60)
+                .frame(minHeight: 60, alignment: .top)
                 .padding(.leading, track.isWide ? 108 : 72)   // place de la pochette
                 .padding(.trailing, 30)     // place des barres
 
@@ -94,22 +88,59 @@ private func cleanTitle(_ title: String) -> String {
         return clean.isEmpty ? title : clean
 }
 
-/// L'icône d'une autre source, discrète.
+/// Les icônes des sources : celle qu'on entend en couleur, les autres en gris (un clic
+/// les reprend). Un réglage de volume ou de luminosité prend leur place un instant.
+struct SourceRow: View {
+    @ObservedObject var model: IslandModel
+    let track: NowPlaying
+
+    private var bundles: [String] {
+        Set(model.others.map(\.bundle) + [track.bundleID]).sorted()     // ordre fixe
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let notice = model.notice, let level = notice.level {
+                Image(systemName: notice.symbol).font(.system(size: 11)).frame(width: 16)
+                Capsule().fill(.white.opacity(0.22))
+                    .frame(width: 70, height: 4)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(notice.tint).frame(width: 70 * min(max(level, 0), 1))
+                    }
+                    .animation(.smooth(duration: 0.15), value: level)
+                Text(notice.detail).font(.system(size: 10, weight: .medium)).monospacedDigit()
+                    .foregroundStyle(notice.tint)
+            } else {
+                ForEach(bundles, id: \.self) { bundle in
+                    SourceButton(bundle: bundle, playing: bundle == track.bundleID,
+                                 name: model.others.first { $0.bundle == bundle }?.name ?? track.sourceName) {
+                        if bundle != track.bundleID { model.players.play(bundle) }
+                    }
+                }
+            }
+        }
+        .frame(height: 18)
+    }
+}
+
 struct SourceButton: View {
-    let source: OtherSource
+    let bundle: String
+    let playing: Bool
+    let name: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.bundle) {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                    .resizable().frame(width: 16, height: 16)
-                    .opacity(0.7)
+                    .resizable().frame(width: 17, height: 17)
+                    .grayscale(playing ? 0 : 1)
+                    .opacity(playing ? 1 : 0.45)
                     .contentShape(Rectangle())
             }
         }
         .buttonStyle(PressStyle())
-        .help("Reprendre \(source.name)")
+        .help(playing ? name : "Reprendre \(name)")
     }
 }
 
