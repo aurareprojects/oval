@@ -297,6 +297,19 @@ final class MediaPlayers {
            Date() < wanted.until, track?.favorite != nil {
             track?.favorite = wanted.on
         }
+        // Music ou Spotify n'a pas répondu à temps : les infos de macOS ne disent presque
+        // rien. On garde l'app, et ce qu'on savait de ce titre (sinon les boutons sautent).
+        if let t = track, !t.detached, t.player == nil, let player = Player(rawValue: t.bundleID) {
+            track?.player = player
+            if let old = model.track, old.bundleID == t.bundleID, old.title == t.title {
+                track?.shuffle = old.shuffle
+                track?.repeatMode = old.repeatMode
+                track?.favorite = old.favorite
+                track?.quality = old.quality
+                track?.badge = old.badge
+                track?.from = old.from
+            }
+        }
         // Spotify : le like se lit un instant après le titre. Même titre : on garde la
         // réponse d'avant ; nouveau titre : le bouton reste, grisé, et on relit bientôt.
         if let t = track, t.bundleID == Player.spotify.rawValue, t.favorite == nil, AXIsProcessTrusted() {

@@ -30,7 +30,7 @@ struct ExpandedContent: View {
                         let favorite = track.favorite == true
                         // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer),
                         // « + » puis coche verte dans un rond (Spotify).
-                        let spotify = track.player == .spotify
+                        let spotify = track.bundleID == Player.spotify.rawValue
                         let tint: Color? = track.bundleID == DeezerPilot.bundle ? Color(red: 162 / 255, green: 56 / 255, blue: 1)
                             : spotify ? Color(red: 30 / 255, green: 215 / 255, blue: 96 / 255) : nil
                         ControlButton(symbol: spotify ? (favorite ? "checkmark.circle.fill" : "plus.circle")
