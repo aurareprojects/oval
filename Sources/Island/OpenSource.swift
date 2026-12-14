@@ -9,10 +9,18 @@ enum OpenSource {
         switch track.bundleID {
         case Player.music.rawValue: music(track, part)
         case Player.spotify.rawValue: spotify(track, part)
+        case DeezerPilot.bundle where part == .origin: deezer(track.from?.path ?? "")
         case "company.thebrowser.dia", "company.thebrowser.Browser", "com.google.Chrome", "com.brave.Browser",
              "com.microsoft.edgemac", "com.apple.Safari": tab(track)
         default: activate(track.bundleID)
         }
+    }
+
+    /// La page de la playlist ou de l'album, dans l'app Deezer (sans lancer la lecture).
+    private static func deezer(_ path: String) {
+        guard path.range(of: "^(playlist|album|artist)/[0-9]+$", options: .regularExpression) != nil,
+              let url = URL(string: "deezer://www.deezer.com/\(path)") else { return activate(DeezerPilot.bundle) }
+        NSWorkspace.shared.open(url)
     }
 
     private static func activate(_ bundleID: String) {

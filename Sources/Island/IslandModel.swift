@@ -25,7 +25,10 @@ struct NowPlaying {
     var favorite: Bool?
     /// D'où vient la lecture, quand l'app le dit (« la playlist », « Chill du soir »).
     var from: Origin?
-    struct Origin: Equatable { let kind, name: String }
+    struct Origin: Equatable {
+        let kind, name: String
+        var path = ""                // Deezer : « playlist/123 »
+    }
     var quality: String?
     var badge: String?          // « lossless » ou « hires »
     var artwork: NSImage?

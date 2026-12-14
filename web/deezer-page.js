@@ -49,15 +49,38 @@
     player.orderTracks(ids);
   }
 
+  /** D'où vient la lecture : le nom, et la page à ouvrir. Une seule recherche par source. */
+  const origins = new Map();
+  async function lookUp(type, number, track) {
+    if (/loved/i.test(type)) return { kind: "tes", name: "coups de cœur", path: "" };
+    if (!/^[0-9]+$/.test(number)) return null;
+    if (/playlist/i.test(type)) {
+      const found = await gateway("deezer.pagePlaylist", { playlist_id: number, lang: "fr", nb: 0, start: 0 }, await token());
+      const title = found && found.DATA && found.DATA.TITLE;
+      return title ? { kind: "la playlist", name: title, path: "playlist/" + number } : null;
+    }
+    if (number === String(track.ALB_ID)) return { kind: "l’album", name: track.ALB_TITLE, path: "album/" + number };
+    if (number === String(track.ART_ID)) return { kind: "l’artiste", name: track.ART_NAME, path: "artist/" + number };
+    return null;                                  // source inconnue : on n'affiche rien
+  }
+  function origin() {
+    const context = (player.getContext && player.getContext()) || {};
+    const type = String(context.TYPE || ""), number = String(context.ID || "");
+    const key = type + ":" + number;
+    if (!origins.has(key))
+      origins.set(key, lookUp(type, number, list()[at()] || {}).catch(() => { origins.delete(key); return null; }));
+    return origins.get(key);
+  }
+
   window.__island = {
     resume() { player.control.play(); },
     press(button) {
       const known = ["shuffle_play_button", "repeat_button", "add_to_favorite_button"];
       if (known.includes(button)) document.querySelector(`[data-testid^="${button}"]`)?.click();
     },
-    state() {
+    async state() {
       const track = list()[at()] || {};
-      return { shuffle: !!player.shuffle, repeat: player.repeat || 0,
+      return { from: await origin(), shuffle: !!player.shuffle, repeat: player.repeat || 0,
         favorite: !!document.querySelector('[data-testid="add_to_favorite_button_on"]'),
         title: track.SNG_TITLE || "", picture: track.ALB_PICTURE || "" };
     },
