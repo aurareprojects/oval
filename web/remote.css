@@ -51,8 +51,8 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 
 #hero { flex: none; display: flex; flex-direction: column; gap: 16px; }
 /* La pochette prend ce qui reste une fois le premier titre « à suivre » visible au-dessus
-   de la recherche (505 px = tout le reste de l'écran). */
-#artbox { flex: none; height: clamp(180px, calc(100vh - var(--bar-top, env(safe-area-inset-top, 0px)) - var(--bar-bottom, env(safe-area-inset-bottom, 0px)) - 505px), calc(100vw - 100px)); display: flex; align-items: center; justify-content: center; container-type: size; }
+   du bas de l'écran (498 px = tout le reste). */
+#artbox { flex: none; height: clamp(180px, calc(100vh - var(--bar-top, env(safe-area-inset-top, 0px)) - var(--bar-bottom, env(safe-area-inset-bottom, 0px)) - 498px), calc(100vw - 100px)); display: flex; align-items: center; justify-content: center; container-type: size; }
 #art { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); object-fit: cover; border-radius: calc(16px - 6px * var(--k));
   background: #1c1c1e; box-shadow: 0 0 60px 2px color-mix(in srgb, var(--glow) 50%, transparent);
   transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
@@ -97,7 +97,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 .volume i { display: grid; }
 .volume svg { width: 20px; height: 20px; }
 /* La suite est déjà là, sous les commandes ; on la tire pour la voir en entier. */
-#peek { flex: 1; min-height: 104px; overflow: hidden; width: calc(100% + 56px); margin: 4px -28px 0; touch-action: none;
+#peek { flex: 1; min-height: 160px; overflow: hidden; width: calc(100% + 56px); margin: 4px -28px 0; touch-action: none;
   background: var(--sheet); border-radius: 30px 30px 0 0; display: flex; flex-direction: column;
   justify-content: flex-start; align-items: stretch; padding: 10px 0 0; text-align: left; }
 #peek:active { transform: none; }
@@ -126,15 +126,15 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #sheethead { touch-action: none; padding: 10px 0 0; }
 /* Le même haut, au même endroit, que la suite qui dépasse : rien ne saute en tirant. */
 #sheethead h1, #peek b { font-size: 20px; font-weight: 800; padding: 14px 22px 8px; line-height: 26px; }
-#searchbar { position: fixed; z-index: 2; left: 20px; right: 20px; height: 46px; display: flex; align-items: center; gap: 12px;
-  bottom: calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 10px); padding: 0 20px; border-radius: 99px;
-  background: #2c2c2ef5; box-shadow: 0 8px 28px #000c; color: #ffffff8c; }
-#searchbar svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+/* La recherche, au-dessus du titre : pareil fermée (#peekfield) et ouverte (#searchbar). */
+.field { flex: none; display: flex; align-items: center; gap: 10px; height: 46px; margin: 10px 18px 0; padding: 0 16px;
+  border-radius: 15px; background: #ffffff14; color: #ffffff73; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.field svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 #q { flex: 1; min-width: 0; height: 100%; color: #fff; font-weight: 600; outline: none; user-select: text; -webkit-user-select: text; }
-#q::placeholder { color: #ffffff8c; }
+#q::placeholder { color: #ffffff73; }
 #q::-webkit-search-cancel-button { filter: grayscale(1); }
 .note { padding: 32px; text-align: center; color: #ffffff73; font-size: 14px; }
-#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 76px); }
+#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 16px); }
 #empty { padding: 40px 32px; text-align: center; color: #ffffff73; font-size: 14px; }
 
 .row { position: relative; height: 68px; touch-action: pan-y; }

@@ -45,6 +45,11 @@
   </div>
   <button id="peek" aria-label="Voir la suite">
     <span class="grabber"></span>
+    <!-- Le même champ que celui de la liste, en image : le toucher ouvre la liste et le clavier. -->
+    <span id="peekfield" class="field" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
+      <span>Chercher un titre ou un artiste</span>
+    </span>
     <b>À suivre</b>
     <span id="peeklist"></span>
   </button>
@@ -53,16 +58,15 @@
 <section id="sheet" aria-label="À suivre">
   <div id="sheethead">
     <span class="grabber"></span>
+    <label id="searchbar" class="field" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
+      <input id="q" type="search" placeholder="Chercher un titre ou un artiste" aria-label="Chercher"
+             autocomplete="off" enterkeyhint="search" maxlength="100">
+    </label>
     <h1 id="listtitle">À suivre</h1>
   </div>
   <div id="list"><div id="rows"></div><div id="found" hidden></div><p id="empty"></p></div>
 </section>
-<!-- Toujours là, en bas : le clavier la pousse, les résultats s'affichent au-dessus. -->
-<label id="searchbar" hidden>
-  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
-  <input id="q" type="search" placeholder="Chercher un titre ou un artiste" aria-label="Chercher"
-         autocomplete="off" enterkeyhint="search" maxlength="100">
-</label>
 <script src="/remote.js"></script>
 </body>
 </html>

@@ -112,7 +112,7 @@ function status(title, detail = "", kind = "") {
 }
 
 function askPin(message) {
-  $("player").hidden = $("searchbar").hidden = true;
+  $("player").hidden = true;
   openSheet(false);
   $("pair").hidden = false;
   status(message || "Sur le Mac : Préférences → Téléphone");
@@ -171,7 +171,7 @@ function drawQueue() {
     return el("span", "", cover, el("span", "names", el("span", "", song.title), el("span", "", song.artist)));
   });
   $("peeklist").replaceChildren(...(shown.length ? shown : [el("span", "nothing", "Rien de prévu")]));
-  $("searchbar").hidden = !queue.canAdd || $("player").hidden;
+  $("searchbar").hidden = $("peekfield").hidden = !queue.canAdd;
   if (!queue.canAdd && query()) clearSearch();
   if (dragging || sliding) return;          // on redessinera au lâcher
   $("empty").textContent = queue.items.length ? ""
@@ -481,8 +481,14 @@ function openSheet(open) {
   frame = requestAnimationFrame(step);
 }
 addEventListener("resize", () => { if (progress) { measure(); place_(progress); } });
-$("peek").onclick = () => openSheet(true);
-$("sheethead").addEventListener("click", e => { if (!e.target.closest("input, button")) openSheet(false); });
+$("peek").onclick = event => {
+  openSheet(true);
+  if (!event.target.closest(".field")) return;
+  // Le clavier ne sort que si le champ est visible, et pendant le toucher : sans attendre l'animation.
+  place_(progress || .001);
+  $("q").focus({ preventScroll: true });
+};
+$("sheethead").addEventListener("click", e => { if (!e.target.closest(".field, button")) openSheet(false); });
 
 // Balayer : vers le haut ou le bas n'importe où (la liste), de côté sur la pochette (le titre).
 let gesture = null;
