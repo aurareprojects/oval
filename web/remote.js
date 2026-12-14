@@ -152,6 +152,8 @@ function mark() {
 const artPath = art => art.startsWith("https://") ? art : "/art/" + art;
 
 function drawQueue() {
+  const next = queue.items[0];
+  $("nexttitle").textContent = next ? `${next.title} · ${next.artist}` : "Rien de prévu";
   $("q").hidden = !queue.canAdd;
   if (!queue.canAdd && query()) clearSearch();
   if (dragging || sliding) return;          // on redessinera au lâcher
@@ -402,7 +404,7 @@ function measure() {
   player.style.setProperty("--k", 1);
   const small = parts().map(rect);
   player.classList.remove("split");
-  layouts = { full, small, top: small[3].bottom + 10 };
+  layouts = { full, small, top: small[3].bottom + 10, peek: full[5] };
 }
 function place_(value) {
   progress = value;
@@ -413,7 +415,7 @@ function place_(value) {
     sheet.style.visibility = sheet.style.transform = "";
     return;
   }
-  const { full, small, top } = layouts, mix = (a, b) => a + (b - a) * value;
+  const { full, small, top, peek } = layouts, mix = (a, b) => a + (b - a) * value;
   const boxes = full.slice(0, 4).map((a, i) => ({
     x: mix(a.x, small[i].x), y: mix(a.y, small[i].y),
     width: mix(a.width, small[i].width), height: mix(a.height, small[i].height),
@@ -433,7 +435,8 @@ function place_(value) {
   });
   sheet.style.top = top + "px";
   sheet.style.visibility = "visible";
-  sheet.style.transform = `translateY(${(1 - value) * 100}%)`;
+  // La feuille part de là où son début dépasse, et suit le doigt jusqu'en haut.
+  sheet.style.transform = `translateY(${(1 - value) * (peek.y - top)}px)`;
 }
 /** Avant de commencer à ouvrir : mesurer, et demander la liste fraîche. */
 function prepare() {
@@ -502,7 +505,7 @@ document.addEventListener("touchmove", e => {
   g.last = { x, y, time: e.timeStamp };
   if (g.axis === "y") {
     e.preventDefault();
-    place_(Math.max(0, Math.min(1, g.from - dy / (innerHeight - layouts.top))));
+    place_(Math.max(0, Math.min(1, g.from - dy / (layouts.peek.y - layouts.top))));
   } else if (g.cover && !progress && media) {
     e.preventDefault();
     g.dx = dx;
@@ -748,7 +751,6 @@ function preview(song, art) {
 // Dans l'appli Android (une « WebView »), les boutons du téléphone règlent le son.
 const inApp = /; wv\)/.test(navigator.userAgent);
 document.documentElement.classList.toggle("app", inApp);
-let shownVolume = null;
 
 let lastState = null;
 function show(state) {
@@ -786,10 +788,7 @@ function show(state) {
   $("favorite").classList.toggle("purple", heart && !!media?.favorite);
   $("volumerow").style.visibility = state.can.includes("volume") ? "" : "hidden";
   if (!holdVolume && state.volume != null) {
-    const level = Math.round(state.volume * 100);
-    if (inApp && shownVolume !== null && level !== shownVolume) flash(`Volume ${level} %`);
-    shownVolume = level;
-    paint($("volume"), level);
+    paint($("volume"), Math.round(state.volume * 100));
   }
   tick();
 }

@@ -75,8 +75,8 @@ public class RemoteService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if ("volumeUp".equals(action)) volume.onAdjustVolume(1);
-        if ("volumeDown".equals(action)) volume.onAdjustVolume(-1);
+        if ("volumeUp".equals(action)) adjust(1);
+        if ("volumeDown".equals(action)) adjust(-1);
         if (!running) {
             running = true;
             thread = new Thread(this::run, "island-link");
@@ -84,6 +84,11 @@ public class RemoteService extends Service {
             pinger.scheduleWithFixedDelay(() -> send("ping", new JSONObject()), 15, 15, TimeUnit.SECONDS);
         }
         return START_STICKY;
+    }
+
+    /** Par la session : Android montre alors sa propre jauge, celle du Mac. */
+    private void adjust(int way) {
+        session.getController().adjustVolume(way, android.media.AudioManager.FLAG_SHOW_UI);
     }
 
     @Override public void onDestroy() {
