@@ -183,9 +183,7 @@ function drawQueue() {
   $("searchbar").hidden = $("peekfield").hidden = !queue.canAdd;
   if (!queue.canAdd && query()) clearSearch();
   if (dragging || sliding) return;          // on redessinera au lâcher
-  // Spotify ne donne pas la suite de la playlist : on le dit sous tes ajouts.
-  $("empty").textContent = queue.partial ? "Spotify ne donne pas la suite : seuls les titres que tu ajoutes à la file s’affichent ici."
-    : queue.items.length ? ""
+  $("empty").textContent = queue.items.length ? ""
     : media ? `Rien à suivre, ou ${queue.app || "cette app"} ne donne pas sa liste.` : "Rien en lecture.";
   $("rows").replaceChildren(...queue.items.map(song => {
     const cover = el("div", "cover"), names = el("div", "names"), row = el("div", "row");
@@ -531,7 +529,7 @@ document.addEventListener("touchmove", e => {
     if (!far) return;
     g.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
     if (g.axis === "y") {
-      if (!progress && dy > 0) { gesture = null; return; }
+      if (!progress && (dy > 0 || $("player").classList.contains("nolist"))) { gesture = null; return; }
       wheel.drag = null;
       $("sources").classList.remove("dragging");
       cancelAnimationFrame(frame);
@@ -873,6 +871,10 @@ function show(state) {
   else media = { ...media, title: coming.title, artist: coming.artist, position: 0 };
   const playing = !!media && media.rate > 0;
   drawSources(state);
+  // Spotify ne donne pas la suite : pas de « À suivre », le lecteur se centre.
+  const noList = media?.app.bundle === "com.spotify.client";
+  $("player").classList.toggle("nolist", noList);
+  if (noList && progress) openSheet(false);
   $("title").textContent = media ? media.title : "Rien en lecture";
   $("artist").textContent = media ? media.artist : "";
   $("quality").textContent = { lossless: "Lossless", hires: "Hi-Res Lossless", atmos: "Dolby Atmos" }[media?.badge] || "";

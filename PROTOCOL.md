@@ -97,8 +97,8 @@ au changement de titre, après chaque demande, et quand un `volume_get` révèle
 changé sur l'ordinateur. `manual` : le titre a été ajouté ou déplacé à la main. `items` ne contient pas le titre en cours.
 Les `key` sont ceux de l'app ; l'hôte n'accepte que ceux de la dernière file envoyée.
 
-`partial` (dans `queue`) : vrai pour Spotify, qui ne donne que les titres que tu as ajoutés à sa
-file ; la télécommande le dit sous la liste.
+Spotify ne donne pas la suite (en aléatoire, elle n'existe que dans sa mémoire) : sa liste est
+toujours vide, et la télécommande cache « À suivre » quand `media.app.bundle` est Spotify.
 
 `canAdd` (dans `queue`) : vrai quand c'est Music qui joue, seule à recevoir des titres.
 Réponses : `search` `{ q, items: [{ key, title, artist, art, liked }] }` (`art` : adresse chez Apple,

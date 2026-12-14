@@ -147,10 +147,10 @@ publique de Deezer (`DeezerCover.swift`).
 L'adresse de la playlist ou de l'album en cours est lue dans `list_player_play_request`
 (dossier du compte Spotify), le nom d'une playlist dans sa base locale.
 
-## Spotify : « À suivre »
+## Spotify : pas de « À suivre »
 
-Seuls tes ajouts à la file : `list_player_queue_operations`, moins ce que
-`list_player_play_history` dit déjà joué (`SpotifyQueue.swift`).
+Spotify n'écrit pas la suite sur le disque (en aléatoire, elle n'existe que dans sa mémoire ;
+cherché dans tous ses fichiers) : la télécommande cache la liste.
 
 ## Le like de Spotify
 
