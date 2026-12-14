@@ -27,7 +27,7 @@ final class IslandWindow {
 
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
-    private let panelSize = CGSize(width: 460, height: 380)
+    private let panelSize = CGSize(width: 640, height: 380)
 
     init(model: IslandModel) {
         self.model = model

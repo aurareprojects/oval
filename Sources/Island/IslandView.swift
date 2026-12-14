@@ -22,14 +22,15 @@ struct IslandView: View {
         // Pochette et barres : une seule vue chacune, qui glisse d'une place à l'autre.
         let wide = model.track?.isWide ?? false
         let duo = open && model.showsCalendar
-        let big: CGFloat = duo ? 56 : 60
-        let art: CGSize = wide ? (open ? (duo ? CGSize(width: 96, height: 54) : CGSize(width: 96, height: 54)) : CGSize(width: 22, height: 13))
-                               : (open ? CGSize(width: big, height: big) : CGSize(width: 20, height: 20))
+        // Ouvert, le lecteur garde sa largeur ; le calendrier s'ajoute à sa droite.
+        let playerWidth = open ? Theme.expandedWidth : size.width
+        let art: CGSize = wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
+                               : (open ? CGSize(width: 60, height: 60) : CGSize(width: 20, height: 20))
         let artOrigin = open
             ? CGPoint(x: screen.sidePad, y: screen.topInset + 8)
             : CGPoint(x: side, y: (height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: size.width - screen.sidePad - 22, y: screen.topInset + 30)
+            ? CGPoint(x: playerWidth - screen.sidePad - 22, y: screen.topInset + 30)
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
         let notice = open ? nil : model.notice
@@ -44,11 +45,25 @@ struct IslandView: View {
             }
 
             if open, model.track != nil || duo {
-                Group {
+                HStack(alignment: .top, spacing: 0) {
+                    Group {
+                        if model.track != nil {
+                            ExpandedContent(model: model, side: screen.sidePad)
+                        } else {
+                            Text("Rien en lecture").font(.system(size: 13)).foregroundStyle(.secondary)
+                                .frame(maxHeight: 100)
+                        }
+                    }
+                    .frame(width: Theme.expandedWidth)
                     if duo {
-                        DuoContent(model: model, side: screen.sidePad, artHeight: art.height)
-                    } else {
-                        ExpandedContent(model: model, side: screen.sidePad)
+                        // Le trait se loge dans la marge droite du lecteur.
+                        Rectangle().fill(.white.opacity(0.12))
+                            .frame(width: 1, height: max(118, DayEvent.height(model.events)))
+                            .offset(x: 12 - screen.sidePad)
+                        CalendarColumn(events: model.events)
+                            .padding(.leading, 24 - screen.sidePad)
+                            .padding(.trailing, screen.sidePad)
+                            .frame(width: Theme.calendarWidth - 1, alignment: .leading)
                     }
                 }
                     .padding(.top, screen.topInset + 8)
@@ -77,7 +92,7 @@ struct IslandView: View {
                         if open { OpenSource.open(track, .album) } else { expand() }
                     }
 
-                if (open && !duo) || (!open && !settings.noCompactWaveform) {
+                if open || !settings.noCompactWaveform {
                     Equalizer(playing: track.isPlaying, colors: barColors(track))
                         .frame(width: 22, height: 14)
                         .offset(x: barsOrigin.x, y: barsOrigin.y)

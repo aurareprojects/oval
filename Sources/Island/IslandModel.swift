@@ -73,8 +73,8 @@ final class IslandScreen: ObservableObject {
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
             if model.showsCalendar {
-                return CGSize(width: Theme.duoWidth + 2 * flare,
-                              height: topInset + max(Theme.duoExtraHeight, DayEvent.height(model.events) + 26))
+                return CGSize(width: Theme.expandedWidth + Theme.calendarWidth,
+                              height: topInset + max(Theme.expandedExtraHeight, DayEvent.height(model.events) + 26))
             }
             return CGSize(width: Theme.expandedWidth, height: topInset + Theme.expandedExtraHeight)
         }
@@ -171,6 +171,13 @@ final class IslandModel: ObservableObject {
         audio = AudioWatch(model: self)
         agenda = Agenda(model: self)
         hudKeys = HudKeys(model: self)
+    }
+
+    /// Bouton de l'îlot : montrer ou cacher le calendrier.
+    func toggleCalendar() {
+        let settings = Settings.shared
+        if !settings.calendarInIsland { events = agenda?.today() ?? [] }
+        withAnimation(Theme.open) { settings.calendarInIsland.toggle() }
     }
 
     private var openIslands = 0

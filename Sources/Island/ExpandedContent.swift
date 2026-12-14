@@ -27,6 +27,10 @@ struct ExpandedContent: View {
                             NSPasteboard.general.setString("\(track.title) · \(track.artist)", forType: .string)
                         }
                     }
+                    if settings.calendar && Agenda.allowed {
+                        ControlButton(symbol: "calendar", size: 14, on: settings.calendarInIsland,
+                                      action: model.toggleCalendar)
+                    }
                     if settings.showFavorite, let favorite = track.favorite {
                         ControlButton(symbol: favorite ? "star.fill" : "star", size: 14,
                                       action: model.toggleFavorite)
@@ -72,42 +76,6 @@ struct TitleLine: View {
             if Settings.shared.badge == "format", let badge = track.badge { QualityBadge(kind: badge) }
         }
     }
-}
-
-/// Îlot ouvert en deux moitiés : le lecteur à gauche, le calendrier à droite.
-struct DuoContent: View {
-    @ObservedObject var model: IslandModel
-    let side: CGFloat
-    let artHeight: CGFloat
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 1) {
-                Color.clear.frame(height: artHeight)      // place de la pochette
-                if let track = model.track {
-                    TitleLine(track: track, title: displayTitle(track), size: 13.5).padding(.top, 9)
-                    Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
-                        .onTapGesture { OpenSource.open(track, .artist) }
-                    HStack(spacing: 10) {
-                        ControlButton(symbol: "backward.fill", size: 16, action: model.previous)
-                        ControlButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 24, action: model.togglePlay)
-                        ControlButton(symbol: "forward.fill", size: 16, action: model.next)
-                    }
-                    .padding(.top, 6)
-                } else {
-                    Text("Rien en lecture").font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 9)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Rectangle().fill(.white.opacity(0.12)).frame(width: 1)
-            CalendarColumn(events: model.events).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(height: max(136, DayEvent.height(model.events)), alignment: .top)
-        .padding(.horizontal, side)
-        .foregroundStyle(.white)
-    }
-
-    private func displayTitle(_ track: NowPlaying) -> String { cleanTitle(track.title) }
 }
 
 /// Sans « (Remastered) », « [feat. …] », « - Radio Edit »… si demandé.
