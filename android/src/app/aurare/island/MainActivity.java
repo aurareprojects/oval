@@ -135,6 +135,9 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !address.equals(request.getUrl().getHost());
             }
+            @Override public void onPageFinished(WebView view, String url) {
+                sendBars();
+            }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
                     view.loadData("<body style='background:#000;color:#aaa;font-family:sans-serif;padding:40px;text-align:center'>"
@@ -152,13 +155,34 @@ public class MainActivity extends Activity {
         frame.setBackgroundColor(Color.BLACK);
         frame.addView(web);
         setContentView(frame);
+        // La page passe sous les barres du téléphone : son dégradé les colore. On lui
+        // donne leur hauteur pour qu'elle n'y mette rien d'important.
+        Window window = getWindow();
+        window.setDecorFitsSystemWindows(false);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        window.setNavigationBarContrastEnforced(false);
         frame.setOnApplyWindowInsetsListener((view, insets) -> {
-            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+            int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+            view.setPadding(bars.left, 0, bars.right, keyboard);
+            barTop = bars.top;
+            barBottom = keyboard > 0 ? 0 : bars.bottom;
+            sendBars();
             return WindowInsets.CONSUMED;
         });
         // Le jeton passe après « # » : il n'est jamais envoyé dans la requête.
         web.loadUrl("https://" + address + ":" + Link.PAGE_PORT + "/#token=" + Uri.encode(token));
+    }
+
+    private int barTop, barBottom;
+
+    private void sendBars() {
+        if (web == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        web.evaluateJavascript("document.documentElement.style.setProperty('--bar-top','" + Math.round(barTop / density)
+                + "px');document.documentElement.style.setProperty('--bar-bottom','" + Math.round(barBottom / density)
+                + "px');dispatchEvent(new Event('resize'))", null);
     }
 
     /** Appli ouverte : les boutons de volume vont au Mac. */

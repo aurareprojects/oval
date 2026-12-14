@@ -377,67 +377,171 @@ function flash(text) {
   fading = setTimeout(() => status(""), 2500);
 }
 
-// --- La suite ouverte : le lecteur se ramasse, la liste monte dessous. -------
-const isOpen = () => $("sheet").classList.contains("open");
-function openSheet(open) {
+// --- La suite : le lecteur et la liste bougent ensemble, au doigt. ------------
+// progress va de 0 (lecteur plein écran) à 1 (lecteur ramassé, liste ouverte).
+let progress = 0, target = 0, frame = 0, layouts = null;
+const isOpen = () => target === 1;
+const parts = () => [$("artbox"), document.querySelector(".head"), document.querySelector(".progress"),
+                     document.querySelector(".controls")];
+const ghosts = () => [$("volumerow"), $("peek")];
+const PINNED = ["position", "left", "top", "width", "height", "margin", "opacity", "pointerEvents"];
+function unpin() {
+  for (const element of [...parts(), ...ghosts()]) for (const key of PINNED) element.style[key] = "";
+}
+function fixAt(element, box) {
+  Object.assign(element.style, { position: "fixed", margin: "0", left: box.x + "px", top: box.y + "px",
+                                 width: box.width + "px", height: box.height + "px" });
+}
+/** Relève la place de chaque morceau dans les deux mises en page. */
+function measure() {
+  const player = $("player"), rect = e => e.getBoundingClientRect();
+  unpin();
+  player.style.setProperty("--k", 0);
+  const full = [...parts(), ...ghosts()].map(rect);
+  player.classList.add("split");
+  player.style.setProperty("--k", 1);
+  const small = parts().map(rect);
+  player.classList.remove("split");
+  layouts = { full, small, top: small[3].bottom + 10 };
+}
+function place_(value) {
+  progress = value;
   const sheet = $("sheet");
-  sheet.style.transform = sheet.style.transition = "";
-  if (open === isOpen()) return;
-  // La pochette et le titre glissent de leur ancienne place à la nouvelle.
-  const moving = [$("art"), document.querySelector(".head")];
-  const before = moving.map(e => e.getBoundingClientRect());
-  $("player").classList.toggle("split", open);
-  moving.forEach((e, i) => {
-    const was = before[i], now = e.getBoundingClientRect();
-    if (!was.width || !now.width) return;
-    const translate = `${was.x + was.width / 2 - now.x - now.width / 2}px ${was.y + was.height / 2 - now.y - now.height / 2}px`;
-    e.animate([{ translate, scale: i ? 1 : was.width / now.width }, { translate: "0px 0px", scale: 1 }],
-              { duration: 340, easing: "cubic-bezier(.3,.9,.3,1)" });
+  $("player").style.setProperty("--k", value);
+  if (!value) {
+    unpin();
+    sheet.style.visibility = sheet.style.transform = "";
+    return;
+  }
+  const { full, small, top } = layouts, mix = (a, b) => a + (b - a) * value;
+  const boxes = full.slice(0, 4).map((a, i) => ({
+    x: mix(a.x, small[i].x), y: mix(a.y, small[i].y),
+    width: mix(a.width, small[i].width), height: mix(a.height, small[i].height),
+  }));
+  // La pochette est un carré qui rétrécit, assez vite pour ne jamais passer sous le titre.
+  const whole = full[0], end = small[0], head = boxes[1];
+  const side = Math.min(whole.width, whole.height);
+  const x = mix(whole.x + (whole.width - side) / 2, end.x), y = mix(whole.y + (whole.height - side) / 2, end.y);
+  const room = Math.max(head.x - x - 12, head.y - y - 10);
+  const size = Math.max(end.width, Math.min(mix(side, end.width), room));
+  boxes[0] = { x, y, width: size, height: size };
+  parts().forEach((element, i) => fixAt(element, boxes[i]));
+  ghosts().forEach((element, i) => {
+    fixAt(element, full[4 + i]);
+    element.style.opacity = Math.max(0, 1 - 2 * value);
+    element.style.pointerEvents = "none";
   });
-  if (open) {
-    const controls = document.querySelector(".controls");
-    sheet.style.top = controls.offsetTop + controls.offsetHeight + 12 + "px";
-    $("list").scrollTop = 0;
-    send({ type: "queue_get" });
-  } else {
-    sheet.classList.remove("full");
+  sheet.style.top = top + "px";
+  sheet.style.visibility = "visible";
+  sheet.style.transform = `translateY(${(1 - value) * 100}%)`;
+}
+/** Avant de commencer à ouvrir : mesurer, et demander la liste fraîche. */
+function prepare() {
+  if (progress) return;
+  measure();
+  $("list").scrollTop = 0;
+  send({ type: "queue_get" });
+}
+function openSheet(open) {
+  if ($("player").hidden || (!open && !progress)) { target = 0; return; }
+  if (open) prepare();
+  else {
+    $("sheet").classList.remove("full");
     closeChoice();
     $("q").blur();
   }
-  sheet.classList.toggle("open", open);
+  target = open ? 1 : 0;
+  cancelAnimationFrame(frame);
+  const from = progress, start = performance.now(), length = 140 + 220 * Math.abs(target - from);
+  const step = now => {
+    const t = Math.min(1, Math.max(0, (now - start) / length));
+    place_(from + (target - from) * (1 - (1 - t) ** 3));
+    if (t < 1) frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
 }
-// Balayer vers le haut sur le lecteur (hors curseurs et sources) ouvre la suite, vers le bas la ferme.
-let swipe = null;
-$("player").addEventListener("pointerdown", e => swipe = e.target.closest("input, nav") ? null : { y: e.clientY });
-$("player").addEventListener("pointerup", e => {
-  if (!swipe) return;
-  const move = e.clientY - swipe.y;
-  swipe = null;
-  if (move < -50) openSheet(true);
-  else if (move > 50) openSheet(false);
-});
+addEventListener("resize", () => { if (progress) { measure(); place_(progress); } });
 $("peek").onclick = () => openSheet(true);
-// Le haut de la liste suit le doigt vers le bas.
-let pull = null;
-$("sheethead").addEventListener("pointerdown", e => {
-  if (e.target.closest("input")) return;
-  pull = { y: e.clientY, move: 0 };
-  $("sheethead").setPointerCapture(e.pointerId);
-});
-$("sheethead").addEventListener("pointermove", e => {
-  if (!pull) return;
-  pull.move = Math.max(0, e.clientY - pull.y);
-  $("sheet").style.transition = "none";
-  $("sheet").style.transform = `translateY(${pull.move}px)`;
-});
-function letGo() {
-  if (!pull) return;
-  const { move } = pull;
-  pull = null;
-  $("sheet").style.transform = $("sheet").style.transition = "";
-  if (move > 70 || move < 4) openSheet(false);
+$("sheethead").addEventListener("click", e => { if (!e.target.closest("input, button")) openSheet(false); });
+
+// Balayer : vers le haut ou le bas n'importe où (la liste), de côté sur la pochette (le titre).
+let gesture = null;
+document.addEventListener("touchstart", e => {
+  gesture = null;
+  if ($("player").hidden || e.touches.length > 1 || e.target.closest("input[type=range], .grip")) return;
+  const { clientX: x, clientY: y } = e.touches[0];
+  gesture = { x, y, axis: null, from: progress, last: { x, y, time: e.timeStamp }, speed: { x: 0, y: 0 }, dx: 0,
+              list: !!e.target.closest("#list"), cover: !!e.target.closest("#artbox") };
+}, { passive: true });
+document.addEventListener("touchmove", e => {
+  const g = gesture;
+  if (!g || dragging) return;
+  const { clientX: x, clientY: y } = e.touches[0];
+  const dx = x - g.x, dy = y - g.y, far = Math.hypot(dx, dy) > 10;
+  if (!g.axis) {
+    if (g.list) {
+      // La liste défile toute seule ; on ne la prend que tirée vers le bas depuis son début.
+      if (dy <= 0 || Math.abs(dx) > dy || $("list").scrollTop > 0) { if (far) gesture = null; return; }
+      e.preventDefault();
+    }
+    if (!far) return;
+    g.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    if (g.axis === "y") {
+      if (!progress && dy > 0) { gesture = null; return; }
+      wheel.drag = null;
+      $("sources").classList.remove("dragging");
+      cancelAnimationFrame(frame);
+      prepare();
+      g.from = progress;
+      $("sheet").classList.remove("full");
+      $("q").blur();
+    }
+  }
+  const time = Math.max(1, e.timeStamp - g.last.time);
+  g.speed = { x: (x - g.last.x) / time, y: (y - g.last.y) / time };
+  g.last = { x, y, time: e.timeStamp };
+  if (g.axis === "y") {
+    e.preventDefault();
+    place_(Math.max(0, Math.min(1, g.from - dy / (innerHeight - layouts.top))));
+  } else if (g.cover) {
+    e.preventDefault();
+    g.dx = dx;
+    $("art").style.translate = dx + "px";
+    $("art").style.rotate = dx / 40 + "deg";
+  }
+}, { passive: false });
+function lift() {
+  const g = gesture;
+  gesture = null;
+  if (!g?.axis) return;
+  if (g.axis === "y") return openSheet(Math.abs(g.speed.y) > .35 ? g.speed.y < 0 : progress > .5);
+  if (!g.cover) return;
+  if (Math.abs(g.dx) > 80 || Math.abs(g.speed.x) > .5 && Math.abs(g.dx) > 30) return skip(g.dx < 0 ? "next" : "previous");
+  slide([{ translate: $("art").style.translate, rotate: $("art").style.rotate }, { translate: "0px", rotate: "0deg" }]);
 }
-for (const end of ["pointerup", "pointercancel"]) $("sheethead").addEventListener(end, letGo);
+for (const end of ["touchend", "touchcancel"]) document.addEventListener(end, lift);
+
+// La pochette part du côté du doigt ; la suivante arrive de l'autre.
+let arrive = null;
+function slide(steps, options) {
+  const art = $("art");
+  art.style.translate = art.style.rotate = "";
+  return art.animate(steps, { duration: 220, easing: "cubic-bezier(.3,.9,.3,1)", ...options });
+}
+function skip(action) {
+  const art = $("art"), side = action === "next" ? -1 : 1;
+  const out = slide([{ translate: art.style.translate, rotate: art.style.rotate, opacity: 1 },
+                     { translate: `${side * 110}%`, rotate: `${side * 8}deg`, opacity: 0 }], { fill: "forwards" });
+  press(action);
+  const enter = () => {
+    if (arrive !== enter) return;
+    arrive = null;
+    out.cancel();
+    slide([{ translate: `${-side * 60}%`, opacity: 0 }, { translate: "0px", opacity: 1 }]);
+  };
+  arrive = enter;
+  setTimeout(enter, 900);              // pas de nouvelle pochette (même album) : on revient
+}
 
 // --- La couleur de la pochette : dégradé du fond et lueurs. ------------------
 function tint() {
@@ -463,12 +567,13 @@ function tint() {
     root.setProperty("--mid", color(saturation * .9, 11));
     root.setProperty("--glow", color(saturation, 60));
     root.setProperty("--sheet", color(saturation * .35, 8));
+    document.querySelector("meta[name=theme-color]").content = color(saturation, 24);
   } catch { /* image d'un autre site : on garde les couleurs d'avant */ }
 }
-$("art").onload = tint;
+$("art").onload = () => { tint(); arrive?.(); };
 
 // --- Les sources, en sélecteur qu'on fait glisser. ---------------------------
-const STEP = 84;                       // écart entre deux icônes
+const STEP = 60;                       // écart entre deux icônes
 const wheel = { list: [], key: "", pos: 0, current: "", wanted: null, drag: null, timer: 0 };
 const loops = () => wheel.list.length > 2;            // à deux, pas de boucle : rien ne saute
 const around = (value, n) => ((value % n) + n) % n;

@@ -14,7 +14,7 @@ button:active { transform: scale(.88); }
 svg { width: 24px; height: 24px; fill: currentColor; }
 [hidden] { display: none !important; }
 
-#status { position: fixed; z-index: 3; top: env(safe-area-inset-top, 0); left: 0; right: 0; padding: 8px 16px;
+#status { position: fixed; z-index: 3; top: var(--bar-top, env(safe-area-inset-top, 0px)); left: 0; right: 0; padding: 8px 16px;
   text-align: center; font-size: 13px; font-weight: 600; color: #c7c7cc; background: #000c; }
 #pair { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 30vh 32px 0; text-align: center; }
 #pair input { width: 100%; max-width: 240px; padding: 12px; font-size: 28px; letter-spacing: 8px; text-align: center;
@@ -22,12 +22,12 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #pair button { padding: 12px 32px; background: #fff; color: #000; border-radius: 999px; font-weight: 700; }
 
 /* Lecteur. */
-#player { height: 100%; display: flex; flex-direction: column; gap: 14px;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 28px calc(env(safe-area-inset-bottom, 0px) + 4px); }
+#player { --k: 0; height: 100%; display: flex; flex-direction: column; gap: 14px; touch-action: none;
+  padding: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 12px) 28px calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 4px); }
 
 /* Les sources : celle du milieu est la bonne, on fait glisser pour changer. */
-#sources { position: relative; flex: none; height: 80px; margin: 0 -28px; overflow: hidden; touch-action: none; }
-#sources button { position: absolute; left: 50%; top: 2px; width: 120px; margin-left: -60px; height: 76px;
+#sources { position: relative; flex: none; height: 76px; margin: 0 -28px; overflow: hidden; touch-action: none; }
+#sources button { position: absolute; left: 50%; top: 2px; width: 62px; margin-left: -31px; height: 74px;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
   transition: translate .3s cubic-bezier(.3, .9, .3, 1), opacity .3s; }
 #sources button:active { transform: none; }
@@ -37,7 +37,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 
 #hero { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
 #artbox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
-#art { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); object-fit: cover; border-radius: 26px;
+#art { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); object-fit: cover; border-radius: calc(26px - 9px * var(--k));
   background: #1c1c1e; box-shadow: 0 0 60px 2px color-mix(in srgb, var(--glow) 50%, transparent);
   transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
 #art.wide { width: min(100cqw, 177cqh); height: auto; aspect-ratio: 16 / 9; }
@@ -47,8 +47,8 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 .head { display: flex; align-items: center; gap: 12px; }
 .names { flex: 1; min-width: 0; }
 .names div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#title { font-size: 26px; font-weight: 800; letter-spacing: -.4px; }
-#artist { font-size: 18px; font-weight: 600; color: #ffffff8c; }
+#title { font-size: calc(26px - 5px * var(--k)); font-weight: 800; letter-spacing: -.4px; }
+#artist { font-size: calc(18px - 3px * var(--k)); font-weight: 600; color: #ffffff8c; }
 #favorite { width: 44px; height: 44px; flex: none; }
 #favorite svg { width: 30px; height: 30px; }
 #favorite.purple { color: #a238ff; }
@@ -68,9 +68,9 @@ svg { width: 24px; height: 24px; fill: currentColor; }
   font-variant-numeric: tabular-nums; }
 
 .controls { display: flex; align-items: center; justify-content: space-between; }
-.controls button { width: 62px; height: 62px; }
+.controls button { width: 62px; height: calc(62px - 6px * var(--k)); }
 .controls svg { width: 54px; height: 54px; }
-#toggle { width: 78px; height: 72px; }
+#toggle { width: 78px; height: calc(72px - 12px * var(--k)); }
 #toggle svg { width: 70px; height: 70px; }
 .controls .small { position: relative; width: 40px; height: 40px; }
 .controls .small svg { width: 28px; height: 28px; opacity: .4; }
@@ -83,22 +83,18 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #peek { flex: none; width: 100%; height: 34px; touch-action: none; }
 .grabber { display: block; width: 40px; height: 5px; border-radius: 3px; background: #ffffff40; margin: 0 auto; }
 
-/* La suite ouverte : le lecteur se ramasse en haut, la liste prend le bas. */
+/* La suite ouverte. « split » ne sert qu'à mesurer : remote.js déplace ensuite chaque
+   morceau entre les deux places, au rythme du doigt. */
 #player.split { justify-content: flex-start; gap: 10px; }
 .split #hero { flex: none; flex-direction: row; align-items: center; gap: 14px; }
 .split #artbox { flex: none; width: 92px; height: 92px; }
-.split #art { border-radius: 18px; box-shadow: 0 0 34px 0 color-mix(in srgb, var(--glow) 50%, transparent); }
 .split .head { flex: 1; min-width: 0; }
-.split #title { font-size: 21px; }
-.split #artist { font-size: 15px; }
-.split .controls button { height: 56px; }
 .split #volumerow, .split #peek { display: none; }
 
 #sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 50%; display: flex; flex-direction: column;
   background: var(--sheet); border-radius: 30px 30px 0 0; visibility: hidden; transform: translateY(100%);
-  transition: transform .34s cubic-bezier(.3, .9, .3, 1), top .28s ease, visibility .34s; }
-#sheet.open { transform: none; visibility: visible; }
-#sheet.full { top: calc(env(safe-area-inset-top, 0px) + 8px) !important; }
+  transition: top .28s ease; }
+#sheet.full { top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 8px) !important; }
 #sheethead { touch-action: none; padding: 10px 18px 6px; }
 #sheethead h1 { font-size: 21px; font-weight: 800; padding: 0 4px; }
 #q { display: block; width: 100%; height: 48px; margin: 12px 0 14px; padding: 0 16px; border-radius: 15px;
@@ -106,7 +102,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #q::placeholder { color: #ffffff73; }
 #q::-webkit-search-cancel-button { filter: grayscale(1); }
 .note { padding: 32px; text-align: center; color: #ffffff73; font-size: 14px; }
-#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 0 calc(env(safe-area-inset-bottom, 0px) + 24px); }
+#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 0 calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 24px); }
 #empty { padding: 40px 32px; text-align: center; color: #ffffff73; font-size: 14px; }
 
 .row { position: relative; height: 68px; touch-action: pan-y; }

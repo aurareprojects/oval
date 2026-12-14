@@ -548,7 +548,11 @@ final class RemoteServer: ObservableObject {
             volumeSet = Date()
             let level = Int((volume! * 100).rounded())
             if AppVolume.macHasVolume { runScript("set volume output volume \(level)") }
-            else { AppVolume.shared.master = volume! }
+            else {
+                AppVolume.shared.master = volume!
+                // macOS ne prévient pas pour notre volume : on montre la jauge nous-mêmes.
+                if Settings.shared.sound { model.audio?.showVolume(volume!) }
+            }
             if let app = model.track?.bundleID { model.hudKeys?.volumeReached(level, app) }
             broadcast()      // tous les affichages suivent tout de suite
             return true
