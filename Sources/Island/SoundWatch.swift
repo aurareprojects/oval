@@ -14,6 +14,10 @@ final class SoundWatch {
             && !PagePause.browsers.contains(bundle) && !ignored.contains { bundle.hasPrefix($0) }
     }
 
+    /// Les navigateurs s'annoncent pour les vidéos, pas pour un message vocal (Instagram, Slack…) :
+    /// on écoute aussi leur son.
+    static func listens(_ bundle: String) -> Bool { watches(bundle) || PagePause.browsers.contains(bundle) }
+
     var onChange: (_ bundle: String, _ playing: Bool) -> Void = { _, _ in }
     private var taps: [String: Any] = [:]           // app -> Tap, tant qu'elle ouvre une sortie
     private var since: [String: Date] = [:]         // début du son en cours
@@ -23,7 +27,7 @@ final class SoundWatch {
     /// À appeler quand les sorties son changent.
     func update() {
         guard #available(macOS 14.2, *) else { return }
-        let open = AudioOutputs.playingApps().filter(Self.watches)
+        let open = AudioOutputs.playingApps().filter(Self.listens)
         for bundle in taps.keys where !open.contains(bundle) {
             taps[bundle] = nil
             since[bundle] = nil
@@ -48,7 +52,9 @@ final class SoundWatch {
                 // Un bip ne compte pas : il faut que ça dure.
                 let start = since[bundle] ?? Date()
                 since[bundle] = start
-                if Date().timeIntervalSince(start) > 0.6 { report(bundle, true) }
+                // Plus long dans un navigateur : une sonnerie de notification ne doit rien couper.
+                let needed = PagePause.browsers.contains(bundle) ? 1.2 : 0.6
+                if Date().timeIntervalSince(start) > needed { report(bundle, true) }
             } else if silence > 0.3 {
                 since[bundle] = nil
                 report(bundle, false)
