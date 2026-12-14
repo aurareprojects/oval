@@ -24,9 +24,26 @@ final class SoundWatch {
     private var playing = Set<String>()
     private var timer: Timer?
 
+    private var unplugged = false
+
+    /// Ferme toutes les écoutes, jusqu'à `replug`.
+    func unplug() {
+        unplugged = true
+        taps = [:]
+        since = [:]
+        for bundle in playing { report(bundle, false) }
+        timer?.invalidate()
+        timer = nil
+    }
+
+    func replug() {
+        unplugged = false
+        update()
+    }
+
     /// À appeler quand les sorties son changent.
     func update() {
-        guard #available(macOS 14.2, *) else { return }
+        guard #available(macOS 14.2, *), !unplugged else { return }
         let open = AudioOutputs.playingApps().filter(Self.listens)
         for bundle in taps.keys where !open.contains(bundle) {
             taps[bundle] = nil

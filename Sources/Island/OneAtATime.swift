@@ -88,6 +88,15 @@ final class OneAtATime {
         }
     }
 
+    /// Ferme l'écoute de ce qui a coupé la musique, jusqu'à `replug`.
+    func unplug() {
+        listening = ""
+        earTimer?.invalidate()
+        ear = nil
+    }
+
+    func replug() { listenToCutter() }
+
     private func listenToCutter() {
         let by = interrupted?.by ?? ""
         guard by != listening else { return }
