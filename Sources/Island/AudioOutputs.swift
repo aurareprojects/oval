@@ -53,6 +53,11 @@ final class AudioOutputs {
         return found != apps
     }
 
+    /// Les processus audio dont les noms d'app passent le test.
+    static func processes(where keep: ([String]) -> Bool) -> [AudioObjectID] {
+        processes().filter { keep(owners($0)) }.sorted()
+    }
+
     /// Les apps qui ont une sortie son ouverte, une seule fois chacune (l'app responsable).
     static func playingApps() -> Set<String> {
         guard #available(macOS 14.2, *) else { return [] }

@@ -36,7 +36,7 @@ final class SoundWatch {
         }
         if taps.isEmpty { timer?.invalidate(); timer = nil }
         else if timer == nil {
-            timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.listen() }
+            timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.listen() }
         }
     }
 
@@ -49,7 +49,7 @@ final class SoundWatch {
                 let start = since[bundle] ?? Date()
                 since[bundle] = start
                 if Date().timeIntervalSince(start) > 0.6 { report(bundle, true) }
-            } else if silence > 0.45 {
+            } else if silence > 0.3 {
                 since[bundle] = nil
                 report(bundle, false)
             }

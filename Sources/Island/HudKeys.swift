@@ -86,7 +86,7 @@ final class HudKeys {
     private func volume(_ step: Float) -> Bool {
         guard Settings.shared.sound, let audio = model.audio else { return false }
         // Sortie sans réglage de volume (carte son à molette) : celui de l'app qui joue.
-        guard let now = audio.level else { return appVolume(Int((step * 100).rounded())) }
+        guard let now = audio.level else { return general(Int((step * 100).rounded())) }
         let level = Self.moved(Int((now * 100).rounded()), by: Int((step * 100).rounded()))
         audio.set(level: Float(level) / 100)
         audio.showVolume(Double(level) / 100)        // même en butée, on montre la barre
@@ -96,44 +96,24 @@ final class HudKeys {
 
     private func toggleMute() -> Bool {
         guard Settings.shared.sound, let audio = model.audio else { return false }
-        guard let level = audio.level else { return appVolume(nil) }
+        guard let level = audio.level else { return general(nil) }
         let mute = !audio.isMuted
         audio.set(muted: mute)
         audio.showVolume(mute ? 0 : Double(level))
         return true
     }
 
-    private var beforeMute: [String: Int] = [:]
-    /// Volume connu de Music / Spotify : on ne le relit pas à chaque appui.
-    private var known: [String: (level: Int, at: Date)] = [:]
-    private var waiting: [Int?] = []       // appuis arrivés pendant la première lecture
-    private var sending = false
-    private var latest: (player: Player, level: Int)?
+    private var beforeMute = 50
 
-    /// `step` en centièmes, `nil` : muet / non muet. La barre s'affiche dans l'îlot ;
-    /// sans rien qui joue, la touche est avalée (pas de barre barrée de macOS).
-    private func appVolume(_ step: Int?) -> Bool {
-        guard let track = model.track else { return true }
-        let app = track.bundleID
-        guard let player = track.player, player.isRunning else {
-            let level = next(Int((AppVolume.shared.level(app) * 100).rounded()), step, app)
-            AppVolume.shared.set(Double(level) / 100, of: app)
-            model.audio?.showVolume(Double(level) / 100)
-            volumeReached(level, app)
-            return true
-        }
-        if let cached = known[app], Date().timeIntervalSince(cached.at) < 5 {
-            change(player, from: cached.level, step)
-            return true
-        }
-        waiting.append(step)
-        guard waiting.count == 1 else { return true }
-        AppleScript.run("tell application id \"\(player.rawValue)\" to get sound volume") { [weak self] text in
-            guard let self else { return }
-            var level = text.flatMap { Int($0) } ?? 50
-            for step in waiting { level = change(player, from: level, step) }
-            waiting = []
-        }
+    /// Le volume général de Island. `step` en centièmes, `nil` : muet / non muet.
+    private func general(_ step: Int?) -> Bool {
+        var level = Int((AppVolume.shared.master * 100).rounded())
+        if let step { level = Self.moved(level, by: step) }
+        else if level > 0 { beforeMute = level; level = 0 }
+        else { level = beforeMute }
+        AppVolume.shared.master = Double(level) / 100
+        model.audio?.showVolume(Double(level) / 100)
+        if let app = model.track?.bundleID { volumeReached(level, app) }
         return true
     }
 
@@ -157,33 +137,6 @@ final class HudKeys {
         } else if level > 0, stoppedAtZero == app {
             stoppedAtZero = nil
             if !track.isPlaying { model.togglePlay() }
-        }
-    }
-
-    private func next(_ now: Int, _ step: Int?, _ app: String) -> Int {
-        if let step { return Self.moved(now, by: step) }
-        if now > 0 { beforeMute[app] = now; return 0 }
-        return beforeMute[app] ?? 50
-    }
-
-    /// La barre bouge tout de suite ; l'app suit (un seul ordre en route à la fois).
-    @discardableResult private func change(_ player: Player, from: Int, _ step: Int?) -> Int {
-        let level = next(from, step, player.rawValue)
-        known[player.rawValue] = (level, Date())
-        model.audio?.showVolume(Double(level) / 100)
-        latest = (player, level)
-        send()
-        volumeReached(level, player.rawValue)
-        return level
-    }
-
-    private func send() {
-        guard !sending, let order = latest else { return }
-        latest = nil
-        sending = true
-        AppleScript.run("tell application id \"\(order.player.rawValue)\" to set sound volume to \(order.level)") { [weak self] _ in
-            self?.sending = false
-            self?.send()
         }
     }
 

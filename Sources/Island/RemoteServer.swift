@@ -29,10 +29,6 @@ final class RemoteServer: ObservableObject {
     private var others: AnyCancellable?
     private var timer: Timer?
     private var volume: Double?
-    /// Music ou Spotify quand le volume réglé est le leur ; `nil` : celui du Mac.
-    /// À qui est le volume affiché : « Mac », ou le nom de l'app qui joue.
-    private var volumeOwner = "Mac"
-    private var appVolume: AppVolume { AppVolume.shared }
     private var volumeSet = Date.distantPast
     private var artworks: [String: Data] = [:]
     /// Les dernières listes envoyées, par numéro (« joue le 3e titre de la liste n° 12 »,
@@ -57,7 +53,6 @@ final class RemoteServer: ObservableObject {
     init(model: IslandModel) {
         self.model = model
         wanted = !tokens.isEmpty
-        AppVolume.shared.onChange = { [weak self] in self?.readVolume() }
         // Au démarrage du Mac le Wi-Fi peut arriver après nous, et l'adresse
         // peut changer : on (re)lance le serveur à chaque changement de réseau.
         network.pathUpdateHandler = { [weak self] _ in
@@ -469,7 +464,6 @@ final class RemoteServer: ObservableObject {
         guard !clients.isEmpty else { return }
         broadcast()
         let title = (model.track?.sourceName ?? "") + (model.track?.title ?? "")
-        if volumeName != volumeOwner { readVolume() }
         if title != lastTitle {
             lastTitle = title
             // L'app met un instant à préparer la suite.
@@ -487,7 +481,7 @@ final class RemoteServer: ObservableObject {
 
     private func state() -> [String: Any] {
         var message: [String: Any] = ["type": "state", "media": NSNull(), "volume": volume ?? NSNull(),
-                                      "volumeOf": volumeOwner]
+                                      "volumeOf": "Mac"]
         var can: [String] = volume == nil ? [] : ["volume"]
         if let t = model.track {
             var media: [String: Any] = [
@@ -532,13 +526,8 @@ final class RemoteServer: ObservableObject {
             volume = min(max(value, 0), 1)
             volumeSet = Date()
             let level = Int((volume! * 100).rounded())
-            if let player = volumeTarget {
-                runScript("tell application id \"\(player.rawValue)\" to set sound volume to \(level)")
-            } else if let app = tappedApp {
-                appVolume.set(volume!, of: app)
-            } else {
-                runScript("set volume output volume \(level)")
-            }
+            if AppVolume.macHasVolume { runScript("set volume output volume \(level)") }
+            else { AppVolume.shared.master = volume! }
             if let app = model.track?.bundleID { model.hudKeys?.volumeReached(level, app) }
             broadcast()      // tous les affichages suivent tout de suite
             return true
@@ -562,39 +551,16 @@ final class RemoteServer: ObservableObject {
         return true
     }
 
-    /// Music et Spotify ont leur propre volume : c'est lui qu'on règle. Les autres
-    /// (YouTube dans un navigateur, Deezer…) n'en donnent pas : on baisse leur son
-    /// (voir AppVolume). Rien ne joue : volume du Mac.
-    private var volumeTarget: Player? {
-        guard let player = model.track?.player, player.isRunning else { return nil }
-        return player
-    }
-
-    private var tappedApp: String? {
-        guard #available(macOS 14.2, *), volumeTarget == nil, let app = model.track?.bundleID, !app.isEmpty else { return nil }
-        return app
-    }
-
-    private var volumeName: String {
-        volumeTarget?.name ?? (tappedApp == nil ? "Mac" : model.track?.sourceName ?? "Mac")
-    }
-
+    /// La carte son à molette : notre volume général. Sinon celui du Mac.
     private func readVolume() {
-        let player = volumeTarget, name = volumeName
-        if let app = tappedApp {
-            volumeOwner = name
-            volume = appVolume.level(app)
-            broadcast()
-            return
+        guard AppVolume.macHasVolume else {
+            volume = AppVolume.shared.master
+            return broadcast()
         }
-        let script = player.map { "tell application id \"\($0.rawValue)\" to get sound volume" }
-            ?? "output volume of (get volume settings)"
         let asked = Date()
-        runScript(script) { [weak self] output in
+        runScript("output volume of (get volume settings)") { [weak self] output in
             // Une valeur lue avant le dernier réglage est périmée.
             guard let self, volumeSet < asked else { return }
-            // « missing value » : sortie dont le volume ne se règle pas (certaines cartes son).
-            volumeOwner = name
             volume = Double(output).map { $0 / 100 }
             broadcast()
         }

@@ -2,15 +2,15 @@
 
 Un îlot façon Dynamic Island pour Mac (puis Windows), avec télécommande sur téléphone.
 
-## Volume d'une application
+## Volume général
 
-Quand l'app qui joue n'a pas son propre volume dans Island (YouTube dans Dia,
-Deezer…), le curseur du téléphone règle **son son à elle** (`AppVolume.swift`,
-« tap » Core Audio, macOS 14.2+) : ça marche même sur une carte son dont le volume
-se règle à la molette. La première fois, macOS demande d'autoriser Island à
-enregistrer le son du Mac (rien n'est enregistré ni écrit). Sous 100 %, le son de
-l'app passe par Island ; à 100 %, ou si Island quitte, il repart directement.
-Music et Spotify gardent leur propre volume.
+Avec une carte son à molette, macOS n'a plus de volume. Les touches du clavier et le
+curseur du téléphone règlent alors **le volume général de Island** (`AppVolume.swift`,
+« tap » Core Audio, macOS 14.2+), appliqué à tout le Mac. Ableton, Logic, DaVinci et
+les applis d'appel restent en direct. À 100 %, ou si Island quitte, rien ne passe par
+Island : le son repart tel quel vers la carte. Première fois : macOS demande à
+enregistrer le son du Mac et le micro (la carte est aussi un micro) ; rien n'est
+enregistré.
 
 ## Lancer
 

@@ -84,7 +84,15 @@ final class OneAtATime {
     private func scheduleComeback() {
         guard Settings.shared.autoResume else { return }
         comeback?.cancel()
+        // Après RAW ou un aperçu, on reprend aussitôt, sans rien interroger.
+        let quick = SoundWatch.watches(interrupted?.by ?? "")
         let work = DispatchWorkItem { [weak self] in
+            if quick {
+                guard let self, let cut = self.interrupted else { return }
+                self.interrupted = nil
+                Self.log("\(cut.by) s'est tu : reprise de \(cut.music)")
+                return self.resume(cut.music)
+            }
             NowQueue.sources { found in
                 guard let self, let cut = self.interrupted, self.comeback?.isCancelled == false else { return }
                 self.outputs.read()
@@ -96,7 +104,7 @@ final class OneAtATime {
         }
         comeback = work
         // Dans RAW on relance et arrête sans cesse : un court répit suffit.
-        let wait = SoundWatch.watches(interrupted?.by ?? "") ? 0.3 : 4.0
+        let wait = quick ? 0.05 : 4.0
         DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
     }
 

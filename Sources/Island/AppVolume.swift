@@ -2,39 +2,50 @@ import AVFoundation
 import CoreAudio
 import Foundation
 
-/// Volume d'UNE application (YouTube dans Dia, Deezer…), même sur une carte son dont
-/// le volume ne se règle pas. Core Audio nous donne le son de l'app (« tap »), la rend
-/// muette à la sortie, et nous la rejouons nous-mêmes, plus bas.
-/// À 100 % on retire tout : le son ne passe plus par Island.
+/// Le volume général de Island, pour une sortie dont le volume ne se règle pas (carte
+/// son à molette) : Core Audio nous donne le son de tout le Mac (« tap »), le rend muet
+/// à la sortie, et nous le rejouons plus bas. Sert aussi aux fondus d'une app.
+/// À 100 % et sans fondu, on retire tout : le son ne passe plus par Island.
 /// macOS 14.2+. La première fois, macOS demande à enregistrer le son du Mac.
 final class AppVolume {
     static let shared = AppVolume()
+    /// Laissées en direct : logiciels de son et de montage (latence, sorties multiples)
+    /// et appels (écho).
+    private static let untouched = ["com.ableton.", "com.apple.logic", "com.blackmagic-design.", "com.apple.FaceTime",
+                                    "com.apple.avconferenced", "us.zoom.", "com.hnc.Discord", "com.microsoft.teams"]
+
+    /// Curseur du volume général (1 : Island ne touche à rien).
+    var master = UserDefaults.standard.object(forKey: "master") as? Double ?? 1 {
+        didSet {
+            UserDefaults.standard.set(master, forKey: "master")
+            apply()
+        }
+    }
     private var faded: [String: Double] = [:]       // app -> fondu (absent : plein)
     private var ramps: [String: Timer] = [:]
-    private var levels: [String: Double] = [:]      // app -> curseur (absent : 100 %)
     private var taps: [String: Any] = [:]           // app -> Tap
-    /// Vrai dès que du son nous est parvenu une fois : l'autorisation est donnée.
-    private var heard = false
-    var onChange: () -> Void = {}
+    private var everyone: Any?                      // Tap de tout le reste
 
     private init() {
-        // Nouveau processus audio (l'app relance son lecteur) ou autre sortie : on rebranche.
+        // Nouveau processus audio ou autre sortie : on rebranche.
         for selector in [kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyDefaultOutputDevice] {
             var address = AudioOutputs.address(selector)
             AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) {
                 [weak self] _, _ in self?.apply()
             }
         }
+        DispatchQueue.main.async { self.apply() }
     }
 
-    func level(_ bundle: String) -> Double { levels[bundle] ?? 1 }
-
-    func set(_ level: Double, of bundle: String) {
-        levels[bundle] = level >= 0.995 ? nil : max(level, 0)
-        apply()
+    /// La sortie actuelle a-t-elle son propre volume (casque, haut-parleurs du Mac) ?
+    static var macHasVolume: Bool {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+                                                 mScope: kAudioDevicePropertyScopeOutput,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        return AudioObjectHasProperty(defaultOutput(), &address)
     }
 
-    /// Fondu d'une app vers `target` (0 : coupée, 1 : normal), sans toucher à son curseur.
+    /// Fondu d'une app vers `target` (0 : coupée, 1 : normal).
     func fade(_ bundle: String, to target: Double, over seconds: Double, then: @escaping () -> Void = {}) {
         ramps[bundle]?.invalidate()
         let start = faded[bundle] ?? 1
@@ -62,35 +73,33 @@ final class AppVolume {
 
     private func apply() {
         guard #available(macOS 14.2, *) else { return }
-        for bundle in Set(levels.keys).union(taps.keys).union(faded.keys) {
-            guard levels[bundle] != nil || faded[bundle] != nil else { taps[bundle] = nil; continue }
-            let gain = Self.gain(level(bundle) * (faded[bundle] ?? 1))
+        let output = Self.defaultOutput()
+        // Une sortie qui a son volume : c'est lui qui sert, pas le nôtre.
+        let general = Self.macHasVolume ? 1 : master
+        // Les apps en fondu ont leur propre branchement.
+        for bundle in Set(taps.keys).union(faded.keys) {
+            guard let fade = faded[bundle] else { taps[bundle] = nil; continue }
             let processes = AudioOutputs.processes(of: bundle)
-            let output = Self.defaultOutput()
+            let gain = Self.gain(general * fade)
             if let tap = taps[bundle] as? Tap, tap.processes == processes, tap.output == output {
                 tap.gain = gain
             } else {
                 taps[bundle] = nil                  // l'ancien d'abord
-                guard !processes.isEmpty,
-                      let tap = Tap(processes: processes, output: output, gain: gain) else { continue }
-                taps[bundle] = tap
-                check(tap, bundle)
+                if !processes.isEmpty { taps[bundle] = Tap(processes: processes, output: output, gain: gain) }
             }
         }
-    }
-
-    /// Sans l'autorisation, macOS nous donne du silence : l'app serait muette. Si rien
-    /// ne nous arrive au premier essai, on lâche tout et le son revient comme avant.
-    private func check(_ tap: AnyObject, _ bundle: String) {
-        guard #available(macOS 14.2, *), !heard else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self, weak tap] in
-            guard let self, let tap = tap as? Tap, (taps[bundle] as? Tap) === tap else { return }
-            if tap.heard { heard = true; return }
-            // En pause, le silence est normal : on revérifiera.
-            guard AudioOutputs.playing(bundle) else { check(tap, bundle); return }
-            OneAtATime.log("volume par app : aucun son reçu de \(bundle) (autorisation refusée ?)")
-            set(1, of: bundle)
-            onChange()
+        // Tout le reste du Mac, s'il faut baisser.
+        guard general < 0.995 else { everyone = nil; return }
+        let apart = AudioOutputs.processes { names in
+            names.contains("app.aurare.island") || names.contains { faded[$0] != nil }
+                || names.contains { name in Self.untouched.contains { name.hasPrefix($0) } }
+        }
+        if let tap = everyone as? Tap, tap.output == output {
+            tap.exclude(apart)
+            tap.gain = Self.gain(general)
+        } else {
+            everyone = nil
+            everyone = Tap(processes: apart, output: output, gain: Self.gain(general), others: true)
         }
     }
 
@@ -110,7 +119,8 @@ final class AppVolume {
 /// le volume, une sortie ordinaire qui rejoue le son.
 @available(macOS 14.2, *)
 final class Tap {
-    let processes: [AudioObjectID]
+    private(set) var processes: [AudioObjectID]
+    private var description: CATapDescription?
     let output: AudioDeviceID
     var gain: Float { get { wanted.pointee } set { wanted.pointee = newValue } }
     var heard: Bool { signal.pointee }
@@ -136,7 +146,8 @@ final class Tap {
     private var engine: AVAudioEngine?
 
     /// `mute: false` : on écoute seulement, l'app joue comme d'habitude.
-    init?(processes: [AudioObjectID], output: AudioDeviceID, gain: Float, mute: Bool = true) {
+    /// `others: true` : tout le Mac SAUF ces processus.
+    init?(processes: [AudioObjectID], output: AudioDeviceID, gain: Float, mute: Bool = true, others: Bool = false) {
         self.processes = processes
         self.output = output
         ring.initialize(repeating: 0, count: Self.size * 2)
@@ -144,7 +155,9 @@ final class Tap {
         wanted.initialize(to: gain); current.initialize(to: gain)
         signal.initialize(to: false); last.initialize(to: 0)
 
-        let description = CATapDescription(stereoMixdownOfProcesses: processes)
+        let description = others ? CATapDescription(stereoGlobalTapButExcludeProcesses: processes)
+            : CATapDescription(stereoMixdownOfProcesses: processes)
+        self.description = description
         description.name = "Island"
         description.isPrivate = true
         description.muteBehavior = mute ? .mutedWhenTapped : .unmuted   // muette tant qu'on lit
@@ -190,6 +203,15 @@ final class Tap {
         guard status == noErr, let proc else { return nil }
         if mute, !startPlayback() { return nil }
         guard AudioDeviceStart(device, proc) == noErr else { return nil }
+    }
+
+    /// Change la liste des processus laissés de côté, sans rien rebrancher.
+    func exclude(_ others: [AudioObjectID]) {
+        guard others != processes, var description else { return }
+        processes = others
+        description.processes = others
+        var address = AudioOutputs.address(kAudioTapPropertyDescription)
+        AudioObjectSetPropertyData(tap, &address, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), &description)
     }
 
     /// Une sortie sans entrée (haut-parleurs du MacBook d'abord) : elle ne joue rien.
