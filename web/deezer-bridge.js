@@ -16,6 +16,9 @@
     if (call === "stamp") return stamp;
     const view = target();
     if (!view || !calls.has(call)) return null;
+    // La page garde l'ancien script tant que Deezer reste ouvert : on le remplace.
+    await view.executeJavaScript(`window.__islandStamp === "${stamp}" ||
+      (window.__island = undefined, window.__islandStamp = "${stamp}")`);
     await view.executeJavaScript(page);
     return view.executeJavaScript(`window.__island.${call}(...${JSON.stringify(args || [])})`);
   }
