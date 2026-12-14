@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <title>Island</title>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -53,12 +53,16 @@
 <section id="sheet" aria-label="À suivre">
   <div id="sheethead">
     <span class="grabber"></span>
-    <input id="q" type="search" placeholder="Chercher un titre ou un artiste" aria-label="Chercher"
-           autocomplete="off" enterkeyhint="search" maxlength="100" hidden>
     <h1 id="listtitle">À suivre</h1>
   </div>
   <div id="list"><div id="rows"></div><div id="found" hidden></div><p id="empty"></p></div>
 </section>
+<!-- Toujours là, en bas : le clavier la pousse, les résultats s'affichent au-dessus. -->
+<label id="searchbar" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
+  <input id="q" type="search" placeholder="Chercher un titre ou un artiste" aria-label="Chercher"
+         autocomplete="off" enterkeyhint="search" maxlength="100">
+</label>
 <script src="/remote.js"></script>
 </body>
 </html>

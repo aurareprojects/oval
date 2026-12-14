@@ -22,7 +22,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #pair button { padding: 12px 32px; background: #fff; color: #000; border-radius: 999px; font-weight: 700; }
 
 /* Lecteur. */
-#player { --k: 0; height: 100%; display: flex; flex-direction: column; gap: 14px; touch-action: none;
+#player { --k: 0; height: 100%; display: flex; flex-direction: column; gap: 12px; touch-action: none;
   padding: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 8px) 28px 0; }
 
 /* Les sources : celle du milieu est la bonne, on fait glisser pour changer. */
@@ -36,8 +36,9 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #sources.dragging button, #sources.dragging img, #sources .jumped { transition: none; }
 
 #hero { flex: none; display: flex; flex-direction: column; gap: 16px; }
-/* La pochette reste modeste : le lecteur monte sous le pouce, la suite prend le reste. */
-#artbox { flex: none; height: min(calc(100vw - 100px), 36vh); display: flex; align-items: center; justify-content: center; container-type: size; }
+/* La pochette prend ce qui reste une fois le premier titre « à suivre » visible au-dessus
+   de la recherche (505 px = tout le reste de l'écran). */
+#artbox { flex: none; height: clamp(180px, calc(100vh - var(--bar-top, env(safe-area-inset-top, 0px)) - var(--bar-bottom, env(safe-area-inset-bottom, 0px)) - 505px), calc(100vw - 100px)); display: flex; align-items: center; justify-content: center; container-type: size; }
 #art { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); object-fit: cover; border-radius: calc(16px - 6px * var(--k));
   background: #1c1c1e; box-shadow: 0 0 60px 2px color-mix(in srgb, var(--glow) 50%, transparent);
   transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
@@ -87,7 +88,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
   justify-content: flex-start; align-items: stretch; padding: 10px 0 0; text-align: left; }
 #peek:active { transform: none; }
 #peek .grabber { flex: none; }
-#peek b { flex: none; font-size: 19px; font-weight: 800; padding: 12px 22px 4px; }
+#peek b { flex: none; }
 #peeklist { display: block; }
 #peeklist > span { display: flex; align-items: center; gap: 14px; height: 68px; padding: 8px 20px; }
 #peeklist .names, #peeklist .names span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -108,14 +109,18 @@ svg { width: 24px; height: 24px; fill: currentColor; }
   background: var(--sheet); border-radius: 30px 30px 0 0; visibility: hidden; transform: translateY(100%);
   transition: top .28s ease; }
 #sheet.full { top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 8px) !important; }
-#sheethead { touch-action: none; padding: 10px 18px 6px; }
-#sheethead h1 { font-size: 21px; font-weight: 800; padding: 0 4px; }
-#q { display: block; width: 100%; height: 48px; margin: 12px 0 14px; padding: 0 16px; border-radius: 15px;
-  background: #ffffff14; font-weight: 600; outline: none; user-select: text; -webkit-user-select: text; }
-#q::placeholder { color: #ffffff73; }
+#sheethead { touch-action: none; padding: 10px 0 0; }
+/* Le même haut, au même endroit, que la suite qui dépasse : rien ne saute en tirant. */
+#sheethead h1, #peek b { font-size: 20px; font-weight: 800; padding: 14px 22px 8px; line-height: 26px; }
+#searchbar { position: fixed; z-index: 2; left: 20px; right: 20px; height: 46px; display: flex; align-items: center; gap: 12px;
+  bottom: calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 10px); padding: 0 20px; border-radius: 99px;
+  background: #2c2c2ef5; box-shadow: 0 8px 28px #000c; color: #ffffff8c; }
+#searchbar svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+#q { flex: 1; min-width: 0; height: 100%; color: #fff; font-weight: 600; outline: none; user-select: text; -webkit-user-select: text; }
+#q::placeholder { color: #ffffff8c; }
 #q::-webkit-search-cancel-button { filter: grayscale(1); }
 .note { padding: 32px; text-align: center; color: #ffffff73; font-size: 14px; }
-#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 0 calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 24px); }
+#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 76px); }
 #empty { padding: 40px 32px; text-align: center; color: #ffffff73; font-size: 14px; }
 
 .row { position: relative; height: 68px; touch-action: pan-y; }

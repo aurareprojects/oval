@@ -100,7 +100,7 @@ function connect() {
 const status = text => { $("status").textContent = text || ""; $("status").hidden = !text; };
 
 function askPin(message) {
-  $("player").hidden = true;
+  $("player").hidden = $("searchbar").hidden = true;
   openSheet(false);
   $("pair").hidden = false;
   status(message || "Sur le Mac : Préférences → Téléphone");
@@ -159,7 +159,7 @@ function drawQueue() {
     return el("span", "", cover, el("span", "names", el("span", "", song.title), el("span", "", song.artist)));
   });
   $("peeklist").replaceChildren(...(shown.length ? shown : [el("span", "nothing", "Rien de prévu")]));
-  $("q").hidden = !queue.canAdd;
+  $("searchbar").hidden = !queue.canAdd || $("player").hidden;
   if (!queue.canAdd && query()) clearSearch();
   if (dragging || sliding) return;          // on redessinera au lâcher
   $("empty").textContent = queue.items.length ? ""
@@ -374,7 +374,7 @@ $("q").oninput = () => {
   typing = setTimeout(() => query() && send({ type: "search", q: query() }), 350);
 };
 // Pendant la recherche, la liste prend tout l'écran (le clavier en cache le bas).
-$("q").onfocus = () => $("sheet").classList.add("full");
+$("q").onfocus = () => { openSheet(true); $("sheet").classList.add("full"); };
 $("q").onblur = () => { if (!query()) $("sheet").classList.remove("full"); };
 $("q").onkeydown = event => { if (event.key === "Enter") $("q").blur(); };
 let fading;
@@ -456,7 +456,7 @@ function openSheet(open) {
   else {
     $("sheet").classList.remove("full");
     closeChoice();
-    $("q").blur();
+    if (query()) clearSearch(); else $("q").blur();
   }
   target = open ? 1 : 0;
   cancelAnimationFrame(frame);
@@ -502,7 +502,7 @@ document.addEventListener("touchmove", e => {
       prepare();
       g.from = progress;
       $("sheet").classList.remove("full");
-      $("q").blur();
+      if (g.from === 0 || dy > 0) $("q").blur();
     }
   }
   const time = Math.max(1, e.timeStamp - g.last.time);
