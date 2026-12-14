@@ -15,6 +15,12 @@ enum Theme {
     static let collapsedCorners: (top: CGFloat, bottom: CGFloat) = (8, 12)
     static let expandedCorners: (top: CGFloat, bottom: CGFloat) = (14, 30)
 
+    // Pilule (écrans sans encoche).
+    static let pill = CGSize(width: 126, height: 32)
+    static let pillMargin: CGFloat = 6           // sous le bord de l'écran
+    static let pillExpandedTop: CGFloat = 12
+    static let pillExpandedCorner: CGFloat = 42
+
     // Ressorts. response = durée ressentie, damping = 1 sans rebond.
     static let open = Animation.spring(response: 0.42, dampingFraction: 0.76)
     static let close = Animation.spring(response: 0.36, dampingFraction: 0.9)

@@ -5,31 +5,37 @@ import SwiftUI
 
 struct IslandView: View {
     @ObservedObject var model: IslandModel
+    @ObservedObject var screen: IslandScreen
     @ObservedObject var settings = Settings.shared
 
     var body: some View {
-        let open = model.expanded
+        let open = screen.expanded
+        let size = screen.size(model)
+        let pill = screen.pill
         let corners = open ? Theme.expandedCorners : Theme.collapsedCorners
-        let size = model.size
-        let shape = NotchShape(top: corners.top, bottom: corners.bottom)
+        let radius = !pill ? corners.bottom : open ? Theme.pillExpandedCorner : min(size.height / 2, 22)
+        let shape = NotchShape(top: corners.top, bottom: radius, pill: pill)
+        // Distance entre le bord de l'îlot et la pochette ou les barres, replié.
+        let side: CGFloat = pill ? 10 : Theme.collapsedCorners.top + 8
+        let height = screen.adjustedNotch.height
 
         // Pochette et barres : une seule vue chacune, qui glisse d'une place à l'autre.
         let wide = model.track?.isWide ?? false
         let art: CGSize = wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
                                : (open ? CGSize(width: 60, height: 60) : CGSize(width: 20, height: 20))
         let artOrigin = open
-            ? CGPoint(x: 32, y: model.adjustedNotch.height + 8)
-            : CGPoint(x: Theme.collapsedCorners.top + 8, y: (model.adjustedNotch.height - art.height) / 2)
+            ? CGPoint(x: 32, y: screen.topInset + 8)
+            : CGPoint(x: side, y: (height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: size.width - 32 - 22, y: model.adjustedNotch.height + 30)
-            : CGPoint(x: size.width - Theme.collapsedCorners.top - 8 - 22, y: (model.adjustedNotch.height - 14) / 2)
+            ? CGPoint(x: size.width - 32 - 22, y: screen.topInset + 30)
+            : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
         ZStack(alignment: .topLeading) {
             shape.fill(.black)
 
             if open, model.track != nil {
                 ExpandedContent(model: model)
-                    .padding(.top, model.adjustedNotch.height + 8)
+                    .padding(.top, screen.topInset + 8)
                     .frame(width: Theme.expandedWidth, alignment: .top)
                     .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
                                           identity: Appear(progress: 1, blur: settings.progressiveBlur)))
@@ -42,7 +48,7 @@ struct IslandView: View {
                     .lineLimit(1)
                     .padding(.horizontal, 24)
                     .frame(width: size.width, height: 24)
-                    .offset(y: model.adjustedNotch.height - 1)
+                    .offset(y: height - 1)
                     .transition(.opacity)
             }
 
@@ -61,8 +67,8 @@ struct IslandView: View {
                 Text("Rien en lecture")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
-                    .frame(width: size.width, height: size.height - model.adjustedNotch.height)
-                    .offset(y: model.adjustedNotch.height)
+                    .frame(width: size.width, height: size.height - screen.topInset)
+                    .offset(y: screen.topInset)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -71,8 +77,9 @@ struct IslandView: View {
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
         .onTapGesture {
-            if !model.expanded { withAnimation(Theme.open) { model.expanded = true } }
+            if !screen.expanded { withAnimation(Theme.open) { screen.expanded = true } }
         }
+        .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
     }

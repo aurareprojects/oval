@@ -41,9 +41,50 @@ struct NowPlaying {
     }
 }
 
-final class IslandModel: ObservableObject {
+/// L'îlot d'un écran : chaque écran a sa forme et s'ouvre de son côté.
+final class IslandScreen: ObservableObject {
     @Published var expanded = false
     @Published var hovering = false
+    /// Écran sans encoche : une pilule détachée du bord, comme sur iPhone.
+    @Published var pill = false
+    /// Taille de l'encoche, vraie ou dessinée.
+    @Published var notch = CGSize(width: 185, height: 32)
+
+    /// Espace entre le haut de l'écran et la pilule.
+    var margin: CGFloat { pill ? Theme.pillMargin : 0 }
+
+    /// Encoche corrigée par le réglage fin.
+    var adjustedNotch: CGSize {
+        pill ? Theme.pill : CGSize(width: notch.width + Settings.shared.notchWidth,
+                                   height: notch.height + Settings.shared.notchHeight)
+    }
+
+    /// Ce qu'il faut laisser vide en haut de la vue dépliée.
+    var topInset: CGFloat { pill ? Theme.pillExpandedTop : adjustedNotch.height }
+
+    /// Taille de l'îlot dans son état actuel (coins compris).
+    func size(_ model: IslandModel) -> CGSize {
+        if expanded {
+            return CGSize(width: Theme.expandedWidth, height: topInset + Theme.expandedExtraHeight)
+        }
+        // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
+        let wing = model.showsWings ? Theme.wing : 0
+        let flare = pill ? 0 : Theme.collapsedCorners.top
+        var size = CGSize(width: adjustedNotch.width + 2 * (wing + flare), height: adjustedNotch.height)
+        if model.peeking && model.showsWings {
+            size.width += 40
+            size.height += 26
+        }
+        if hovering {
+            size.width += Theme.hoverGrow.width
+            size.height += Theme.hoverGrow.height
+        }
+        return size
+    }
+}
+
+/// Ce qui est commun à tous les écrans : la musique.
+final class IslandModel: ObservableObject {
     @Published var track: NowPlaying? { didSet { trackChanged(from: oldValue) } }
     /// En pause depuis plus longtemps que le délai réglé.
     @Published private(set) var idle = false
@@ -82,37 +123,11 @@ final class IslandModel: ObservableObject {
         return track.isPlaying || settings.idleActivity == "playing" || !idle
     }
 
-    /// Encoche corrigée par le réglage fin.
-    var adjustedNotch: CGSize {
-        CGSize(width: notch.width + Settings.shared.notchWidth, height: notch.height + Settings.shared.notchHeight)
-    }
-    /// Taille de l'encoche (vraie ou dessinée).
-    @Published var notch = CGSize(width: 185, height: 32)
     /// Vrai pendant qu'on fait glisser la barre de progression.
     var scrubbing = false
     lazy var players = MediaPlayers(model: self)
     /// La file d'attente d'Island (quand un titre a été lancé depuis le téléphone).
     var queue: PlayQueue?
-
-    /// Taille de l'îlot dans son état actuel (coins évasés compris).
-    var size: CGSize {
-        let notch = adjustedNotch
-        if expanded {
-            return CGSize(width: Theme.expandedWidth, height: notch.height + Theme.expandedExtraHeight)
-        }
-        // Sans musique, pas d'« ailes » : l'îlot se cache derrière l'encoche.
-        let wing = showsWings ? Theme.wing : 0
-        var size = CGSize(width: notch.width + 2 * (wing + Theme.collapsedCorners.top), height: notch.height)
-        if peeking && showsWings {
-            size.width += 40
-            size.height += 26
-        }
-        if hovering {
-            size.width += Theme.hoverGrow.width
-            size.height += Theme.hoverGrow.height
-        }
-        return size
-    }
 
     // MARK: - Commandes
 

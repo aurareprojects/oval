@@ -94,3 +94,8 @@ n'autorise qu'une lecture à la fois par compte et coupait le Mac.
 
 La dernière lancée gagne (`Sources/Island/OneAtATime.swift`, réglage dans Préférences → Général).
 Journal : `~/Library/Logs/Island.log`.
+
+## Plusieurs écrans
+
+Une fenêtre par écran (`IslandController.swift`) : encoche sur le MacBook, pilule façon
+iPhone ailleurs (tailles dans `Theme.swift`). Préférences → Général : écrans et forme.

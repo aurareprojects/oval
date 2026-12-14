@@ -22,9 +22,11 @@ final class Settings: ObservableObject {
     @Published var hideInMissionControl = bool("hideInMissionControl", true) { didSet { save(hideInMissionControl, "hideInMissionControl") } }
     @Published var hideFromCapture = bool("hideFromCapture", false) { didSet { save(hideFromCapture, "hideFromCapture") } }
     @Published var simulatedNotch = bool("simulatedNotch", false) { didSet { save(simulatedNotch, "simulatedNotch") } }
-    /// « auto » (écran à encoche) ou « main » (écran principal).
+    /// « all » (tous), « auto » (écran à encoche) ou « main » (écran principal).
+    /// Sur un écran sans encoche : « pill » (façon iPhone) ou « notch ».
+    @Published var externalStyle = text("externalStyle", "pill") { didSet { save(externalStyle, "externalStyle") } }
     @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
-    @Published var display = text("display", "auto") { didSet { save(display, "display") } }
+    @Published var display = text("display", "all") { didSet { save(display, "display") } }
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.
     @Published var idleActivity = text("idleActivity", "playing") { didSet { save(idleActivity, "idleActivity") } }
     @Published var contrastOutline = bool("contrastOutline", false) { didSet { save(contrastOutline, "contrastOutline") } }

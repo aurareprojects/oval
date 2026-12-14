@@ -612,7 +612,8 @@ function show(state) {
   $("repeat").classList.toggle("on", !!media.repeat && media.repeat !== "off");
   $("favorite").classList.toggle("on", !!media.favorite);
   setIcon($("favorite"), media.favorite ? "star" : "starline");
-  $("volumerow").hidden = !state.can.includes("volume");
+  $("volumerow").hidden = $("volumeof").hidden = !state.can.includes("volume");
+  $("volumeof").textContent = "Volume de " + (state.volumeOf || "Mac");
   if (!holdVolume && state.volume != null) paint($("volume"), Math.round(state.volume * 100));
   tick();
 }

@@ -28,6 +28,9 @@ final class RemoteServer: ObservableObject {
     private var watch: AnyCancellable?
     private var timer: Timer?
     private var volume: Double?
+    /// Music ou Spotify quand le volume réglé est le leur ; `nil` : celui du Mac.
+    private var volumeOwner: Player?
+    private var volumeSet = Date.distantPast
     private var artworks: [String: Data] = [:]
     private let queue = PlayQueue()
     /// Les dernières listes envoyées, par numéro (« joue le 3e titre de la liste n° 12 »,
@@ -490,6 +493,7 @@ final class RemoteServer: ObservableObject {
         guard !clients.isEmpty else { return }
         broadcast()
         let title = (model.track?.sourceName ?? "") + (model.track?.title ?? "")
+        if volumeTarget != volumeOwner { readVolume() }
         if title != lastTitle {
             lastTitle = title
             readUpNext()
@@ -505,7 +509,8 @@ final class RemoteServer: ObservableObject {
     }
 
     private func state() -> [String: Any] {
-        var message: [String: Any] = ["type": "state", "media": NSNull(), "volume": volume ?? NSNull()]
+        var message: [String: Any] = ["type": "state", "media": NSNull(), "volume": volume ?? NSNull(),
+                                      "volumeOf": volumeOwner?.name ?? "Mac"]
         var can: [String] = volume == nil ? [] : ["volume"]
         if let t = model.track {
             var media: [String: Any] = [
@@ -547,7 +552,13 @@ final class RemoteServer: ObservableObject {
     private func perform(_ action: String, _ value: Double?) -> Bool {
         if action == "volume", let value {
             volume = min(max(value, 0), 1)
-            _ = runScript("set volume output volume \(Int(volume! * 100))")
+            volumeSet = Date()
+            let level = Int((volume! * 100).rounded())
+            if let player = volumeTarget {
+                runScript("tell application id \"\(player.rawValue)\" to set sound volume to \(level)")
+            } else {
+                runScript("set volume output volume \(level)")
+            }
             return true
         }
         guard let t = model.track else { return false }
@@ -569,11 +580,25 @@ final class RemoteServer: ObservableObject {
         return true
     }
 
+    /// L'application qui joue a son propre volume (Music, Spotify) : c'est lui qu'on
+    /// règle. Les autres (YouTube dans un navigateur…) n'en donnent pas : volume du Mac.
+    private var volumeTarget: Player? {
+        guard let player = model.track?.player, player.isRunning else { return nil }
+        return player
+    }
+
     private func readVolume() {
-        runScript("output volume of (get volume settings)") { [weak self] output in
+        let player = volumeTarget
+        let script = player.map { "tell application id \"\($0.rawValue)\" to get sound volume" }
+            ?? "output volume of (get volume settings)"
+        let asked = Date()
+        runScript(script) { [weak self] output in
+            // Une valeur lue avant le dernier réglage est périmée.
+            guard let self, volumeSet < asked else { return }
             // « missing value » : sortie dont le volume ne se règle pas (certaines cartes son).
-            self?.volume = Double(output).map { $0 / 100 }
-            self?.broadcast()
+            volumeOwner = player
+            volume = Double(output).map { $0 / 100 }
+            broadcast()
         }
     }
 

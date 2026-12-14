@@ -4,6 +4,8 @@ import SwiftUI
 struct NotchShape: Shape {
     var top: CGFloat
     var bottom: CGFloat
+    /// Pilule façon iPhone : les quatre coins arrondis (rayon `bottom`).
+    var pill = false
 
     // Permet à SwiftUI d'animer les coins en même temps que la taille.
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
@@ -12,6 +14,10 @@ struct NotchShape: Shape {
     }
 
     func path(in r: CGRect) -> Path {
+        if pill {
+            let radius = min(bottom, r.height / 2)
+            return Path(roundedRect: r, cornerRadius: radius, style: .continuous)
+        }
         var p = Path()
         p.move(to: CGPoint(x: r.minX, y: r.minY))
         p.addQuadCurve(to: CGPoint(x: r.minX + top, y: r.minY + top),

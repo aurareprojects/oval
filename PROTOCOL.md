@@ -113,3 +113,8 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 - `queue_move {from, to}` ; `queue_list {list, first?}` : toute une liste à la file.
 - `recent` → `recent {items}` : les albums ajoutés en dernier (d'après les numéros de Music).
 - `playlist {playlist, reverse?}`.
+
+## Volume (15/12/2026)
+
+`state.volume` est celui de Music ou Spotify quand l'un d'eux joue, sinon celui du Mac ;
+`state.volumeOf` le nomme. `command volume` règle le même.

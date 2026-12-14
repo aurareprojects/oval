@@ -126,8 +126,13 @@ private struct GeneralSettings: View {
             Toggle("Cacher des captures d'écran", isOn: $settings.hideFromCapture)
             Toggle("Forcer l'encoche simulée", isOn: $settings.simulatedNotch)
             Picker("Afficher sur", selection: $settings.display) {
+                Text("Tous les écrans").tag("all")
                 Text("L'écran à encoche").tag("auto")
                 Text("L'écran principal").tag("main")
+            }
+            Picker("Sur un écran sans encoche", selection: $settings.externalStyle) {
+                Text("Pilule, comme un iPhone").tag("pill")
+                Text("Encoche dessinée").tag("notch")
             }
         }
         Section("Activité au repos") {
