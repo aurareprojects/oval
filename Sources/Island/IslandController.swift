@@ -21,7 +21,6 @@ final class IslandWindow {
     private let model: IslandModel
     private var closeWork: DispatchWorkItem?
     private var openWork: DispatchWorkItem?
-    private var calendarWork: DispatchWorkItem?
     private var swipe = CGSize.zero
     private var swiped = false
     private var settings: Settings { .shared }
@@ -73,9 +72,7 @@ final class IslandWindow {
     private var islandRect: NSRect {
         let size = state.size(model)
         // +2 en haut : la souris collée au bord supérieur compte aussi.
-        // Calendrier déplié : tout le surplus est à droite.
-        let width = state.expanded && model.showsCalendar ? Theme.expandedWidth : size.width
-        return NSRect(x: panel.frame.midX - width / 2, y: panel.frame.maxY - state.margin - size.height,
+        return NSRect(x: panel.frame.midX - size.width / 2, y: panel.frame.maxY - state.margin - size.height,
                       width: size.width, height: size.height + state.margin + 2)
     }
 
@@ -83,7 +80,6 @@ final class IslandWindow {
     func mouseMoved() {
         let inside = islandRect.contains(NSEvent.mouseLocation)
         panel.ignoresMouseEvents = !inside
-        watchRightEdge(inside)
         guard inside != state.hovering else { return }
 
         withAnimation(Theme.hover) { state.hovering = inside }
@@ -106,22 +102,12 @@ final class IslandWindow {
         }
     }
 
-    /// La souris reste un instant contre le bord droit : le calendrier se déplie.
-    private func watchRightEdge(_ inside: Bool) {
-        let atEdge = inside && state.expanded && !model.showsCalendar
-            && NSEvent.mouseLocation.x > islandRect.maxX - max(state.sidePad, 24)
-        guard atEdge else {
-            calendarWork?.cancel()
-            calendarWork = nil
-            return
-        }
-        guard calendarWork == nil else { return }
-        let work = DispatchWorkItem { [weak self] in
-            self?.calendarWork = nil
-            self?.model.openCalendar()
-        }
-        calendarWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    /// La pochette, en coordonnées de la fenêtre (l'origine est en bas).
+    private func overArtwork(_ point: NSPoint) -> Bool {
+        guard model.page == 0, model.track != nil else { return false }
+        let left = panel.frame.width / 2 - Theme.expandedWidth / 2 + state.sidePad
+        let top = panel.frame.height - state.margin - state.topInset - state.fromHeight(model) - 8
+        return NSRect(x: left, y: top - 60, width: 96, height: 60).insetBy(dx: -8, dy: -8).contains(point)
     }
 
     func setExpanded(_ value: Bool) {
@@ -139,16 +125,23 @@ final class IslandWindow {
         if settings.naturalMovement { sign = -sign }
         swipe.width += event.scrollingDeltaX * sign
         swipe.height += event.scrollingDeltaY * sign
-        // Au-dessus du calendrier, les doigts font défiler sa liste, rien d'autre.
-        if state.expanded, model.showsCalendar,
-           event.locationInWindow.x > panel.frame.width / 2 + Theme.expandedWidth / 2 { return }
+        // Sur l'agenda, les doigts qui montent ou descendent font défiler sa liste, rien d'autre.
+        let pages = state.expanded && model.hasPages
+        if pages, model.page == 1, abs(swipe.height) >= abs(swipe.width),
+           event.locationInWindow.x > panel.frame.width / 2 - Theme.expandedWidth / 2 + 90 { return }
         guard !swiped else { return }
         if abs(swipe.height) > 40, abs(swipe.height) > abs(swipe.width), settings.swipeToOpen {
             swiped = true
             setExpanded(swipe.height > 0)
-        } else if abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height), settings.swipeToSkip {
-            swiped = true
-            if swipe.width < 0 { model.next() } else { model.previous() }
+        } else if abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height) {
+            // Ouvert, avec des pages : on change de page ; sur la pochette, de morceau.
+            if pages && !overArtwork(event.locationInWindow) {
+                swiped = true
+                model.show(page: model.page + (swipe.width < 0 ? 1 : -1))
+            } else if settings.swipeToSkip {
+                swiped = true
+                if swipe.width < 0 { model.next() } else { model.previous() }
+            }
         }
     }
 }
@@ -197,6 +190,12 @@ final class IslandController {
                             DayEvent(id: "2", title: "Anniversaire Nathalie", time: "Toute la journée", color: .purple),
                             DayEvent(id: "3", title: "Mix", time: "17:00 – 18:00", color: .blue),
                             DayEvent(id: "4", title: "Sport", time: "19:30 – 20:30", color: .green)]
+        }
+
+        // « --args --agenda » : ouvre sur la page de l'agenda (pour le design).
+        if CommandLine.arguments.contains("--agenda") {
+            windows.values.forEach { $0.setExpanded(true) }
+            model.show(page: 1)
         }
 
         // « open Island.app --args --expanded » : démarre déplié (pratique pour le design).

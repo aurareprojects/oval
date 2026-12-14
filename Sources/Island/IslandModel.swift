@@ -89,9 +89,10 @@ final class IslandScreen: ObservableObject {
     /// Taille de l'îlot dans son état actuel (coins compris).
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
-            // Le calendrier s'ajoute à droite sans rien grandir : sa liste défile.
-            return CGSize(width: Theme.expandedWidth + (model.showsCalendar ? Theme.calendarWidth : 0),
-                          height: topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2))
+            // Même taille sur toutes les pages : les points ne bougent pas.
+            return CGSize(width: Theme.expandedWidth,
+                          height: topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
+                              + (model.hasPages ? Theme.dotsHeight : 0))
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0
@@ -155,9 +156,13 @@ final class IslandModel: ObservableObject {
     /// Évènements du jour, relus à chaque ouverture de l'îlot.
     @Published var events: [DayEvent] = []
     var demoCalendar = false
-    /// Déplié à la demande : la souris est allée au bord droit de l'îlot.
-    @Published private var calendarOpen = false
-    var showsCalendar: Bool { demoCalendar || (calendarOpen && Settings.shared.calendar && Agenda.allowed) }
+    /// L'îlot ouvert a des pages côte à côte : 0 la musique, 1 l'agenda.
+    @Published private(set) var page = 0
+    var hasPages: Bool { demoCalendar || (Settings.shared.calendar && Agenda.allowed) }
+    func show(page value: Int) {
+        let value = hasPages ? min(max(value, 0), 1) : 0
+        if value != page { withAnimation(Theme.open) { page = value } }
+    }
     private var noticeWork: DispatchWorkItem?
 
     func show(_ value: Notice, for seconds: Double, sound: Bool) {
@@ -193,17 +198,11 @@ final class IslandModel: ObservableObject {
         hudKeys = HudKeys(model: self)
     }
 
-    /// Déplie le calendrier jusqu'à ce que l'îlot se referme.
-    func openCalendar() {
-        guard !showsCalendar, Settings.shared.calendar, Agenda.allowed else { return }
-        events = agenda?.today() ?? []
-        withAnimation(Theme.open) { calendarOpen = true }
-    }
-
     private var openIslands = 0
     func islandOpened(_ open: Bool) {
+        if open && !demoCalendar { events = agenda?.today() ?? [] }
         openIslands = max(0, openIslands + (open ? 1 : -1))
-        if openIslands == 0 { withAnimation(Theme.close) { calendarOpen = false } }
+        if openIslands == 0 { show(page: 0) }           // on rouvre toujours sur la musique
         players.watch(openIslands > 0)
         if open { players.refreshOthers() }
     }

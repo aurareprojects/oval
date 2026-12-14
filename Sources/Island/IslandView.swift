@@ -21,18 +21,19 @@ struct IslandView: View {
 
         // Pochette et barres : une seule vue chacune, qui glisse d'une place à l'autre.
         let wide = model.track?.isWide ?? false
-        let duo = open && model.showsCalendar
-        // Ouvert, le lecteur garde sa largeur ; le calendrier s'ajoute à sa droite.
+        // Les pages sont côte à côte : changer de page décale tout vers la gauche.
+        let page = open ? model.page : 0
+        let slide = -CGFloat(page) * Theme.expandedWidth
         let playerWidth = open ? Theme.expandedWidth : size.width
         // La ligne « Lecture depuis… » pousse le lecteur vers le bas.
         let top = screen.topInset + screen.fromHeight(model)
         let art: CGSize = wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
                                : (open ? CGSize(width: 60, height: 60) : CGSize(width: 20, height: 20))
         let artOrigin = open
-            ? CGPoint(x: screen.sidePad, y: top + 8)
+            ? CGPoint(x: screen.sidePad + slide, y: top + 8)
             : CGPoint(x: side, y: (height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: playerWidth - screen.sidePad - 22, y: top + 11)     // haut de la pochette
+            ? CGPoint(x: playerWidth - screen.sidePad - 22 + slide, y: top + 11)     // haut de la pochette
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
         let notice = open ? nil : model.notice
@@ -46,32 +47,45 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if open, model.track != nil || duo {
+            if open {
                 HStack(alignment: .top, spacing: 0) {
                     Group {
                         if model.track != nil {
                             ExpandedContent(model: model, side: screen.sidePad)
                         } else {
                             Text("Rien en lecture").font(.system(size: 13)).foregroundStyle(.secondary)
-                                .frame(maxHeight: 100)
+                                .frame(maxWidth: .infinity, minHeight: 100)
                         }
                     }
+                    .padding(.top, top + 8)
                     .frame(width: Theme.expandedWidth)
-                    if duo {
-                        // Le trait se loge dans la marge droite du lecteur.
-                        Rectangle().fill(.white.opacity(0.12))
-                            .frame(width: 1, height: DayEvent.height)
-                            .offset(x: 12 - screen.sidePad)
+                    if model.hasPages {
                         CalendarColumn(events: model.events)
-                            .padding(.leading, 24 - screen.sidePad)
-                            .padding(.trailing, screen.sidePad)
-                            .frame(width: Theme.calendarWidth - 1, alignment: .leading)
+                            .padding(.horizontal, screen.sidePad)
+                            // Au milieu de ce qui reste entre le haut et les points.
+                            .frame(width: Theme.expandedWidth, height: size.height - screen.topInset - 14)
+                            .padding(.top, screen.topInset)
                     }
                 }
-                    .padding(.top, top + 8)
-                    .frame(width: size.width, alignment: .top)
+                    .offset(x: slide)
+                    .frame(width: size.width, alignment: .topLeading)
                     .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
                                           identity: Appear(progress: 1, blur: settings.progressiveBlur)))
+            }
+
+            if open, model.hasPages {
+                HStack(spacing: 2) {
+                    ForEach(0..<2, id: \.self) { number in
+                        Capsule().fill(.white.opacity(number == page ? 0.9 : 0.25))
+                            .frame(width: number == page ? 14 : 4, height: 4)
+                            .frame(width: number == page ? 18 : 10, height: 14)
+                            .contentShape(Rectangle())
+                            .onTapGesture { model.show(page: number) }
+                    }
+                }
+                .frame(width: size.width)
+                .offset(y: size.height - 16)
+                .transition(.opacity)
             }
 
             if open, let track = model.track, let from = track.from {
@@ -87,7 +101,7 @@ struct IslandView: View {
                 .onTapGesture { OpenSource.open(track, .origin) }
                 .padding(.horizontal, screen.sidePad)
                 .frame(width: playerWidth, height: 18)
-                .offset(y: screen.topInset + 4)
+                .offset(x: slide, y: screen.topInset + 4)
                 .transition(.opacity)
             }
 
@@ -116,12 +130,6 @@ struct IslandView: View {
                         .frame(width: 22, height: 14)
                         .offset(x: barsOrigin.x, y: barsOrigin.y)
                 }
-            } else if open && !duo {
-                Text("Rien en lecture")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .frame(width: size.width, height: size.height - screen.topInset)
-                    .offset(y: screen.topInset)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -130,8 +138,6 @@ struct IslandView: View {
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
         .onTapGesture { expand() }
-        // Le calendrier s'ajoute à droite : le lecteur ne bouge pas sous la souris.
-        .offset(x: duo ? Theme.calendarWidth / 2 : 0)
         .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)

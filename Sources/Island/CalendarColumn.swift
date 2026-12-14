@@ -13,7 +13,7 @@ struct DayEvent: Identifiable {
     static let height: CGFloat = 126
 }
 
-/// Moitié droite de l'îlot ouvert : le jour et les prochains évènements.
+/// La page de l'agenda : le jour à gauche, les évènements de la journée à droite.
 struct CalendarColumn: View {
     let events: [DayEvent]
     @StateObject private var edges = ScrollEdges()
@@ -29,9 +29,9 @@ struct CalendarColumn: View {
         // Le prochain évènement avec une heure ; à défaut, le premier pas encore fini.
         guard let next = events.firstIndex(where: { !$0.past && $0.time != "Toute la journée" })
                 ?? events.firstIndex(where: { !$0.past }) ?? events.indices.last else { return }
-        // Deux lignes à l'écran : s'il est dans les deux dernières, on va tout en bas
+        // Trois lignes à l'écran : s'il est dans les trois dernières, on va tout en bas
         // (viser son bord haut laisserait la liste à mi-chemin).
-        let atEnd = next >= events.count - 2
+        let atEnd = next >= events.count - 3
         let target = atEnd ? events[events.count - 1].id : events[next].id
         // La liste n'a sa taille qu'une fois l'îlot ouvert : on recommence après l'animation.
         for delay in [0.0, 0.1, 0.45] {
@@ -58,13 +58,17 @@ struct CalendarColumn: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(Self.day("EEEE").uppercased()).font(.system(size: 10, weight: .bold))
-                .foregroundStyle(Color(red: 0.93, green: 0.35, blue: 0.40))
-            Text(Self.day("d")).font(.system(size: 34, weight: .regular)).padding(.top, -6)
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(Self.day("EEEE").uppercased()).font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Color(red: 0.93, green: 0.35, blue: 0.40))
+                Text(Self.day("d")).font(.system(size: 34, weight: .regular))
+                Text(Self.day("MMMM")).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
+            }
+            .frame(width: 70, alignment: .leading)
             if events.isEmpty {
                 Text("Rien de prévu aujourd'hui").font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 // Toute la journée défile ; on arrive sur le prochain évènement.
                 ScrollViewReader { list in
@@ -73,14 +77,14 @@ struct CalendarColumn: View {
                             ForEach(events) { event in row(event).id(event.id) }
                         }
                     }
-                    .frame(height: 72)          // deux lignes entières, jamais une moitié
+                    .frame(height: 110)         // trois lignes entières, jamais une moitié
                     .modifier(EdgeFade(edges: edges))
                     .onAppear { showNext(list) }
                     .onChange(of: events.map(\.id)) { showNext(list) }
                 }
             }
         }
-        .frame(height: DayEvent.height, alignment: .top)
+        .frame(height: DayEvent.height)
         .foregroundStyle(.white)
     }
 }
