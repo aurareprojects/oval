@@ -6,6 +6,8 @@ struct NowPlaying {
 
     /// Music ou Spotify ; `nil` pour les autres sources (commandes par le système).
     var player: Player?
+    /// App que macOS ne met pas en avant : les commandes doivent la viser.
+    var detached = false
     var sourceName: String
     var bundleID = ""
     var title: String
@@ -200,7 +202,17 @@ final class IslandModel: ObservableObject {
         change(&t)
         track = t
         if let player = t.player { players.send(script, to: player) }
-        else if let code { players.system.send(code) }
+        else if let code { send(code, for: t) }
+    }
+
+    private func send(_ code: Int, for track: NowPlaying, at position: Double = 0) {
+        if track.detached {
+            NowQueue.send(code, to: track.bundleID, at: position) { [weak self] in self?.players.refresh() }
+        } else if code == 24 {
+            players.system.seek(to: position)
+        } else {
+            players.system.send(code)
+        }
     }
 
     func togglePlay() { command("playpause", code: 2) { $0.isPlaying.toggle() } }
@@ -246,6 +258,6 @@ final class IslandModel: ObservableObject {
         scrubbing = false
         guard let t = track else { return }
         if let player = t.player { players.send("set player position to \(Int(t.position))", to: player) }
-        else { players.system.seek(to: t.position) }
+        else { send(24, for: t, at: t.position) }
     }
 }

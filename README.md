@@ -90,8 +90,10 @@ iPhone ailleurs (tailles dans `Theme.swift`). Préférences → Général : écr
 Dans la file (quand Music joue) : un champ de recherche couvre ta bibliothèque, likes d'abord, et
 tout Apple Music. Balayer une ligne vers la droite propose « En premier » ou « En dernier ».
 
-## Spotify sur le téléphone
+## Lecture sur un autre appareil
 
-Quand Spotify joue ailleurs que sur le Mac (Spotify Connect), l'app du Mac ne sort aucun son :
-Island l'ignore, et les boutons de volume du téléphone restent au téléphone. Spotify ne donne pas
-sa file à macOS : « À suivre » ne marche qu'avec Apple Music.
+Une app qui joue ailleurs (Spotify Connect sur le téléphone, une enceinte…) annonce « lecture » sans
+sortir de son sur le Mac. Island ne l'affiche pas : il garde ce qui joue vraiment ici, et bascule
+dès que le son sort du Mac. La règle vaut pour toutes les apps (`LocalSources.swift`). Les boutons de
+volume du téléphone restent au téléphone quand le Mac n'a rien. Spotify ne donne pas sa file à
+macOS : « À suivre » ne marche qu'avec Apple Music.

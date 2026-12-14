@@ -1,7 +1,8 @@
 // File d'attente de l'app qui joue, telle que macOS la connaît (fonctions privées
 // de MediaRemote). Chargé dans /usr/bin/perl, comme mediaremote-adapter : seul un
 // programme d'Apple y a droit depuis macOS 15.4. Entrée : variables d'environnement
-// ISLAND_ACTION (list, play, move, add : ISLAND_ITEM = numéro Apple Music,
+// ISLAND_ACTION (sources, send : toutes les apps qui ont une lecture, voir plus bas ;
+// list, play, move, add : ISLAND_ITEM = numéro Apple Music,
 // ISLAND_AFTER = 0 « en premier » ou 1 « en dernier » des titres ajoutés à la main), ISLAND_ITEM, ISLAND_AFTER, ISLAND_ART ("0" = sans les pochettes). Sortie : du JSON.
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
@@ -136,9 +137,90 @@ static void add(id path, id request, NSString *storeID, BOOL last) {
   if (added && after) move(path, request, added, after);
 }
 
+// MARK: - Toutes les sources (pas seulement celle que macOS met en avant)
+
+static id requestFor(id path) {
+  id request = [NSClassFromString(@"MRNowPlayingRequest") alloc];
+  SEL init = NSSelectorFromString(@"initWithPlayerPath:");
+  return ((id (*)(id, SEL, id))[request methodForSelector:init])(request, init, path);
+}
+
+static NSDictionary *clients(void) {
+  void (*ask)(dispatch_queue_t, void (^)(NSArray *)) = dlsym(mr, "MRMediaRemoteGetNowPlayingClients");
+  __block NSArray *found = nil;
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  if (ask)
+    ask(dispatch_get_global_queue(0, 0), ^(NSArray *list) {
+      found = list;
+      dispatch_semaphore_signal(done);
+    });
+  waitDone(done);
+  NSMutableDictionary *paths = [NSMutableDictionary dictionary];
+  id origin = value(NSClassFromString(@"MROrigin"), @"localOrigin");
+  SEL init = NSSelectorFromString(@"initWithOrigin:client:player:");
+  for (id client in found) {
+    NSString *bundle = value(client, @"parentApplicationBundleIdentifier") ?: value(client, @"bundleIdentifier");
+    if (!bundle) continue;
+    id path = [NSClassFromString(@"MRPlayerPath") alloc];
+    paths[bundle] = ((id (*)(id, SEL, id, id, id))[path methodForSelector:init])(path, init, origin, client, nil);
+  }
+  return paths;
+}
+
+static NSDictionary *info(id path) {
+  id request = requestFor(path);
+  __block NSDictionary *found = nil;
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  SEL ask = NSSelectorFromString(@"requestNowPlayingInfoOnQueue:completion:");
+  ((void (*)(id, SEL, dispatch_queue_t, id))[request methodForSelector:ask])(
+      request, ask, dispatch_get_global_queue(0, 0), ^(NSDictionary *information, NSError *error) {
+        found = information;
+        dispatch_semaphore_signal(done);
+      });
+  waitDone(done);
+  return found;
+}
+
+static void sources(NSString *action, NSDictionary *env) {
+  NSDictionary *paths = clients();
+  if ([action isEqual:@"send"]) {
+    id path = paths[env[@"ISLAND_APP"] ?: @""];
+    if (!path) return;
+    int code = [env[@"ISLAND_CMD"] intValue];
+    NSString *position = option("kMRMediaRemoteOptionPlaybackPosition");
+    command(requestFor(path), code, code == 24 && position ? @{position : @([env[@"ISLAND_AT"] doubleValue])} : nil);
+    printf("{}");
+    return;
+  }
+  NSMutableArray *list = [NSMutableArray array];
+  for (NSString *bundle in paths) {
+    NSDictionary *i = info(paths[bundle]);
+    NSString *title = i[@"kMRMediaRemoteNowPlayingInfoTitle"];
+    if (![title isKindOfClass:NSString.class]) continue;
+    NSDate *stamp = i[@"kMRMediaRemoteNowPlayingInfoTimestamp"];
+    [list addObject:@{
+      @"bundle" : bundle, @"title" : title,
+      @"artist" : i[@"kMRMediaRemoteNowPlayingInfoArtist"] ?: @"",
+      @"album" : i[@"kMRMediaRemoteNowPlayingInfoAlbum"] ?: @"",
+      @"duration" : i[@"kMRMediaRemoteNowPlayingInfoDuration"] ?: @0,
+      @"elapsed" : i[@"kMRMediaRemoteNowPlayingInfoElapsedTime"] ?: @0,
+      @"rate" : i[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"] ?: @0,
+      @"stamp" : @([stamp isKindOfClass:NSDate.class] ? stamp.timeIntervalSince1970 : 0)
+    }];
+  }
+  NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"sources" : list} options:0 error:nil];
+  fwrite(data.bytes, 1, data.length, stdout);
+}
+
 __attribute__((visibility("default"))) void island_queue(void) {
   @autoreleasepool {
     mr = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
+    NSString *wanted = NSProcessInfo.processInfo.environment[@"ISLAND_ACTION"];
+    if ([wanted isEqual:@"sources"] || [wanted isEqual:@"send"]) {
+      sources(wanted, NSProcessInfo.processInfo.environment);
+      fflush(stdout);
+      return;
+    }
     Class requests = NSClassFromString(@"MRNowPlayingRequest");
     id path = value(requests, @"localNowPlayingPlayerPath");
     if (!path) { printf("{\"items\":[]}"); fflush(stdout); return; }

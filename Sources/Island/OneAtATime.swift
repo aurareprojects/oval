@@ -9,8 +9,11 @@ final class OneAtATime {
     private var musicPlaying = false
     private var waitingForStart: (source: String, item: DispatchWorkItem)?
 
-    init(system: SystemSource) {
+    private let sounds: (String) -> Bool
+
+    init(system: SystemSource, sounds: @escaping (String) -> Bool) {
         self.system = system
+        self.sounds = sounds
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(Player.music.notification), object: nil, queue: .main
         ) { [weak self] in self?.music($0.userInfo?["Player State"] as? String == "Playing") }
@@ -43,11 +46,11 @@ final class OneAtATime {
             guard let self else { return }
             waitingForStart = nil
             guard self.source == source, sourcePlaying, Settings.shared.oneAtATime else { return }
-            // Spotify qui joue sur le téléphone ne doit rien couper sur le Mac.
-            guard source != Player.spotify.rawValue || MediaPlayers.outputsSound(source) else { return }
+            // Ce qui joue sur un autre appareil ne doit rien couper sur le Mac.
+            guard sounds(source) else { return }
             other = source
             if musicPlaying {
-                log("\(source) démarre : Music en pause")
+                Self.log("\(source) démarre : Music en pause")
                 musicCommand("pause")
             }
         }
@@ -66,7 +69,7 @@ final class OneAtATime {
         if started { cancelStart() }
         // Music démarre par-dessus une autre app : macOS ne permet plus de lui parler
         // (essayé : mettre Music en pause ne redonne pas la main). On le note seulement.
-        if started, let other { log("Music démarre alors que \(other) joue encore") }
+        if started, let other { Self.log("Music démarre alors que \(other) joue encore") }
     }
 
     private func musicCommand(_ command: String) {
@@ -75,7 +78,7 @@ final class OneAtATime {
     }
 
     /// Petit journal pour comprendre : ~/Library/Logs/Island.log
-    private func log(_ text: String) {
+    static func log(_ text: String) {
         let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Island.log")
         let line = Data("\(ISO8601DateFormatter().string(from: Date()))  \(text)\n".utf8)
         if let file = try? FileHandle(forWritingTo: url) {

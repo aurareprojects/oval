@@ -360,7 +360,9 @@ final class RemoteServer: ObservableObject {
     // MARK: - Recherche
 
     /// Seul Music sait recevoir un titre.
-    private var canAdd: Bool { model.track?.bundleID == "com.apple.Music" }
+    private var canAdd: Bool {
+        model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music"
+    }
 
     private func search(_ query: String, for connection: NWConnection) {
         Search.run(query) { [weak self] found in
@@ -415,7 +417,8 @@ final class RemoteServer: ObservableObject {
     /// Le premier élément est le titre en cours : la suite est ce qui vient après.
     private func queueMessage() -> [String: Any] {
         queueArt = [:]
-        let items: [[String: Any]] = upNext.items.dropFirst().map { item in
+        let mine = model.track.map { $0.bundleID == model.players.elected } ?? false
+        let items: [[String: Any]] = (mine ? Array(upNext.items.dropFirst()) : []).map { item in
             var art = ""
             if let data = item.art {
                 art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()

@@ -12,21 +12,19 @@ enum NowQueue {
     DynaLoader::dl_install_xsub("main::run", $s); run();
     """
 
-    /// `action` : "list", "play" (`item`) ou "move" (`item` placé après `after`).
-    /// Répond toujours avec la file telle qu'elle est ensuite.
-    static func run(_ action: String, item: String = "", after: String = "", pictures: Bool = true,
-                    then: @escaping (State) -> Void) {
+    /// Lance le pont avec ces variables et rend sa réponse (vide s'il échoue).
+    static func launch(_ environment: [String: String], on queue: DispatchQueue,
+                       then: @escaping ([String: Any]) -> Void) {
         guard let library = Bundle.main.url(forResource: "IslandQueue", withExtension: "dylib") else { return }
         queue.async {
             let process = Process()
             let pipe = Pipe()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
             process.arguments = ["-MDynaLoader", "-e", loader, library.path]
-            process.environment = ["ISLAND_ACTION": action, "ISLAND_ITEM": item, "ISLAND_AFTER": after,
-                                   "ISLAND_ART": pictures ? "1" : "0"]
+            process.environment = environment
             process.standardOutput = pipe
             process.standardError = FileHandle.nullDevice
-            var state = State()
+            var answer: [String: Any] = [:]
             if (try? process.run()) != nil {
                 // Jamais bloqué : on coupe au bout de 15 s.
                 let limit = DispatchWorkItem { process.terminate() }
@@ -34,19 +32,50 @@ enum NowQueue {
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 process.waitUntilExit()
                 limit.cancel()
-                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                    state.canMove = json["canMove"] as? Bool ?? false
-                    state.canPlay = json["canPlay"] as? Bool ?? false
-                    state.items = (json["items"] as? [[String: Any]] ?? []).compactMap {
-                        guard let key = $0["key"] as? String, let title = $0["title"] as? String else { return nil }
-                        let art = Data(base64Encoded: $0["art"] as? String ?? "") ?? Data()
-                        return Item(key: key, title: title, artist: $0["artist"] as? String ?? "",
-                                    art: art.isEmpty ? nil : art,
-                                    manual: $0["manual"] as? Bool ?? false)
-                    }
-                }
+                answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
             }
-            DispatchQueue.main.async { then(state) }
+            DispatchQueue.main.async { then(answer) }
         }
+    }
+
+    /// `action` : "list", "play" (`item`) ou "move" (`item` placé après `after`).
+    /// Répond toujours avec la file telle qu'elle est ensuite.
+    static func run(_ action: String, item: String = "", after: String = "", pictures: Bool = true,
+                    then: @escaping (State) -> Void) {
+        launch(["ISLAND_ACTION": action, "ISLAND_ITEM": item, "ISLAND_AFTER": after,
+                "ISLAND_ART": pictures ? "1" : "0"], on: queue) { json in
+            var state = State()
+            state.canMove = json["canMove"] as? Bool ?? false
+            state.canPlay = json["canPlay"] as? Bool ?? false
+            state.items = (json["items"] as? [[String: Any]] ?? []).compactMap {
+                guard let key = $0["key"] as? String, let title = $0["title"] as? String else { return nil }
+                let art = Data(base64Encoded: $0["art"] as? String ?? "") ?? Data()
+                return Item(key: key, title: title, artist: $0["artist"] as? String ?? "",
+                            art: art.isEmpty ? nil : art, manual: $0["manual"] as? Bool ?? false)
+            }
+            then(state)
+        }
+    }
+
+    /// Toutes les apps qui ont une lecture en cours ou en pause.
+    struct Source { let bundle, title, artist, album: String; let duration, elapsed, rate, stamp: Double }
+    private static let others = DispatchQueue(label: "island.sources")
+
+    static func sources(then: @escaping ([Source]) -> Void) {
+        launch(["ISLAND_ACTION": "sources"], on: others) { json in
+            then((json["sources"] as? [[String: Any]] ?? []).compactMap {
+                guard let bundle = $0["bundle"] as? String, let title = $0["title"] as? String else { return nil }
+                func number(_ entry: [String: Any], _ key: String) -> Double { (entry[key] as? NSNumber)?.doubleValue ?? 0 }
+                return Source(bundle: bundle, title: title, artist: $0["artist"] as? String ?? "",
+                              album: $0["album"] as? String ?? "", duration: number($0, "duration"),
+                              elapsed: number($0, "elapsed"), rate: number($0, "rate"), stamp: number($0, "stamp"))
+            })
+        }
+    }
+
+    /// Commande à une app précise (2 lecture/pause, 4 suivant, 5 précédent, 24 position).
+    static func send(_ command: Int, to bundle: String, at position: Double = 0, then: @escaping () -> Void) {
+        launch(["ISLAND_ACTION": "send", "ISLAND_APP": bundle, "ISLAND_CMD": "\(command)",
+                "ISLAND_AT": "\(position)"], on: others) { _ in then() }
     }
 }

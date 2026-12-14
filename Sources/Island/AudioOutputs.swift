@@ -1,0 +1,71 @@
+import AppKit
+import CoreAudio
+
+/// Quelles applications envoient du son à une sortie du Mac. macOS nous prévient
+/// dès que ça change : rien n'est interrogé en boucle.
+final class AudioOutputs {
+    var onChange: () -> Void = {}
+    private var apps = Set<String>()
+    private var watched = Set<AudioObjectID>()
+    private lazy var listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        guard let self, read() else { return }
+        onChange()
+    }
+
+    init() {
+        guard #available(macOS 14.2, *) else { return }
+        var list = Self.address(kAudioHardwarePropertyProcessObjectList)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &list, .main, listener)
+        read()
+    }
+
+    /// Cette app sort-elle du son ? (Avant macOS 14.2 on ne peut pas savoir : oui.)
+    func sounds(_ bundle: String) -> Bool {
+        guard #available(macOS 14.2, *) else { return true }
+        return apps.contains(bundle)
+    }
+
+    /// Relit la liste ; vrai si elle a changé.
+    @discardableResult func read() -> Bool {
+        guard #available(macOS 14.2, *) else { return false }
+        var found = Set<String>()
+        for process in Self.processes() {
+            if watched.insert(process).inserted {
+                var output = Self.address(kAudioProcessPropertyIsRunningOutput)
+                AudioObjectAddPropertyListenerBlock(process, &output, .main, listener)
+            }
+            guard Self.number(process, kAudioProcessPropertyIsRunningOutput) != 0 else { continue }
+            // Les navigateurs jouent par un processus annexe : on remonte à l'app responsable.
+            let pid = pid_t(bitPattern: Self.number(process, kAudioProcessPropertyPID))
+            for owner in [pid, Self.responsible?(pid) ?? pid] {
+                if let bundle = NSRunningApplication(processIdentifier: owner)?.bundleIdentifier { found.insert(bundle) }
+            }
+        }
+        defer { apps = found }
+        return found != apps
+    }
+
+    private typealias Responsible = @convention(c) (pid_t) -> pid_t
+    private static let responsible = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")
+        .map { unsafeBitCast($0, to: Responsible.self) }
+
+    private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                   mElement: kAudioObjectPropertyElementMain)
+    }
+
+    private static func number(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> UInt32 {
+        var wanted = address(selector), value = UInt32(0), size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(object, &wanted, 0, nil, &size, &value) == noErr ? value : 0
+    }
+
+    private static func processes() -> [AudioObjectID] {
+        guard #available(macOS 14.2, *) else { return [] }
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        var list = address(kAudioHardwarePropertyProcessObjectList), size = UInt32(0)
+        guard AudioObjectGetPropertyDataSize(system, &list, 0, nil, &size) == noErr else { return [] }
+        var found = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &list, 0, nil, &size, &found) == noErr else { return [] }
+        return found
+    }
+}

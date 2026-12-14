@@ -1,5 +1,4 @@
 import AppKit
-import CoreAudio
 
 // D'où vient le morceau : macOS désigne la source active (SystemSource).
 // Si c'est Apple Music ou Spotify, on les interroge en plus par AppleScript
@@ -27,14 +26,20 @@ final class MediaPlayers {
     private var artworkKey = ""
     private var artwork: (image: NSImage, tint: NSColor)?
 
-    // Spotify Connect : l'app du Mac affiche ce que joue le téléphone, sans rien
-    // sortir elle-même. Dans ce cas Island l'ignore.
-    private var elsewhere = false
-    private var silentSince: Date?
-    private var audioCheck: Timer?
+    // Une app qui pilote un autre appareil (Spotify Connect…) ne sort aucun son ici :
+    // Island garde alors ce qui joue vraiment sur le Mac.
+    let outputs = AudioOutputs()
+    private var sources = LocalSources()
+    private var recheck: Timer?
+    private var generation = 0
+    private var shownApp = ""                          // dernière app d'ici affichée
+    private var artworks: [String: NSImage] = [:]      // « app|titre » → pochette déjà vue
 
     let system = SystemSource()
-    private lazy var oneAtATime = OneAtATime(system: system)
+    private lazy var oneAtATime = OneAtATime(system: system) { [outputs] in
+        outputs.read()
+        return outputs.sounds($0)
+    }
     private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
     init(model: IslandModel) {
@@ -45,6 +50,7 @@ final class MediaPlayers {
             ) { [weak self] _ in self?.refresh() }
         }
         _ = oneAtATime
+        outputs.onChange = { [weak self] in self?.refresh() }
         system.onChange = { [weak self] in
             self?.oneAtATime.systemChanged()
             self?.refresh()
@@ -82,76 +88,95 @@ final class MediaPlayers {
                 let found = Player.allCases.filter(\.isRunning).compactMap(read)
                 track = found.first(where: \.isPlaying) ?? found.first { $0.player == previous } ?? found.first
             }
-            DispatchQueue.main.async {
-                let track = self.hereOnly(track)
-                guard !self.model.scrubbing else { return }
-                if let old = self.model.track, let track, old.looksLike(track) { return }
-                if self.model.track == nil && track == nil { return }
-                self.model.track = track
-            }
+            DispatchQueue.main.async { self.arbitrate(track) }
         }
     }
 
-    /// `nil` quand Spotify joue sur un autre appareil. En pause, on garde le dernier avis.
-    private func hereOnly(_ track: NowPlaying?) -> NowPlaying? {
-        audioCheck?.invalidate()
-        audioCheck = nil
-        guard let track, track.bundleID == Player.spotify.rawValue else {
-            elsewhere = false
-            silentSince = nil
-            return track
+    /// La source que macOS met en avant, qu'elle joue ici ou non.
+    var elected: String { sourceID(system.info) ?? "" }
+
+    private func arbitrate(_ track: NowPlaying?) {
+        recheck?.invalidate()
+        generation += 1
+        guard let track else { return apply(nil) }
+        outputs.read()
+        let sounds = outputs.sounds(track.bundleID)
+        let verdict = sources.judge(track.bundleID, isPlaying: track.isPlaying, sounds: sounds)
+        note("annoncé \(track.bundleID) lecture:\(track.isPlaying) son:\(sounds) -> \(verdict)")
+        switch verdict {
+        case .here:
+            apply(track)
+            if track.isPlaying && !sounds { again(after: LocalSources.patience + 0.1) }
+        case .pending:
+            again(after: 0.3)
+        case .elsewhere:
+            showOther(than: track.bundleID)
+            again(after: 2)
         }
-        if track.isPlaying {
-            if Self.outputsSound(track.bundleID) {
-                elsewhere = false
-                silentSince = nil
+    }
+
+    /// Journal des changements de source (sans les titres) : ~/Library/Logs/Island.log
+    private var noted: [String: String] = [:]
+    private func note(_ text: String) {
+        let kind = String(text.prefix(7))
+        guard noted[kind] != text else { return }
+        noted[kind] = text
+        OneAtATime.log(text)
+    }
+
+    private func again(after delay: TimeInterval) {
+        recheck = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in self?.refresh() }
+        recheck?.tolerance = delay / 10
+    }
+
+    private func apply(_ track: NowPlaying?) {
+        guard !model.scrubbing else { return }
+        if let track {
+            shownApp = track.bundleID
+            if let image = track.artwork {
+                if artworks.count > 20 { artworks = [:] }
+                artworks["\(track.bundleID)|\(track.title)"] = image
+            }
+        }
+        if let old = model.track, let track, old.bundleID == track.bundleID, old.looksLike(track) { return }
+        if model.track == nil && track == nil { return }
+        if model.track?.bundleID != track?.bundleID { note("affiché \(track?.bundleID ?? "rien")") }
+        model.track = track
+    }
+
+    /// Ce qui joue vraiment sur le Mac pendant qu'une autre source joue ailleurs.
+    private func showOther(than remote: String) {
+        let asked = generation
+        NowQueue.sources { [weak self] found in
+            guard let self, asked == generation else { return }
+            let others = found.filter { $0.bundle != remote }
+            guard let source = others.first(where: { self.outputs.sounds($0.bundle) })
+                    ?? others.first(where: { $0.bundle == self.shownApp }) else { return apply(nil) }
+            if let player = Player(rawValue: source.bundle), player.isRunning {
+                queue.async {
+                    let track = self.read(player)
+                    DispatchQueue.main.async { if asked == self.generation { self.apply(track) } }
+                }
             } else {
-                // Le son met un instant à partir : on ne tranche qu'après 1,5 s de silence.
-                let since = silentSince ?? Date()
-                silentSince = since
-                if Date().timeIntervalSince(since) >= 1.5 { elsewhere = true }
+                apply(detached(source))
             }
-            watchOutput(track.bundleID, every: elsewhere ? 4 : 2)
-        } else {
-            silentSince = nil
-            if elsewhere { watchOutput(track.bundleID, every: 4) }
         }
-        return elsewhere ? nil : track
     }
 
-    /// Le passage Mac ↔ téléphone n'est pas toujours annoncé : on écoute la sortie
-    /// (lecture très légère) et on ne relit Spotify que si la réponse a changé.
-    private func watchOutput(_ bundle: String, every delay: TimeInterval) {
-        audioCheck = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            guard let self else { return }
-            let sounds = Self.outputsSound(bundle)
-            if sounds == elsewhere || (!sounds && silentSince != nil && !elsewhere) { refresh() }
-            else { watchOutput(bundle, every: delay) }
-        }
-        audioCheck?.tolerance = 0.5
-    }
-
-    /// Un des processus de cette app envoie-t-il du son à une sortie du Mac ?
-    static func outputsSound(_ bundle: String) -> Bool {
-        guard #available(macOS 14.2, *) else { return true }
-        func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
-            AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
-                                       mElement: kAudioObjectPropertyElementMain)
-        }
-        let system = AudioObjectID(kAudioObjectSystemObject)
-        var list = address(kAudioHardwarePropertyProcessObjectList), size = UInt32(0)
-        guard AudioObjectGetPropertyDataSize(system, &list, 0, nil, &size) == noErr else { return true }
-        var processes = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
-        guard AudioObjectGetPropertyData(system, &list, 0, nil, &size, &processes) == noErr else { return true }
-        return processes.contains { process in
-            var id = address(kAudioProcessPropertyBundleID), name: Unmanaged<CFString>?
-            var length = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-            guard AudioObjectGetPropertyData(process, &id, 0, nil, &length, &name) == noErr,
-                  (name?.takeRetainedValue() as String?)?.hasPrefix(bundle) == true else { return false }
-            var output = address(kAudioProcessPropertyIsRunningOutput), running = UInt32(0)
-            length = UInt32(MemoryLayout<UInt32>.size)
-            return AudioObjectGetPropertyData(process, &output, 0, nil, &length, &running) == noErr && running != 0
-        }
+    private func detached(_ source: NowQueue.Source) -> NowPlaying {
+        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.bundle)
+        let name = app.map { FileManager.default.displayName(atPath: $0.path) } ?? source.bundle
+        var track = NowPlaying(sourceName: name.replacingOccurrences(of: ".app", with: ""), bundleID: source.bundle,
+                               title: source.title, artist: source.artist, album: source.album)
+        track.detached = true
+        track.duration = source.duration
+        track.position = source.elapsed
+        track.updatedAt = source.stamp > 0 ? Date(timeIntervalSince1970: source.stamp) : Date()
+        // Le débit reste parfois à 1 après une pause : le son tranche.
+        track.isPlaying = source.rate > 0 && outputs.sounds(source.bundle)
+        track.artwork = artworks["\(source.bundle)|\(source.title)"] ?? app.map { NSWorkspace.shared.icon(forFile: $0.path) }
+        track.tint = track.artwork?.tint
+        return track
     }
 
     /// Exécute un script (« playpause »…) pour Music et Spotify, puis relit l'état.
