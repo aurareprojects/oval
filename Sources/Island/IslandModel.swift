@@ -73,7 +73,8 @@ final class IslandScreen: ObservableObject {
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
             if model.showsCalendar {
-                return CGSize(width: Theme.duoWidth + 2 * flare, height: topInset + Theme.duoExtraHeight)
+                return CGSize(width: Theme.duoWidth + 2 * flare,
+                              height: topInset + max(Theme.duoExtraHeight, DayEvent.height(model.events) + 26))
             }
             return CGSize(width: Theme.expandedWidth, height: topInset + Theme.expandedExtraHeight)
         }

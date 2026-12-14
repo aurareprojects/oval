@@ -24,20 +24,22 @@ final class Agenda {
 
     static var allowed: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
 
-    /// Les deux prochains évènements d'aujourd'hui (ceux en cours compris).
+    /// Toute la journée : les évènements passés restent, en plus pâle.
     func today() -> [DayEvent] {
         let now = Date()
         let chosen = Self.store.calendars(for: .event).filter { !Settings.shared.hiddenCalendars.contains($0.calendarIdentifier) }
-        guard !chosen.isEmpty, let end = Calendar.current.date(bySettingHour: 23, minute: 59, second: 59, of: now) else { return [] }
-        let match = Self.store.predicateForEvents(withStart: now, end: end, calendars: chosen)
+        let start = Calendar.current.startOfDay(for: now)
+        guard !chosen.isEmpty, let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return [] }
+        let match = Self.store.predicateForEvents(withStart: start, end: end, calendars: chosen)
         let time = DateFormatter()
         time.dateFormat = "H:mm"
-        return Self.store.events(matching: match).sorted { $0.startDate < $1.startDate }.prefix(2).map { event in
+        return Self.store.events(matching: match).sorted { $0.startDate < $1.startDate }.map { event in
             DayEvent(id: "\(event.calendarItemIdentifier)-\(event.startDate.timeIntervalSince1970)",
                      title: event.title ?? "Évènement",
                      time: event.isAllDay ? "Toute la journée"
                          : "\(time.string(from: event.startDate)) – \(time.string(from: event.endDate))",
-                     color: Color(nsColor: event.calendar.color))
+                     color: Color(nsColor: event.calendar.color),
+                     past: !event.isAllDay && event.endDate < now)
         }
     }
 

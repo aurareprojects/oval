@@ -6,6 +6,21 @@ struct DayEvent: Identifiable {
     let title: String
     let time: String
     let color: Color
+    var past = false
+
+    /// Ce qui tient dans l'îlot : au-delà de `limit`, les passés partent d'abord.
+    static let limit = 6
+    static func shown(_ all: [DayEvent]) -> [DayEvent] {
+        var list = all
+        while list.count > limit, let i = list.firstIndex(where: \.past) { list.remove(at: i) }
+        return Array(list.prefix(limit))
+    }
+
+    /// Hauteur de la colonne (date + évènements).
+    static func height(_ all: [DayEvent]) -> CGFloat {
+        let count = shown(all).count
+        return 48 + CGFloat(max(count, 1)) * 34 + (all.count > count ? 14 : 0)
+    }
 }
 
 /// Moitié droite de l'îlot ouvert : le jour et les prochains évènements.
@@ -27,7 +42,7 @@ struct CalendarColumn: View {
             if events.isEmpty {
                 Text("Rien de prévu aujourd'hui").font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
             }
-            ForEach(events) { event in
+            ForEach(DayEvent.shown(events)) { event in
                 HStack(spacing: 6) {
                     Capsule().fill(event.color).frame(width: 2.5)
                     VStack(alignment: .leading, spacing: 0) {
@@ -40,6 +55,11 @@ struct CalendarColumn: View {
                 .padding(.horizontal, 4).padding(.vertical, 3)
                 .frame(height: 30)
                 .background(event.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .opacity(event.past ? 0.45 : 1)
+            }
+            if events.count > DayEvent.shown(events).count {
+                Text("+ \(events.count - DayEvent.shown(events).count) autres").font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.45))
             }
         }
         .foregroundStyle(.white)

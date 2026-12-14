@@ -402,6 +402,7 @@ private struct CalendarPage: View {
                             .foregroundStyle(Color(nsColor: calendar.color))
                         Text(calendar.title)
                         Spacer()
+                        Text(calendar.source.title).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
                     }
                     .frame(height: 42).padding(.horizontal, 12)
                     .contentShape(Rectangle())

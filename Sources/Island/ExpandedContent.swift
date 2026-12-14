@@ -102,7 +102,7 @@ struct DuoContent: View {
             Rectangle().fill(.white.opacity(0.12)).frame(width: 1)
             CalendarColumn(events: model.events).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(height: 136, alignment: .top)
+        .frame(height: max(136, DayEvent.height(model.events)), alignment: .top)
         .padding(.horizontal, side)
         .foregroundStyle(.white)
     }

@@ -27,7 +27,7 @@ final class IslandWindow {
 
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
-    private let panelSize = CGSize(width: 460, height: 260)
+    private let panelSize = CGSize(width: 460, height: 380)
 
     init(model: IslandModel) {
         self.model = model
@@ -160,8 +160,10 @@ final class IslandController {
         // « --args --demo-calendar » : faux évènements, pour le design.
         if CommandLine.arguments.contains("--demo-calendar") {
             model.demoCalendar = true
-            model.events = [DayEvent(id: "1", title: "Studio", time: "14:00 – 16:00", color: .blue),
-                            DayEvent(id: "2", title: "Anniversaire Nathalie", time: "19:00 – 22:00", color: .purple)]
+            model.events = [DayEvent(id: "1", title: "Studio", time: "9:00 – 10:00", color: .blue, past: true),
+                            DayEvent(id: "2", title: "Anniversaire Nathalie", time: "Toute la journée", color: .purple),
+                            DayEvent(id: "3", title: "Mix", time: "17:00 – 18:00", color: .blue),
+                            DayEvent(id: "4", title: "Sport", time: "19:30 – 20:30", color: .green)]
         }
 
         // « open Island.app --args --expanded » : démarre déplié (pratique pour le design).
