@@ -48,7 +48,8 @@ extension MediaPlayers {
             guard let self else { return }
             AppVolume.shared.fadeIn(bundle)
             if let player = Player(rawValue: bundle) {
-                AppleScript.run("tell application id \"\(player.rawValue)\" to play")
+                if player == .music { Self.playMusic(title: title, artist: artist) }
+                else { AppleScript.run("tell application id \"\(player.rawValue)\" to play") }
             } else if bundle == DeezerPilot.bundle {
                 deezer.resume()
             } else {
@@ -56,6 +57,28 @@ extension MediaPlayers {
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + wait + 1.2) { [weak self] in self?.refreshOthers() }
+    }
+
+    /// Apple Music « arrêté » (rien de chargé) ignore « play » : on relance alors le dernier
+    /// titre depuis la bibliothèque. S'il n'y est pas, on montre Music pour choisir.
+    private static func playMusic(title: String, artist: String) {
+        func quoted(_ text: String) -> String {
+            "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        AppleScript.run("""
+            tell application id "com.apple.Music"
+                if player state is not stopped then
+                    play
+                else
+                    set found to (tracks of library playlist 1 whose name is \(quoted(title)) and artist is \(quoted(artist)))
+                    if found is {} then
+                        activate
+                    else
+                        play item 1 of found
+                    end if
+                end if
+            end tell
+            """)
     }
 
     /// Une vidéo de navigateur : macOS n'a pas d'ordre qui la vise quand une autre app a joué
