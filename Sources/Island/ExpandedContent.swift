@@ -27,9 +27,12 @@ struct ExpandedContent: View {
                         }
                     }
                     if settings.showFavorite, let favorite = track.favorite {
-                        ControlButton(symbol: favorite ? "star.fill" : "star", size: 14,
+                        // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer).
+                        let deezer = track.bundleID == DeezerPilot.bundle
+                        ControlButton(symbol: (deezer ? "heart" : "star") + (favorite ? ".fill" : ""), size: 14,
                                       action: model.toggleFavorite)
                             .frame(height: 20)
+                            .foregroundStyle(deezer && favorite ? Color(red: 162 / 255, green: 56 / 255, blue: 1) : .white)
                     }
                 }
                 .frame(minHeight: 60, alignment: .top)
@@ -118,6 +121,20 @@ struct SourceRow: View {
     }
 }
 
+/// Une seule image par app : redemandée à chaque dessin, elle « clignotait » (SwiftUI
+/// faisait un fondu entre deux copies pendant les animations).
+enum AppIcons {
+    private static var cache: [String: NSImage] = [:]
+
+    static func of(_ bundle: String) -> NSImage? {
+        if let icon = cache[bundle] { return icon }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return nil }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        cache[bundle] = icon
+        return icon
+    }
+}
+
 struct SourceButton: View {
     let bundle: String
     let playing: Bool
@@ -126,8 +143,8 @@ struct SourceButton: View {
 
     var body: some View {
         Button(action: action) {
-            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+            if let icon = AppIcons.of(bundle) {
+                Image(nsImage: icon)
                     .resizable().frame(width: 17, height: 17)
                     .grayscale(playing ? 0 : 1)
                     .opacity(playing ? 1 : 0.45)
