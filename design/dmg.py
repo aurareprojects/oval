@@ -9,4 +9,4 @@ show_status_bar = show_tab_view = show_toolbar = show_pathbar = show_sidebar = F
 icon_size = 96
 text_size = 12
 # Centres des icônes, à la place prévue par design/dmg.html.
-icon_locations = {"Oval.app": (190, 292), "Applications": (470, 292), "Lisez-moi.txt": (590, 80)}
+icon_locations = {"Oval.app": (190, 292), "Applications": (470, 292), "Lisez-moi.txt": (560, 80)}
