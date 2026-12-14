@@ -73,7 +73,7 @@ final class MediaPlayers {
             // Jamais l'app qui se sert du micro : c'est peut-être l'appel lui-même.
             guard micCut == nil, let track = model.track, track.isPlaying, !users.contains(track.bundleID) else { return }
             micCut = track.bundleID
-            model.togglePlay()
+            model.togglePlay(fadeOut: 0.6)               // plus doux : personne n'a appuyé
         } else {
             // Un instant de répit : la dictée coupe parfois le micro entre deux phrases.
             let work = DispatchWorkItem { [weak self] in

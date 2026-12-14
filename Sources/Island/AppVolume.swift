@@ -90,9 +90,17 @@ final class AppVolume {
         let start = faded[bundle] ?? 1
         let steps = max(Int(seconds / 0.03), 1)
         var step = 0
+        // Première descente : l'app n'est pas encore branchée, et la brancher prend un instant.
+        // Sans cette attente, le fondu s'entend comme une coupure nette.
+        if #available(macOS 14.2, *), taps[bundle] == nil, target < start, AudioOutputs.playing(bundle) {
+            faded[bundle] = 0.999
+            apply()
+            step = -8                              // 8 pas de 30 ms à plein volume avant de descendre
+        }
         ramps[bundle] = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
             step += 1
+            guard step > 0 else { return }
             let value = start + (target - start) * Double(step) / Double(steps)
             faded[bundle] = value > 0.999 ? nil : value
             apply()

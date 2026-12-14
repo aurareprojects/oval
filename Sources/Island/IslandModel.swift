@@ -232,7 +232,7 @@ final class IslandModel: ObservableObject {
     private var afterFade: DispatchWorkItem?
 
     /// Lecture ou pause, en fondu (le Mac, le clavier à 0 % et le téléphone passent ici).
-    func togglePlay() {
+    func togglePlay(fadeOut: Double = 0.3) {
         guard let t = track else { return }
         // Source dont on ne connaît que le son : rien à fondre.
         guard !t.detached else {
@@ -256,7 +256,7 @@ final class IslandModel: ObservableObject {
         shown.isPlaying = false
         track = shown                       // le bouton change tout de suite
         audio.holding.insert(bundle)
-        audio.fade(bundle, to: 0, over: 0.3) { [weak self] in
+        audio.fade(bundle, to: 0, over: fadeOut) { [weak self] in
             guard let self else { return }
             if let player = t.player { players.send("pause", to: player) } else { send(1, for: t) }
             // La pause est partie : on rend le son, pour la prochaine lecture.
