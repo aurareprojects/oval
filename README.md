@@ -7,8 +7,9 @@ Un îlot façon Dynamic Island pour Mac (puis Windows), avec télécommande sur 
 Avec une carte son à molette, macOS n'a plus de volume. Les touches du clavier et le
 curseur du téléphone règlent alors **le volume général de Island** (`AppVolume.swift`,
 « tap » Core Audio, macOS 14.2+), appliqué à tout le Mac. Ableton, Logic, DaVinci et
-les applis d'appel restent en direct. À 100 %, ou si Island quitte, rien ne passe par
-Island : le son repart tel quel vers la carte. Première fois : macOS demande à
+les applis d'appel restent en direct. Island reste branché tant qu'un son est ouvert,
+même à 100 % (se brancher en pleine lecture fait un clic), et se retire 30 s après le
+silence ; si elle quitte, le son repart tel quel vers la carte. Première fois : macOS demande à
 enregistrer le son du Mac et le micro (la carte est aussi un micro) ; rien n'est
 enregistré.
 

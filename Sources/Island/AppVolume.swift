@@ -5,7 +5,8 @@ import Foundation
 /// Le volume général de Island, pour une sortie dont le volume ne se règle pas (carte
 /// son à molette) : Core Audio nous donne le son de tout le Mac (« tap »), le rend muet
 /// à la sortie, et nous le rejouons plus bas. Sert aussi aux fondus d'une app.
-/// À 100 % et sans fondu, on retire tout : le son ne passe plus par Island.
+/// Tant que du son tourne, on reste branché, même à 100 % : se brancher ou se débrancher
+/// en pleine lecture fait un « clic ». On se retire quand tout s'est tu.
 /// macOS 14.2+. La première fois, macOS demande à enregistrer le son du Mac.
 final class AppVolume {
     static let shared = AppVolume()
@@ -25,14 +26,15 @@ final class AppVolume {
     private var ramps: [String: Timer] = [:]
     private var taps: [String: Any] = [:]           // app -> Tap
     private var everyone: Any?                      // Tap de tout le reste
+    private var release: DispatchWorkItem?          // le débrancher, après un moment de calme
+    private let outputs = AudioOutputs()            // prévient quand une app joue ou se tait
 
     private init() {
-        // Nouveau processus audio ou autre sortie : on rebranche.
-        for selector in [kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyDefaultOutputDevice] {
-            var address = AudioOutputs.address(selector)
-            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) {
-                [weak self] _, _ in self?.apply()
-            }
+        // Nouveau processus audio, début ou fin de son, autre sortie : on revoit le branchement.
+        outputs.onAny = { [weak self] in self?.apply() }
+        var address = AudioOutputs.address(kAudioHardwarePropertyDefaultOutputDevice)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) {
+            [weak self] _, _ in self?.apply()
         }
         DispatchQueue.main.async { self.apply() }
     }
@@ -71,6 +73,13 @@ final class AppVolume {
 
     var mutedApps: Set<String> { Set(faded.keys) }
 
+    /// La carte son a changé de réglage (fréquence, tampon) : tout rebrancher.
+    func rebuild() {
+        taps = [:]
+        everyone = nil
+        apply()
+    }
+
     private func apply() {
         guard #available(macOS 14.2, *) else { return }
         let output = Self.defaultOutput()
@@ -88,13 +97,25 @@ final class AppVolume {
                 if !processes.isEmpty { taps[bundle] = Tap(processes: processes, output: output, gain: gain) }
             }
         }
-        // Tout le reste du Mac, s'il faut baisser.
-        guard general < 0.995 else { everyone = nil; return }
+        // Tout le reste du Mac.
+        let own = Self.ownProcess()
         var apart = AudioOutputs.processes { names in
             names.contains { faded[$0] != nil } || names.contains { name in Self.untouched.contains { name.hasPrefix($0) } }
         }
         // Island d'abord : réécouter notre propre son le doublerait (« phasing »).
-        if let own = Self.ownProcess(), !apart.contains(own) { apart = (apart + [own]).sorted() }
+        if let own, !apart.contains(own) { apart = (apart + [own]).sorted() }
+
+        release?.cancel()
+        release = nil
+        guard !Self.macHasVolume else { everyone = nil; return }
+        // Sous 100 %, branché en permanence : sinon un son qui démarre passerait à plein volume.
+        if general > 0.995 && !AudioOutputs.anyPlaying(except: apart) {
+            guard everyone != nil else { return }
+            let work = DispatchWorkItem { [weak self] in self?.everyone = nil }
+            release = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: work)
+            return
+        }
         if let tap = everyone as? Tap, tap.output == output, tap.exclude(apart) {
             tap.gain = Self.gain(general)
         } else {
@@ -153,6 +174,7 @@ final class Tap {
     private var device = AudioObjectID(0)
     private var proc: AudioDeviceIOProcID?
     private var engine: AVAudioEngine?
+    private var observer: NSObjectProtocol?
 
     /// `mute: false` : on écoute seulement, l'app joue comme d'habitude.
     /// `others: true` : tout le Mac SAUF ces processus.
@@ -293,6 +315,8 @@ final class Tap {
             if primed.pointee, fill < frames { primed.pointee = false }
             // Un peu trop d'avance : on saute un échantillon, inaudible.
             if primed.pointee, fill > target + 1024 { read.pointee += 1 }
+            // Pas assez : on en rejoue un, avant de tomber à sec (un trou s'entendrait).
+            if primed.pointee, fill < target - 512, read.pointee > 0 { read.pointee -= 1 }
             var gain = current.pointee
             for frame in 0..<frames {
                 gain += (wanted.pointee - gain) * 0.002          // glisse, sans « clic »
@@ -310,6 +334,10 @@ final class Tap {
         engine.connect(node, to: engine.mainMixerNode, format: stereo)
         do { try engine.start() } catch { return false }
         self.engine = engine
+        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
+                                                          object: engine, queue: .main) { [weak engine] _ in
+            if engine?.isRunning == false { AppVolume.shared.rebuild() }
+        }
         return true
     }
 
@@ -318,6 +346,7 @@ final class Tap {
             AudioDeviceStop(device, proc)
             AudioDeviceDestroyIOProcID(device, proc)
         }
+        if let observer { NotificationCenter.default.removeObserver(observer) }
         engine?.stop()
         if device != 0 { AudioHardwareDestroyAggregateDevice(device) }
         if tap != 0 { AudioHardwareDestroyProcessTap(tap) }

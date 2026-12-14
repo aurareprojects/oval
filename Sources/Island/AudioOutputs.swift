@@ -53,6 +53,12 @@ final class AudioOutputs {
         return found != apps
     }
 
+    /// Du son tourne-t-il, en dehors de ces processus ?
+    static func anyPlaying(except: [AudioObjectID]) -> Bool {
+        guard #available(macOS 14.2, *) else { return false }
+        return processes().contains { !except.contains($0) && number($0, kAudioProcessPropertyIsRunningOutput) != 0 }
+    }
+
     /// Les processus audio dont les noms d'app passent le test.
     static func processes(where keep: ([String]) -> Bool) -> [AudioObjectID] {
         processes().filter { keep(owners($0)) }.sorted()
