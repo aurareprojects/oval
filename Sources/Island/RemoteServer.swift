@@ -412,6 +412,9 @@ final class RemoteServer: ObservableObject {
     // MARK: - Recherche
 
     /// Seul Music sait recevoir un titre.
+    private let spotify = SpotifyQueue()
+    private var spotifyShown: Bool { model.track?.bundleID == Player.spotify.rawValue }
+
     private var canAdd: Bool {
         piloted || (model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music")
     }
@@ -457,6 +460,7 @@ final class RemoteServer: ObservableObject {
     private func readQueue() {
         guard !clients.isEmpty else { return }
         if piloted { return model.players.deezer.queue { [weak self] in self?.show($0) } }
+        if spotifyShown { return spotify.read { [weak self] in self?.show($0) } }
         NowQueue.run("list") { [weak self] in self?.show($0) }
     }
 
@@ -466,6 +470,11 @@ final class RemoteServer: ObservableObject {
         guard !clients.isEmpty, !checkingQueue else { return }
         if piloted {
             return model.players.deezer.queue { [weak self] state in
+                if state.items.map(\.key) != self?.upNext.items.map(\.key) { self?.show(state) }
+            }
+        }
+        if spotifyShown {
+            return spotify.read { [weak self] state in
                 if state.items.map(\.key) != self?.upNext.items.map(\.key) { self?.show(state) }
             }
         }
@@ -505,7 +514,7 @@ final class RemoteServer: ObservableObject {
             previous = ["title": last.title, "artist": last.artist, "art": art]
         }
         return ["type": "queue", "previous": previous, "current": upNext.items.first?.key ?? "", "items": items,
-                "app": model.track?.sourceName ?? "", "canAdd": canAdd, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
+                "app": model.track?.sourceName ?? "", "partial": spotifyShown, "canAdd": canAdd, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
     }
 
     private func remember() {

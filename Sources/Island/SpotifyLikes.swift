@@ -89,6 +89,45 @@ final class SpotifyLikes {
             .max { changed($0) < changed($1) }
     }
 
+    // MARK: - La file
+
+    /// Les titres ajoutés à la file et pas encore joués. Spotify garde les ajouts dans
+    /// `list_player_queue_operations` (protobuf : champ 1 répété = repère et adresse) et note
+    /// chaque titre joué, avec son repère, dans `list_player_play_history`.
+    func added() -> [(uid: String, uri: String)] {
+        guard let account = database()?.deletingLastPathComponent(),
+              let data = try? Data(contentsOf: account.appendingPathComponent("list_player_queue_operations")),
+              let played = try? Data(contentsOf: account.appendingPathComponent("list_player_play_history")) else { return [] }
+        return fields([UInt8](data)).filter { $0.number == 1 }.compactMap { entry in
+            let parts = fields(entry.value)
+            func text(_ number: Int) -> String {
+                parts.first { $0.number == number }.map { String(decoding: $0.value, as: UTF8.self) } ?? ""
+            }
+            let uid = text(1), uri = text(2)
+            guard !uid.isEmpty, uri.hasPrefix("spotify:track:"), played.range(of: Data(uid.utf8)) == nil else { return nil }
+            return (uid, uri)
+        }
+    }
+
+    /// Les champs « texte ou sous-message » d'un message protobuf.
+    private func fields(_ bytes: [UInt8]) -> [(number: Int, value: [UInt8])] {
+        var at = 0, found: [(Int, [UInt8])] = []
+        while at < bytes.count {
+            guard let tag = try? varint(bytes, &at) else { break }
+            switch tag & 7 {
+            case 0:
+                guard (try? varint(bytes, &at)) != nil else { return found }
+            case 2:
+                guard let size = try? varint(bytes, &at), size >= 0, size <= bytes.count - at else { return found }
+                found.append((tag >> 3, Array(bytes[at..<(at + size)])))
+                at += size
+            default:
+                return found
+            }
+        }
+        return found
+    }
+
     // MARK: - Liker
 
     /// Presse ⌥⇧B dans Spotify (« ajouter / retirer des titres likés »). C'est un

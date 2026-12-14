@@ -183,7 +183,9 @@ function drawQueue() {
   $("searchbar").hidden = $("peekfield").hidden = !queue.canAdd;
   if (!queue.canAdd && query()) clearSearch();
   if (dragging || sliding) return;          // on redessinera au lâcher
-  $("empty").textContent = queue.items.length ? ""
+  // Spotify ne donne pas la suite de la playlist : on le dit sous tes ajouts.
+  $("empty").textContent = queue.partial ? "Spotify ne donne pas la suite : seuls les titres que tu ajoutes à la file s’affichent ici."
+    : queue.items.length ? ""
     : media ? `Rien à suivre, ou ${queue.app || "cette app"} ne donne pas sa liste.` : "Rien en lecture.";
   $("rows").replaceChildren(...queue.items.map(song => {
     const cover = el("div", "cover"), names = el("div", "names"), row = el("div", "row");

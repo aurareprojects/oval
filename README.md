@@ -147,6 +147,11 @@ publique de Deezer (`DeezerCover.swift`).
 L'adresse de la playlist ou de l'album en cours est lue dans `list_player_play_request`
 (dossier du compte Spotify), le nom d'une playlist dans sa base locale.
 
+## Spotify : « À suivre »
+
+Seuls tes ajouts à la file : `list_player_queue_operations`, moins ce que
+`list_player_play_history` dit déjà joué (`SpotifyQueue.swift`).
+
 ## Le like de Spotify
 
 Spotify n'offre ni l'action « liker » ni l'état du like. Oval lit l'état dans sa base locale
