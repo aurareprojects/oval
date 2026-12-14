@@ -156,6 +156,9 @@ final class IslandModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
+    /// Les autres sources en pause, à reprendre d'un clic (voir Sources.swift).
+    @Published var others: [OtherSource] = []
+
     private var battery: BatteryWatch?
     private(set) var audio: AudioWatch?
     private(set) var hudKeys: HudKeys?
@@ -189,6 +192,7 @@ final class IslandModel: ObservableObject {
         openIslands = max(0, openIslands + (open ? 1 : -1))
         if open, !demoCalendar, showsCalendar { events = agenda?.today() ?? [] }
         players.watch(openIslands > 0)
+        if open { players.refreshOthers() }
     }
     /// Vrai pendant qu'on fait glisser la barre de progression.
     var scrubbing = false

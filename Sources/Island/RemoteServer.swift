@@ -26,6 +26,7 @@ final class RemoteServer: ObservableObject {
     private var pinExpires = Date.distantPast
     private var pinAttempts = 0
     private var watch: AnyCancellable?
+    private var others: AnyCancellable?
     private var timer: Timer?
     private var volume: Double?
     /// Music ou Spotify quand le volume réglé est le leur ; `nil` : celui du Mac.
@@ -79,6 +80,7 @@ final class RemoteServer: ObservableObject {
         connected = 0
         timer?.invalidate()
         watch = nil
+        others = nil
         servedAddress = nil
     }
 
@@ -103,6 +105,7 @@ final class RemoteServer: ObservableObject {
         watch = model.$track.sink { [weak self] track in
             DispatchQueue.main.async { self?.trackChanged() }
         }
+        others = model.$others.sink { [weak self] _ in DispatchQueue.main.async { self?.broadcast() } }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
             readVolume()
@@ -313,6 +316,7 @@ final class RemoteServer: ObservableObject {
         case "volume_get":                 // le lecteur est à l'écran : valeurs fraîches
             readVolume()
             model.players.refresh()
+            model.players.refreshOthers()
             checkQueue()
         case "artwork_get":
             if let key = message["artworkId"] as? String, let data = artworks[key] {
@@ -322,6 +326,9 @@ final class RemoteServer: ObservableObject {
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
         case "queue_get": readQueue()
+        case "source_play":
+            guard let bundle = message["bundle"] as? String, model.others.contains(where: { $0.bundle == bundle }) else { return }
+            model.players.play(bundle)
         case "search":
             let query = String((message["q"] as? String ?? "").prefix(100)).trimmingCharacters(in: .whitespaces)
             guard !query.isEmpty, canAdd else { return }
@@ -502,6 +509,7 @@ final class RemoteServer: ObservableObject {
             if t.favorite != nil { can.append("favorite") }
         }
         message["can"] = can
+        message["sources"] = model.others.map { ["bundle": $0.bundle, "name": $0.name] }
         return message
     }
 

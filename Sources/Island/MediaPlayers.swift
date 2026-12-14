@@ -19,7 +19,7 @@ enum Player: String, CaseIterable {
 }
 
 final class MediaPlayers {
-    private let model: IslandModel
+    let model: IslandModel
     // Un seul script à la fois, hors du fil de l'interface.
     private let queue = DispatchQueue(label: "island.players")
     private var timer: Timer?
@@ -29,6 +29,7 @@ final class MediaPlayers {
     // Une app qui pilote un autre appareil (Spotify Connect…) ne sort aucun son ici :
     // Island garde alors ce qui joue vraiment sur le Mac.
     let outputs = AudioOutputs()
+    private let watched = SoundWatch()
     private var sources = LocalSources()
     private var recheck: Timer?
     private var generation = 0
@@ -37,11 +38,16 @@ final class MediaPlayers {
 
     let system = SystemSource()
     let deezer = DeezerPilot()
-    private lazy var oneAtATime = OneAtATime(outputs: outputs) { [deezer] in
-        guard deezer.connected else { return false }
-        deezer.pause()
-        return true
-    }
+    private(set) lazy var oneAtATime: OneAtATime = {
+        let one = OneAtATime(outputs: outputs) { [deezer] in
+            guard deezer.connected else { return false }
+            deezer.pause()
+            return true
+        }
+        one.resume = { [weak self] in self?.play($0) }
+        return one
+    }()
+    private var lastShown = ""
     private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
     init(model: IslandModel) {
@@ -51,7 +57,18 @@ final class MediaPlayers {
                 forName: Notification.Name(player.notification), object: nil, queue: .main
             ) { [weak self] _ in self?.refresh() }
         }
-        outputs.onChange = { [weak self] in self?.refresh() }
+        outputs.onChange = { [weak self] in
+            self?.refresh()
+            self?.oneAtATime.outputsChanged()
+            if let self { watched.update(outputs) }
+        }
+        watched.onChange = { [weak self] bundle, playing in
+            self?.oneAtATime.observe(bundle, playing: playing, sounds: playing, here: true)
+        }
+        // Un premier événement calme : Island vient de démarrer, rien n'est à couper.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            if let self { watched.update(outputs) }
+        }
         deezer.onChange = { [weak self] in self?.refresh() }
         deezer.start { [outputs] in outputs.sounds(DeezerPilot.bundle) }
         system.onChange = { [weak self] in
@@ -125,6 +142,12 @@ final class MediaPlayers {
         let verdict = sources.judge(track.bundleID, isPlaying: track.isPlaying, sounds: sounds)
         note("annoncé \(track.bundleID) lecture:\(track.isPlaying) son:\(sounds) -> \(verdict)")
         oneAtATime.observe(track.bundleID, playing: track.isPlaying, sounds: sounds, here: verdict == .here)
+        // Autre source, ou lecture ↔ pause : la liste des autres a pu changer.
+        let shown = "\(track.bundleID) \(track.isPlaying)"
+        if shown != lastShown {
+            lastShown = shown
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.refreshOthers() }
+        }
         switch verdict {
         case .here:
             apply(track)

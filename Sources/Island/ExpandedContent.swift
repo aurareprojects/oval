@@ -15,8 +15,15 @@ struct ExpandedContent: View {
                         TitleLine(track: track, title: cleanTitle(track.title), size: 15)
                         Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary)
                             .onTapGesture { OpenSource.open(track, .artist) }
-                        Text(track.sourceName)
-                            .font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary)
+                        HStack(spacing: 5) {
+                            Text(track.sourceName)
+                                .font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary)
+                            // Les autres sources : un clic les reprend.
+                            ForEach(model.others, id: \.bundle) { other in
+                                SourceButton(source: other) { model.players.play(other.bundle) }
+                            }
+                        }
+                        .frame(height: 16)
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,6 +92,25 @@ private func cleanTitle(_ title: String) -> String {
             of: #"\s*([\(\[][^\)\]]*[\)\]]|-\s[^-]*(Remaster|Edit|Version|Mix|Live)[^-]*$)"#,
             with: "", options: [.regularExpression, .caseInsensitive])
         return clean.isEmpty ? title : clean
+}
+
+/// L'icône d'une autre source, discrète.
+struct SourceButton: View {
+    let source: OtherSource
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.bundle) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                    .resizable().frame(width: 16, height: 16)
+                    .opacity(0.7)
+                    .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(PressStyle())
+        .help("Reprendre \(source.name)")
+    }
 }
 
 struct ProgressRow: View {

@@ -106,3 +106,9 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 
 `state.volume` est celui de Music ou Spotify quand l'un d'eux joue, sinon celui du Mac ;
 `state.volumeOf` le nomme. `command volume` règle le même.
+
+## Les autres sources (14/12/2026)
+
+`state` porte `sources` : `[{"bundle":"…","name":"…"}]`, les lectures en pause qu'on
+sait relancer (Music, Spotify, Deezer, navigateur). La télécommande demande
+`{"type":"source_play","bundle":"…"}` ; l'hôte n'accepte qu'un `bundle` de sa liste.

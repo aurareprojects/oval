@@ -84,7 +84,9 @@ final class HudKeys {
     // MARK: - Son
 
     private func volume(_ step: Float) -> Bool {
-        guard Settings.shared.sound, let audio = model.audio, let now = audio.level else { return false }
+        guard Settings.shared.sound, let audio = model.audio else { return false }
+        // Sortie sans réglage de volume (carte son à molette) : celui de l'app qui joue.
+        guard let now = audio.level else { return appVolume(Int((step * 100).rounded())) }
         let new = min(max(now + step, 0), 1)
         audio.set(level: new)
         audio.showVolume(Double(new))        // même en butée, on montre la barre
@@ -92,10 +94,39 @@ final class HudKeys {
     }
 
     private func toggleMute() -> Bool {
-        guard Settings.shared.sound, let audio = model.audio, let level = audio.level else { return false }
+        guard Settings.shared.sound, let audio = model.audio else { return false }
+        guard let level = audio.level else { return appVolume(nil) }
         let mute = !audio.isMuted
         audio.set(muted: mute)
         audio.showVolume(mute ? 0 : Double(level))
+        return true
+    }
+
+    private var beforeMute: [String: Int] = [:]
+
+    /// `step` en centièmes, `nil` : muet / non muet. La barre s'affiche dans l'îlot ;
+    /// sans rien qui joue, la touche est avalée (pas de barre barrée de macOS).
+    private func appVolume(_ step: Int?) -> Bool {
+        guard let track = model.track else { return true }
+        let app = track.bundleID
+        func next(_ now: Int) -> Int {
+            if let step { return min(max(now + step, 0), 100) }
+            if now > 0 { beforeMute[app] = now; return 0 }
+            return beforeMute[app] ?? 50
+        }
+        if let player = track.player, player.isRunning {
+            let tell = "tell application id \"\(player.rawValue)\" to "
+            AppleScript.run(tell + "get sound volume") { [weak self] text in
+                guard let self, let now = text.flatMap({ Int($0) }) else { return }
+                let level = next(now)
+                AppleScript.run(tell + "set sound volume to \(level)")
+                model.audio?.showVolume(Double(level) / 100)
+            }
+        } else {
+            let level = next(Int((AppVolume.shared.level(app) * 100).rounded()))
+            AppVolume.shared.set(Double(level) / 100, of: app)
+            model.audio?.showVolume(Double(level) / 100)
+        }
         return true
     }
 

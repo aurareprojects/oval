@@ -37,6 +37,7 @@
   }
   const token = async () => (await gateway("deezer.getUserData", {}, "null")).checkForm;
   let liked = null;
+  const songs = new Map();       // détails des titres likés, lus une fois
 
   /** Place le titre `from` juste après le titre `after` (positions dans la file). */
   function move(from, after) {
@@ -47,6 +48,7 @@
   }
 
   window.__island = {
+    resume() { player.control.play(); },
     state() {
       const track = list()[at()] || {};
       return { shuffle: !!player.shuffle, repeat: player.repeat || 0,
@@ -88,6 +90,21 @@
         liked = { at: Date.now(), ids: ((found && found.data) || []).map(id) };
       }
       return liked.ids;
+    },
+    /** Tous les likés dont le titre ou l'artiste contient les mots tapés. */
+    async mine(query) {
+      const ids = await this.liked();
+      const missing = ids.filter(i => !songs.has(i));
+      for (let n = 0; n < missing.length; n += 500) {
+        const found = await gateway("song.getListData", { sng_ids: missing.slice(n, n + 500) }, await token());
+        for (const t of (found && found.data) || []) songs.set(id(t), t);
+      }
+      const plain = text => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const words = plain(query).split(/\s+/).filter(Boolean);
+      return ids.map(i => songs.get(i)).filter(Boolean)
+        .filter(t => words.every(w => plain(`${t.SNG_TITLE} ${t.VERSION || ""} ${t.ART_NAME}`).includes(w)))
+        .slice(0, 200).map(t => ({ id: id(t), title: t.SNG_TITLE + (t.VERSION ? " " + t.VERSION : ""),
+          artist: t.ART_NAME, picture: t.ALB_PICTURE }));
     },
   };
   return "posé";

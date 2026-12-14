@@ -15,6 +15,11 @@ final class OneAtATime {
     private let outputs: AudioOutputs
 
     private let pauseDeezer: () -> Bool
+    /// Reprise automatique : la musique coupée, et ce qui l'a coupée.
+    private var interrupted: (music: String, by: String)?
+    private var comeback: DispatchWorkItem?
+    var resume: (String) -> Void = { _ in }
+    static let music = [Player.music.rawValue, Player.spotify.rawValue, DeezerPilot.bundle]
 
     init(outputs: AudioOutputs, pauseDeezer: @escaping () -> Bool) {
         self.outputs = outputs
@@ -33,7 +38,8 @@ final class OneAtATime {
         let launching = !started
         started = true
         // Une app coupée qui redevient celle qu'on écoute retrouve son son.
-        if playing { AppVolume.shared.mute(app, false) }
+        if playing, Date().timeIntervalSince(paused[app] ?? .distantPast) > Self.quiet { AppVolume.shared.mute(app, false) }
+        follow(app, playing: playing && here, sounds: sounds)
         guard playing, here else {
             active.remove(app)
             if waiting?.app == app { cancel() }
@@ -53,6 +59,47 @@ final class OneAtATime {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.delay, execute: work)
     }
 
+    /// Demandé par toi : on ne considère plus cette app comme « mise en pause par nous ».
+    func allow(_ app: String) {
+        paused[app] = nil
+        active.remove(app)
+    }
+
+    private func follow(_ app: String, playing: Bool, sounds: Bool) {
+        guard let cut = interrupted else { return }
+        if app == cut.by {
+            if playing && sounds { comeback?.cancel() } else if !playing { scheduleComeback() }
+        } else if playing && sounds, Date().timeIntervalSince(paused[app] ?? .distantPast) > Self.quiet {
+            comeback?.cancel()
+            // Une autre vidéo prend le relais ; une musique lancée par toi annule la reprise.
+            interrupted = Self.music.contains(app) ? nil : (cut.music, app)
+        }
+    }
+
+    /// Les sorties son ont changé : ce qui avait coupé la musique s'est peut-être tu.
+    func outputsChanged() {
+        if let cut = interrupted, !outputs.sounds(cut.by) { scheduleComeback() }
+    }
+
+    private func scheduleComeback() {
+        guard Settings.shared.autoResume else { return }
+        comeback?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            NowQueue.sources { found in
+                guard let self, let cut = self.interrupted, self.comeback?.isCancelled == false else { return }
+                self.outputs.read()
+                if found.contains(where: { $0.bundle != cut.music && $0.rate > 0 && self.outputs.sounds($0.bundle) }) { return }
+                self.interrupted = nil
+                Self.log("\(cut.by) s'est tu : reprise de \(cut.music)")
+                self.resume(cut.music)
+            }
+        }
+        comeback = work
+        // Dans RAW on relance et arrête sans cesse : un court répit suffit.
+        let wait = SoundWatch.apps.contains(interrupted?.by ?? "") ? 2.0 : 4.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+    }
+
     private func cancel() {
         waiting?.work.cancel()
         waiting = nil
@@ -64,27 +111,29 @@ final class OneAtATime {
         NowQueue.sources { [weak self] found in
             guard let self else { return }
             for source in found where source.bundle != app && source.rate > 0 && outputs.sounds(source.bundle) {
-                // Seulement ce qu'on sait viser : un ordre général irait à l'app qui vient de démarrer.
-                if let player = Player(rawValue: source.bundle), player.isRunning {
-                    AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
-                } else if source.bundle != DeezerPilot.bundle || !pauseDeezer() {
-                    // Une page web ou une app qu'on ne commande pas : son coupé tout de
-                    // suite, puis on tente la pause comme un clic.
-                    silence(source.bundle)
-                    continue
+                let other = source.bundle
+                paused[other] = Date()
+                active.remove(other)
+                // Une musique coupée par une vidéo reviendra quand la vidéo s'arrête ;
+                // après RAW (ou un aperçu), tout revient, vidéos comprises.
+                if Self.music.contains(other) || SoundWatch.apps.contains(app) {
+                    comeback?.cancel()
+                    interrupted = Self.music.contains(app) ? nil : (other, app)
                 }
-                paused[source.bundle] = Date()
-                active.remove(source.bundle)
-                Self.log("\(app) démarre : \(source.bundle) en pause")
+                Self.log("\(app) démarre : \(other) en pause")
+                AppVolume.shared.fade(other, to: 0, over: 0.35) { [weak self] in self?.pause(other) }
             }
         }
     }
 
-    private func silence(_ bundle: String) {
-        AppVolume.shared.mute(bundle, true)
-        Self.log("\(bundle) : son coupé")
-        PagePause.press(bundle)
-        confirm(bundle, after: 1.2)
+    private func pause(_ bundle: String) {
+        paused[bundle] = Date()
+        if let player = Player(rawValue: bundle), player.isRunning {
+            AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
+        } else if bundle != DeezerPilot.bundle || !pauseDeezer() {
+            PagePause.press(bundle)
+        }
+        confirm(bundle, after: 0.6)
     }
 
     /// Dès que la pause est effective, on rend le son : la prochaine lecture s'entendra.
@@ -95,7 +144,7 @@ final class OneAtATime {
                 if found.contains(where: { $0.bundle == bundle && $0.rate > 0 }) && self.outputs.sounds(bundle) {
                     // Joue toujours, en silence : on réappuie (jamais une relance, voir PagePause).
                     if tries > 0 { PagePause.press(bundle) }
-                    self.confirm(bundle, after: tries > 0 ? 1.2 : 3, tries: max(tries - 1, 0))
+                    self.confirm(bundle, after: tries > 0 ? 1.0 : 3, tries: max(tries - 1, 0))
                 } else {
                     AppVolume.shared.mute(bundle, false)
                     self.active.remove(bundle)

@@ -97,6 +97,15 @@ bouton « Pause » de la page (`PagePause.swift`, accès Accessibilité, onglet 
 seulement). Sans bouton trouvé, l'app reste muette jusqu'à ce qu'on la mette en
 pause ou qu'on la relance.
 
+Les autres sources en pause apparaissent à côté du nom de l'app (icônes dans l'îlot,
+pastilles sur le téléphone) : un clic les reprend. Une musique coupée par une vidéo
+repart seule 4 s après la fin ou la pause de la vidéo (réglable). Avec une carte son
+à molette, les touches volume du clavier règlent l'app qui joue, barre dans l'îlot.
+
+Chaque coupure et chaque reprise se fait en fondu. RAW, QuickTime, Aperçu, le Finder
+et VLC ne s'annoncent pas à macOS : Island écoute leur niveau (`SoundWatch.swift`).
+Du son coupe la musique ; 2 s de silence et elle repart (vidéos comprises).
+
 ## Plusieurs écrans
 
 Une fenêtre par écran (`IslandController.swift`) : encoche sur le MacBook, pilule façon

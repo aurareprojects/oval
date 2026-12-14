@@ -27,6 +27,7 @@ final class Settings: ObservableObject {
     @Published var externalStyle = text("externalStyle", "pill") { didSet { save(externalStyle, "externalStyle") } }
     @Published var showInDock = bool("showInDock", false) { didSet { save(showInDock, "showInDock"); applyDock() } }
     func applyDock() { NSApp.setActivationPolicy(showInDock ? .regular : .accessory) }
+    @Published var autoResume = bool("autoResume", true) { didSet { save(autoResume, "autoResume") } }
     @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
     @Published var pilotDeezer = bool("pilotDeezer", true) { didSet { save(pilotDeezer, "pilotDeezer") } }
     @Published var display = text("display", "all") { didSet { save(display, "display") } }
@@ -84,7 +85,7 @@ final class Settings: ObservableObject {
     @Published var brightnessHideLabel = bool("brightnessHideLabel", false) { didSet { save(brightnessHideLabel, "brightnessHideLabel") } }
     @Published var brightnessSpeed = text("brightnessSpeed", "fast") { didSet { save(brightnessSpeed, "brightnessSpeed") } }
     /// Remplacer les barres de volume et de luminosité de macOS (demande l'Accessibilité).
-    @Published var replaceHud = bool("replaceHud", false) { didSet { save(replaceHud, "replaceHud") } }
+    @Published var replaceHud = bool("replaceHud", true) { didSet { save(replaceHud, "replaceHud") } }
 
     // Calendrier
     @Published var calendarInIsland = bool("calendarInIsland", true) { didSet { save(calendarInIsland, "calendarInIsland") } }

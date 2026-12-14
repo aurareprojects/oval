@@ -266,6 +266,7 @@ final class DeezerPilot {
     }
 
     func pause() { island("pause()") }
+    func resume() { island("resume()") }
 
     /// Place `key` juste après `after`.
     func move(_ key: String, after: String, then: @escaping () -> Void) {
@@ -279,21 +280,31 @@ final class DeezerPilot {
     }
 
     /// Tout le catalogue Deezer, les likes marqués et remontés en premier.
+    /// Tous les likes qui correspondent d'abord, puis la recherche publique de Deezer.
     func search(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
-        island("liked()") { value in
-            let liked = Set(value as? [String] ?? [])
+        let typed = (try? JSONEncoder().encode(query)).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
+        island("mine(\(typed))") { value in
+            let mine = (value as? [[String: Any]] ?? []).compactMap { track -> Search.Hit? in
+                guard let id = track["id"] as? String, let title = track["title"] as? String else { return nil }
+                let picture = track["picture"] as? String ?? ""
+                return Search.Hit(storeID: id, title: title, artist: track["artist"] as? String ?? "",
+                                  art: picture.isEmpty ? "" : "https://cdn-images.dzcdn.net/images/cover/\(picture)/250x250-000000-80-0-0.jpg",
+                                  liked: true)
+            }
+            let liked = Set(mine.map(\.storeID))
             var url = URLComponents(string: "https://api.deezer.com/search")!
-            url.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "limit", value: "30")]
+            url.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "limit", value: "50")]
             URLSession.shared.dataTask(with: URLRequest(url: url.url!, timeoutInterval: 8)) { data, _, _ in
                 let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
                 let hits = (json?["data"] as? [[String: Any]] ?? []).compactMap { result -> Search.Hit? in
-                    guard let id = result["id"] as? Int, let title = result["title"] as? String else { return nil }
+                    guard let id = result["id"] as? Int, let title = result["title"] as? String,
+                          !liked.contains("\(id)") else { return nil }
                     let art = (result["album"] as? [String: Any])?["cover_medium"] as? String ?? ""
                     return Search.Hit(storeID: "\(id)", title: title,
                                       artist: (result["artist"] as? [String: Any])?["name"] as? String ?? "",
-                                      art: art.hasPrefix("https://") ? art : "", liked: liked.contains("\(id)"))
+                                      art: art.hasPrefix("https://") ? art : "")
                 }
-                DispatchQueue.main.async { then(hits.filter(\.liked) + hits.filter { !$0.liked }) }
+                DispatchQueue.main.async { then(mine + hits) }
             }.resume()
         }
     }

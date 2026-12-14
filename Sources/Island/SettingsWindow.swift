@@ -162,6 +162,7 @@ private struct GeneralPage: View {
             MenuRow(title: "Sans encoche", choice: $settings.externalStyle,
                     options: [("pill", "Pilule"), ("notch", "Encoche dessinée")])
             SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime)
+            SwitchRow("Reprendre la musique après une vidéo", isOn: $settings.autoResume)
             SwitchRow("Piloter Deezer (file, aléatoire, favori)", isOn: $settings.pilotDeezer)
         }
         Card(title: "Activité au repos") {
@@ -283,7 +284,7 @@ private struct HudAccess: View {
         if settings.replaceHud && !HudKeys.allowed {
             Note(text: "Autorise Island dans Réglages Système → Confidentialité et sécurité → Accessibilité. Après une mise à jour d'Island, il faut retirer puis remettre Island dans cette liste.")
         } else {
-            Note(text: "Attrape les touches de volume et de luminosité. La luminosité ne concerne que l'écran du MacBook ; avec une carte son à molette, les touches restent à macOS.")
+            Note(text: "Attrape les touches de volume et de luminosité. La luminosité ne concerne que l'écran du MacBook. Avec une carte son à molette, les touches de volume règlent l'application qui joue.")
         }
     }
 }

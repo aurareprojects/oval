@@ -467,6 +467,11 @@ function show(state) {
   else media = { ...media, title: coming.title, artist: coming.artist, position: 0 };
   const playing = !!media && media.rate > 0;
   $("source").textContent = media ? media.app.name : "";
+  $("others").replaceChildren(...(state.sources || []).map(source => {
+    const button = el("button", "", source.name);
+    button.onclick = () => { buzz(); send({ type: "source_play", bundle: source.bundle }); };
+    return button;
+  }));
   $("title").textContent = $("minititle").textContent = media ? media.title : "Rien en lecture";
   $("artist").textContent = $("miniartist").textContent = media ? media.artist : "";
   $("quality").textContent = { lossless: "Lossless", hires: "Hi-Res Lossless", atmos: "Dolby Atmos" }[media?.badge] || "";

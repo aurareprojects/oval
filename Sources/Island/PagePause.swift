@@ -61,6 +61,39 @@ enum PagePause {
         }
     }
 
+    /// Reprend la vidéo en pause : un seul bouton « Lecture », dans la fenêtre qui porte
+    /// son titre d'abord.
+    static func play(_ bundle: String, title: String) {
+        guard AXIsProcessTrusted(),
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return }
+        let root = AXUIElementCreateApplication(app.processIdentifier)
+        wake(root)
+        queue.async {
+            var windows = value(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
+            let named = { (w: AXUIElement) in !title.isEmpty && (value(w, kAXTitleAttribute) as? String ?? "").contains(title) }
+            windows = windows.filter(named) + windows.filter { !named($0) }
+            var seen = 0
+            func visit(_ element: AXUIElement, depth: Int, inPage: Bool) -> Bool {
+                seen += 1
+                guard seen < 20000, depth < 60 else { return false }
+                let role = value(element, kAXRoleAttribute) as? String ?? ""
+                let page = inPage || role == "AXWebArea"
+                if page && role == (kAXButtonRole as String) {
+                    let name = [kAXDescriptionAttribute, kAXTitleAttribute]
+                        .compactMap { value(element, $0) as? String }.first { !$0.isEmpty } ?? ""
+                    // Avec le raccourci entre parenthèses : le bouton du lecteur, pas une vignette.
+                    if ["Lecture (", "Lire (", "Play ("].contains(where: name.hasPrefix) {
+                        return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
+                    }
+                }
+                return (value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+                    .contains { visit($0, depth: depth + 1, inPage: page) }
+            }
+            let done = windows.contains { visit($0, depth: 0, inPage: false) }
+            OneAtATime.log("reprise de page : \(done ? "bouton pressé" : "bouton Lecture introuvable")")
+        }
+    }
+
     private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var found: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, name as CFString, &found) == .success ? found : nil
