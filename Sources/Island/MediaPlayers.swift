@@ -124,7 +124,7 @@ final class MediaPlayers {
             self?.watched.update()
         }
         deezer.onChange = { [weak self] in self?.refresh() }
-        deezer.start { [outputs] in outputs.sounds(DeezerPilot.bundle) }
+        deezer.start()
         system.onChange = { [weak self] in
             self?.refresh()
         }

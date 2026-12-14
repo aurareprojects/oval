@@ -167,7 +167,6 @@ final class IslandController {
             model.players.system.send(1)                 // pause
             Thread.sleep(forTimeInterval: 0.5)           // le temps qu'elle arrive
         }
-        model.players.deezer.remember()
         model.players.system.stop()
     }
 
