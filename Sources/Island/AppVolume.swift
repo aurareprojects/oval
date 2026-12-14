@@ -90,17 +90,25 @@ final class AppVolume {
         }
         // Tout le reste du Mac, s'il faut baisser.
         guard general < 0.995 else { everyone = nil; return }
-        let apart = AudioOutputs.processes { names in
-            names.contains("app.aurare.island") || names.contains { faded[$0] != nil }
-                || names.contains { name in Self.untouched.contains { name.hasPrefix($0) } }
+        var apart = AudioOutputs.processes { names in
+            names.contains { faded[$0] != nil } || names.contains { name in Self.untouched.contains { name.hasPrefix($0) } }
         }
-        if let tap = everyone as? Tap, tap.output == output {
-            tap.exclude(apart)
+        // Island d'abord : réécouter notre propre son le doublerait (« phasing »).
+        if let own = Self.ownProcess(), !apart.contains(own) { apart = (apart + [own]).sorted() }
+        if let tap = everyone as? Tap, tap.output == output, tap.exclude(apart) {
             tap.gain = Self.gain(general)
         } else {
             everyone = nil
             everyone = Tap(processes: apart, output: output, gain: Self.gain(general), others: true)
         }
+    }
+
+    private static func ownProcess() -> AudioObjectID? {
+        var address = AudioOutputs.address(kAudioHardwarePropertyTranslatePIDToProcessObject)
+        var pid = getpid(), object = AudioObjectID(0), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                                UInt32(MemoryLayout<pid_t>.size), &pid, &size, &object)
+        return status == noErr && object != 0 ? object : nil
     }
 
     /// L'oreille n'est pas linéaire : au carré, le milieu du curseur sonne « moitié ».
@@ -136,6 +144,7 @@ final class Tap {
     private let ring = UnsafeMutablePointer<Float>.allocate(capacity: (1 << 15) * 2)
     private let written = UnsafeMutablePointer<Int>.allocate(capacity: 1)
     private let read = UnsafeMutablePointer<Int>.allocate(capacity: 1)
+    private let primed = UnsafeMutablePointer<Bool>.allocate(capacity: 1)   // assez d'avance pour jouer
     private let wanted = UnsafeMutablePointer<Float>.allocate(capacity: 1)
     private let current = UnsafeMutablePointer<Float>.allocate(capacity: 1)
     private let signal = UnsafeMutablePointer<Bool>.allocate(capacity: 1)
@@ -151,7 +160,7 @@ final class Tap {
         self.processes = processes
         self.output = output
         ring.initialize(repeating: 0, count: Self.size * 2)
-        written.initialize(to: 0); read.initialize(to: 0)
+        written.initialize(to: 0); read.initialize(to: 0); primed.initialize(to: false)
         wanted.initialize(to: gain); current.initialize(to: gain)
         signal.initialize(to: false); last.initialize(to: 0)
 
@@ -206,12 +215,15 @@ final class Tap {
     }
 
     /// Change la liste des processus laissés de côté, sans rien rebrancher.
-    func exclude(_ others: [AudioObjectID]) {
-        guard others != processes, var description else { return }
-        processes = others
+    /// Faux si macOS refuse : il faut alors rebrancher.
+    func exclude(_ others: [AudioObjectID]) -> Bool {
+        if others == processes { return true }
+        guard var description else { return false }
         description.processes = others
         var address = AudioOutputs.address(kAudioTapPropertyDescription)
-        AudioObjectSetPropertyData(tap, &address, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), &description)
+        let status = AudioObjectSetPropertyData(tap, &address, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), &description)
+        if status == noErr { processes = others }
+        return status == noErr
     }
 
     /// Une sortie sans entrée (haut-parleurs du MacBook d'abord) : elle ne joue rien.
@@ -244,27 +256,33 @@ final class Tap {
 
     /// La sortie ordinaire du Mac (aucune entrée ouverte) rejoue ce que le tap entend.
     private func startPlayback() -> Bool {
-        var format = AudioStreamBasicDescription()
-        var address = AudioOutputs.address(kAudioTapPropertyFormat)
-        var bytes = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        AudioObjectGetPropertyData(tap, &address, 0, nil, &bytes, &format)
-        guard let stereo = AVAudioFormat(standardFormatWithSampleRate: format.mSampleRate > 0 ? format.mSampleRate : 44100,
-                                         channels: 2) else { return false }
-        let ring = ring, written = written, read = read, wanted = wanted, current = current, size = Self.size
+        // La fréquence de NOTRE entrée virtuelle (celle des données reçues), pas celle
+        // annoncée par le tap : les confondre hachait le son (48 kHz lus, 44,1 reçus).
+        var rate = 0.0
+        var address = AudioOutputs.address(kAudioDevicePropertyNominalSampleRate)
+        var bytes = UInt32(MemoryLayout<Double>.size)
+        AudioObjectGetPropertyData(device, &address, 0, nil, &bytes, &rate)
+        guard let stereo = AVAudioFormat(standardFormatWithSampleRate: rate > 0 ? rate : 44100, channels: 2) else { return false }
+        let ring = ring, written = written, read = read, primed = primed, wanted = wanted, current = current, size = Self.size
         let node = AVAudioSourceNode(format: stereo) { _, _, count, list in
             let outputs = UnsafeMutableAudioBufferListPointer(list)
             let frames = Int(count), ready = written.pointee
-            // Trop de retard (pause, reprise…) : on recolle au direct.
-            if ready - read.pointee > frames + 4096 || read.pointee > ready { read.pointee = max(ready - frames - 256, 0) }
+            // On garde un peu d'avance : deux horloges ne tombent jamais tout à fait juste.
+            let target = frames + 1024
+            var fill = ready - read.pointee
+            if fill < 0 || fill > target + 8192 { read.pointee = max(ready - target, 0); fill = ready - read.pointee }
+            if !primed.pointee, fill >= target { primed.pointee = true }
+            if primed.pointee, fill < frames { primed.pointee = false }
+            // Un peu trop d'avance : on saute un échantillon, inaudible.
+            if primed.pointee, fill > target + 1024 { read.pointee += 1 }
             var gain = current.pointee
             for frame in 0..<frames {
                 gain += (wanted.pointee - gain) * 0.002          // glisse, sans « clic »
-                let available = read.pointee < ready
                 let at = read.pointee % size * 2
                 for (side, buffer) in outputs.enumerated() where side < 2 {
-                    buffer.mData?.assumingMemoryBound(to: Float32.self)[frame] = available ? ring[at + side] * gain : 0
+                    buffer.mData?.assumingMemoryBound(to: Float32.self)[frame] = primed.pointee ? ring[at + side] * gain : 0
                 }
-                if available { read.pointee += 1 }
+                if primed.pointee { read.pointee += 1 }
             }
             current.pointee = gain
             return noErr
@@ -285,7 +303,7 @@ final class Tap {
         engine?.stop()
         if device != 0 { AudioHardwareDestroyAggregateDevice(device) }
         if tap != 0 { AudioHardwareDestroyProcessTap(tap) }
-        ring.deallocate(); written.deallocate(); read.deallocate()
+        ring.deallocate(); written.deallocate(); read.deallocate(); primed.deallocate()
         wanted.deallocate(); current.deallocate(); signal.deallocate(); last.deallocate()
     }
 }

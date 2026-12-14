@@ -26,8 +26,16 @@ struct CalendarColumn: View {
 
     private func showNext(_ list: ScrollViewProxy) {
         // Le prochain évènement avec une heure ; à défaut, le premier pas encore fini.
-        let next = events.first { !$0.past && $0.time != "Toute la journée" } ?? events.first { !$0.past } ?? events.last
-        if let next { DispatchQueue.main.async { list.scrollTo(next.id, anchor: .top) } }
+        guard let next = events.firstIndex(where: { !$0.past && $0.time != "Toute la journée" })
+                ?? events.firstIndex(where: { !$0.past }) ?? events.indices.last else { return }
+        // Deux lignes à l'écran : s'il est dans les deux dernières, on va tout en bas
+        // (viser son bord haut laisserait la liste à mi-chemin).
+        let atEnd = next >= events.count - 2
+        let target = atEnd ? events[events.count - 1].id : events[next].id
+        // La liste n'a sa taille qu'une fois l'îlot ouvert : on recommence après l'animation.
+        for delay in [0.0, 0.1, 0.45] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { list.scrollTo(target, anchor: atEnd ? .bottom : .top) }
+        }
     }
 
     private func row(_ event: DayEvent) -> some View {
