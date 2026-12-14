@@ -632,6 +632,10 @@ function tick() {
   paint($("seek"), total ? Math.round(1000 * now / total) : 0);
 }
 setInterval(tick, 500);
+// Le Mac ne surveille rien de lui-même : on demande tant que le lecteur est affiché.
+setInterval(() => {
+  if (!document.hidden && $("player").classList.contains("open")) send({ type: "volume_get" });
+}, 4000);
 
 for (const [id, name] of [["previous", "previous"], ["next", "next"], ["mininext", "next"], ["favorite", "starline"],
                           ["shuffle", "shuffle"], ["repeat", "repeat"], ["queuebutton", "queue"]]) setIcon($(id), name);

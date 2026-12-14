@@ -104,7 +104,7 @@ final class RemoteServer: ObservableObject {
         }
         queue.onChange = { [weak self] in self?.sendQueue() }
         model.queue = queue
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
             readVolume()
         }
@@ -325,7 +325,9 @@ final class RemoteServer: ObservableObject {
 
         switch type {
         case "ping": send(["type": "pong"], to: connection)
-        case "volume_get": readVolume()     // le lecteur s'ouvre : valeur fraîche
+        case "volume_get":                 // le lecteur est à l'écran : valeurs fraîches
+            readVolume()
+            model.players.refresh()
         case "artwork_get":
             if let key = message["artworkId"] as? String, let data = artworks[key] {
                 send(["type": "artwork", "artworkId": key, "mime": "image/jpeg", "data": data.base64EncodedString()], to: connection)

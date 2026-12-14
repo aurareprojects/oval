@@ -103,6 +103,7 @@ final class IslandWindow {
 
     func setExpanded(_ value: Bool) {
         guard state.expanded != value else { return }
+        model.islandOpened(value)
         withAnimation(value ? Theme.open : Theme.close) { state.expanded = value }
     }
 
@@ -151,7 +152,7 @@ final class IslandController {
                                                object: nil, queue: .main) { [weak self] _ in self?.place() }
 
         // « open Island.app --args --expanded » : démarre déplié (pratique pour le design).
-        if CommandLine.arguments.contains("--expanded") { windows.values.forEach { $0.state.expanded = true } }
+        if CommandLine.arguments.contains("--expanded") { windows.values.forEach { $0.setExpanded(true) } }
     }
 
     /// Les écrans choisis dans les préférences.
@@ -174,7 +175,10 @@ final class IslandController {
             window.apply(to: screen)
             kept[id] = window
         }
-        for (id, window) in windows where kept[id] == nil { window.panel.close() }
+        for (id, window) in windows where kept[id] == nil {
+            window.setExpanded(false)
+            window.panel.close()
+        }
         windows = kept
     }
 

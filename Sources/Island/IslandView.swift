@@ -77,7 +77,7 @@ struct IslandView: View {
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
         .onTapGesture {
-            if !screen.expanded { withAnimation(Theme.open) { screen.expanded = true } }
+            if !screen.expanded { model.islandOpened(true); withAnimation(Theme.open) { screen.expanded = true } }
         }
         .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

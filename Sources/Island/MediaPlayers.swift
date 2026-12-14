@@ -37,12 +37,6 @@ final class MediaPlayers {
                 forName: Notification.Name(player.notification), object: nil, queue: .main
             ) { [weak self] _ in self?.refresh() }
         }
-        // Filet de sécurité : shuffle, favori ou position changés dans l'app.
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            // Inutile quand la source est un navigateur : le système prévient tout seul.
-            guard let self, model.track?.player != nil || system.info.isEmpty else { return }
-            refresh()
-        }
         _ = oneAtATime
         system.onChange = { [weak self] in
             self?.oneAtATime.systemChanged()
@@ -50,6 +44,18 @@ final class MediaPlayers {
         }
         system.start()
         refresh()
+    }
+
+    /// Le favori, l'aléatoire et la position changés dans l'app ne sont pas annoncés :
+    /// tant qu'un îlot est ouvert, on relit toutes les 2 s. Fermé : jamais.
+    func watch(_ on: Bool) {
+        guard on != (timer != nil) else { return }
+        timer?.invalidate()
+        timer = nil
+        guard on else { return }
+        refresh()
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = 0.5
     }
 
     /// À appeler sur le fil principal.

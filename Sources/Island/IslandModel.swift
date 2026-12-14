@@ -123,6 +123,11 @@ final class IslandModel: ObservableObject {
         return track.isPlaying || settings.idleActivity == "playing" || !idle
     }
 
+    private var openIslands = 0
+    func islandOpened(_ open: Bool) {
+        openIslands = max(0, openIslands + (open ? 1 : -1))
+        players.watch(openIslands > 0)
+    }
     /// Vrai pendant qu'on fait glisser la barre de progression.
     var scrubbing = false
     lazy var players = MediaPlayers(model: self)

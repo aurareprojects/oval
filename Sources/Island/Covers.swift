@@ -39,7 +39,7 @@ final class Covers {
 
     /// Prépare à l'avance les pochettes d'une liste qu'on vient d'ouvrir.
     func prepare(_ songs: [Song]) {
-        for song in songs.prefix(600) where prepared.insert(Self.key(song)).inserted {
+        for song in songs.prefix(100) where prepared.insert(Self.key(song)).inserted {
             if !FileManager.default.fileExists(atPath: file(Self.key(song)).path) { jpeg(song, on: background) { _ in } }
         }
     }
@@ -58,7 +58,13 @@ final class Covers {
         let file = file(key)
         catalog.async {
             let answer = MediaPlayers.catalogCover(song.title, song.artist, song.album)
-            if let data = answer.image?.jpeg(width: 300) { try? data.write(to: file) }
+            let marker = file.appendingPathExtension("none")
+            if let data = answer.image?.jpeg(width: 300) {
+                try? data.write(to: file)
+                try? FileManager.default.removeItem(at: marker)
+            } else if !answer.refused {
+                try? Data().write(to: marker)
+            }
             Thread.sleep(forTimeInterval: answer.refused ? 45 : 3)
             DispatchQueue.main.async {
                 if answer.refused { self.asked.remove(key) }
@@ -94,6 +100,10 @@ final class Covers {
         let file = file(key)
         if let data = try? Data(contentsOf: file) { return done(data) }
         if let date = missing[key], date > Date() { return done(nil) }
+        // Un fichier « .none » récent : déjà cherché sans succès, même avant un redémarrage.
+        let marker = file.appendingPathExtension("none")
+        if let written = (try? marker.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+           Date().timeIntervalSince(written) < 86_400 { return done(nil) }
         (queue ?? work).addOperation {
             let data = make()?.jpeg(width: 300)
             try? data?.write(to: file)

@@ -11,6 +11,8 @@ final class PlayQueue {
     var active: Bool { current != nil }
 
     private var timer: Timer?
+    private var endsAt = Date.distantFuture
+    private var listening = false
     private var nearEnd = false
     private var ignoreUntil = Date.distantPast
 
@@ -115,6 +117,7 @@ final class PlayQueue {
     private func start(_ song: Song) {
         current = song
         nearEnd = false
+        endsAt = .distantFuture
         ignoreUntil = Date().addingTimeInterval(2.5)
         // D'abord la bibliothèque ; sinon la playlist d'origine (titres non ajoutés).
         AppleScript.run("""
@@ -178,12 +181,27 @@ final class PlayQueue {
     }
 
     private func watch() {
-        guard timer == nil else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
+        if !listening {
+            listening = true
+            // Fin de morceau, pause, changement : Music l'annonce.
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(Player.music.notification), object: nil, queue: .main
+            ) { [weak self] _ in self?.check() }
+        }
+        schedule(3)
+    }
+
+    private func schedule(_ delay: TimeInterval) {
+        timer?.invalidate()
+        guard active else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in self?.check() }
+        timer?.tolerance = min(0.5, delay / 4)
     }
 
     private func check() {
-        guard active, Date() > ignoreUntil, Player.music.isRunning else { return }
+        guard active else { return }
+        schedule(10)      // au cas où la réponse manque
+        guard Date() > ignoreUntil, Player.music.isRunning else { return schedule(1) }
         AppleScript.run("""
         tell application id "com.apple.Music"
           if player state is stopped then return "stopped|0|0|0"
@@ -198,7 +216,11 @@ final class PlayQueue {
                   let id = Int(f[1]), let position = Int(f[2]), let duration = Int(f[3]) else { return }
             if id == current.id, f[0] == "playing" {
                 nearEnd = duration - position <= 3
+                endsAt = Date().addingTimeInterval(TimeInterval(duration - position))
+                // Le prochain contrôle tombe juste avant la fin.
+                schedule(max(1, min(10, TimeInterval(duration - position - 2))))
             } else if f[0] == "stopped" || (f[0] == "paused" && position < 1) {
+                if Date() > endsAt.addingTimeInterval(-3) { nearEnd = true }
                 if nearEnd { next() } else if f[0] == "stopped" { stop() }
             } else if id != current.id {
                 if nearEnd { next() } else { stop() }
