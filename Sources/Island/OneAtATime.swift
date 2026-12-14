@@ -1,4 +1,4 @@
-import ApplicationServices
+import AppKit
 import Foundation
 
 /// Une seule lecture à la fois : quand une app se met à sortir du son sur le Mac,
@@ -20,6 +20,11 @@ final class OneAtATime {
         self.outputs = outputs
         self.pauseDeezer = pauseDeezer
         Self.log("accès Accessibilité : \(AXIsProcessTrusted() ? "oui" : "non")")
+        PagePause.prepare()
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
+                                                          object: nil, queue: .main) { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { PagePause.prepare() }
+        }
     }
 
     /// À chaque nouvelle de la source mise en avant. `here` : elle joue bien sur ce Mac.
@@ -79,16 +84,18 @@ final class OneAtATime {
         AppVolume.shared.mute(bundle, true)
         Self.log("\(bundle) : son coupé")
         PagePause.press(bundle)
-        confirm(bundle, after: 1.5)
+        confirm(bundle, after: 1.2)
     }
 
     /// Dès que la pause est effective, on rend le son : la prochaine lecture s'entendra.
-    private func confirm(_ bundle: String, after delay: TimeInterval) {
+    private func confirm(_ bundle: String, after delay: TimeInterval, tries: Int = 3) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, AppVolume.shared.mutedApps.contains(bundle) else { return }
             NowQueue.sources { found in
                 if found.contains(where: { $0.bundle == bundle && $0.rate > 0 }) && self.outputs.sounds(bundle) {
-                    self.confirm(bundle, after: 2)       // joue toujours, en silence
+                    // Joue toujours, en silence : on réappuie (jamais une relance, voir PagePause).
+                    if tries > 0 { PagePause.press(bundle) }
+                    self.confirm(bundle, after: tries > 0 ? 1.2 : 3, tries: max(tries - 1, 0))
                 } else {
                     AppVolume.shared.mute(bundle, false)
                     self.active.remove(bundle)

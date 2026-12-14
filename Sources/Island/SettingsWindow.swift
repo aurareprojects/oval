@@ -151,6 +151,7 @@ private struct GeneralPage: View {
     var body: some View {
         Card {
             SwitchRow("Ouvrir au démarrage", isOn: $settings.launchAtLogin, first: true)
+            SwitchRow("Afficher dans le Dock", isOn: $settings.showInDock)
             SwitchRow("Cacher en plein écran", isOn: $settings.hideInFullscreen)
             SwitchRow("Cacher dans Mission Control", isOn: $settings.hideInMissionControl)
             SwitchRow(soon: "Cacher pendant un jeu")

@@ -17,6 +17,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Arrête aussi le lecteur en arrière-plan.
     func applicationWillTerminate(_ notification: Notification) { island?.stop() }
 
+    // Clic sur l'icône du Dock (si elle y est) : les préférences.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        preferences.show()
+        return false
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         island = IslandController()
 

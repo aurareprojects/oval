@@ -7,14 +7,28 @@ enum PagePause {
     static let browsers = ["company.thebrowser.dia", "com.google.Chrome", "com.apple.Safari"]
     private static let queue = DispatchQueue(label: "island.pagepause")
 
+    /// Demande à l'avance aux navigateurs ouverts de décrire leurs pages : le premier
+    /// appui, sur une description toute neuve, peut être ignoré.
+    static func prepare() {
+        guard AXIsProcessTrusted() else { return }
+        for bundle in browsers {
+            guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { continue }
+            wake(AXUIElementCreateApplication(app.processIdentifier))
+        }
+    }
+
+    private static func wake(_ root: AXUIElement) {
+        AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+    }
+
     static func press(_ bundle: String) {
         guard browsers.contains(bundle) else { return }
         guard AXIsProcessTrusted() else { return OneAtATime.log("pause de page : accès Accessibilité non accordé à Island") }
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         // Chromium ne décrit le contenu des pages que si on le lui demande.
-        AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-        AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        wake(root)
         queue.async { search(root, tries: 3) }
     }
 

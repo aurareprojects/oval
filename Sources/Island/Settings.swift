@@ -25,6 +25,8 @@ final class Settings: ObservableObject {
     /// « all » (tous), « auto » (écran à encoche) ou « main » (écran principal).
     /// Sur un écran sans encoche : « pill » (façon iPhone) ou « notch ».
     @Published var externalStyle = text("externalStyle", "pill") { didSet { save(externalStyle, "externalStyle") } }
+    @Published var showInDock = bool("showInDock", false) { didSet { save(showInDock, "showInDock"); applyDock() } }
+    func applyDock() { NSApp.setActivationPolicy(showInDock ? .regular : .accessory) }
     @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
     @Published var pilotDeezer = bool("pilotDeezer", true) { didSet { save(pilotDeezer, "pilotDeezer") } }
     @Published var display = text("display", "all") { didSet { save(display, "display") } }
