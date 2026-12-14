@@ -223,6 +223,9 @@ final class IslandModel: ObservableObject {
         }
     }
 
+    /// Favori demandé, le temps que l'app le confirme.
+    private(set) var expectedFavorite: (app: String, title: String, on: Bool, until: Date)?
+
     /// Lecture ou pause demandée : un avis contraire encore en route est ignoré un instant.
     private(set) var expected: (app: String, playing: Bool, until: Date)?
 
@@ -264,7 +267,11 @@ final class IslandModel: ObservableObject {
 
     func toggleFavorite() {
         guard let on = track?.favorite else { return }
-        command("set favorited of current track to \(!on)") { $0.favorite = !on }
+        command("set favorited of current track to \(!on)") {
+            $0.favorite = !on
+            // Music et Deezer redonnent l'ancienne valeur pendant 2-3 s : on ne la croit pas.
+            expectedFavorite = ($0.bundleID, $0.title, !on, Date().addingTimeInterval(5))
+        }
         if track?.bundleID == DeezerPilot.bundle { players.deezer.press(.favorite) }
     }
 

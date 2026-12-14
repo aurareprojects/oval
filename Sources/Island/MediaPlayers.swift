@@ -223,6 +223,10 @@ final class MediaPlayers {
            track?.isPlaying != wanted.playing {
             track?.isPlaying = wanted.playing
         }
+        if let wanted = model.expectedFavorite, wanted.app == track?.bundleID, wanted.title == track?.title,
+           Date() < wanted.until, track?.favorite != nil {
+            track?.favorite = wanted.on
+        }
         if let track {
             shownApp = track.bundleID
             if let image = track.artwork {
