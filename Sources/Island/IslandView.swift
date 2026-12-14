@@ -86,7 +86,7 @@ struct IslandView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { OpenSource.open(track, .origin) }
                 .padding(.horizontal, screen.sidePad)
-                .frame(width: playerWidth, height: Theme.fromHeight)
+                .frame(width: playerWidth, height: 18)
                 .offset(y: screen.topInset + 4)
                 .transition(.opacity)
             }

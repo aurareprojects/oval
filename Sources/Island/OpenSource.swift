@@ -22,10 +22,17 @@ enum OpenSource {
 
     private static func music(_ track: NowPlaying, _ part: Part) {
         // La playlist d'où ça joue ; « ta bibliothèque » : le morceau, dedans.
-        if part == .origin && track.from?.kind == "la playlist" {
-            return AppleScript.run("tell application id \"com.apple.Music\"\nreveal current playlist\nactivate\nend tell")
+        // « reveal » ne fait rien pour une playlist d'Apple : on passe par le menu de Music.
+        if part == .origin {
+            activate(Player.music.rawValue)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                let done = currentSong()
+                OneAtATime.log("lecture depuis : menu « morceau en cours » \(done ? "pressé" : "introuvable")")
+                if !done { music(track, .track) }
+            }
+            return
         }
-        guard part == .track || part == .origin else { return catalog(track, part) }
+        guard part == .track else { return catalog(track, part) }
         // Dans la bibliothèque : Music montre le morceau lui-même. Sinon, le catalogue.
         AppleScript.run("""
         tell application id "com.apple.Music"
@@ -34,6 +41,27 @@ enum OpenSource {
         end tell
         return "ok"
         """) { if $0 != "ok" { catalog(track, part) } }
+    }
+
+    /// « Aller au morceau en cours » (⌘L), cherché par son raccourci : le nom dépend de la
+    /// langue. Music montre alors le titre là d'où il joue. Demande l'Accessibilité.
+    private static func currentSong() -> Bool {
+        guard AXIsProcessTrusted(),
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: Player.music.rawValue).first else { return false }
+        func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var found: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, name as CFString, &found) == .success ? found : nil
+        }
+        func press(_ element: AXUIElement, depth: Int) -> Bool {
+            if value(element, "AXMenuItemCmdChar") as? String == "L",
+               (value(element, "AXMenuItemCmdModifiers") as? NSNumber)?.intValue == 0 {
+                return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
+            }
+            guard depth < 4 else { return false }
+            return (value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains { press($0, depth: depth + 1) }
+        }
+        guard let bar = value(AXUIElementCreateApplication(app.processIdentifier), kAXMenuBarAttribute) else { return false }
+        return press(bar as! AXUIElement, depth: 0)
     }
 
     private static func catalog(_ track: NowPlaying, _ part: Part) {

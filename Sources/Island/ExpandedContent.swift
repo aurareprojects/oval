@@ -9,7 +9,7 @@ struct ExpandedContent: View {
 
     var body: some View {
         if let track = model.track {
-            VStack(spacing: 10) {
+            VStack(spacing: track.from == nil ? 10 : 12) {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         TitleLine(track: track, title: cleanTitle(track.title), size: 15)

@@ -84,7 +84,7 @@ final class IslandScreen: ObservableObject {
         if expanded {
             // Le calendrier s'ajoute à droite sans rien grandir : sa liste défile.
             return CGSize(width: Theme.expandedWidth + (model.showsCalendar ? Theme.calendarWidth : 0),
-                          height: topInset + fromHeight(model) + Theme.expandedExtraHeight)
+                          height: topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2))
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0
