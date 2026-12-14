@@ -1,3 +1,4 @@
+import ApplicationServices
 import Foundation
 
 /// Une seule lecture à la fois : quand une app se met à sortir du son sur le Mac,
@@ -14,11 +15,11 @@ final class OneAtATime {
     private let outputs: AudioOutputs
 
     private let pauseDeezer: () -> Bool
-    private let browser = BrowserBridge()
 
     init(outputs: AudioOutputs, pauseDeezer: @escaping () -> Bool) {
         self.outputs = outputs
         self.pauseDeezer = pauseDeezer
+        Self.log("accès Accessibilité : \(AXIsProcessTrusted() ? "oui" : "non")")
     }
 
     /// À chaque nouvelle de la source mise en avant. `here` : elle joue bien sur ce Mac.
@@ -26,6 +27,8 @@ final class OneAtATime {
         // Au lancement d'Island, ce qui joue déjà ne coupe rien.
         let launching = !started
         started = true
+        // Une app coupée qui redevient celle qu'on écoute retrouve son son.
+        if playing { AppVolume.shared.mute(app, false) }
         guard playing, here else {
             active.remove(app)
             if waiting?.app == app { cancel() }
@@ -59,14 +62,37 @@ final class OneAtATime {
                 // Seulement ce qu'on sait viser : un ordre général irait à l'app qui vient de démarrer.
                 if let player = Player(rawValue: source.bundle), player.isRunning {
                     AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
-                } else if source.bundle == BrowserBridge.bundle && browser.pause() {
                 } else if source.bundle != DeezerPilot.bundle || !pauseDeezer() {
-                    Self.log("\(app) démarre : \(source.bundle) ne peut pas être mis en pause")
+                    // Une page web ou une app qu'on ne commande pas : son coupé tout de
+                    // suite, puis on tente la pause comme un clic.
+                    silence(source.bundle)
                     continue
                 }
                 paused[source.bundle] = Date()
                 active.remove(source.bundle)
                 Self.log("\(app) démarre : \(source.bundle) en pause")
+            }
+        }
+    }
+
+    private func silence(_ bundle: String) {
+        AppVolume.shared.mute(bundle, true)
+        Self.log("\(bundle) : son coupé")
+        PagePause.press(bundle)
+        confirm(bundle, after: 1.5)
+    }
+
+    /// Dès que la pause est effective, on rend le son : la prochaine lecture s'entendra.
+    private func confirm(_ bundle: String, after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, AppVolume.shared.mutedApps.contains(bundle) else { return }
+            NowQueue.sources { found in
+                if found.contains(where: { $0.bundle == bundle && $0.rate > 0 }) && self.outputs.sounds(bundle) {
+                    self.confirm(bundle, after: 2)       // joue toujours, en silence
+                } else {
+                    AppVolume.shared.mute(bundle, false)
+                    self.active.remove(bundle)
+                }
             }
         }
     }

@@ -90,10 +90,12 @@ La version d'avant (bibliothèque, recherche, playlists, partage) : étiquette g
 La dernière lancée gagne (`Sources/Island/OneAtATime.swift`, réglage dans Préférences → Général).
 Journal : `~/Library/Logs/Island.log`.
 
-Le navigateur a besoin de l'extension du dossier `dia/` pour être mis en pause.
-Installation, une fois : ouvrir `dia://extensions`, activer « Mode développeur »,
-« Charger l'extension non empaquetée », choisir le dossier `dia`. Elle lit seulement
-les onglets qui font du son, pour les mettre en pause quand Island le demande.
+Music, Spotify et Deezer sont mis en pause directement. Pour le reste (YouTube dans
+le navigateur, un fichier en aperçu…), macOS ne permet pas de viser l'app : Island
+coupe son son aussitôt (`AppVolume.swift`), puis, dans un navigateur, appuie sur le
+bouton « Pause » de la page (`PagePause.swift`, accès Accessibilité, onglet affiché
+seulement). Sans bouton trouvé, l'app reste muette jusqu'à ce qu'on la mette en
+pause ou qu'on la relance.
 
 ## Plusieurs écrans
 

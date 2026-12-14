@@ -7,13 +7,15 @@ import Foundation
 /// À 100 % on retire tout : le son ne passe plus par Island.
 /// macOS 14.2+. La première fois, macOS demande à enregistrer le son du Mac.
 final class AppVolume {
+    static let shared = AppVolume()
+    private var muted = Set<String>()               // coupées en attendant leur pause
     private var levels: [String: Double] = [:]      // app -> curseur (absent : 100 %)
     private var taps: [String: Any] = [:]           // app -> Tap
     /// Vrai dès que du son nous est parvenu une fois : l'autorisation est donnée.
     private var heard = false
     var onChange: () -> Void = {}
 
-    init() {
+    private init() {
         // Nouveau processus audio (l'app relance son lecteur) ou autre sortie : on rebranche.
         for selector in [kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyDefaultOutputDevice] {
             var address = AudioOutputs.address(selector)
@@ -30,10 +32,19 @@ final class AppVolume {
         apply()
     }
 
+    /// Coupe (ou rend) le son d'une app sans toucher à son curseur.
+    func mute(_ bundle: String, _ on: Bool) {
+        guard muted.contains(bundle) != on else { return }
+        if on { muted.insert(bundle) } else { muted.remove(bundle) }
+        apply()
+    }
+
+    var mutedApps: Set<String> { muted }
+
     private func apply() {
         guard #available(macOS 14.2, *) else { return }
-        for bundle in Set(levels.keys).union(taps.keys) {
-            guard let level = levels[bundle] else { taps[bundle] = nil; continue }
+        for bundle in Set(levels.keys).union(taps.keys).union(muted) {
+            guard let level = muted.contains(bundle) ? 0 : levels[bundle] else { taps[bundle] = nil; continue }
             let processes = AudioOutputs.processes(of: bundle)
             let output = Self.defaultOutput()
             if let tap = taps[bundle] as? Tap, tap.processes == processes, tap.output == output {

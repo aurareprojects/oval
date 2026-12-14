@@ -31,11 +31,7 @@ final class RemoteServer: ObservableObject {
     /// Music ou Spotify quand le volume réglé est le leur ; `nil` : celui du Mac.
     /// À qui est le volume affiché : « Mac », ou le nom de l'app qui joue.
     private var volumeOwner = "Mac"
-    private lazy var appVolume: AppVolume = {
-        let volumes = AppVolume()
-        volumes.onChange = { [weak self] in self?.readVolume() }
-        return volumes
-    }()
+    private var appVolume: AppVolume { AppVolume.shared }
     private var volumeSet = Date.distantPast
     private var artworks: [String: Data] = [:]
     /// Les dernières listes envoyées, par numéro (« joue le 3e titre de la liste n° 12 »,
@@ -60,6 +56,7 @@ final class RemoteServer: ObservableObject {
     init(model: IslandModel) {
         self.model = model
         wanted = !tokens.isEmpty
+        AppVolume.shared.onChange = { [weak self] in self?.readVolume() }
         // Au démarrage du Mac le Wi-Fi peut arriver après nous, et l'adresse
         // peut changer : on (re)lance le serveur à chaque changement de réseau.
         network.pathUpdateHandler = { [weak self] _ in

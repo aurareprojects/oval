@@ -1,0 +1,54 @@
+import AppKit
+
+/// Met en pause une page web comme un clic : on cherche dans ses fenêtres le bouton
+/// « Pause » du lecteur (YouTube, Netflix…) et on appuie, par l'accès Accessibilité.
+/// Sans extension. Ne voit que l'onglet affiché de chaque fenêtre.
+enum PagePause {
+    static let browsers = ["company.thebrowser.dia", "com.google.Chrome", "com.apple.Safari"]
+    private static let queue = DispatchQueue(label: "island.pagepause")
+
+    static func press(_ bundle: String) {
+        guard browsers.contains(bundle) else { return }
+        guard AXIsProcessTrusted() else { return OneAtATime.log("pause de page : accès Accessibilité non accordé à Island") }
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return }
+        let root = AXUIElementCreateApplication(app.processIdentifier)
+        // Chromium ne décrit le contenu des pages que si on le lui demande.
+        AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        queue.async { search(root, tries: 3) }
+    }
+
+    private static func search(_ root: AXUIElement, tries: Int) {
+        var seen = 0, pages = 0, pressed = 0
+        func visit(_ element: AXUIElement, depth: Int, inPage: Bool) {
+            seen += 1
+            guard seen < 20000, depth < 60 else { return }
+            let role = value(element, kAXRoleAttribute) as? String ?? ""
+            let page = inPage || role == "AXWebArea"
+            if role == "AXWebArea" && !inPage { pages += 1 }
+            // Jamais les boutons du navigateur lui-même : seulement ceux de la page.
+            if page && role == (kAXButtonRole as String) {
+                let name = [kAXDescriptionAttribute, kAXTitleAttribute]
+                    .compactMap { value(element, $0) as? String }.first { !$0.isEmpty } ?? ""
+                // « Pause », « Pause (k) » : jamais « Lecture », donc jamais de relance.
+                if name == "Pause" || name.hasPrefix("Pause (") {
+                    if AXUIElementPerformAction(element, kAXPressAction as CFString) == .success { pressed += 1 }
+                }
+            }
+            for child in value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+                visit(child, depth: depth + 1, inPage: page)
+            }
+        }
+        for window in value(root, kAXWindowsAttribute) as? [AXUIElement] ?? [] { visit(window, depth: 0, inPage: false) }
+        OneAtATime.log("pause de page : \(pages) pages, \(seen) éléments, \(pressed) boutons pressés")
+        // La première fois, la page met un instant à se décrire.
+        if pressed == 0 && tries > 1 {
+            queue.asyncAfter(deadline: .now() + 0.7) { search(root, tries: tries - 1) }
+        }
+    }
+
+    private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var found: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, name as CFString, &found) == .success ? found : nil
+    }
+}
