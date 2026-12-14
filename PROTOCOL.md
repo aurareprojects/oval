@@ -71,6 +71,7 @@ Messages JSON en UTF-8 sur WebSocket, réseau local seulement.
         "artworkId": "a1b2",             // absent : pas de pochette
         "wide": false,                   // miniature 16:9
         "shuffle": false, "repeat": "off", "favorite": true, "quality": "96 kHz",   // si disponibles
+        "favoritePending": true,        // à la place de "favorite" : en cours de lecture, bouton grisé
         "app": { "name": "Spotify", "bundle": "com.spotify.client" }
       },
       "volume": 0.6,                     // volume de l'ordinateur

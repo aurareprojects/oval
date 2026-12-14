@@ -23,6 +23,8 @@ struct NowPlaying {
     var shuffle: Bool?
     var repeatMode: Repeat?
     var favorite: Bool?
+    /// Spotify : le like pas encore lu. Le bouton reste en place, grisé.
+    var favoritePending = false
     /// D'où vient la lecture, quand l'app le dit (« la playlist », « Chill du soir »).
     var from: Origin?
     /// Deezer : les pages de l'album et de l'artiste, pour les clics.
@@ -40,7 +42,7 @@ struct NowPlaying {
     func looksLike(_ o: NowPlaying) -> Bool {
         title == o.title && artist == o.artist && sourceName == o.sourceName && isPlaying == o.isPlaying
             && duration == o.duration && shuffle == o.shuffle && repeatMode == o.repeatMode
-            && favorite == o.favorite && from == o.from && albumPath == o.albumPath && artistPath == o.artistPath && quality == o.quality && badge == o.badge && artwork === o.artwork
+            && favorite == o.favorite && favoritePending == o.favoritePending && from == o.from && albumPath == o.albumPath && artistPath == o.artistPath && quality == o.quality && badge == o.badge && artwork === o.artwork
             && abs(position(at: Date()) - o.position(at: Date())) < 1.5
     }
 

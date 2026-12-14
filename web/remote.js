@@ -886,6 +886,10 @@ function show(state) {
     if (artworkId) send({ type: "artwork_get", artworkId });
   }
   for (const id of ["shuffle", "repeat", "favorite"]) $(id).style.visibility = state.can.includes(id) ? "" : "hidden";
+  // Spotify : pendant que le like se lit, le bouton reste à sa place, grisé.
+  const pending = !!media?.favoritePending;
+  if (pending) $("favorite").style.visibility = "";
+  $("favorite").style.opacity = pending ? .35 : "";
   $("shuffle").classList.toggle("on", !!media?.shuffle);
   $("repeat").classList.toggle("on", !!media?.repeat && media.repeat !== "off");
   $("repeat").classList.toggle("one", media?.repeat === "one");

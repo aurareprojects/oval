@@ -26,7 +26,8 @@ struct ExpandedContent: View {
                             NSPasteboard.general.setString("\(track.title) · \(track.artist)", forType: .string)
                         }
                     }
-                    if settings.showFavorite, let favorite = track.favorite {
+                    if settings.showFavorite, track.favorite != nil || track.favoritePending {
+                        let favorite = track.favorite == true
                         // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer),
                         // « + » puis coche verte dans un rond (Spotify).
                         let spotify = track.player == .spotify
@@ -37,6 +38,7 @@ struct ExpandedContent: View {
                                       size: spotify ? 15 : 14, action: model.toggleFavorite)
                             .frame(height: 20)
                             .foregroundStyle(favorite ? tint ?? .white : .white)
+                            .opacity(track.favoritePending ? 0.35 : 1)
                     }
                 }
                 .frame(minHeight: 60, alignment: .top)

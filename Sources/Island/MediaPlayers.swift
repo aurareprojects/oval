@@ -84,6 +84,7 @@ final class MediaPlayers {
         }
     }
     private var lastShown = ""
+    private var retried = ""                                // une relecture par titre
     private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
     init(model: IslandModel) {
@@ -295,6 +296,19 @@ final class MediaPlayers {
         if let wanted = model.expectedFavorite, wanted.app == track?.bundleID, wanted.title == track?.title,
            Date() < wanted.until, track?.favorite != nil {
             track?.favorite = wanted.on
+        }
+        // Spotify : le like se lit un instant après le titre. Même titre : on garde la
+        // réponse d'avant ; nouveau titre : le bouton reste, grisé, et on relit bientôt.
+        if let t = track, t.bundleID == Player.spotify.rawValue, t.favorite == nil, AXIsProcessTrusted() {
+            if let old = model.track, old.bundleID == t.bundleID, old.title == t.title, old.favorite != nil {
+                track?.favorite = old.favorite
+            } else {
+                track?.favoritePending = true
+                if retried != t.title {
+                    retried = t.title
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.refresh() }
+                }
+            }
         }
         // Retenu pour le relancer après qu'Apple Music a été quitté (voir Sources.playMusic).
         if let track, track.bundleID == Player.music.rawValue, !track.placeholder, !track.title.isEmpty {

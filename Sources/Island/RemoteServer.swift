@@ -557,6 +557,7 @@ final class RemoteServer: ObservableObject {
             media["shuffle"] = t.shuffle
             media["repeat"] = t.repeatMode?.rawValue
             media["favorite"] = t.favorite
+            if t.favoritePending { media["favoritePending"] = true }
             media["artworkId"] = artworkID(t.artwork)
             message["media"] = media
             if !t.detached || t.bundleID == DeezerPilot.bundle { can += ["toggle", "next", "previous", "seek"] }
