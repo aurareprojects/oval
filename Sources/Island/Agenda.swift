@@ -35,12 +35,19 @@ final class Agenda {
         time.dateFormat = "H:mm"
         return Self.store.events(matching: match).sorted { $0.startDate < $1.startDate }.map { event in
             DayEvent(id: "\(event.calendarItemIdentifier)-\(event.startDate.timeIntervalSince1970)",
-                     title: (event.title ?? "").isEmpty ? "Sans titre" : event.title,
+                     title: Self.name(event),
                      time: event.isAllDay ? "Toute la journée"
                          : "\(time.string(from: event.startDate)) – \(time.string(from: event.endDate))",
                      color: Color(nsColor: event.calendar.color),
                      past: !event.isAllDay && event.endDate < now)
         }
+    }
+
+    /// Le titre, ou « Sans titre » s'il est vide ou fait d'espaces et de caractères invisibles.
+    private static func name(_ event: EKEvent) -> String {
+        let blank = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
+        let text = (event.title ?? "").trimmingCharacters(in: blank)
+        return text.isEmpty ? "Sans titre" : text
     }
 
     func enable() {
@@ -88,7 +95,7 @@ final class Agenda {
                 told.insert(key)
                 let minutes = max(1, Int((event.startDate.timeIntervalSince(now) / 60).rounded()))
                 let tint = s.calendarColor ? Color(nsColor: event.calendar.color) : .red
-                model.show(Notice(symbol: "calendar", title: event.title ?? "Évènement", detail: "\(minutes) min",
+                model.show(Notice(symbol: "calendar", title: Self.name(event), detail: "\(minutes) min",
                                   tint: tint), for: 6, sound: s.calendarSound)
                 next = now.addingTimeInterval(10)
                 break
