@@ -28,6 +28,9 @@ const icons = {
   grip: [["M5 9h14M5 15h14", 1.800]],
   heart: [["M12 19.500C6.500 15.600 4 12.700 4 9.500A4.200 4.200 0 0 1 12 7.600a4.200 4.200 0 0 1 8 1.900c0 3.200-2.500 6.100-8 10z", 1.800, true]],
   heartline: [["M12 19.500C6.500 15.600 4 12.700 4 9.500A4.200 4.200 0 0 1 12 7.600a4.200 4.200 0 0 1 8 1.900c0 3.200-2.500 6.100-8 10z", 1.900]],
+  // Spotify : « + » dans un rond, puis rond plein avec la coche découpée dedans.
+  save: [["M12 3.500a8.500 8.500 0 1 0 0 17a8.500 8.500 0 1 0 0-17z", 1.800], ["M12 8.200v7.600M8.200 12h7.600", 1.800]],
+  saved: [["M12 2.500a9.500 9.500 0 1 0 0 19a9.500 9.500 0 1 0 0-19zM16.700 8.300l-6.200 6.200-3.200-3.200-1.500 1.500 4.700 4.700 7.700-7.700z", 0, true]],
   playnext: [["M4 13h9M4 18h9M4 8h6", 2.200], ["M17.500 18V7M14.500 10l3-3.5 3 3.500", 2.200]],
   playlast: [["M4 6h9M4 11h9M4 16h6", 2.200], ["M17.500 6v11M14.500 14l3 3.500 3-3.500", 2.200]],
   check: [["m5.500 12.500 4.200 4.200 8.800-9.400", 2.800]],
@@ -886,11 +889,11 @@ function show(state) {
   $("shuffle").classList.toggle("on", !!media?.shuffle);
   $("repeat").classList.toggle("on", !!media?.repeat && media.repeat !== "off");
   $("repeat").classList.toggle("one", media?.repeat === "one");
-  // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer), vert (Spotify).
+  // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer), rond « + » ou coché (Spotify).
   const spotify = media?.app.bundle === "com.spotify.client";
-  const heart = spotify || media?.app.bundle === "com.deezer.deezer-desktop";
-  setIcon($("favorite"), (heart ? "heart" : "star") + (media?.favorite ? "" : "line"));
-  $("favorite").classList.toggle("purple", heart && !spotify && !!media?.favorite);
+  const heart = media?.app.bundle === "com.deezer.deezer-desktop";
+  setIcon($("favorite"), spotify ? (media.favorite ? "saved" : "save") : (heart ? "heart" : "star") + (media?.favorite ? "" : "line"));
+  $("favorite").classList.toggle("purple", heart && !!media?.favorite);
   $("favorite").classList.toggle("green", spotify && !!media?.favorite);
   $("volumerow").style.visibility = state.can.includes("volume") ? "" : "hidden";
   if (!holdVolume && state.volume != null) {

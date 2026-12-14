@@ -93,6 +93,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #favorite svg { width: 26px; height: 26px; }
 #favorite.purple { color: #a238ff; }
 #favorite.green { color: #1ed760; }
+#favorite.green path { fill-rule: evenodd; }
 
 /* Barres épaisses qui luisent. Le curseur, invisible, est posé par-dessus. */
 .slider { position: relative; height: 24px; --p: 0%; --h: 8px; }

@@ -142,7 +142,7 @@ et ajout » est coupé, Oval lit et presse seulement les boutons du lecteur par
 l'Accessibilité (`DeezerButtons.swift`). La grande pochette vient alors de la recherche
 publique de Deezer (`DeezerCover.swift`).
 
-## Le cœur de Spotify
+## Le like de Spotify
 
 Spotify n'offre ni l'action « liker » ni l'état du like. Oval lit l'état dans sa base locale
 (`SpotifyLikes.swift`, LevelDB, en lecture seule) et presse ⌥⇧B dans Spotify (Accessibilité).
