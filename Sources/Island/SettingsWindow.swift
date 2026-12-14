@@ -483,7 +483,7 @@ private struct AboutPage: View {
             HStack {
                 Text("Oval")
                 Spacer()
-                Text("0.1").foregroundStyle(.white.opacity(0.55))
+                Text(Updates.current).foregroundStyle(.white.opacity(0.55))
             }
             .frame(height: 42).padding(.horizontal, 12)
         }

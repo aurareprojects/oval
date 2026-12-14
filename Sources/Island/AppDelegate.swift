@@ -9,6 +9,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pairing: PairingWindow?
 
     func connectPhone() { pairing?.show() }
+
+    private var updateTimer: Timer?
+    @objc private func checkUpdates() {
+        Updates.check { message in
+            let alert = NSAlert()
+            alert.messageText = message
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+    }
     func forgetPhones() { server?.forgetPhones() }
 
     private let preferences = SettingsWindow()
@@ -41,10 +51,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let menu = NSMenu()
         menu.addItem(withTitle: "Préférences…", action: #selector(showPreferences), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Rechercher une mise à jour", action: #selector(checkUpdates), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quitter Oval", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
+
+        // Au lancement, puis toutes les 6 h quand rien ne joue (l'app reste ouverte des jours).
+        Updates.check()
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+            if self?.model?.track?.isPlaying != true { Updates.check() }
+        }
 
         // « --phone » : ouvre directement la fenêtre d'appairage.
         if CommandLine.arguments.contains("--phone") { pairing?.show() }

@@ -140,3 +140,10 @@ depuis le Dock, Deezer est relancé une fois ; si Oval s'arrête, Deezer se ferm
 
 `./package.sh` fabrique `dist/Island.dmg` (Mac à puce Apple et Intel, macOS 14+, avec l’appli Android
 dedans) et `dist/Island.apk`. Sans compte développeur : voir `Lisez-moi.txt`, joint au DMG.
+
+## Publier une version
+
+`./release.sh 1.0.1` construit, étiquette et publie sur GitHub (`soundityco/oval`). Les Oval installés
+se mettent à jour seuls (voir `Updates.swift`) et le téléphone suit par le Mac. **À sauvegarder** :
+le certificat « Island (signature locale) » du trousseau et `~/Library/Application Support/Island/android.keystore`
+(+ `android.pass`). Sans eux, plus de mise à jour possible chez personne.
