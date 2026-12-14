@@ -22,7 +22,7 @@ import org.json.JSONObject;
  */
 public class RemoteService extends Service {
     private static final String CHANNEL = "lecture";
-    private static final int STEPS = 20;
+    private static final int STEPS = 10;
     /** Rien sur le Mac : les boutons de volume restent au téléphone. */
     static volatile boolean macIdle;
 

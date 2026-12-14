@@ -37,7 +37,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 
 #hero { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
 #artbox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
-#art { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); object-fit: cover; border-radius: calc(26px - 9px * var(--k));
+#art { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); object-fit: cover; border-radius: calc(16px - 6px * var(--k));
   background: #1c1c1e; box-shadow: 0 0 60px 2px color-mix(in srgb, var(--glow) 50%, transparent);
   transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
 #art.wide { width: min(100cqw, 177cqh); height: auto; aspect-ratio: 16 / 9; }
@@ -128,3 +128,13 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 .row.making-room { transition: transform .18s ease; }
 .row.lifted { z-index: 1; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px #0009; }
 .row.lifted .content { filter: brightness(1.8); }
+
+/* Dans l'appli, les boutons du téléphone règlent le son : pas de curseur. */
+.app #volumerow { display: none; }
+
+/* Les titres voisins, qui arrivent quand on fait glisser la pochette. */
+.ghost { position: fixed; pointer-events: none; }
+.ghost img { display: block; object-fit: cover; border-radius: 16px; background: #ffffff14; }
+.ghost.text div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ghost.text div:first-child { font-size: 26px; font-weight: 800; letter-spacing: -.4px; }
+.ghost.text div + div { font-size: 18px; font-weight: 600; color: #ffffff8c; }

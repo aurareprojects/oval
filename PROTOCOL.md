@@ -38,6 +38,7 @@ Messages JSON en UTF-8 sur WebSocket, réseau local seulement.
 
 `action` : `play`, `pause`, `toggle`, `next`, `previous`,
 `seek` (`value` = position en s), `volume` (`value` = 0 à 1),
+`back` (vraiment le titre d'avant, `previous` pouvant seulement rembobiner),
 `shuffle`, `repeat`, `favorite` (bascules ; Music et Spotify seulement, voir `can`).
 
 ## Hôte → télécommande
@@ -119,3 +120,9 @@ sait relancer (Music, Spotify, Deezer, navigateur). La télécommande demande
 ou d'une app de `sources` ; 404 pour toute autre.
 
 `command` `toggle`, `play` et `pause` passent par un fondu (0,3 s), comme sur le Mac.
+
+## Titre précédent (14/12/2026)
+
+`queue` porte `previous` `{ title, artist, art }` ou `null` : le dernier titre joué avant
+celui-ci, retenu par l'hôte (macOS ne donne que la suite). La télécommande s'en sert, avec
+`items[0]`, pour faire glisser la pochette et le titre voisins.

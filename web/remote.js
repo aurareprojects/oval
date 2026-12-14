@@ -125,7 +125,7 @@ function receive(message) {
       askPin(message.code === "bad_pin" ? "Code refusé. Rouvre la fenêtre sur l'ordinateur." : undefined);
       break;
     case "state": show(message); break;
-    case "queue": queue = message; drawQueue(); break;
+    case "queue": queue = message; preload(); drawQueue(); break;
     case "search": if (message.q === query()) { found = message.items; drawFound(); } break;
     case "added":
       flash(message.ok ? `${message.title} : ajouté ${message.last ? "en dernier" : "en premier"}` : "Impossible d'ajouter ce titre");
@@ -503,11 +503,10 @@ document.addEventListener("touchmove", e => {
   if (g.axis === "y") {
     e.preventDefault();
     place_(Math.max(0, Math.min(1, g.from - dy / (innerHeight - layouts.top))));
-  } else if (g.cover) {
+  } else if (g.cover && !progress && media) {
     e.preventDefault();
     g.dx = dx;
-    $("art").style.translate = dx + "px";
-    $("art").style.rotate = dx / 40 + "deg";
+    drag(dx);
   }
 }, { passive: false });
 function lift() {
@@ -515,32 +514,74 @@ function lift() {
   gesture = null;
   if (!g?.axis) return;
   if (g.axis === "y") return openSheet(Math.abs(g.speed.y) > .35 ? g.speed.y < 0 : progress > .5);
-  if (!g.cover) return;
-  if (Math.abs(g.dx) > 80 || Math.abs(g.speed.x) > .5 && Math.abs(g.dx) > 30) return skip(g.dx < 0 ? "next" : "previous");
-  slide([{ translate: $("art").style.translate, rotate: $("art").style.rotate }, { translate: "0px", rotate: "0deg" }]);
+  if (!strip) return;
+  if (Math.abs(g.dx) > 90 || Math.abs(g.speed.x) > .5 && Math.abs(g.dx) > 30) return skip(g.dx < 0 ? 1 : -1);
+  slideTo(0);
 }
 for (const end of ["touchend", "touchcancel"]) document.addEventListener(end, lift);
 
-// La pochette part du côté du doigt ; la suivante arrive de l'autre.
-let arrive = null;
-function slide(steps, options) {
-  const art = $("art");
-  art.style.translate = art.style.rotate = "";
-  return art.animate(steps, { duration: 220, easing: "cubic-bezier(.3,.9,.3,1)", ...options });
+// La pochette et le titre glissent ; ceux d'à côté, déjà chargés, arrivent avec eux.
+let strip = null;
+const around_ = () => ({ 1: queue.items[0], "-1": queue.previous });   // 1 : suivant, -1 : précédent
+const artURL = art => !art ? "" : /^(https:|data:)/.test(art) ? art : `/art/${art}?k=${encodeURIComponent(token)}`;
+function preload() {
+  for (const song of Object.values(around_())) if (song?.art) new Image().src = artURL(song.art);
 }
-function skip(action) {
-  const art = $("art"), side = action === "next" ? -1 : 1;
-  const out = slide([{ translate: art.style.translate, rotate: art.style.rotate, opacity: 1 },
-                     { translate: `${side * 110}%`, rotate: `${side * 8}deg`, opacity: 0 }], { fill: "forwards" });
-  press(action);
-  const enter = () => {
-    if (arrive !== enter) return;
-    arrive = null;
-    out.cancel();
-    slide([{ translate: `${-side * 60}%`, opacity: 0 }, { translate: "0px", opacity: 1 }]);
+function makeStrip() {
+  if (strip) return;
+  const art = $("art").getBoundingClientRect(), names = document.querySelector(".head .names").getBoundingClientRect();
+  const moving = [$("art"), document.querySelector(".head .names"), $("favorite")], ghosts_ = [];
+  for (const [side, song] of Object.entries(around_())) {
+    const shift = Number(side) * innerWidth;
+    const image = el("img", "");
+    image.alt = "";
+    if (song?.art) image.src = artURL(song.art);
+    Object.assign(image.style, { width: art.width + "px", height: art.height + "px" });
+    const cover = el("div", "ghost", image);
+    Object.assign(cover.style, { left: art.x + shift + "px", top: art.y + "px" });
+    const text = el("div", "ghost text", el("div", "", song?.title || ""), el("div", "", song?.artist || ""));
+    Object.assign(text.style, { left: names.x + shift + "px", top: names.y + "px", width: names.width + "px" });
+    ghosts_.push(cover, text);
+  }
+  document.body.append(...ghosts_);
+  strip = { moving: [...moving, ...ghosts_], ghosts: ghosts_, x: 0 };
+}
+function drag(x) {
+  makeStrip();
+  strip.x = x;
+  for (const e of strip.moving) e.style.translate = x + "px";
+}
+/** Glisse jusqu'à `to`, puis range tout (et fait `then`). */
+function slideTo(to, then) {
+  if (!strip) return;
+  const running = strip;
+  strip = null;
+  const moves = running.moving.map(e => e.animate([{ translate: running.x + "px" }, { translate: to + "px" }],
+    { duration: 260, easing: "cubic-bezier(.3,.9,.3,1)", fill: "forwards" }));
+  moves[0].onfinish = () => {
+    then?.();
+    moves.forEach(m => m.cancel());
+    running.moving.forEach(e => e.style.translate = "");
+    running.ghosts.forEach(e => e.remove());
   };
-  arrive = enter;
-  setTimeout(enter, 900);              // pas de nouvelle pochette (même album) : on revient
+}
+function skip(side) {
+  const song = around_()[side];
+  if (!strip) drag(0);
+  const left = media && { title: media.title, artist: media.artist, art: $("art").src };
+  press(side > 0 ? "next" : "back");
+  slideTo(-side * innerWidth, () => {
+    if (!song) return;
+    // Le voisin prend la place tout de suite ; le Mac confirme ensuite.
+    coming = { title: song.title, artist: song.artist, at: Date.now() };
+    $("title").textContent = song.title;
+    $("artist").textContent = song.artist;
+    if (song.art) setArt(artURL(song.art));
+    artworkId = null;
+    // Les voisins changent aussi, sans attendre la liste du Mac.
+    if (side > 0) { queue.previous = left; queue.items = queue.items.slice(1); }
+    else { queue.items = [left, ...queue.items]; queue.previous = null; }
+  });
 }
 
 // --- La couleur de la pochette : dégradé du fond et lueurs. ------------------
@@ -570,7 +611,7 @@ function tint() {
     document.querySelector("meta[name=theme-color]").content = color(saturation, 24);
   } catch { /* image d'un autre site : on garde les couleurs d'avant */ }
 }
-$("art").onload = () => { tint(); arrive?.(); };
+$("art").onload = tint;
 
 // --- Les sources, en sélecteur qu'on fait glisser. ---------------------------
 const STEP = 60;                       // écart entre deux icônes
@@ -704,6 +745,11 @@ function preview(song, art) {
   drawQueue();
 }
 
+// Dans l'appli Android (une « WebView »), les boutons du téléphone règlent le son.
+const inApp = /; wv\)/.test(navigator.userAgent);
+document.documentElement.classList.toggle("app", inApp);
+let shownVolume = null;
+
 let lastState = null;
 function show(state) {
   settle(state);
@@ -739,7 +785,12 @@ function show(state) {
   setIcon($("favorite"), (heart ? "heart" : "star") + (media?.favorite ? "" : "line"));
   $("favorite").classList.toggle("purple", heart && !!media?.favorite);
   $("volumerow").style.visibility = state.can.includes("volume") ? "" : "hidden";
-  if (!holdVolume && state.volume != null) paint($("volume"), Math.round(state.volume * 100));
+  if (!holdVolume && state.volume != null) {
+    const level = Math.round(state.volume * 100);
+    if (inApp && shownVolume !== null && level !== shownVolume) flash(`Volume ${level} %`);
+    shownVolume = level;
+    paint($("volume"), level);
+  }
   tick();
 }
 
@@ -777,7 +828,8 @@ function press(id) {
   }
   command(id);
 }
-for (const id of ["toggle", "next", "previous", "shuffle", "repeat", "favorite"]) $(id).onclick = () => press(id);
+for (const id of ["toggle", "previous", "shuffle", "repeat", "favorite"]) $(id).onclick = () => press(id);
+$("next").onclick = () => { if (progress || !media) return press("next"); buzz(); skip(1); };
 
 $("seek").oninput = () => {
   holdSeek = true; paint($("seek"), $("seek").value);

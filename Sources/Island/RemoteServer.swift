@@ -40,6 +40,10 @@ final class RemoteServer: ObservableObject {
     private var checkingQueue = false
     private var hits: [String: Search.Hit] = [:]     // résultats envoyés, les seuls qu'on accepte d'ajouter
     private var lastTitle = ""
+    /// Le titre en cours et ceux d'avant : macOS ne donne que la suite de la file.
+    private struct Played { let bundle, title, artist: String; let art: NSImage? }
+    private var nowPlayed: Played?
+    private var history: [Played] = []
     private let network = NWPathMonitor()
     private var servedAddress: String?
     private var wanted = false
@@ -477,11 +481,34 @@ final class RemoteServer: ObservableObject {
             return ["key": item.key, "title": item.title, "artist": item.artist, "art": art,
                     "manual": item.manual || movedKeys.contains(item.key)]
         }
-        return ["type": "queue", "current": upNext.items.first?.key ?? "", "items": items,
+        var previous: Any = NSNull()
+        if let last = history.last, last.bundle == model.track?.bundleID {
+            var art = ""
+            if let data = last.art?.jpeg(width: 480) {
+                art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
+                queueArt[art] = data
+            }
+            previous = ["title": last.title, "artist": last.artist, "art": art]
+        }
+        return ["type": "queue", "previous": previous, "current": upNext.items.first?.key ?? "", "items": items,
                 "app": model.track?.sourceName ?? "", "canAdd": canAdd, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
     }
 
+    private func remember() {
+        guard let t = model.track, !t.placeholder else { return }
+        let new = Played(bundle: t.bundleID, title: t.title, artist: t.artist, art: t.artwork)
+        if let old = nowPlayed, old.bundle != new.bundle {
+            history = []
+        } else if let old = nowPlayed, old.title != new.title {
+            // Revenu en arrière : on dépile. Sinon on empile celui qu'on quitte.
+            if history.last?.title == new.title { history.removeLast() } else { history.append(old) }
+            if history.count > 30 { history.removeFirst() }
+        }
+        nowPlayed = new
+    }
+
     private func trackChanged() {
+        remember()
         guard !clients.isEmpty else { return }
         broadcast()
         let title = (model.track?.sourceName ?? "") + (model.track?.title ?? "")
@@ -564,6 +591,8 @@ final class RemoteServer: ObservableObject {
         case "pause": if t.isPlaying { model.togglePlay() }
         case "next": model.next()
         case "previous": model.previous()
+        case "back":
+            if let player = t.player { model.players.send("previous track", to: player) } else { model.previous() }
         case "shuffle": model.toggleShuffle()
         case "repeat": model.cycleRepeat()
         case "favorite": model.toggleFavorite()
