@@ -23,8 +23,8 @@ import org.json.JSONObject;
 public class RemoteService extends Service {
     private static final String CHANNEL = "lecture";
     private static final int STEPS = 10;
-    /** Rien sur le Mac : les boutons de volume restent au téléphone. */
-    static volatile boolean macIdle;
+    /** Pas relié au Mac : les boutons de volume restent au téléphone. */
+    static volatile boolean macIdle = true;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService sender = Executors.newSingleThreadExecutor();
@@ -64,7 +64,6 @@ public class RemoteService extends Service {
                 if (direction != 0) setVolume(getCurrentVolume() + Integer.signum(direction));
             }
         };
-        session.setPlaybackToRemote(volume);
         session.setActive(true);
     }
 
@@ -97,7 +96,7 @@ public class RemoteService extends Service {
         if (thread != null) thread.interrupt();
         pinger.shutdownNow();
         sender.shutdownNow();
-        macIdle = false;
+        macIdle = true;
         session.release();
         super.onDestroy();
     }
@@ -135,6 +134,7 @@ public class RemoteService extends Service {
                     artwork = null;
                     artworkId = "";
                     playing = false;
+                    hold(false);
                     publish();
                 });
             }
@@ -185,7 +185,8 @@ public class RemoteService extends Service {
             case "state": {
                 if (!message.isNull("volume")) volume.setCurrentVolume((int) Math.round(message.optDouble("volume") * STEPS));
                 JSONObject media = message.optJSONObject("media");
-                hold(media != null);
+                // Reliés au Mac = télécommande : son volume se règle même sans rien en lecture.
+                hold(!message.isNull("volume"));
                 if (media == null) {
                     title = "Rien en lecture";
                     artist = "";
@@ -226,7 +227,7 @@ public class RemoteService extends Service {
         }
     }
 
-    /** Ne prend les boutons de volume que si le Mac a quelque chose à régler. */
+    /** Prend les boutons de volume tant qu'on est relié au Mac, sinon les rend au téléphone. */
     private void hold(boolean mac) {
         if (mac != macIdle) return;
         macIdle = !mac;
