@@ -26,11 +26,6 @@ struct ExpandedContent: View {
                             NSPasteboard.general.setString("\(track.title) · \(track.artist)", forType: .string)
                         }
                     }
-                    if settings.calendar && Agenda.allowed {
-                        ControlButton(symbol: "calendar", size: 14, on: settings.calendarInIsland,
-                                      action: model.toggleCalendar)
-                            .frame(height: 20)
-                    }
                     if settings.showFavorite, let favorite = track.favorite {
                         ControlButton(symbol: favorite ? "star.fill" : "star", size: 14,
                                       action: model.toggleFavorite)

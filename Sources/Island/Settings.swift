@@ -88,7 +88,6 @@ final class Settings: ObservableObject {
     @Published var replaceHud = bool("replaceHud", true) { didSet { save(replaceHud, "replaceHud") } }
 
     // Calendrier
-    @Published var calendarInIsland = bool("calendarInIsland", true) { didSet { save(calendarInIsland, "calendarInIsland") } }
     @Published var hourlyChime = bool("hourlyChime", false) { didSet { save(hourlyChime, "hourlyChime") } }
     @Published var calendarColor = bool("calendarColor", false) { didSet { save(calendarColor, "calendarColor") } }
     @Published var calendar = bool("calendar", false) { didSet { save(calendar, "calendar") } }

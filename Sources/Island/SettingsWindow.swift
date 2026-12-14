@@ -375,7 +375,7 @@ private struct CalendarPage: View {
                 settings.calendar = $0
                 if $0 { agenda?.enable() } else { agenda?.schedule() }
             }), symbol: "calendar.badge.clock", first: true)
-            SwitchRow("Montrer dans l'îlot ouvert", isOn: $settings.calendarInIsland)
+            Note(text: "Dans l'îlot ouvert, pousser la souris contre le bord droit déplie les évènements du jour.")
             SliderRow(title: "Prévenir avant l'évènement", value: Binding(get: { settings.calendarLead }, set: {
                 settings.calendarLead = $0
                 agenda?.schedule()

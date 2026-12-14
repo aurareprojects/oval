@@ -111,6 +111,8 @@ struct IslandView: View {
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
         .onTapGesture { expand() }
+        // Le calendrier s'ajoute à droite : le lecteur ne bouge pas sous la souris.
+        .offset(x: duo ? Theme.calendarWidth / 2 : 0)
         .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)

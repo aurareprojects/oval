@@ -21,13 +21,14 @@ final class IslandWindow {
     private let model: IslandModel
     private var closeWork: DispatchWorkItem?
     private var openWork: DispatchWorkItem?
+    private var calendarWork: DispatchWorkItem?
     private var swipe = CGSize.zero
     private var swiped = false
     private var settings: Settings { .shared }
 
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
-    private let panelSize = CGSize(width: 640, height: 380)
+    private let panelSize = CGSize(width: 780, height: 380)
 
     init(model: IslandModel) {
         self.model = model
@@ -71,7 +72,9 @@ final class IslandWindow {
     private var islandRect: NSRect {
         let size = state.size(model)
         // +2 en haut : la souris collée au bord supérieur compte aussi.
-        return NSRect(x: panel.frame.midX - size.width / 2, y: panel.frame.maxY - state.margin - size.height,
+        // Calendrier déplié : tout le surplus est à droite.
+        let width = state.expanded && model.showsCalendar ? Theme.expandedWidth : size.width
+        return NSRect(x: panel.frame.midX - width / 2, y: panel.frame.maxY - state.margin - size.height,
                       width: size.width, height: size.height + state.margin + 2)
     }
 
@@ -79,6 +82,7 @@ final class IslandWindow {
     func mouseMoved() {
         let inside = islandRect.contains(NSEvent.mouseLocation)
         panel.ignoresMouseEvents = !inside
+        watchRightEdge(inside)
         guard inside != state.hovering else { return }
 
         withAnimation(Theme.hover) { state.hovering = inside }
@@ -101,6 +105,24 @@ final class IslandWindow {
         }
     }
 
+    /// La souris reste un instant contre le bord droit : le calendrier se déplie.
+    private func watchRightEdge(_ inside: Bool) {
+        let atEdge = inside && state.expanded && !model.showsCalendar
+            && NSEvent.mouseLocation.x > islandRect.maxX - max(state.sidePad, 24)
+        guard atEdge else {
+            calendarWork?.cancel()
+            calendarWork = nil
+            return
+        }
+        guard calendarWork == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            self?.calendarWork = nil
+            self?.model.openCalendar()
+        }
+        calendarWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
+
     func setExpanded(_ value: Bool) {
         guard state.expanded != value else { return }
         model.islandOpened(value)
@@ -118,7 +140,7 @@ final class IslandWindow {
         swipe.height += event.scrollingDeltaY * sign
         // Au-dessus du calendrier, les doigts font défiler sa liste, rien d'autre.
         if state.expanded, model.showsCalendar,
-           event.locationInWindow.x > panel.frame.width / 2 + (Theme.expandedWidth - Theme.calendarWidth) / 2 { return }
+           event.locationInWindow.x > panel.frame.width / 2 + Theme.expandedWidth / 2 { return }
         guard !swiped else { return }
         if abs(swipe.height) > 40, abs(swipe.height) > abs(swipe.width), settings.swipeToOpen {
             swiped = true

@@ -142,7 +142,9 @@ final class IslandModel: ObservableObject {
     /// Évènements du jour, relus à chaque ouverture de l'îlot.
     @Published var events: [DayEvent] = []
     var demoCalendar = false
-    var showsCalendar: Bool { demoCalendar || (Settings.shared.calendar && Settings.shared.calendarInIsland && Agenda.allowed) }
+    /// Déplié à la demande : la souris est allée au bord droit de l'îlot.
+    @Published private var calendarOpen = false
+    var showsCalendar: Bool { demoCalendar || (calendarOpen && Settings.shared.calendar && Agenda.allowed) }
     private var noticeWork: DispatchWorkItem?
 
     func show(_ value: Notice, for seconds: Double, sound: Bool) {
@@ -178,17 +180,17 @@ final class IslandModel: ObservableObject {
         hudKeys = HudKeys(model: self)
     }
 
-    /// Bouton de l'îlot : montrer ou cacher le calendrier.
-    func toggleCalendar() {
-        let settings = Settings.shared
-        if !settings.calendarInIsland { events = agenda?.today() ?? [] }
-        withAnimation(Theme.open) { settings.calendarInIsland.toggle() }
+    /// Déplie le calendrier jusqu'à ce que l'îlot se referme.
+    func openCalendar() {
+        guard !showsCalendar, Settings.shared.calendar, Agenda.allowed else { return }
+        events = agenda?.today() ?? []
+        withAnimation(Theme.open) { calendarOpen = true }
     }
 
     private var openIslands = 0
     func islandOpened(_ open: Bool) {
         openIslands = max(0, openIslands + (open ? 1 : -1))
-        if open, !demoCalendar, showsCalendar { events = agenda?.today() ?? [] }
+        if openIslands == 0 { withAnimation(Theme.close) { calendarOpen = false } }
         players.watch(openIslands > 0)
         if open { players.refreshOthers() }
     }
