@@ -53,6 +53,34 @@ final class MediaPlayers {
         }
         return one
     }()
+    private var micCut: String?                        // mise en pause parce que le micro s'est ouvert
+    private var micBack: DispatchWorkItem?
+
+    /// Dictée, message vocal, appel : la musique se met en pause, puis repart.
+    private func micChanged() {
+        let users = AudioOutputs.recordingApps()
+        let open = !users.isEmpty && Settings.shared.pauseOnMic
+        guard open != oneAtATime.micOpen else { return }
+        micBack?.cancel()
+        OneAtATime.log(open ? "micro ouvert par \(users.sorted().joined(separator: ", "))" : "micro fermé")
+        oneAtATime.micOpen = open
+        if open {
+            // Jamais l'app qui se sert du micro : c'est peut-être l'appel lui-même.
+            guard micCut == nil, let track = model.track, track.isPlaying, !users.contains(track.bundleID) else { return }
+            micCut = track.bundleID
+            model.togglePlay()
+        } else {
+            // Un instant de répit : la dictée coupe parfois le micro entre deux phrases.
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, let cut = micCut else { return }
+                micCut = nil
+                guard model.track?.isPlaying != true else { return }      // tu as lancé autre chose
+                if model.track?.bundleID == cut { model.togglePlay() } else { play(cut) }
+            }
+            micBack = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+        }
+    }
     private var lastShown = ""
     private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
@@ -67,7 +95,10 @@ final class MediaPlayers {
             self?.refresh()
             self?.oneAtATime.outputsChanged()
         }
-        outputs.onAny = { [weak self] in self?.watched.update() }
+        outputs.onAny = { [weak self] in
+            self?.watched.update()
+            self?.micChanged()
+        }
         watched.onChange = { [weak self] bundle, playing in
             guard let self else { return }
             oneAtATime.observe(bundle, playing: playing, sounds: playing, here: true)

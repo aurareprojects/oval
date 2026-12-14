@@ -44,6 +44,8 @@ final class AudioOutputs {
                 AudioObjectAddPropertyListenerBlock(process, &output, .main, listener)
                 var running = Self.address(kAudioProcessPropertyIsRunning)
                 AudioObjectAddPropertyListenerBlock(process, &running, .main, listener)
+                var input = Self.address(kAudioProcessPropertyIsRunningInput)      // le micro
+                AudioObjectAddPropertyListenerBlock(process, &input, .main, listener)
             }
             guard Self.number(process, kAudioProcessPropertyIsRunningOutput) != 0 else { continue }
             // Les navigateurs jouent par un processus annexe : on remonte à l'app responsable.
@@ -69,6 +71,14 @@ final class AudioOutputs {
         guard #available(macOS 14.2, *) else { return [] }
         return Set(processes().filter { number($0, kAudioProcessPropertyIsRunningOutput) != 0 }
             .compactMap { owners($0).first })
+    }
+
+    /// Les apps qui écoutent un micro (Oval mis à part : ses « taps » comptent comme une entrée).
+    static func recordingApps() -> Set<String> {
+        guard #available(macOS 14.2, *) else { return [] }
+        let mine = "app.aurare.island"
+        return Set(processes().filter { number($0, kAudioProcessPropertyIsRunningInput) != 0 }
+            .map { owners($0) }.filter { !$0.contains(mine) }.flatMap { $0 })
     }
 
     /// Les processus audio d'une app (ses processus annexes compris).

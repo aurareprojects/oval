@@ -29,6 +29,7 @@ final class Settings: ObservableObject {
     func applyDock() { NSApp.setActivationPolicy(showInDock ? .regular : .accessory) }
     @Published var autoResume = bool("autoResume", true) { didSet { save(autoResume, "autoResume") } }
     @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
+    @Published var pauseOnMic = bool("pauseOnMic", true) { didSet { save(pauseOnMic, "pauseOnMic") } }
     @Published var pilotDeezer = bool("pilotDeezer", true) { didSet { save(pilotDeezer, "pilotDeezer") } }
     @Published var display = text("display", "main") { didSet { save(display, "display") } }
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.

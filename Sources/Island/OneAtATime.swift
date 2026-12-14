@@ -18,7 +18,15 @@ final class OneAtATime {
     /// Pause ordinaire de macOS, seulement si c'est cette app qu'elle vise ; faux sinon.
     var pauseFront: (String) -> Bool = { _ in false }
     /// Reprise automatique : la musique coupée, et ce qui l'a coupée.
-    private var interrupted: (music: String, by: String)?
+    private var interrupted: (music: String, by: String)? { didSet { listenToCutter() } }
+    /// Ce qui a coupé la musique ne dit pas toujours qu'il a fini (un message vocal dans un
+    /// navigateur) : on écoute son niveau, et un long silence vaut « fini ».
+    private var ear: Any?                        // Tap
+    private var earTimer: Timer?
+    private var listening = ""
+    private static let silent: TimeInterval = 6
+    /// Micro ouvert (dictée, appel…) : rien ne doit repartir.
+    var micOpen = false { didSet { if !micOpen, interrupted.map({ !outputs.sounds($0.by) }) == true { scheduleComeback() } } }
     private var comeback: DispatchWorkItem?
     var resume: (String) -> Void = { _ in }
     static let music = [Player.music.rawValue, Player.spotify.rawValue, DeezerPilot.bundle]
@@ -80,13 +88,36 @@ final class OneAtATime {
         }
     }
 
+    private func listenToCutter() {
+        let by = interrupted?.by ?? ""
+        guard by != listening else { return }
+        listening = by
+        earTimer?.invalidate()
+        ear = nil
+        // RAW, un aperçu… sont déjà écoutés par SoundWatch.
+        guard #available(macOS 14.2, *), !by.isEmpty, !SoundWatch.watches(by),
+              let tap = Tap(processes: AudioOutputs.processes(of: by), output: AppVolume.defaultOutput(),
+                            gain: 1, mute: false) else { return }
+        ear = tap
+        let start = Date()
+        earTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            guard let self, let cut = interrupted, cut.by == by, !micOpen else { return }
+            // Jamais entendu (message très court, déjà fini) : on compte depuis le début de l'écoute.
+            guard (tap.heard ? tap.silence : Date().timeIntervalSince(start)) > Self.silent else { return }
+            interrupted = nil
+            active.remove(cut.by)
+            Self.log("\(cut.by) est silencieux : reprise de \(cut.music)")
+            resume(cut.music)
+        }
+    }
+
     /// Les sorties son ont changé : ce qui avait coupé la musique s'est peut-être tu.
     func outputsChanged() {
         if let cut = interrupted, !outputs.sounds(cut.by) { scheduleComeback() }
     }
 
     private func scheduleComeback() {
-        guard Settings.shared.autoResume else { return }
+        guard Settings.shared.autoResume, !micOpen else { return }
         comeback?.cancel()
         // Après RAW ou un aperçu, on reprend aussitôt, sans rien interroger.
         let quick = SoundWatch.watches(interrupted?.by ?? "")

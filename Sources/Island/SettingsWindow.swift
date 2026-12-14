@@ -173,6 +173,7 @@ private struct GeneralPage: View {
                     options: [("pill", "Pilule"), ("notch", "Encoche dessinée")])
             SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime)
             SwitchRow("Reprendre la musique après une vidéo", isOn: $settings.autoResume)
+            SwitchRow("Pause quand le micro s'ouvre", isOn: $settings.pauseOnMic)
             SwitchRow("Piloter Deezer (file, aléatoire, favori)", isOn: $settings.pilotDeezer)
         }
         Card(title: "Activité au repos") {
