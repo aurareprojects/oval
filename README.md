@@ -1,13 +1,13 @@
-# Island
+# Oval
 
-Un îlot façon Dynamic Island pour Mac (puis Windows), avec télécommande sur téléphone.
+Un îlot façon Dynamic Oval pour Mac (puis Windows), avec télécommande sur téléphone.
 
 ## Volume général
 
 Avec une carte son à molette, macOS n'a plus de volume. Les touches du clavier et le
-curseur du téléphone règlent alors **le volume général de Island** (`AppVolume.swift`,
+curseur du téléphone règlent alors **le volume général de Oval** (`AppVolume.swift`,
 « tap » Core Audio, macOS 14.2+), appliqué à tout le Mac. Ableton, Logic, DaVinci et
-les applis d'appel restent en direct. Island reste branché tant qu'un son est ouvert,
+les applis d'appel restent en direct. Oval reste branché tant qu'un son est ouvert,
 même à 100 % (se brancher en pleine lecture fait un clic), et se retire 30 s après le
 silence ; si elle quitte, le son repart tel quel vers la carte. Première fois : macOS demande à
 enregistrer le son du Mac et le micro (la carte est aussi un micro) ; rien n'est
@@ -92,7 +92,7 @@ La dernière lancée gagne (`Sources/Island/OneAtATime.swift`, réglage dans Pr�
 Journal : `~/Library/Logs/Island.log`.
 
 Music, Spotify et Deezer sont mis en pause directement. Pour le reste (YouTube dans
-le navigateur, un fichier en aperçu…), macOS ne permet pas de viser l'app : Island
+le navigateur, un fichier en aperçu…), macOS ne permet pas de viser l'app : Oval
 coupe son son aussitôt (`AppVolume.swift`), puis, dans un navigateur, appuie sur le
 bouton « Pause » de la page (`PagePause.swift`, accès Accessibilité, onglet affiché
 seulement). Sans bouton trouvé, l'app reste muette jusqu'à ce qu'on la mette en
@@ -105,7 +105,7 @@ repart seule 4 s après la fin ou la pause de la vidéo (réglable). Avec une ca
 par crans de 10 %. À 0 % la lecture se met en pause, en remontant elle repart.
 
 Chaque coupure et chaque reprise se fait en fondu. RAW, QuickTime, Aperçu, le Finder
-et VLC ne s'annoncent pas à macOS : Island écoute leur niveau (`SoundWatch.swift`).
+et VLC ne s'annoncent pas à macOS : Oval écoute leur niveau (`SoundWatch.swift`).
 Du son coupe la musique ; moins d'une seconde de silence et elle repart (vidéos comprises).
 
 ## Plusieurs écrans
@@ -115,7 +115,7 @@ iPhone ailleurs (tailles dans `Theme.swift`). Préférences → Général : écr
 
 ## Chercher et ajouter depuis le téléphone
 
-Miniatures YouTube : le navigateur n'en donne qu'une toute petite. Island cherche la vidéo sur
+Miniatures YouTube : le navigateur n'en donne qu'une toute petite. Oval cherche la vidéo sur
 YouTube (même titre et même chaîne) pour afficher la grande ; le titre est donc envoyé à YouTube.
 
 Dans la file (quand Music joue) : un champ de recherche couvre ta bibliothèque, likes d'abord, et
@@ -124,19 +124,19 @@ tout Apple Music. Balayer une ligne vers la droite propose « En premier » ou �
 ## Lecture sur un autre appareil
 
 Une app qui joue ailleurs (Spotify Connect sur le téléphone, une enceinte…) annonce « lecture » sans
-sortir de son sur le Mac. Island ne l'affiche pas : il garde ce qui joue vraiment ici, et bascule
+sortir de son sur le Mac. Oval ne l'affiche pas : il garde ce qui joue vraiment ici, et bascule
 dès que le son sort du Mac. La règle vaut pour toutes les apps (`LocalSources.swift`). Les boutons de
 volume du téléphone restent au téléphone quand le Mac n'a rien. Spotify ne donne pas sa file à
 macOS : « À suivre » ne marche qu'avec Apple Music.
 
 ## Deezer
 
-Deezer ne donne à macOS ni sa file, ni l'aléatoire, ni le favori. Island le lance lui-même avec un
+Deezer ne donne à macOS ni sa file, ni l'aléatoire, ni le favori. Oval le lance lui-même avec un
 canal privé (`DeezerPilot.swift`, aucune porte réseau) et lit son lecteur. Conséquences : ouvert
-depuis le Dock, Deezer est relancé une fois ; si Island s'arrête, Deezer se ferme. Réglage
+depuis le Dock, Deezer est relancé une fois ; si Oval s'arrête, Deezer se ferme. Réglage
 « Piloter Deezer » dans les préférences. Pas encore : recherche et ajout à la file.
 
-## Donner Island à quelqu’un
+## Donner Oval à quelqu’un
 
 `./package.sh` fabrique `dist/Island.dmg` (Mac à puce Apple et Intel, macOS 14+, avec l’appli Android
 dedans) et `dist/Island.apk`. Sans compte développeur : voir `Lisez-moi.txt`, joint au DMG.

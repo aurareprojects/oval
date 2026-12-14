@@ -1,19 +1,19 @@
-ISLAND
-======
+OVAL
+====
 
 Il faut : un Mac sous macOS 14 ou plus récent ; pour la télécommande, un téléphone
 Android 11 ou plus récent, sur le même Wi-Fi que le Mac.
 
 SUR LE MAC
-1. Fais glisser Island dans le dossier Applications, puis ouvre-la.
+1. Fais glisser Oval dans le dossier Applications, puis ouvre-la.
 2. macOS la bloque la première fois (elle n'est pas passée par Apple) :
    Réglages Système → Confidentialité et sécurité → tout en bas → « Ouvrir quand même ».
-3. Island se place en haut de l'écran. Quand macOS demande une autorisation (musique,
+3. Oval se place en haut de l'écran. Quand macOS demande une autorisation (musique,
    enregistrement du son du Mac, calendrier, accessibilité…), accepte : sans elles,
    la fonction concernée ne marche pas. Le son n'est ni enregistré ni envoyé.
 
 SUR LE TÉLÉPHONE
-1. Sur le Mac : Préférences d'Island → Téléphone → « Connecter un téléphone ».
+1. Sur le Mac : Préférences d'Oval → Téléphone → « Connecter un téléphone ».
 2. Scanne le QR code, puis « Télécharger l'appli ».
 3. Android demande d'autoriser l'installation depuis cette source : accepte
    (et « Installer quand même » s'il affiche un avertissement).

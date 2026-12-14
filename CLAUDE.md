@@ -1,4 +1,4 @@
-# Island
+# Oval
 
 Réponds en français. Andy veut pouvoir modifier le code lui-même : simple et commenté.
 Voir README.md (fichiers, limites, phases) et PROTOCOL.md (à changer avant le code).

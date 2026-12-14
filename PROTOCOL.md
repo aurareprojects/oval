@@ -1,4 +1,4 @@
-# Protocole Island, version 1
+# Protocole Oval, version 1
 
 Entre l'ordinateur (**hôte** : Mac, plus tard Windows) et une **télécommande** (téléphone).
 Messages JSON en UTF-8 sur WebSocket, réseau local seulement.

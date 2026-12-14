@@ -85,7 +85,7 @@ enum Certificate {
         x509_extensions = ext
         prompt = no
         [dn]
-        CN = Island (\(Host.current().localizedName ?? "Mac"))
+        CN = Oval (\(Host.current().localizedName ?? "Mac"))
         [ext]
         basicConstraints = critical,CA:TRUE,pathlen:0
         keyUsage = critical,keyCertSign

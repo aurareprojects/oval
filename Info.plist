@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleExecutable</key><string>Island</string>
+  <key>CFBundleExecutable</key><string>Oval</string>
   <key>CFBundleIdentifier</key><string>app.aurare.island</string>
-  <key>CFBundleName</key><string>Island</string>
-  <key>CFBundleIconFile</key><string>Island</string>
+  <key>CFBundleName</key><string>Oval</string>
+  <key>CFBundleIconFile</key><string>Oval</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <!-- Pas d'icône dans le Dock : l'app vit en haut de l'écran. -->
   <key>LSUIElement</key><true/>
   <key>NSCalendarsFullAccessUsageDescription</key>
-  <string>Island affiche une alerte avant vos évènements.</string>
+  <string>Oval affiche une alerte avant vos évènements.</string>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Island se laisse piloter par ton téléphone, sur ton réseau local.</string>
+  <string>Oval se laisse piloter par ton téléphone, sur ton réseau local.</string>
   <key>NSBonjourServices</key>
   <array><string>_island._tcp</string></array>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Ta carte son sert aussi de micro : macOS le demande pour qu'Island rejoue le son plus bas (volume, fondus). Rien n'est écouté au micro ni enregistré.</string>
+  <string>Ta carte son sert aussi de micro : macOS le demande pour qu'Oval rejoue le son plus bas (volume, fondus). Rien n'est écouté au micro ni enregistré.</string>
   <key>NSAudioCaptureUsageDescription</key>
-  <string>Island règle le volume d'une application (YouTube, Deezer…) : son son passe par Island, rien n'est enregistré.</string>
+  <string>Oval règle le volume d'une application (YouTube, Deezer…) : son son passe par Oval, rien n'est enregistré.</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>Island affiche le morceau en cours et le contrôle.</string>
+  <string>Oval affiche le morceau en cours et le contrôle.</string>
 </dict></plist>

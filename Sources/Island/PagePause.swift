@@ -24,7 +24,7 @@ enum PagePause {
 
     static func press(_ bundle: String) {
         guard browsers.contains(bundle) else { return }
-        guard AXIsProcessTrusted() else { return OneAtATime.log("pause de page : accès Accessibilité non accordé à Island") }
+        guard AXIsProcessTrusted() else { return OneAtATime.log("pause de page : accès Accessibilité non accordé à Oval") }
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         // Chromium ne décrit le contenu des pages que si on le lui demande.
