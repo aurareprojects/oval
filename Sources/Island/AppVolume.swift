@@ -164,8 +164,12 @@ final class Tap {
         wanted.initialize(to: gain); current.initialize(to: gain)
         signal.initialize(to: false); last.initialize(to: 0)
 
-        let description = others ? CATapDescription(stereoGlobalTapButExcludeProcesses: processes)
-            : CATapDescription(stereoMixdownOfProcesses: processes)
+        // Tap du flux de la sortie, avec toutes ses voies : le mélange stéréo « tout fait »
+        // de macOS arrive bien trop bas sur une carte son à 26 voies (22 dB mesurés).
+        guard let uid = Self.uid(output) else { return nil }
+        let description = others ? CATapDescription(excludingProcesses: processes, deviceUID: uid, stream: 0)
+            : CATapDescription(processes: processes, deviceUID: uid, stream: 0)
+        let pair = Self.stereoPair(output)
         self.description = description
         description.name = "Island"
         description.isPrivate = true
@@ -196,9 +200,10 @@ final class Tap {
             guard let source = sources.last, source.mNumberChannels >= 2,
                   let samples = source.mData?.assumingMemoryBound(to: Float32.self) else { return }
             let channels = Int(source.mNumberChannels)
+            let (l, r) = pair.0 < channels && pair.1 < channels ? pair : (0, 1)
             let frames = Int(source.mDataByteSize) / (MemoryLayout<Float32>.size * channels)
             for frame in 0..<frames {
-                let left = samples[frame * channels], right = samples[frame * channels + 1]
+                let left = samples[frame * channels + l], right = samples[frame * channels + r]
                 if abs(left) > 0.0005 || abs(right) > 0.0005 {
                     signal.pointee = true
                     last.pointee = mach_absolute_time()
@@ -246,12 +251,25 @@ final class Tap {
         }
         let silent = devices.filter { streams($0, kAudioObjectPropertyScopeOutput) > 0 && streams($0, kAudioObjectPropertyScopeInput) == 0 }
         let best = silent.first { number($0, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn } ?? silent.first
-        guard let best else { return nil }
+        return best.flatMap(uid)
+    }
+
+    private static func uid(_ device: AudioObjectID) -> String? {
         var address = AudioOutputs.address(kAudioDevicePropertyDeviceUID)
         var value: Unmanaged<CFString>?
         var bytes = UInt32(MemoryLayout<CFString?>.size)
-        guard withUnsafeMutablePointer(to: &value, { AudioObjectGetPropertyData(best, &address, 0, nil, &bytes, $0) }) == noErr else { return nil }
+        guard withUnsafeMutablePointer(to: &value, { AudioObjectGetPropertyData(device, &address, 0, nil, &bytes, $0) }) == noErr else { return nil }
         return value?.takeRetainedValue() as String?
+    }
+
+    /// Les deux voies où la sortie joue la stéréo (comptées à partir de 0).
+    private static func stereoPair(_ device: AudioObjectID) -> (Int, Int) {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyPreferredChannelsForStereo,
+                                                 mScope: kAudioDevicePropertyScopeOutput,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var channels: [UInt32] = [1, 2], bytes = UInt32(8)
+        AudioObjectGetPropertyData(device, &address, 0, nil, &bytes, &channels)
+        return (max(Int(channels[0]) - 1, 0), max(Int(channels[1]) - 1, 0))
     }
 
     /// La sortie ordinaire du Mac (aucune entrée ouverte) rejoue ce que le tap entend.

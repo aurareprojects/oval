@@ -48,7 +48,9 @@ final class OneAtATime {
         // Sans son (blanc entre deux titres) : on ne change pas d'avis.
         guard sounds, !active.contains(app) else { return }
         if let date = paused[app], Date().timeIntervalSince(date) < Self.quiet { return }
-        active.insert(app)
+        // Elle seule : une app restée « en train de jouer » sans qu'on l'ait vue s'arrêter
+        // (YouTube mis en pause puis Music relancée) ne couperait plus rien en repartant.
+        active = [app]
         guard !launching else { return }
         cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -90,6 +92,7 @@ final class OneAtATime {
             if quick {
                 guard let self, let cut = self.interrupted else { return }
                 self.interrupted = nil
+                self.active.remove(cut.by)
                 Self.log("\(cut.by) s'est tu : reprise de \(cut.music)")
                 return self.resume(cut.music)
             }
@@ -98,6 +101,7 @@ final class OneAtATime {
                 self.outputs.read()
                 if found.contains(where: { $0.bundle != cut.music && $0.rate > 0 && self.outputs.sounds($0.bundle) }) { return }
                 self.interrupted = nil
+                self.active.remove(cut.by)
                 Self.log("\(cut.by) s'est tu : reprise de \(cut.music)")
                 self.resume(cut.music)
             }

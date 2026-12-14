@@ -116,8 +116,9 @@ final class AudioWatch {
 
     func showVolume(_ shown: Double) {
         let s = Settings.shared
-        // Blanc, puis orange quand c'est fort, rouge tout en haut.
-        let tint: Color = shown > 0.9 ? .red : shown > 0.7 ? .orange : .white
+        // « Décibel » : blanc, puis orange quand c'est fort, rouge tout en haut.
+        let levels: Color = shown > 0.9 ? .red : shown > 0.7 ? .orange : .white
+        let tint: Color = s.soundStyle == "glow" ? levels : s.soundStyle == "accent" ? Look.accent : .white
         let speaker = shown == 0 ? "speaker.slash.fill"
             : shown < 0.34 ? "speaker.wave.1.fill" : shown < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
         let icon = shown > 0 && bluetooth && s.soundIcon == "device" ? symbol : speaker
