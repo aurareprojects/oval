@@ -1,7 +1,8 @@
 // File d'attente de l'app qui joue, telle que macOS la connaît (fonctions privées
 // de MediaRemote). Chargé dans /usr/bin/perl, comme mediaremote-adapter : seul un
 // programme d'Apple y a droit depuis macOS 15.4. Entrée : variables d'environnement
-// ISLAND_ACTION (list, play, move), ISLAND_ITEM, ISLAND_AFTER, ISLAND_ART ("0" = sans les pochettes). Sortie : du JSON.
+// ISLAND_ACTION (list, play, move, add : ISLAND_ITEM = numéro Apple Music,
+// ISLAND_AFTER = 0 « en premier » ou 1 « en dernier » des titres ajoutés à la main), ISLAND_ITEM, ISLAND_AFTER, ISLAND_ART ("0" = sans les pochettes). Sortie : du JSON.
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 
@@ -86,6 +87,55 @@ static NSDictionary *list(id path, id request, BOOL pictures) {
            @"canPlay" : @([codes containsObject:@(kPlayItem)])};
 }
 
+/// Place `item` juste après `after`. Quand le titre descend, macOS le pose AVANT la
+/// cible (constaté sur Music) : on vise alors le titre qui suit la cible.
+static void move(id path, id request, NSString *item, NSString *after) {
+  NSString *itemKey = option("kMRMediaRemoteOptionContentItemID");
+  NSString *afterKey = option("kMRMediaRemoteOptionInsertAfterContentItemID");
+  if (!itemKey || !afterKey) return;
+  NSArray *keys = [list(path, request, NO)[@"items"] valueForKey:@"key"];
+  NSUInteger from = [keys indexOfObject:item], to = [keys indexOfObject:after];
+  if (from == NSNotFound || to == NSNotFound || from == to || from == to + 1) return;
+  if (from < to) {
+    if (to + 1 >= keys.count) return;
+    after = keys[to + 1];
+  }
+  command(request, kReorder, @{itemKey : item, afterKey : after});
+}
+
+/// Ajoute un titre d'Apple Music à la file, qu'il soit ou non dans la bibliothèque.
+/// macOS le place toujours juste après le titre en cours ; `last` le redescend
+/// ensuite sous les titres déjà ajoutés à la main.
+static void add(id path, id request, NSString *storeID, BOOL last) {
+  void *(*make)(void *, int) = dlsym(mr, "MRSystemAppPlaybackQueueCreate");
+  void (*tracks)(void *, CFArrayRef) = dlsym(mr, "MRSystemAppPlaybackQueueSetTracklistStoreIDs");
+  void (*insert)(void *, int, CFDictionaryRef, dispatch_queue_t, void (^)(void *, void *)) =
+      dlsym(mr, "MRMediaRemoteInsertSystemAppPlaybackQueue");
+  if (!make || !tracks || !insert) return;
+  NSArray *before = [list(path, request, NO)[@"items"] valueForKey:@"key"];
+  void *tracklist = make(NULL, 3);   // 3 : liste de titres
+  tracks(tracklist, (__bridge CFArrayRef)@[ storeID ]);
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  insert(tracklist, 0, NULL, dispatch_get_global_queue(0, 0), ^(void *a, void *b) {
+    dispatch_semaphore_signal(done);
+  });
+  waitDone(done);
+  [NSThread sleepForTimeInterval:1];   // Music met un instant à ranger sa file
+  if (!last) return;
+  NSString *added = nil, *after = nil;
+  NSArray *items = list(path, request, NO)[@"items"];
+  for (NSDictionary *item in items)
+    if (!added && ![before containsObject:item[@"key"]] && [item[@"manual"] boolValue]) added = item[@"key"];
+  // Le premier de la liste est le titre en cours ; puis le bloc ajouté à la main.
+  for (NSUInteger i = 1; i < items.count; i++) {
+    NSDictionary *item = items[i];
+    if ([item[@"key"] isEqual:added]) continue;
+    if (![item[@"manual"] boolValue]) break;
+    after = item[@"key"];
+  }
+  if (added && after) move(path, request, added, after);
+}
+
 __attribute__((visibility("default"))) void island_queue(void) {
   @autoreleasepool {
     mr = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
@@ -99,11 +149,12 @@ __attribute__((visibility("default"))) void island_queue(void) {
     NSDictionary *env = NSProcessInfo.processInfo.environment;
     NSString *action = env[@"ISLAND_ACTION"], *item = env[@"ISLAND_ITEM"], *after = env[@"ISLAND_AFTER"];
     NSString *itemKey = option("kMRMediaRemoteOptionContentItemID");
-    NSString *afterKey = option("kMRMediaRemoteOptionInsertAfterContentItemID");
     if ([action isEqual:@"play"] && item && itemKey)
       command(request, kPlayItem, @{itemKey : item});
-    else if ([action isEqual:@"move"] && item && after && itemKey && afterKey)
-      command(request, kReorder, @{itemKey : item, afterKey : after});
+    else if ([action isEqual:@"move"] && item && after)
+      move(path, request, item, after);
+    else if ([action isEqual:@"add"] && item && after)
+      add(path, request, item, [after isEqual:@"1"]);
 
     NSData *data = [NSJSONSerialization dataWithJSONObject:list(path, request, ![env[@"ISLAND_ART"] isEqual:@"0"]) options:0 error:nil];
     fwrite(data.bytes, 1, data.length, stdout);

@@ -84,3 +84,8 @@ Journal : `~/Library/Logs/Island.log`.
 
 Une fenêtre par écran (`IslandController.swift`) : encoche sur le MacBook, pilule façon
 iPhone ailleurs (tailles dans `Theme.swift`). Préférences → Général : écrans et forme.
+
+## Chercher et ajouter depuis le téléphone
+
+Dans la file (quand Music joue) : un champ de recherche couvre ta bibliothèque, likes d'abord, et
+tout Apple Music. Balayer une ligne vers la droite propose « En premier » ou « En dernier ».

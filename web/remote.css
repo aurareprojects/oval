@@ -83,6 +83,15 @@ input[type=range]:active::-webkit-slider-thumb { width: 10px; height: 10px; }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
 .names div + div { color: #8e8e93; font-size: 14px; }
 #sheethead h1 { font-size: 20px; }
+#q { display: block; width: 100%; height: 40px; margin: 0 0 18px; padding: 0 14px; border-radius: 12px; background: #1c1c1e;
+  outline: none; user-select: text; -webkit-user-select: text; }
+#q::placeholder { color: #8e8e93; }
+#q::-webkit-search-cancel-button { filter: grayscale(1); }
+.note { padding: 32px; text-align: center; color: #8e8e93; font-size: 14px; }
+.row { touch-action: pan-y; }
+.choice { position: absolute; inset: 6px 12px; display: flex; gap: 8px; background: #101012; }
+.choice button { flex: 1; border-radius: 12px; background: #2c2c2e; font-weight: 600; }
+.choice button:last-child { background: #fff; color: #000; }
 #list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0 calc(env(safe-area-inset-bottom, 0px) + 24px); }
 #empty { padding: 40px 32px; text-align: center; color: #8e8e93; font-size: 14px; }
 .row { position: relative; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 20px; height: 68px; }

@@ -80,11 +80,17 @@ Entre deux, la télécommande calcule `position + rate × temps écoulé depuis 
 | `queue_get` | | relit la file |
 | `queue_play` | `key` | joue ce titre |
 | `queue_move` | `key`, `after` | place `key` juste après `after` (`current` = en premier) |
+| `search` | `q` | cherche dans la bibliothèque et dans tout Apple Music |
+| `queue_add` | `key`, `last` | ajoute un résultat : juste après le titre en cours, ou (`last`) après les titres ajoutés à la main |
 
 L'hôte envoie `queue` `{ app, current, canMove, canPlay, items: [{ key, title, artist, art, manual }] }`
 au changement de titre, après chaque demande, et quand un `volume_get` révèle que la file a
 changé sur l'ordinateur. `manual` : le titre a été ajouté ou déplacé à la main. `items` ne contient pas le titre en cours.
 Les `key` sont ceux de l'app ; l'hôte n'accepte que ceux de la dernière file envoyée.
+
+`canAdd` (dans `queue`) : vrai quand c'est Music qui joue, seule à recevoir des titres.
+Réponses : `search` `{ q, items: [{ key, title, artist, art, liked }] }` (`art` : adresse chez Apple,
+à charger sans jeton) et `added` `{ title, last, ok }`. La recherche envoie le texte tapé à Apple.
 
 ## Reconnexion
 

@@ -59,8 +59,9 @@ function picture(box, path) {
   const image = document.createElement("img");
   image.alt = "";
   image.loading = "lazy";
+  image.referrerPolicy = "no-referrer";
   let tries = 0;
-  const load = () => image.src = `${path}?k=${encodeURIComponent(token)}`;
+  const load = () => image.src = path.startsWith("https://") ? path : `${path}?k=${encodeURIComponent(token)}`;
   // Le Mac peut mettre du temps à la trouver : de nouveaux essais.
   image.onerror = () => {
     image.remove();
@@ -121,6 +122,10 @@ function receive(message) {
       break;
     case "state": show(message); break;
     case "queue": queue = message; drawQueue(); break;
+    case "search": if (message.q === query()) { found = message.items; drawFound(); } break;
+    case "added":
+      flash(message.ok ? `${message.title} : ajouté ${message.last ? "en dernier" : "en premier"}` : "Impossible d'ajouter ce titre");
+      break;
     case "artwork": if (message.artworkId === artworkId) setArt(`data:${message.mime};base64,${message.data}`); break;
   }
 }
@@ -150,7 +155,9 @@ function drawQueue() {
     $("nextart").replaceChildren();
     if (art) picture($("nextart"), "/art/" + art);
   }
-  if (dragging) return;          // on redessinera au lâcher
+  $("q").hidden = !queue.canAdd;
+  if (!queue.canAdd && query()) clearSearch();
+  if (dragging || sliding) return;          // on redessinera au lâcher
   $("empty").textContent = queue.items.length ? ""
     : media ? `Rien à suivre, ou ${queue.app || "cette app"} ne donne pas sa liste.` : "Rien en lecture.";
   $("rows").replaceChildren(...queue.items.map(song => {
@@ -165,7 +172,12 @@ function drawQueue() {
       row.append(grip);
     }
     row.dataset.key = song.key;
-    row.onclick = () => { if (!dragging && queue.canPlay) { buzz(); send({ type: "queue_play", key: song.key }); } };
+    row.onclick = () => {
+      if (dragging || closeChoice() || !queue.canPlay) return;
+      buzz();
+      send({ type: "queue_play", key: song.key });
+    };
+    if (choosing === song.key) offer(row);
     return row;
   }));
 }
@@ -235,6 +247,117 @@ sortable($("rows"), (keys, from, to) => {
   send({ type: "queue_move", key, after: to === 0 ? queue.current : keys[to - 1] });
 });
 
+// --- Balayer vers la droite : « En premier » ou « En dernier ». ---------------
+let choosing = null, sliding = null, found = [], typing;
+const query = () => $("q").value.trim();
+
+function offer(row) {
+  row.querySelector(".choice")?.remove();
+  const choice = el("div", "choice");
+  for (const [label, last] of [["En premier", false], ["En dernier", true]]) {
+    const button = el("button", "", label);
+    button.onclick = event => { event.stopPropagation(); place(row.dataset.key, last); };
+    choice.append(button);
+  }
+  row.append(choice);
+}
+function closeChoice() {
+  if (!choosing) return false;
+  choosing = null;
+  document.querySelectorAll(".choice").forEach(c => c.remove());
+  return true;
+}
+function place(key, last) {
+  buzz();
+  closeChoice();
+  if (query()) return send({ type: "queue_add", key, last });
+  // Déjà dans la file : on le déplace. « En dernier » : après les titres ajoutés à la main.
+  let others = queue.items.filter(song => song.key !== key), block = 0;
+  while (others[block]?.manual) block++;
+  const to = last ? block : 0;
+  const after = to === 0 ? queue.current : others[to - 1].key;
+  const song = queue.items.find(s => s.key === key);
+  if (!song) return;
+  others.splice(to, 0, { ...song, manual: true });
+  queue.items = others;
+  drawQueue();
+  send({ type: "queue_move", key, after });
+}
+let slid = false;
+$("list").addEventListener("pointerdown", event => {
+  slid = false;
+  const row = event.target.closest(".row");
+  if (row && !event.target.closest(".grip, button")) sliding = { row, x: event.clientX, y: event.clientY, move: 0 };
+});
+$("list").addEventListener("pointermove", event => {
+  if (!sliding || dragging) return;
+  const x = event.clientX - sliding.x, y = event.clientY - sliding.y;
+  if (!slid && (x < 10 || Math.abs(y) > x)) return;
+  if (!slid) { slid = true; sliding.row.setPointerCapture(event.pointerId); }
+  sliding.move = Math.max(0, Math.min(120, x));
+  sliding.row.style.transform = `translateX(${sliding.move}px)`;
+});
+function release() {
+  if (!sliding) return;
+  const { row, move } = sliding;
+  sliding = null;
+  row.style.transform = "";
+  if (move < 60 || !(queue.canAdd || queue.canMove)) return;
+  buzz();
+  closeChoice();
+  choosing = row.dataset.key;
+  offer(row);
+}
+for (const end of ["pointerup", "pointercancel"]) $("list").addEventListener(end, release);
+// Le clic qui suit un balayage ne doit rien lancer.
+$("list").addEventListener("click", event => { if (slid) { slid = false; event.stopPropagation(); } }, true);
+
+// --- Recherche ---------------------------------------------------------------
+function drawFound() {
+  const searching = !!query();
+  $("listtitle").textContent = searching ? "Résultats" : "À suivre";
+  $("rows").hidden = $("empty").hidden = searching;
+  $("found").hidden = !searching;
+  if (!searching) return;
+  if (!found) return $("found").replaceChildren(el("p", "note", "Recherche…"));
+  if (!found.length) return $("found").replaceChildren(el("p", "note", "Rien trouvé."));
+  $("found").replaceChildren(...found.map(song => {
+    const cover = el("div", "cover"), names = el("div", "names"), row = el("div", "row");
+    if (song.art) picture(cover, song.art);
+    names.append(el("div", "", song.title), el("div", "", song.artist));
+    row.append(cover, names);
+    if (song.liked) {
+      const liked = el("span", "mark");
+      liked.append(icon("star"));
+      row.append(liked);
+    }
+    row.dataset.key = song.key;
+    row.onclick = () => { if (!closeChoice()) { buzz(); choosing = song.key; offer(row); } };
+    return row;
+  }));
+}
+function clearSearch() {
+  $("q").value = "";
+  $("q").blur();
+  closeChoice();
+  drawFound();
+}
+$("q").oninput = () => {
+  clearTimeout(typing);
+  closeChoice();
+  found = null;
+  drawFound();
+  $("list").scrollTop = 0;
+  typing = setTimeout(() => query() && send({ type: "search", q: query() }), 350);
+};
+$("q").onkeydown = event => { if (event.key === "Enter") $("q").blur(); };
+let fading;
+function flash(text) {
+  status(text);
+  clearTimeout(fading);
+  fading = setTimeout(() => status(""), 2500);
+}
+
 // --- La feuille : elle suit le doigt. ----------------------------------------
 let dragged = false;
 function openSheet(open) {
@@ -246,6 +369,7 @@ function openSheet(open) {
 function draggable(handle, opening) {
   let start = null, last = 0, time = 0, speed = 0;
   handle.addEventListener("pointerdown", e => {
+    if (e.target.closest("input")) return;
     start = last = e.clientY; time = e.timeStamp; speed = 0; dragged = false;
     if (!e.target.closest("button") || handle.id === "peek") handle.setPointerCapture(e.pointerId);
   });
@@ -282,12 +406,12 @@ $("peek").onclick = () => { if (!dragged) openSheet(true); dragged = false; };
 let swipe = null;
 $("player").addEventListener("pointerdown", e => swipe = e.target.closest("input, button") ? null : { y: e.clientY });
 $("player").addEventListener("pointerup", e => { if (swipe && swipe.y - e.clientY > 60) openSheet(true); swipe = null; });
-$("sheethead").addEventListener("click", e => { if (!e.target.closest("button") && !dragged) openSheet(false); });
+$("sheethead").addEventListener("click", e => { if (!e.target.closest("button, input") && !dragged) openSheet(false); });
 
 // Bouton retour d'Android. Rend false s'il n'y a plus rien à fermer.
 window.islandBack = () => {
   if (!$("sheet").classList.contains("open")) return false;
-  openSheet(false);
+  if (query()) clearSearch(); else openSheet(false);
   return true;
 };
 

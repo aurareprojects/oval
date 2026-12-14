@@ -60,9 +60,11 @@
       <button id="minitoggle" aria-label="Lecture"></button>
       <button id="mininext" aria-label="Suivant"></button>
     </div>
-    <h1>À suivre</h1>
+    <input id="q" type="search" placeholder="Chercher un titre ou un artiste" aria-label="Chercher"
+           autocomplete="off" enterkeyhint="search" maxlength="100" hidden>
+    <h1 id="listtitle">À suivre</h1>
   </div>
-  <div id="list"><div id="rows"></div><p id="empty"></p></div>
+  <div id="list"><div id="rows"></div><div id="found" hidden></div><p id="empty"></p></div>
 </section>
 <script src="/remote.js"></script>
 </body>

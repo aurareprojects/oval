@@ -39,6 +39,7 @@ final class RemoteServer: ObservableObject {
     private var upNext = NowQueue.State()
     private var movedKeys = Set<String>()     // titres déplacés depuis le téléphone
     private var checkingQueue = false
+    private var hits: [String: Search.Hit] = [:]     // résultats envoyés, les seuls qu'on accepte d'ajouter
     private var lastTitle = ""
     private let network = NWPathMonitor()
     private var servedAddress: String?
@@ -318,6 +319,13 @@ final class RemoteServer: ObservableObject {
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
         case "queue_get": readQueue()
+        case "search":
+            let query = String((message["q"] as? String ?? "").prefix(100)).trimmingCharacters(in: .whitespaces)
+            guard !query.isEmpty, canAdd else { return }
+            search(query, for: connection)
+        case "queue_add":
+            guard canAdd, let key = message["key"] as? String, let hit = hits[key] else { return }
+            add(hit, last: message["last"] as? Bool ?? false, for: connection)
         case "queue_play", "queue_move":
             // On n'accepte que des repères de la file qu'on vient d'envoyer.
             let keys = Set(upNext.items.map(\.key))
@@ -348,6 +356,39 @@ final class RemoteServer: ObservableObject {
     }
 
     // MARK: - File d'attente
+
+    // MARK: - Recherche
+
+    /// Seul Music sait recevoir un titre.
+    private var canAdd: Bool { model.track?.bundleID == "com.apple.Music" }
+
+    private func search(_ query: String, for connection: NWConnection) {
+        Search.run(query) { [weak self] found in
+            guard let self else { return }
+            if hits.count > 300 { hits = [:] }
+            found.forEach { self.hits[$0.key] = $0 }
+            send(["type": "search", "q": query, "items": found.map {
+                ["key": $0.key, "title": $0.title, "artist": $0.artist, "art": $0.art, "liked": $0.liked]
+            }], to: connection)
+        }
+    }
+
+    private func add(_ hit: Search.Hit, last: Bool, for connection: NWConnection) {
+        let answer = { [weak self] (ok: Bool) in
+            self?.send(["type": "added", "title": hit.title, "last": last, "ok": ok], to: connection)
+        }
+        let insert = { [weak self] (id: String) in
+            let before = Set(self?.upNext.items.map(\.key) ?? [])
+            NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
+                self?.show(state)
+                answer(state.items.contains { !before.contains($0.key) && $0.manual })
+            }
+        }
+        if !hit.storeID.isEmpty { return insert(hit.storeID) }
+        Search.storeID(of: hit) { id in
+            if let id { insert(id) } else { answer(false) }
+        }
+    }
 
     private func readQueue() {
         guard !clients.isEmpty else { return }
@@ -384,7 +425,7 @@ final class RemoteServer: ObservableObject {
                     "manual": item.manual || movedKeys.contains(item.key)]
         }
         return ["type": "queue", "current": upNext.items.first?.key ?? "", "items": items,
-                "app": model.track?.sourceName ?? "", "canMove": upNext.canMove, "canPlay": upNext.canPlay]
+                "app": model.track?.sourceName ?? "", "canAdd": canAdd, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
     }
 
     private func trackChanged() {
