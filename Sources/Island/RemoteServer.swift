@@ -325,6 +325,7 @@ final class RemoteServer: ObservableObject {
 
         switch type {
         case "ping": send(["type": "pong"], to: connection)
+        case "volume_get": readVolume()     // le lecteur s'ouvre : valeur fraîche
         case "artwork_get":
             if let key = message["artworkId"] as? String, let data = artworks[key] {
                 send(["type": "artwork", "artworkId": key, "mime": "image/jpeg", "data": data.base64EncodedString()], to: connection)
@@ -559,6 +560,7 @@ final class RemoteServer: ObservableObject {
             } else {
                 runScript("set volume output volume \(level)")
             }
+            broadcast()      // tous les affichages suivent tout de suite
             return true
         }
         guard let t = model.track else { return false }

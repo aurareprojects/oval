@@ -662,7 +662,7 @@ function openPlayer(open) {
   const player = $("player");
   player.style.transform = player.style.transition = player.style.visibility = "";
   player.classList.toggle("open", open);
-  if (open) tick();
+  if (open) { tick(); send({ type: "volume_get" }); }
 }
 let dragged = false;
 function draggable(handle, opening) {
@@ -722,6 +722,8 @@ $("volume").oninput = () => {
   if (!volumeTimer) volumeTimer = setTimeout(() => { volumeTimer = 0; command("volume", $("volume").value / 100); }, 150);
 };
 $("volume").onchange = () => { command("volume", $("volume").value / 100); setTimeout(() => holdVolume = false, 800); };
+// Certains gestes ne déclenchent pas « change » : on relâche aussi au lever du doigt.
+for (const end of ["pointerup", "pointercancel"]) $("volume").addEventListener(end, () => setTimeout(() => holdVolume = false, 800));
 
 // --- Reconnexion : au retour sur la page, et si plus rien n'arrive. ---------
 setInterval(() => {
