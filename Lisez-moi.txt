@@ -17,4 +17,4 @@ SUR LE TÉLÉPHONE
 2. Scanne le QR code, puis « Télécharger l'appli ».
 3. Android demande d'autoriser l'installation depuis cette source : accepte
    (et « Installer quand même » s'il affiche un avertissement).
-4. Retourne sur la page du QR code : « L'appli est installée : la connecter » → « Connecter ».
+4. Retourne sur la page du QR code : « C'est installé : la connecter » → « Connecter ».

@@ -9,7 +9,7 @@ security find-identity -p codesigning | grep -q "Island (signature locale)" || {
 [ -z "$(git status --porcelain)" ] || { echo "Des changements ne sont pas enregistrés (git)."; exit 1; }
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Info.plist
 # L'appli Android ne change de numéro que si elle a changé.
-LAST="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+LAST="$(git describe --tags --match 'v*' --abbrev=0 2>/dev/null || true)"
 if [ -n "$LAST" ] && ! git diff --quiet "$LAST" -- android/src android/res android/AndroidManifest.xml; then
   echo $(($(cat android/VERSION) + 1)) > android/VERSION
 fi
