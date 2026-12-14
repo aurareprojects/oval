@@ -2,6 +2,7 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var island: IslandController?
+    var model: IslandModel? { island?.model }
     private var statusItem: NSStatusItem?
     private var signalSource: DispatchSourceSignal?
     private var server: RemoteServer?
@@ -43,7 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // « --phone » : ouvre directement la fenêtre d'appairage.
         if CommandLine.arguments.contains("--phone") { pairing?.show() }
-        if CommandLine.arguments.contains("--preferences") { preferences.show() }
+        if let i = CommandLine.arguments.firstIndex(of: "--preferences") {
+            if i + 1 < CommandLine.arguments.count { Settings.shared.page = CommandLine.arguments[i + 1] }
+            preferences.show()
+        }
         // « --login » : active une fois « Ouvrir au démarrage » (réglable dans les préférences).
         if CommandLine.arguments.contains("--login") { Settings.shared.launchAtLogin = true }
     }

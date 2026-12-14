@@ -30,8 +30,16 @@ struct IslandView: View {
             ? CGPoint(x: size.width - 32 - 22, y: screen.topInset + 30)
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
+        let notice = open ? nil : model.notice
+
         ZStack(alignment: .topLeading) {
             shape.fill(.black)
+
+            if let notice {
+                NoticeView(notice: notice, gap: screen.noticeGap, side: side + 2)
+                    .frame(width: size.width, height: height)
+                    .transition(.opacity)
+            }
 
             if open, model.track != nil {
                 ExpandedContent(model: model)
@@ -41,7 +49,7 @@ struct IslandView: View {
                                           identity: Appear(progress: 1, blur: settings.progressiveBlur)))
             }
 
-            if !open, model.peeking, model.showsWings, let track = model.track {
+            if !open, notice == nil, model.peeking, model.showsWings, let track = model.track {
                 Text(track.artist.isEmpty ? track.title : "\(track.title) · \(track.artist)")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
@@ -52,7 +60,7 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if let track = model.track, open || model.showsWings {
+            if let track = model.track, open || (model.showsWings && notice == nil) {
                 Artwork(image: track.artwork)
                     .frame(width: art.width, height: art.height)
                     .clipShape(RoundedRectangle(cornerRadius: open ? 12 : 5, style: .continuous))

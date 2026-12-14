@@ -15,3 +15,11 @@ Fenêtre : barre latérale à gauche, groupes de réglages à droite.
   source, « aperçu rapide » au changement de morceau (durée).
 - **Calendrier** : délai avant évènement, sons, couleurs, météo, vue du mois, « partir maintenant », agendas.
 - **Écran verrouillé** : garder éveillé, widgets, lecteur (verre / clair), volume.
+
+## État au 14/12/2026
+
+- Fait : Général, Lecture en cours, Batterie, Connectivité (Bluetooth, sans le niveau de charge
+  des écouteurs), Son (blanc ou accent ; pas la « lueur » ; la barre de macOS reste), Calendrier
+  (rappel, délai, son, choix des agendas ; pas la météo, la vue du mois ni « partir maintenant »).
+- Pas fait : Concentration (demande l'accès complet au disque), Écran verrouillé (rien d'officiel),
+  Écran / luminosité (pas de moyen officiel), « cacher en jeu », activités « calendrier » et « duo ».

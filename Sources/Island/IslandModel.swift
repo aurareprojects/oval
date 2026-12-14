@@ -59,6 +59,9 @@ final class IslandScreen: ObservableObject {
                                    height: notch.height + Settings.shared.notchHeight)
     }
 
+    /// Au milieu d'une alerte : la caméra, ou presque rien sur une pilule.
+    var noticeGap: CGFloat { pill ? 16 : adjustedNotch.width }
+
     /// Ce qu'il faut laisser vide en haut de la vue dépliée.
     var topInset: CGFloat { pill ? Theme.pillExpandedTop : adjustedNotch.height }
 
@@ -71,7 +74,9 @@ final class IslandScreen: ObservableObject {
         let wing = model.showsWings ? Theme.wing : 0
         let flare = pill ? 0 : Theme.collapsedCorners.top
         var size = CGSize(width: adjustedNotch.width + 2 * (wing + flare), height: adjustedNotch.height)
-        if model.peeking && model.showsWings {
+        if model.notice != nil {
+            size.width = noticeGap + 2 * (Theme.noticeWing + flare)
+        } else if model.peeking && model.showsWings {
             size.width += 40
             size.height += 26
         }
@@ -121,6 +126,28 @@ final class IslandModel: ObservableObject {
         guard settings.nowPlaying, let track else { return false }
         if settings.hideWhenSourceActive && sourceIsFront { return false }
         return track.isPlaying || settings.idleActivity == "playing" || !idle
+    }
+
+    @Published private(set) var notice: Notice?
+    private var noticeWork: DispatchWorkItem?
+
+    func show(_ value: Notice, for seconds: Double, sound: Bool) {
+        noticeWork?.cancel()
+        if sound && notice?.title != value.title { NSSound(named: "Tink")?.play() }
+        withAnimation(Theme.open) { notice = value }
+        let work = DispatchWorkItem { [weak self] in withAnimation(Theme.close) { self?.notice = nil } }
+        noticeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    private var battery: BatteryWatch?
+    private var audio: AudioWatch?
+    private(set) var agenda: Agenda?
+
+    func startWatching() {
+        battery = BatteryWatch(model: self)
+        audio = AudioWatch(model: self)
+        agenda = Agenda(model: self)
     }
 
     private var openIslands = 0

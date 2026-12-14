@@ -54,6 +54,29 @@ final class Settings: ObservableObject {
     @Published var quickPeek = bool("quickPeek", true) { didSet { save(quickPeek, "quickPeek") } }
     @Published var peekDuration = number("peekDuration", 2) { didSet { save(peekDuration, "peekDuration") } }
 
+    // Alertes
+    @Published var battery = bool("battery", true) { didSet { save(battery, "battery") } }
+    @Published var batteryDuration = number("batteryDuration", 3) { didSet { save(batteryDuration, "batteryDuration") } }
+    @Published var lowPowerNotice = bool("lowPowerNotice", true) { didSet { save(lowPowerNotice, "lowPowerNotice") } }
+    @Published var lowThreshold = number("lowThreshold", 20) { didSet { save(lowThreshold, "lowThreshold") } }
+    @Published var batterySound = bool("batterySound", false) { didSet { save(batterySound, "batterySound") } }
+    @Published var connectivity = bool("connectivity", true) { didSet { save(connectivity, "connectivity") } }
+    @Published var connectivityDuration = number("connectivityDuration", 3) { didSet { save(connectivityDuration, "connectivityDuration") } }
+    @Published var connectivitySound = bool("connectivitySound", false) { didSet { save(connectivitySound, "connectivitySound") } }
+    @Published var sound = bool("sound", true) { didSet { save(sound, "sound") } }
+    @Published var soundDuration = number("soundDuration", 2) { didSet { save(soundDuration, "soundDuration") } }
+    @Published var soundStyle = text("soundStyle", "white") { didSet { save(soundStyle, "soundStyle") } }
+    @Published var soundPercent = bool("soundPercent", true) { didSet { save(soundPercent, "soundPercent") } }
+    @Published var soundDevice = bool("soundDevice", false) { didSet { save(soundDevice, "soundDevice") } }
+
+    // Calendrier
+    @Published var calendar = bool("calendar", false) { didSet { save(calendar, "calendar") } }
+    @Published var calendarLead = number("calendarLead", 5) { didSet { save(calendarLead, "calendarLead") } }
+    @Published var calendarSound = bool("calendarSound", false) { didSet { save(calendarSound, "calendarSound") } }
+    @Published var hiddenCalendars = UserDefaults.standard.stringArray(forKey: "hiddenCalendars") ?? [] {
+        didSet { save(hiddenCalendars, "hiddenCalendars") }
+    }
+
     // Fenêtre des préférences
     @Published var page = "general"
 

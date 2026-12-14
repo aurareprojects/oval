@@ -31,22 +31,18 @@ private let groups: [(String, [Page])] = [
     ("", [Page(id: "general", title: "Général", symbol: "gearshape.fill", color: .gray)]),
     ("Activités", [
         Page(id: "playing", title: "Lecture en cours", symbol: "play.fill", color: .pink),
-        Page(id: "calendar", title: "Calendrier", symbol: "calendar", color: .red,
-             soon: "Prochain évènement, délai avant rappel, sons, choix des agendas."),
+        Page(id: "calendar", title: "Calendrier", symbol: "calendar", color: .red),
         Page(id: "lock", title: "Écran verrouillé", symbol: "lock.fill", color: .black,
-             soon: "Lecteur et widgets sur l'écran verrouillé. Pas certain que macOS le permette."),
+             soon: "macOS n'offre rien d'officiel pour dessiner sur l'écran verrouillé. Pas fait."),
     ]),
     ("Notifications", [
-        Page(id: "battery", title: "Batterie", symbol: "bolt.fill", color: .orange,
-             soon: "Charge, batterie faible, mode économie."),
-        Page(id: "connectivity", title: "Connectivité", symbol: "headphones", color: .green,
-             soon: "Connexion des AirPods et casques, avec leur batterie."),
+        Page(id: "battery", title: "Batterie", symbol: "bolt.fill", color: .orange),
+        Page(id: "connectivity", title: "Connectivité", symbol: "headphones", color: .green),
         Page(id: "focus", title: "Concentration", symbol: "moon.fill", color: .indigo,
-             soon: "Changement de mode de concentration."),
+             soon: "macOS ne laisse pas une app lire le mode de concentration sans « accès complet au disque » : pas fait, exprès."),
         Page(id: "display", title: "Écran", symbol: "sun.max.fill", color: .purple,
-             soon: "Barre de luminosité dans l'îlot."),
-        Page(id: "sound", title: "Son", symbol: "speaker.wave.2.fill", color: .pink,
-             soon: "Barre de volume dans l'îlot."),
+             soon: "Barre de luminosité : macOS n'a pas de moyen officiel de la suivre. À essayer à part."),
+        Page(id: "sound", title: "Son", symbol: "speaker.wave.2.fill", color: .pink),
     ]),
     ("Island", [Page(id: "about", title: "À propos", symbol: "info", color: .gray)]),
 ]
@@ -82,6 +78,10 @@ struct SettingsView: View {
                 switch settings.page {
                 case "general": GeneralSettings(settings: settings)
                 case "playing": PlayingSettings(settings: settings)
+                case "calendar": CalendarSettings(settings: settings)
+                case "battery": BatterySettings(settings: settings)
+                case "connectivity": ConnectivitySettings(settings: settings)
+                case "sound": SoundSettings(settings: settings)
                 case "about":
                     Section {
                         LabeledContent("Island", value: "0.1")
@@ -191,6 +191,93 @@ private struct PlayingSettings: View {
         Section("Aperçu rapide") {
             Toggle("Montrer le titre quand le morceau change", isOn: $settings.quickPeek)
             ValueSlider(title: "Durée", value: $settings.peekDuration, range: 1...6, unit: "s")
+        }
+    }
+}
+
+private struct BatterySettings: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        Section {
+            Toggle("Alertes de batterie", isOn: $settings.battery)
+            ValueSlider(title: "Durée", value: $settings.batteryDuration, range: 1...8, unit: "s")
+            ValueSlider(title: "Batterie faible à partir de", value: $settings.lowThreshold, range: 5...50, unit: "%")
+            Toggle("Signaler le mode économie d'énergie", isOn: $settings.lowPowerNotice)
+            Toggle("Son", isOn: $settings.batterySound)
+        }
+    }
+}
+
+private struct ConnectivitySettings: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        Section {
+            Toggle("Casques et enceintes Bluetooth", isOn: $settings.connectivity)
+            ValueSlider(title: "Durée", value: $settings.connectivityDuration, range: 1...8, unit: "s")
+            Toggle("Son", isOn: $settings.connectivitySound)
+        }
+    }
+}
+
+private struct SoundSettings: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        Section {
+            Toggle("Barre de volume dans l'îlot", isOn: $settings.sound)
+            ValueSlider(title: "Durée", value: $settings.soundDuration, range: 1...5, unit: "s")
+            Picker("Couleur", selection: $settings.soundStyle) {
+                Text("Blanc").tag("white")
+                Text("Couleur d'accent").tag("accent")
+            }
+            .pickerStyle(.segmented)
+            Toggle("Pourcentage", isOn: $settings.soundPercent)
+            Toggle("Nom de l'appareil", isOn: $settings.soundDevice)
+        }
+        Section {
+            Text("La barre de macOS reste affichée aussi. Rien n'apparaît avec une carte son dont le volume se règle à la molette.")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct CalendarSettings: View {
+    @ObservedObject var settings: Settings
+
+    private var agenda: Agenda? { (NSApp.delegate as? AppDelegate)?.model?.agenda }
+
+    var body: some View {
+        Section {
+            Toggle("Prévenir avant un évènement", isOn: Binding(get: { settings.calendar }, set: {
+                settings.calendar = $0
+                if $0 { agenda?.enable() } else { agenda?.schedule() }
+            }))
+            ValueSlider(title: "Délai", value: Binding(get: { settings.calendarLead }, set: {
+                settings.calendarLead = $0
+                agenda?.schedule()
+            }), range: 1...30, unit: "min")
+            Toggle("Son", isOn: $settings.calendarSound)
+        }
+        if settings.calendar && !Agenda.allowed {
+            Section {
+                Text("Island n'a pas accès au Calendrier. Réglages Système → Confidentialité et sécurité → Calendriers.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        if Agenda.allowed {
+            Section("Agendas") {
+                ForEach(Agenda.store.calendars(for: .event), id: \.calendarIdentifier) { calendar in
+                    Toggle(calendar.title, isOn: Binding(
+                        get: { !settings.hiddenCalendars.contains(calendar.calendarIdentifier) },
+                        set: { on in
+                            settings.hiddenCalendars.removeAll { $0 == calendar.calendarIdentifier }
+                            if !on { settings.hiddenCalendars.append(calendar.calendarIdentifier) }
+                            agenda?.schedule()
+                        }))
+                }
+            }
         }
     }
 }

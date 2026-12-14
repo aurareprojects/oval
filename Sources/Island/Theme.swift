@@ -4,6 +4,7 @@ import SwiftUI
 // pour changer l'allure de l'îlot. Les valeurs sont en points.
 enum Theme {
     // Replié : ce qui dépasse de chaque côté de l'encoche.
+    static let noticeWing: CGFloat = 112
     static let wing: CGFloat = 36
     static let hoverGrow = CGSize(width: 10, height: 3)
 

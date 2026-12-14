@@ -139,6 +139,7 @@ final class IslandController {
 
     init() {
         _ = model.players          // commence à lire la musique
+        model.startWatching()      // batterie, son, calendrier
         place()
         checkFront()
         watchMouse()
@@ -150,6 +151,11 @@ final class IslandController {
                                                           object: nil, queue: .main) { [weak self] _ in self?.checkFront() }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in self?.place() }
+
+        // « --args --notice » : une alerte d'exemple (pour le design).
+        if CommandLine.arguments.contains("--notice") {
+            model.show(Notice(symbol: "bolt.fill", title: "En charge", detail: "82 %", tint: .green), for: 15, sound: false)
+        }
 
         // « open Island.app --args --expanded » : démarre déplié (pratique pour le design).
         if CommandLine.arguments.contains("--expanded") { windows.values.forEach { $0.setExpanded(true) } }
