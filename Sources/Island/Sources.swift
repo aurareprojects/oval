@@ -34,17 +34,24 @@ extension MediaPlayers {
     /// Relance cette source ; « une seule musique à la fois » coupe alors l'autre.
     func play(_ bundle: String) {
         oneAtATime.allow(bundle)
-        AppVolume.shared.mute(bundle, true)          // on repart de zéro, puis fondu
-        if let player = Player(rawValue: bundle) {
-            AppleScript.run("tell application id \"\(player.rawValue)\" to play")
-        } else if bundle == DeezerPilot.bundle {
-            deezer.resume()
-        } else {
-            PagePause.play(bundle, title: model.others.first { $0.bundle == bundle }?.title ?? "")
+        // Celle qu'on quitte s'efface tout de suite ; la nouvelle monte ensuite.
+        var wait = 0.0
+        if let old = model.track, old.isPlaying, old.bundleID != bundle, Settings.shared.oneAtATime {
+            oneAtATime.leave(old.bundleID, for: bundle)
+            wait = 0.35
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            AppVolume.shared.fade(bundle, to: 1, over: 0.35)
+        let title = model.others.first { $0.bundle == bundle }?.title ?? ""
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self else { return }
+            AppVolume.shared.fadeIn(bundle)
+            if let player = Player(rawValue: bundle) {
+                AppleScript.run("tell application id \"\(player.rawValue)\" to play")
+            } else if bundle == DeezerPilot.bundle {
+                deezer.resume()
+            } else {
+                PagePause.play(bundle, title: title)
+            }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.refreshOthers() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait + 1.2) { [weak self] in self?.refreshOthers() }
     }
 }

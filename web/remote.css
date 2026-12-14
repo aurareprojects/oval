@@ -14,8 +14,22 @@ button:active { transform: scale(.88); }
 svg { width: 24px; height: 24px; fill: currentColor; }
 [hidden] { display: none !important; }
 
-#status { position: fixed; z-index: 3; top: var(--bar-top, env(safe-area-inset-top, 0px)); left: 0; right: 0; padding: 8px 16px;
-  text-align: center; font-size: 13px; font-weight: 600; color: #c7c7cc; background: #000c; }
+/* Les messages : une petite île noire qui descend du haut, puis remonte. */
+#status { position: fixed; z-index: 3; top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 10px); left: 50%;
+  translate: -50% 0; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 40px); width: max-content;
+  min-height: 48px; padding: 8px 20px 8px 12px; border-radius: 99px; background: #000; pointer-events: none;
+  transition: translate .42s cubic-bezier(.3, 1.35, .5, 1), scale .42s cubic-bezier(.3, 1.35, .5, 1), opacity .25s, visibility .42s; }
+#status:not(.show) { opacity: 0; visibility: hidden; translate: -50% -24px; scale: .7; }
+#status i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #ffffff1f; color: #fff; }
+#status.ok i { background: #30d15833; color: #30d158; }
+#status.fail i { background: #ff453a33; color: #ff453a; }
+#status i:empty::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; }
+#status svg { width: 18px; height: 18px; }
+#status div { min-width: 0; }
+#status b, #status small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status b { font-size: 14px; font-weight: 700; }
+#status small { font-size: 12px; font-weight: 600; color: #ffffff8c; }
+#status small:empty { display: none; }
 #pair { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 30vh 32px 0; text-align: center; }
 #pair input { width: 100%; max-width: 240px; padding: 12px; font-size: 28px; letter-spacing: 8px; text-align: center;
   background: #1c1c1e; border-radius: 14px; }

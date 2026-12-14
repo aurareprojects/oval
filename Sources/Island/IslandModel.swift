@@ -246,9 +246,8 @@ final class IslandModel: ObservableObject {
         audio.holding.remove(bundle)
         expected = (bundle, play, Date().addingTimeInterval(1.5))
         if play {
-            audio.mute(bundle, true)
+            audio.fadeIn(bundle, over: 0.45)
             command("play", code: 0) { $0.isPlaying = true }
-            audio.fade(bundle, to: 1, over: 0.35)
             return
         }
         var shown = t

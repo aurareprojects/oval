@@ -26,6 +26,30 @@ final class AppVolume {
     private var ramps: [String: Timer] = [:]
     /// Fondu de pause demandé par toi : rien ne doit rendre le son avant la pause.
     var holding = Set<String>()
+    private var waitingIn: [String: UUID] = [:]     // montées qui attendent le son
+
+    /// Montée en fondu : on coupe, puis on ne monte qu'une fois l'app vraiment en train
+    /// de jouer (lancée tout de suite, la montée passait avant le premier son).
+    func fadeIn(_ bundle: String, over seconds: Double = 0.6) {
+        ramps[bundle]?.invalidate()
+        holding.insert(bundle)
+        faded[bundle] = 0
+        apply()
+        let ticket = UUID()
+        waitingIn[bundle] = ticket
+        func wait(_ tries: Int) {
+            guard waitingIn[bundle] == ticket else { return }
+            if tries > 0 && !AudioOutputs.playing(bundle) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { wait(tries - 1) }
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                guard let self, waitingIn[bundle] == ticket else { return }
+                fade(bundle, to: 1, over: seconds) { [weak self] in self?.holding.remove(bundle) }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { wait(40) }
+    }
     private var taps: [String: Any] = [:]           // app -> Tap
     private var everyone: Any?                      // Tap de tout le reste
     private var release: DispatchWorkItem?          // le débrancher, après un moment de calme
@@ -52,6 +76,7 @@ final class AppVolume {
     /// Fondu d'une app vers `target` (0 : coupée, 1 : normal).
     func fade(_ bundle: String, to target: Double, over seconds: Double, then: @escaping () -> Void = {}) {
         ramps[bundle]?.invalidate()
+        waitingIn[bundle] = nil
         let start = faded[bundle] ?? 1
         let steps = max(Int(seconds / 0.03), 1)
         var step = 0

@@ -29,6 +29,8 @@ const icons = {
   heartline: [["M12 19.500C6.500 15.600 4 12.700 4 9.500A4.200 4.200 0 0 1 12 7.600a4.200 4.200 0 0 1 8 1.900c0 3.200-2.500 6.100-8 10z", 1.900]],
   playnext: [["M4 13h9M4 18h9M4 8h6", 2.200], ["M17.500 18V7M14.500 10l3-3.5 3 3.500", 2.200]],
   playlast: [["M4 6h9M4 11h9M4 16h6", 2.200], ["M17.500 6v11M14.500 14l3 3.500 3-3.500", 2.200]],
+  check: [["m5.500 12.500 4.200 4.200 8.800-9.400", 2.800]],
+  cross: [["M7 7l10 10M17 7 7 17", 2.800]],
   added: [["M4 7h16M4 12h8M4 17h8", 2.000], ["M17.500 12.500v7M14 16h7", 2.000]],
 };
 function icon(name) {
@@ -97,7 +99,17 @@ function connect() {
     delay = Math.min(delay * 2, 8000);
   };
 }
-const status = text => { $("status").textContent = text || ""; $("status").hidden = !text; };
+/** Message en haut : titre, détail, et « ok » ou « fail » pour le signe. Vide : on le range. */
+function status(title, detail = "", kind = "") {
+  const box = $("status");
+  box.classList.toggle("show", !!title);
+  if (!title) return;                       // il garde son texte pendant qu'il remonte
+  box.classList.toggle("ok", kind === "ok");
+  box.classList.toggle("fail", kind === "fail");
+  box.querySelector("b").textContent = title;
+  box.querySelector("small").textContent = detail;
+  box.querySelector("i").replaceChildren(...(kind ? [icon(kind === "ok" ? "check" : "cross")] : []));
+}
 
 function askPin(message) {
   $("player").hidden = $("searchbar").hidden = true;
@@ -128,7 +140,7 @@ function receive(message) {
     case "queue": queue = message; preload(); drawQueue(); break;
     case "search": if (message.q === query()) { found = message.items; drawFound(); } break;
     case "added":
-      flash(message.ok ? `${message.title} : ajouté ${message.last ? "en dernier" : "en premier"}` : "Impossible d'ajouter ce titre");
+      flash(message.ok ? (message.last ? "Ajouté à la fin" : "Ajouté ensuite") : "Impossible d'ajouter", message.title, message.ok ? "ok" : "fail");
       break;
     case "artwork": if (message.artworkId === artworkId) setArt(`data:${message.mime};base64,${message.data}`); break;
   }
@@ -378,8 +390,8 @@ $("q").onfocus = () => { openSheet(true); $("sheet").classList.add("full"); };
 $("q").onblur = () => { if (!query()) $("sheet").classList.remove("full"); };
 $("q").onkeydown = event => { if (event.key === "Enter") $("q").blur(); };
 let fading;
-function flash(text) {
-  status(text);
+function flash(...message) {
+  status(...message);
   clearTimeout(fading);
   fading = setTimeout(() => status(""), 2500);
 }

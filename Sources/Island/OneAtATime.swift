@@ -123,19 +123,25 @@ final class OneAtATime {
         NowQueue.sources { [weak self] found in
             guard let self else { return }
             for source in found where source.bundle != app && source.rate > 0 && outputs.sounds(source.bundle) {
-                let other = source.bundle
-                paused[other] = Date()
-                active.remove(other)
-                // Une musique coupée par une vidéo reviendra quand la vidéo s'arrête ;
-                // après RAW (ou un aperçu), tout revient, vidéos comprises.
-                if Self.music.contains(other) || SoundWatch.watches(app) {
-                    comeback?.cancel()
-                    interrupted = Self.music.contains(app) ? nil : (other, app)
-                }
-                Self.log("\(app) démarre : \(other) en pause")
-                AppVolume.shared.fade(other, to: 0, over: 0.35) { [weak self] in self?.pause(other) }
+                // Déjà en train de s'effacer (tu viens de changer de source).
+                if Date().timeIntervalSince(paused[source.bundle] ?? .distantPast) < 1 { continue }
+                leave(source.bundle, for: app)
             }
         }
+    }
+
+    /// `other` s'efface en fondu puis se met en pause, parce que `app` prend la suite.
+    func leave(_ other: String, for app: String) {
+        paused[other] = Date()
+        active.remove(other)
+        // Une musique coupée par une vidéo reviendra quand la vidéo s'arrête ;
+        // après RAW (ou un aperçu), tout revient, vidéos comprises.
+        if Self.music.contains(other) || SoundWatch.watches(app) {
+            comeback?.cancel()
+            interrupted = Self.music.contains(app) ? nil : (other, app)
+        }
+        Self.log("\(app) démarre : \(other) en pause")
+        AppVolume.shared.fade(other, to: 0, over: 0.45) { [weak self] in self?.pause(other) }
     }
 
     private func pause(_ bundle: String) {
