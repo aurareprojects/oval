@@ -1,26 +1,30 @@
 import AppKit
 
 /// Un navigateur ne donne à macOS qu'une miniature minuscule (150 × 83 px pour YouTube).
-/// On retrouve la vidéo par la recherche de YouTube (même titre ET même chaîne, sinon rien)
+/// On retrouve la vidéo par la recherche de YouTube (même chaîne, et même titre ou même durée, sinon rien)
 /// et on prend sa grande image. L'onglet ne suffit pas : avec le petit lecteur, il s'appelle « YouTube ».
 enum YouTubeCover {
     private static var found: [String: NSImage] = [:]       // « chaîne|titre » -> grande image
-    private static var asked = Set<String>()
+    private static var asked: [String: Date] = [:]          // quand on a demandé (un échec se retente)
     private static var videos: [String: String] = [:]       // « chaîne|titre » -> identifiant
 
     /// La vidéo reconnue pour ce titre (rien : pas YouTube, ou pas encore trouvée).
     static func video(title: String, channel: String) -> String? { videos["\(channel)|\(title)"] }
 
     /// La grande image si on l'a ; sinon on la demande, et `arrived` prévient.
-    static func image(title: String, channel: String, small: NSImage?, arrived: @escaping () -> Void) -> NSImage? {
+    static func image(title: String, channel: String, duration: Double, small: NSImage?, arrived: @escaping () -> Void) -> NSImage? {
         let key = "\(channel)|\(title)"
         if let image = found[key] { return image }
         // Seulement une petite image en 16/9 : la forme des miniatures de YouTube.
         guard !channel.isEmpty, let small = small?.representations.first, small.pixelsWide < 400,
-              Double(small.pixelsWide) > 1.5 * Double(small.pixelsHigh), !asked.contains(key) else { return nil }
-        if asked.count > 50 { asked = []; found = [:]; videos = [:] }
-        asked.insert(key)
-        search(title, channel) { id in
+              Double(small.pixelsWide) > 1.5 * Double(small.pixelsHigh),
+              Date().timeIntervalSince(asked[key] ?? .distantPast) > 60 else { return nil }
+        if asked.count > 50 { asked = [:]; found = [:]; videos = [:] }
+        asked[key] = Date()
+        // YouTube traduit les titres selon la langue demandée : on essaie la tienne, puis le
+        // français et l'anglais, car le navigateur n'est pas forcément dans celle du Mac.
+        let preferred = Locale.preferredLanguages.map { String($0.prefix(2)) }
+        search(title, channel, duration, languages: (preferred + ["fr", "en"]).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }) { id in
             videos[key] = id
             load(id, ["maxresdefault", "hq720"]) {
                 found[key] = $0
@@ -30,34 +34,48 @@ enum YouTubeCover {
         return nil
     }
 
-    /// Sans compte ni cookies : la même recherche que le site.
-    private static func search(_ title: String, _ channel: String, then: @escaping (String) -> Void) {
+    /// Sans compte ni cookies : la même recherche que le site, langue après langue.
+    private static func search(_ title: String, _ channel: String, _ duration: Double, languages: [String],
+                               then: @escaping (String) -> Void) {
+        guard let language = languages.first else { return }
         var request = URLRequest(url: URL(string: "https://www.youtube.com/youtubei/v1/search?prettyPrint=false")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let client = ["clientName": "WEB", "clientVersion": "2.20250101.00.00",
-                      "hl": Locale.current.language.languageCode?.identifier ?? "fr",
-                      "gl": Locale.current.region?.identifier ?? "FR"]
+                      "hl": language, "gl": Locale.current.region?.identifier ?? "FR"]
         request.httpBody = try? JSONSerialization.data(withJSONObject: ["context": ["client": client],
                                                                         "query": "\(title) \(channel)"])
         URLSession(configuration: .ephemeral).dataTask(with: request) { data, _, _ in
             guard let data, let json = try? JSONSerialization.jsonObject(with: data) else { return }
-            if let id = find(json, title, channel) { DispatchQueue.main.async { then(id) } }
+            var videos: [(id: String, title: String, channel: String, seconds: Int)] = []
+            collect(json, into: &videos)
+            let ours = videos.filter { same($0.channel, channel) }
+            // Le même titre ; sinon (titre traduit) la même durée, à une seconde près.
+            let match = ours.first { same($0.title, title) }
+                ?? ours.first { duration > 0 && abs(Double($0.seconds) - duration) <= 1 }
+            DispatchQueue.main.async {
+                if let match { then(match.id) }
+                else { search(title, channel, duration, languages: Array(languages.dropFirst()), then: then) }
+            }
         }.resume()
     }
 
-    /// Cherche dans la réponse la vidéo qui porte exactement ce titre, de cette chaîne.
-    private static func find(_ node: Any, _ title: String, _ channel: String) -> String? {
-        if let list = node as? [Any] { return list.lazy.compactMap { find($0, title, channel) }.first }
-        guard let object = node as? [String: Any] else { return nil }
+    /// Toutes les vidéos de la réponse.
+    private static func collect(_ node: Any, into videos: inout [(id: String, title: String, channel: String, seconds: Int)]) {
+        if let list = node as? [Any] { return list.forEach { collect($0, into: &videos) } }
+        guard let object = node as? [String: Any] else { return }
         if let video = object["videoRenderer"] as? [String: Any], let id = video["videoId"] as? String {
             func text(_ key: String) -> String {
                 let runs = (video[key] as? [String: Any])?["runs"] as? [[String: Any]] ?? []
                 return runs.compactMap { $0["text"] as? String }.joined()
             }
-            return same(text("title"), title) && same(text("ownerText"), channel) ? id : nil
+            // « 13:00 » ou « 1:02:03 » → secondes.
+            let length = (video["lengthText"] as? [String: Any])?["simpleText"] as? String ?? ""
+            let seconds = length.split(whereSeparator: { $0 == ":" || $0 == "." }).reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+            videos.append((id, text("title"), text("ownerText"), seconds))
+        } else {
+            object.values.forEach { collect($0, into: &videos) }
         }
-        return object.values.lazy.compactMap { find($0, title, channel) }.first
     }
 
     /// Les espaces insécables et les majuscules ne comptent pas.
