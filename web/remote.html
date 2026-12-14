@@ -18,65 +18,45 @@
   <button>Connecter</button>
 </form>
 
-<main id="views" hidden></main>
-
-<div id="mini" class="glass" hidden>
-  <div class="cover" id="miniart"></div>
-  <div class="names"><div id="minititle"></div></div>
-  <button id="minitoggle" aria-label="Lecture"></button>
-  <button id="mininext" aria-label="Suivant"></button>
-</div>
-
-<div id="dock" hidden>
-  <nav id="tabs" class="glass"></nav>
-  <nav id="searchtab" class="glass"></nav>
-</div>
-<svg width="0" height="0" aria-hidden="true" style="position: absolute">
-    <filter id="lens-tabs" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-      <feImage x="0" y="0" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="28" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-    <filter id="lens-searchtab" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-      <feImage x="0" y="0" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="28" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-    <filter id="lens-mini" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-      <feImage x="0" y="0" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="28" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-</svg>
-
-<section id="player" aria-label="Lecture en cours">
-  <div id="backdrop"></div>
-  <div class="sheet">
-    <button id="close" aria-label="Fermer"></button>
-    <div id="artbox"><img id="art" alt=""></div>
-    <div class="head">
-      <div class="names"><div id="title"></div><div id="artist"></div></div>
-      <button id="favorite" class="round" aria-label="Favori"></button>
-    </div>
+<main id="player" hidden>
+  <header id="source"></header>
+  <div id="artbox"><img id="art" alt=""></div>
+  <div class="head">
+    <div class="names"><div id="title">Rien en lecture</div><div id="artist"></div></div>
+    <button id="favorite" aria-label="Favori"></button>
+  </div>
+  <div class="progress">
     <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
     <div class="times"><span id="now">0:00</span><span id="quality"></span><span id="left">0:00</span></div>
-    <div class="controls">
-      <button id="previous" aria-label="Précédent"></button>
-      <button id="toggle" aria-label="Lecture"></button>
-      <button id="next" aria-label="Suivant"></button>
-    </div>
-    <div id="volumeof"></div>
-    <div class="volume" id="volumerow">
-      <i data-icon="quiet"></i>
-      <input id="volume" type="range" min="0" max="100" aria-label="Volume">
-      <i data-icon="loud"></i>
-    </div>
-    <div class="extras">
-      <button id="shuffle" aria-label="Aléatoire"></button>
-      <button id="queuebutton" aria-label="À suivre"></button>
-      <button id="repeat" aria-label="Répéter"></button>
-    </div>
   </div>
-</section>
+  <div class="controls">
+    <button id="shuffle" class="small" aria-label="Aléatoire"></button>
+    <button id="previous" aria-label="Précédent"></button>
+    <button id="toggle" aria-label="Lecture"></button>
+    <button id="next" aria-label="Suivant"></button>
+    <button id="repeat" class="small" aria-label="Répéter"></button>
+  </div>
+  <div class="volume" id="volumerow">
+    <i data-icon="quiet"></i>
+    <input id="volume" type="range" min="0" max="100" aria-label="Volume">
+    <i data-icon="loud"></i>
+  </div>
+  <button id="peek" aria-label="Voir la suite"><span class="grabber"></span><b>À suivre</b><span id="nexttitle"></span></button>
+</main>
 
-<div id="toast" hidden></div>
+<section id="sheet" aria-label="À suivre">
+  <div id="sheethead">
+    <span class="grabber"></span>
+    <div class="mini">
+      <div class="cover" id="miniart"></div>
+      <div class="names"><div id="minititle"></div><div id="miniartist"></div></div>
+      <button id="minitoggle" aria-label="Lecture"></button>
+      <button id="mininext" aria-label="Suivant"></button>
+    </div>
+    <h1>À suivre</h1>
+  </div>
+  <div id="list"><div id="rows"></div><p id="empty"></p></div>
+</section>
 <script src="/remote.js"></script>
 </body>
 </html>

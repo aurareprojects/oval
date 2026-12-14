@@ -32,16 +32,11 @@ final class RemoteServer: ObservableObject {
     private var volumeOwner: Player?
     private var volumeSet = Date.distantPast
     private var artworks: [String: Data] = [:]
-    private let queue = PlayQueue()
     /// Les dernières listes envoyées, par numéro (« joue le 3e titre de la liste n° 12 »,
     /// même après un retour en arrière ou une reconnexion).
-    private var lists: [Int: [Song]] = [:]
-    private var listNumber = 0
-    /// Change à chaque lancement : le téléphone sait alors que ses numéros ne valent plus.
-    private let boot = UUID().uuidString
     private let covers = Covers()
     private var known: [Int: Song] = [:]
-    private var macUpNext: [Song] = []
+    private var upNext = NowQueue.State()
     private var lastTitle = ""
     private let network = NWPathMonitor()
     private var servedAddress: String?
@@ -102,8 +97,6 @@ final class RemoteServer: ObservableObject {
         watch = model.$track.sink { [weak self] track in
             DispatchQueue.main.async { self?.trackChanged() }
         }
-        queue.onChange = { [weak self] in self?.sendQueue() }
-        model.queue = queue
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
             readVolume()
@@ -205,12 +198,6 @@ final class RemoteServer: ObservableObject {
         case (true, "/ping"): reply(Data("ok".utf8), "text/plain", "no-store")
         case (true, "/manifest.webmanifest"): file("manifest.webmanifest", "application/manifest+json")
         case (true, "/icon-192.png"), (true, "/icon-512.png"): file(String(path.dropFirst()), "image/png")
-        case (true, _) where path.hasPrefix("/art/p/"):
-            let parts = path.dropFirst(7).components(separatedBy: "?k=")
-            guard parts.count == 2, !parts[0].isEmpty, parts[0].allSatisfy(\.isHexDigit),
-                  let token = parts[1].removingPercentEncoding, tokens.contains(digest(token))
-            else { return reply(nil, "text/plain", "no-store") }
-            covers.playlist(parts[0], first: Library.firstOfPlaylist[parts[0]]) { reply($0, "image/jpeg", "private, max-age=86400") }
         case (true, _) where path.hasPrefix("/art/"):
             // « /art/<titre>?k=<jeton> » : réservé aux téléphones appairés.
             let parts = path.dropFirst(5).components(separatedBy: "?k=")
@@ -304,22 +291,14 @@ final class RemoteServer: ObservableObject {
             done()
             clients[id] = connection
             connected = clients.count
-            var welcome: [String: Any] = ["type": "welcome", "boot": boot,
+            var welcome: [String: Any] = ["type": "welcome",
                                           "host": ["name": Host.current().localizedName ?? "Mac", "os": "macOS"]]
-            Library.preload()
             welcome["token"] = newToken
             send(welcome, to: connection)
             send(state(), to: connection)
             send(queueMessage(), to: connection)
-            readUpNext()
+            readQueue()
             readVolume()
-            return
-        }
-
-        // La bibliothèque a besoin de Music : on l'ouvre en arrière-plan puis on répond.
-        if ["playlists", "albums", "artists", "recent", "search", "group", "playlist", "share"].contains(type), !Player.music.isRunning,
-           type == "search" || type == "share" || !Library.isLoaded {
-            openMusic { [weak self] in self?.handle(message, from: connection, {}) }
             return
         }
 
@@ -335,89 +314,20 @@ final class RemoteServer: ObservableObject {
         case "command":
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
-        case "playlists":
-            Library.playlists { [weak self] items in
-                self?.remember(items)
-                self?.send(["type": "playlists", "items": items], to: connection)
-            }
-        case "playlist":
-            let reverse = message["reverse"] as? Bool ?? false
-            Library.songs(inPlaylist: message["playlist"] as? String ?? "") { [weak self] songs in
-                self?.sendSongs(reverse ? songs.reversed() : songs, context: "playlist", to: connection)
-                self?.covers.prepare(songs)
-            }
-        case "search":
-            Library.search(message["query"] as? String ?? "") { [weak self] songs in
-                self?.sendSongs(songs, context: "search", to: connection)
-            }
-        case "albums", "artists":
-            let kind = type == "albums" ? Library.Kind.album : .artist
-            Library.groups(kind) { [weak self] items in
-                self?.remember(items)
-                self?.send(["type": "groups", "kind": kind.rawValue, "items": items], to: connection)
-            }
-        case "recent":
-            Library.recentAlbums { [weak self] items in
-                self?.remember(items)
-                self?.send(["type": "recent", "items": items], to: connection)
-            }
-        case "queue_list":
-            guard let number = message["list"] as? Int, let songs = lists[number], !songs.isEmpty else { return }
-            let first = message["first"] as? Bool ?? false
-            let text = first ? "\(songs.count) titres juste après" : "\(songs.count) titres ajoutés à la fin"
-            let added = { [weak self] in
-                self?.queue.add(songs, first: first)
-                self?.send(["type": "notice", "text": text], to: connection)
-            }
-            if queue.active || !queue.upcoming.isEmpty { return added() }
-            // Rien dans la file d'Island : on reprend d'abord ce que Music joue.
-            if model.track?.player == .music { queue.takeOver(macUpNext, then: added) }
-            else if model.track?.isPlaying == true { added() }     // ne rien couper
-            else { queue.play(songs, from: 0) }
-        case "queue_move":
-            guard let from = message["from"] as? Int, let to = message["to"] as? Int else { return }
-            if queue.active || !queue.upcoming.isEmpty { queue.move(from, to: to) }
-            else { queue.takeOver(macUpNext) { [weak self] in self?.queue.move(from, to: to) } }
-        case "group":
-            guard let kind = Library.Kind(rawValue: message["kind"] as? String ?? "") else { return }
-            Library.songs(kind, message["key"] as? String ?? "") { [weak self] songs in
-                self?.sendSongs(songs, context: "playlist", to: connection)
-            }
-        case "play_list":
-            guard let number = message["list"] as? Int, let songs = lists[number],
-                  let index = message["index"] as? Int else { return }
-            pauseOthers()
-            queue.play(songs, from: index, shuffled: message["shuffle"] as? Bool ?? false)
-        case "queue_add":
-            guard let song = (message["song"] as? Int).flatMap({ known[$0] }) else { return }
-            let first = message["first"] as? Bool ?? false
-            // Ajouter à la file ne coupe jamais ce qui joue.
-            let elsewhere = model.track.map { $0.player != .music && $0.isPlaying } ?? false
-            queue.add(song, first: first, following: macUpNext, mayStart: !elsewhere) { [weak self] place in
-                let text = place < 0 ? "en attente dans « À suivre »" : place == 0 ? "lecture lancée"
-                    : place == 1 ? "sera joué juste après" : "ajouté à la file, en \(place)e position"
-                self?.send(["type": "notice", "text": "\(song.title) : \(text)"], to: connection)
-            }
-        case "queue_jump", "queue_remove", "queue_top":
-            guard let index = message["index"] as? Int else { return }
-            // File d'Island : on agit dedans. Sinon la liste affichée est celle du Mac.
-            if queue.active || !queue.upcoming.isEmpty {
-                if type == "queue_jump" { pauseOthers(); queue.jump(index) }
-                if type == "queue_remove" { queue.remove(index) }
-                if type == "queue_top" { queue.moveToTop(index) }
-            } else if type == "queue_jump" {
-                queue.play(macUpNext, from: index)
-            }
-        case "queue_clear": queue.clear()
-        case "share":
-            SharedLink.open(String((message["url"] as? String ?? "").prefix(500))) { [weak self] songs, text in
-                guard let self else { return }
-                if !songs.isEmpty {
-                    songs.forEach { self.known[$0.id] = $0 }
-                    pauseOthers()
-                    queue.play(songs, from: 0)
+        case "queue_get": readQueue()
+        case "queue_play", "queue_move":
+            // On n'accepte que des repères de la file qu'on vient d'envoyer.
+            let keys = Set(upNext.items.map(\.key))
+            guard let key = message["key"] as? String, keys.contains(key) else { return }
+            if type == "queue_play" {
+                NowQueue.run("play", item: key) { [weak self] in self?.show($0) }
+            } else {
+                guard let after = message["after"] as? String, keys.contains(after) else { return }
+                NowQueue.run("move", item: key, after: after) { [weak self] state in
+                    self?.show(state)
+                    // Music met un instant à ranger sa file.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.readQueue() }
                 }
-                send(["type": "shared", "text": text], to: connection)
             }
         default: send(["type": "error", "code": "bad_message"], to: connection)
         }
@@ -433,63 +343,34 @@ final class RemoteServer: ObservableObject {
                         completion: .contentProcessed { _ in then() })
     }
 
-    // MARK: - Bibliothèque et file d'attente
+    // MARK: - File d'attente
 
-    private func openMusic(then: @escaping () -> Void) {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Player.music.rawValue) else { return }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = false
-        configuration.hides = true
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { app, _ in
-            // Si l'ouverture échoue, on ne réessaie pas en boucle.
-            guard app != nil else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: then)
-        }
+    private func readQueue() {
+        guard !clients.isEmpty else { return }
+        NowQueue.run("list") { [weak self] in self?.show($0) }
     }
 
-    /// Les images demandées ensuite doivent correspondre à des titres connus.
-    private func remember(_ items: [[String: Any]]) {
-        for item in items {
-            guard let id = item["art"] as? Int, id > 0, known[id] == nil else { continue }
-            Library.song(id) { [weak self] song in self?.known[id] = song }
-        }
+    private func show(_ state: NowQueue.State) {
+        upNext = state
+        clients.values.forEach { send(queueMessage(), to: $0) }
     }
 
-    private func sendSongs(_ songs: [Song], context: String, to connection: NWConnection) {
-        guard clients[ObjectIdentifier(connection)] != nil else { return }
-        listNumber += 1
-        lists[listNumber] = songs
-        lists[listNumber - 100] = nil      // les 100 dernières
-        songs.forEach { known[$0.id] = $0 }
-        send(["type": "tracks", "context": context, "list": listNumber, "items": songs.map(\.json)], to: connection)
-    }
-
-    /// Évite deux sons en même temps (YouTube qui continue pendant que Music démarre).
-    private func pauseOthers() {
-        if let t = model.track, t.player == nil, t.isPlaying { model.togglePlay() }
-    }
-
+    /// Le premier élément est le titre en cours : la suite est ce qui vient après.
     private func queueMessage() -> [String: Any] {
-        let mine = queue.active || !queue.upcoming.isEmpty
-        let songs = mine ? queue.upcoming : macUpNext
-        songs.forEach { known[$0.id] = $0 }
-        return ["type": "queue", "source": mine ? "island" : "mac", "items": songs.prefix(100).map(\.json)]
+        let items: [[String: Any]] = upNext.items.dropFirst().map { item in
+            let art = artNumber(item)
+            return ["key": item.key, "title": item.title, "artist": item.artist, "art": art]
+        }
+        return ["type": "queue", "current": upNext.items.first?.key ?? "", "items": items,
+                "app": model.track?.sourceName ?? "", "canMove": upNext.canMove, "canPlay": upNext.canPlay]
     }
 
-    private func sendQueue() {
-        let message = queueMessage()
-        clients.values.forEach { send(message, to: $0) }
-    }
-
-    private func readUpNext() {
-        guard !queue.active, model.track?.player == .music else {
-            macUpNext = []
-            return sendQueue()
-        }
-        Library.upNextOnMac { [weak self] songs in
-            self?.macUpNext = songs
-            self?.sendQueue()
-        }
+    /// Numéro de pochette d'un titre de la file (cherchée dans le catalogue d'Apple).
+    private func artNumber(_ item: NowQueue.Item) -> Int {
+        let text = Data("\(item.artist)|\(item.album.isEmpty ? item.title : item.album)".utf8)
+        let number = -(SHA256.hash(data: text).prefix(6).reduce(0) { $0 << 8 | Int($1) }) - 1
+        known[number] = Song(id: number, title: item.title, artist: item.artist, album: item.album)
+        return number
     }
 
     private func trackChanged() {
@@ -499,7 +380,8 @@ final class RemoteServer: ObservableObject {
         if volumeTarget != volumeOwner { readVolume() }
         if title != lastTitle {
             lastTitle = title
-            readUpNext()
+            // L'app met un instant à préparer la suite.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.readQueue() }
         }
     }
 

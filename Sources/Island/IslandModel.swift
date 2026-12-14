@@ -189,9 +189,6 @@ final class IslandModel: ObservableObject {
     /// Vrai pendant qu'on fait glisser la barre de progression.
     var scrubbing = false
     lazy var players = MediaPlayers(model: self)
-    /// La file d'attente d'Island (quand un titre a été lancé depuis le téléphone).
-    var queue: PlayQueue?
-
     // MARK: - Commandes
 
     /// Change l'affichage tout de suite, puis envoie la commande : par script à
@@ -207,15 +204,9 @@ final class IslandModel: ObservableObject {
     }
 
     func togglePlay() { command("playpause", code: 2) { $0.isPlaying.toggle() } }
-    private var ownQueue: PlayQueue? { track?.player == .music && queue?.active == true ? queue : nil }
-
-    func next() {
-        if let ownQueue { ownQueue.next() } else { command("next track", code: 4) }
-    }
+    func next() { command("next track", code: 4) }
 
     func previous() {
-        // Comme partout : au début du morceau, on recule ; sinon on le recommence.
-        if let ownQueue, let t = track, t.position(at: Date()) < 4 { return ownQueue.previous() }
         command(track?.player == .music ? "back track" : "previous track", code: 5)
     }
 

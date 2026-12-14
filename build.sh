@@ -26,11 +26,15 @@ clang -dynamiclib -fobjc-arc -fvisibility=default -O2 -I$V/include -I$V/src \
   $V/src/adapter/*.m $V/src/private/MediaRemote.m $V/src/utility/*.m \
   -framework Foundation -framework AppKit -framework UniformTypeIdentifiers \
   -o $R/MediaRemoteAdapter.framework/MediaRemoteAdapter
+# File d'attente de l'app qui joue (voir queue/QueueBridge.m).
+clang -dynamiclib -fobjc-arc -O2 queue/QueueBridge.m -framework Foundation -o $R/IslandQueue.dylib
+
 # Certificat créé sur ce Mac s'il est là : macOS garde alors les autorisations
 # (Accessibilité, Calendrier…) d'une version à l'autre. Sinon, signature anonyme.
 ID="Island (signature locale)"
 security find-identity -p codesigning | grep -q "$ID" || ID=-
 codesign --force --sign "$ID" $R/MediaRemoteAdapter.framework/MediaRemoteAdapter
+codesign --force --sign "$ID" $R/IslandQueue.dylib
 codesign --force --sign "$ID" Island.app
 pkill -x Island 2>/dev/null || true
 while pgrep -x Island >/dev/null; do sleep 0.2; done   # sinon « open » rate la relance

@@ -73,46 +73,27 @@ Envoyé après `welcome`, à chaque changement, et toutes les 5 s pendant la lec
 Entre deux, la télécommande calcule `position + rate × temps écoulé depuis la réception`
 (les horloges des deux appareils n'ont pas besoin d'être réglées pareil).
 
-## Bibliothèque et file d'attente
+## File d'attente (celle de l'app qui joue)
 
-| Téléphone → hôte | champs | réponse |
+| Téléphone → hôte | champs | effet |
 |---|---|---|
-| `playlists` | | `playlists` `{ items: [{ id, name }] }` |
-| `playlist` | `playlist` (id) | `tracks` `{ context: "playlist", items }` |
-| `search` | `query` | `tracks` `{ context: "search", items }` |
-| `play_list` | `index` | joue la dernière liste reçue à partir de ce titre |
-| `queue_add` | `song` (id), `first?` | ajoute à la file |
-| `queue_jump`, `queue_top`, `queue_remove` | `index` | |
-| `queue_clear` | | |
+| `queue_get` | | relit la file |
+| `queue_play` | `key` | joue ce titre |
+| `queue_move` | `key`, `after` | place `key` juste après `after` (`current` = en premier) |
 
-`items` de `tracks` et `queue` : `{ id, title, artist, album }`. L'hôte envoie
-`queue` `{ source, items }` à chaque changement : `island` = file modifiable,
-`mac` = suite de la playlist jouée par Music (lecture seule, vide en aléatoire).
+L'hôte envoie `queue` `{ app, current, canMove, canPlay, items: [{ key, title, artist, art }] }`
+au changement de titre et après chaque demande. `items` ne contient pas le titre en cours.
+Les `key` sont ceux de l'app ; l'hôte n'accepte que ceux de la dernière file envoyée.
 
 ## Reconnexion
 
 La télécommande réessaie après 1, 2, 4 puis 8 s au maximum, et tout de suite
 quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 
-## Ajouts du 14/12/2026
+## Pochettes et qualité
 
-- `GET https://<mac>:8766/art/<databaseID>?k=<jeton>` : pochette JPEG (300 px), 404 sinon.
-- `tracks` porte un numéro `list` ; `play_list` renvoie `{list, index, shuffle?}`.
-- `playlists` et `groups` portent `art` (titre dont on affiche la pochette).
-
-## Ajouts du 14/12/2026 (suite)
-
-- `welcome.boot` : change à chaque lancement du Mac (les numéros de liste gardés ne valent plus).
-- `GET /art/p/<playlist>?k=<jeton>` : pochette d'une playlist.
-- `state.media.badge` : `lossless` ou `hires`, seulement si Music le dit.
-- `share {url}` (lien music.apple.com) : le Mac répond `shared {text}`.
-- `queue_add` ne coupe plus une autre source (YouTube) : le titre attend dans la file.
-
-## File, listes et accueil (14/12/2026)
-
-- `queue_move {from, to}` ; `queue_list {list, first?}` : toute une liste à la file.
-- `recent` → `recent {items}` : les albums ajoutés en dernier (d'après les numéros de Music).
-- `playlist {playlist, reverse?}`.
+- `GET https://<mac>:8766/art/<art>?k=<jeton>` : pochette JPEG (300 px) d'un titre de la file, 404 sinon.
+- `state.media.badge` : `lossless`, `hires` ou `atmos`, seulement si Music le dit.
 
 ## Volume (15/12/2026)
 

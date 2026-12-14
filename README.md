@@ -57,38 +57,24 @@ certificat inclus, mise à jour à l'ouverture depuis le Mac. L'APK se télécha
 page du QR code. La clé de signature est dans `~/Library/Application Support/Island/`.
 
 Sans l'appli : menu pilule > Préférences > Téléphone > « Connecter un téléphone », scanner (même Wi-Fi), suivre la page :
-certificat une seule fois, puis « Ajouter à l'écran d'accueil ». Trois onglets :
-lecture, à suivre, bibliothèque. Si la page ne s'ouvre pas sur Android : Réglages >
-Applis > Chrome > Autorisations > « Appareils à proximité ».
+certificat une seule fois, puis « Ajouter à l'écran d'accueil ». Si la page ne s'ouvre pas sur
+Android : Réglages > Applis > Chrome > Autorisations > « Appareils à proximité ».
 
-- **File d'attente** : exacte pour ce qui est lancé depuis le téléphone (Island
-  enchaîne lui-même, petit blanc possible entre deux titres). Titres de la
-  bibliothèque seulement, pas le catalogue complet.
 - **Adresse du Mac** : si elle change, le certificat change aussi. La fixer dans
   les réglages de la box (bail DHCP réservé).
 
-## Télécommande (14/12/2026)
+## Télécommande
 
-`web/remote.html` (structure), `web/remote.css` (apparence, couleurs en haut), `web/remote.js`
-(comportement). Balayer un titre vers la droite : « Ensuite » ou « À la fin » ; un grand
-balayage met directement « Ensuite ». Pochettes : `Sources/Island/Covers.swift` (Music, sinon
-le catalogue d'Apple, qui reçoit alors titre et artiste ; cache dans `~/Library/Caches/Island`).
+Un seul écran : le lecteur, avec « À suivre » en glissant vers le haut. `web/remote.html`,
+`web/remote.css`, `web/remote.js`. La télécommande suit ce qui joue sur le Mac, quelle que soit
+l'app ; elle ne parcourt aucune bibliothèque.
 
-## Demandé, pas encore fait
+**La file** vient de macOS (`queue/QueueBridge.m`, fonctions privées de MediaRemote, chargées dans
+`/usr/bin/perl`) : Music la donne et accepte qu'on la réordonne. Les autres apps ne la donnent
+pas forcément. Pochettes de la file : `Sources/Island/Covers.swift` (catalogue d'Apple, qui reçoit
+alors titre et artiste ; cache dans `~/Library/Caches/Island`).
 
-- Photos d'artistes (aujourd'hui : pochette d'un de leurs albums), paroles.
-- File d'attente plus fiable.
-- Stations et catalogue Apple Music (il faudrait un compte développeur Apple).
-- Miniature YouTube nette (Dia ne donne qu'une image de 150 × 83 au système).
-
-## Partager vers Island
-
-Apple Music sur le téléphone → appui long sur un titre ou un album → Partager → Island : le Mac
-le joue depuis sa bibliothèque (sinon il ouvre la page dans Music). Le téléphone ne lit rien.
-Code : `Sources/Island/SharedLink.swift` et `ShareActivity.java`.
-
-Le « mode miroir » (lire sur le téléphone, sortir sur le Mac) a été essayé puis retiré : Apple
-n'autorise qu'une lecture à la fois par compte et coupait le Mac.
+La version d'avant (bibliothèque, recherche, playlists, partage) : étiquette git `avant-lecteur-seul`.
 
 ## Une seule musique à la fois
 

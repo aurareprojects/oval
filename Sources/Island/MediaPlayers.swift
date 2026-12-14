@@ -245,19 +245,19 @@ final class MediaPlayers {
             let results: [Song]
         }
         var url = URLComponents(string: "https://itunes.apple.com/search")!
-        url.queryItems = [.init(name: "term", value: "\(Library.plain(artist)) \(Library.plain(title))"),
+        url.queryItems = [.init(name: "term", value: "\(Text_.plain(artist)) \(Text_.plain(title))"),
                           .init(name: "entity", value: "song"), .init(name: "limit", value: "15"),
                           .init(name: "country", value: Locale.current.region?.identifier ?? "FR")]
         guard let address = url.url, let data = try? Data(contentsOf: address),
               let songs = try? JSONDecoder().decode(Result.self, from: data).results else { return (nil, true) }
         // Même titre et même artiste (mieux vaut pas de pochette qu'une fausse) ; même album de préférence.
-        let wanted = Library.plain(title), by = Library.plain(artist)
+        let wanted = Text_.plain(title), by = Text_.plain(artist)
         let matches = songs.filter {
-            let other = Library.plain($0.artistName ?? "")
-            return Library.plain($0.trackName ?? "") == wanted
+            let other = Text_.plain($0.artistName ?? "")
+            return Text_.plain($0.trackName ?? "") == wanted
                 && (by.isEmpty || other.contains(by) || by.contains(other))
         }
-        let song = matches.first { Library.plain($0.collectionName ?? "") == Library.plain(album) } ?? matches.first
+        let song = matches.first { Text_.plain($0.collectionName ?? "") == Text_.plain(album) } ?? matches.first
         guard let small = song?.artworkUrl100,
               let big = URL(string: small.replacingOccurrences(of: "100x100", with: "600x600")),
               let image = try? Data(contentsOf: big) else { return (nil, false) }

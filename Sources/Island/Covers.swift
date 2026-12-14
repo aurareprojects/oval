@@ -1,7 +1,15 @@
 import AppKit
 import CryptoKit
 
-/// Les pochettes des listes du téléphone : prises dans Music, sinon dans le
+/// Un titre dont on cherche la pochette (numéro négatif : hors bibliothèque).
+struct Song {
+    let id: Int
+    let title, artist, album: String
+    var playlist: String?
+    var index = 1
+}
+
+/// Les pochettes de la file sur le téléphone : prises dans Music, sinon dans le
 /// catalogue d'Apple (iTunes Search), réduites à 300 px et gardées sur le disque.
 final class Covers {
     private let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -17,15 +25,6 @@ final class Covers {
     /// fois, espacées, sans faire attendre le téléphone.
     private let catalog = DispatchQueue(label: "island.covers.catalog", qos: .utility)
     private var asked: Set<String> = []
-    /// Préparation à l'avance : une à la fois, pour ne pas retarder ce qui est à l'écran.
-    private let background: OperationQueue = {
-        let queue = OperationQueue()
-        queue.maxConcurrentOperationCount = 1
-        queue.qualityOfService = .utility
-        return queue
-    }()
-    private var prepared: Set<String> = []
-
     init() { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
 
     /// La pochette d'un titre (une seule par album).
@@ -35,13 +34,6 @@ final class Covers {
             if data == nil { self?.askCatalog(key, song) }
             done(data)
         }) { Self.fromMusic(song) }
-    }
-
-    /// Prépare à l'avance les pochettes d'une liste qu'on vient d'ouvrir.
-    func prepare(_ songs: [Song]) {
-        for song in songs.prefix(100) where prepared.insert(Self.key(song)).inserted {
-            if !FileManager.default.fileExists(atPath: file(Self.key(song)).path) { jpeg(song, on: background) { _ in } }
-        }
     }
 
     private static func key(_ song: Song) -> String {
@@ -70,28 +62,6 @@ final class Covers {
                 if answer.refused { self.asked.remove(key) }
                 if answer.image != nil { self.missing[key] = nil }
             }
-        }
-    }
-
-    /// La pochette d'une playlist : la sienne, sinon celle d'un de ses premiers titres.
-    func playlist(_ id: String, first: Song?, done: @escaping (Data?) -> Void) {
-        image("playlist|\(id)", done: done) {
-            Self.export("""
-            set p to (first playlist whose persistent ID is (item 1 of argv))
-            try
-              set d to raw data of artwork 1 of p
-            on error
-              set n to count of tracks of p
-              if n > 8 then set n to 8
-              repeat with i from 1 to n
-                try
-                  set d to raw data of artwork 1 of track i of p
-                  exit repeat
-                end try
-              end repeat
-            end try
-            """, [id])
-                ?? first.flatMap { MediaPlayers.catalogArtwork($0.title, $0.artist, $0.album) }
         }
     }
 
@@ -172,5 +142,16 @@ extension NSImage {
         draw(in: NSRect(x: 0, y: 0, width: wide, height: high))
         NSGraphicsContext.restoreGraphicsState()
         return bitmap.representation(using: .jpeg, properties: [.compressionFactor: quality])
+    }
+}
+
+/// Comparaison de titres sans accents, casse ni mentions.
+enum Text_ {
+    /// Comparaison souple : sans accents, sans « (feat. …) », « [Remix] » ni « - suite ».
+    static func plain(_ s: String) -> String {
+        s.replacingOccurrences(of: #"\s*[\(\[].*?[\)\]]"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+-\s.*$"#, with: "", options: .regularExpression)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .trimmingCharacters(in: .whitespaces)
     }
 }
