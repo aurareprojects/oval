@@ -4,7 +4,7 @@ import Foundation
 /// les autres qui jouent ici sont mises en pause (YouTube quand Spotify revient du
 /// téléphone, Music quand une vidéo démarre…). Un appareil distant n'est jamais touché.
 final class OneAtATime {
-    static let delay: TimeInterval = 1.2        // un bruit bref ne coupe rien
+    static let delay: TimeInterval = 0.2        // à peine : on veut un passage net
     static let quiet: TimeInterval = 4          // le temps qu'une pause demandée arrive
 
     private var active = Set<String>()          // apps qui jouent ici

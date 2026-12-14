@@ -60,15 +60,27 @@ enum OpenSource {
             if let url = URL(string: "spotify:search:\(name)") { NSWorkspace.shared.open(url) }
             return
         }
-        // Le lien du morceau ouvre son album, le morceau en évidence.
+        // Ouvrir le lien d'un morceau le LANCE : on ouvre son album, qui ne fait que s'afficher.
         AppleScript.run("tell application id \"com.spotify.client\" to return spotify url of current track") {
-            if let text = $0, text.hasPrefix("spotify:"), let url = URL(string: text) {
-                NSWorkspace.shared.open(url)
-                activate(Player.spotify.rawValue)
-            } else {
+            let parts = ($0 ?? "").split(separator: ":")
+            guard parts.count == 3, parts[1] == "track" else { return activate(Player.spotify.rawValue) }
+            showAlbum(of: String(parts[2]))
+        }
+    }
+
+    /// La page publique du morceau nomme son album. Introuvable : on montre juste Spotify.
+    private static func showAlbum(of id: String) {
+        guard let page = URL(string: "https://open.spotify.com/track/\(id)") else { return }
+        URLSession.shared.dataTask(with: page) { data, _, _ in
+            let html = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+            let album = html.range(of: #"music:album" content="https://open\.spotify\.com/album/[A-Za-z0-9]+"#,
+                                   options: .regularExpression)
+                .flatMap { html[$0].split(separator: "/").last }
+            DispatchQueue.main.async {
+                if let album, let url = URL(string: "spotify:album:\(album)") { NSWorkspace.shared.open(url) }
                 activate(Player.spotify.rawValue)
             }
-        }
+        }.resume()
     }
 
     /// Navigateur : on revient sur l'onglet dont le titre contient celui de la vidéo.
