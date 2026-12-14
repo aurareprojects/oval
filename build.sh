@@ -10,6 +10,7 @@ cp "$(swift build -c release --show-bin-path)/Island" Island.app/Contents/MacOS/
 cp Info.plist Island.app/Contents/Info.plist
 mkdir -p Island.app/Contents/Resources
 cp web/* Island.app/Contents/Resources/
+cp Island.icns Island.app/Contents/Resources/   # dessinée par icon.swift
 # Appli Android (voir android/build.sh), proposée au téléphone si elle est là.
 if [ -f android/island.apk ]; then
   cp android/island.apk Island.app/Contents/Resources/
