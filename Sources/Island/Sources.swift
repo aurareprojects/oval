@@ -49,15 +49,7 @@ extension MediaPlayers {
             } else if bundle == DeezerPilot.bundle {
                 deezer.resume()
             } else {
-                // Au navigateur lui-même ; le bouton de la page seulement s'il n'a pas obéi.
-                NowQueue.resume(bundle)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                    NowQueue.sources { found in
-                        if !found.contains(where: { $0.bundle == bundle && $0.rate > 0 }) {
-                            PagePause.play(bundle, title: title)
-                        }
-                    }
-                }
+                PagePause.play(bundle, title: title)
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + wait + 1.2) { [weak self] in self?.refreshOthers() }
