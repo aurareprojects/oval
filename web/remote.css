@@ -40,7 +40,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
   padding: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 8px) 28px 0; position: relative; }
 
 /* La roue des réglages, à droite des sources, et sa page. */
-#gear { position: absolute; z-index: 1; right: 8px; top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 12px);
+#gear { position: absolute; z-index: 1; right: 16px; top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 11px);
   width: 40px; height: 40px; color: #ffffff8c; }
 #gear svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 #settings { position: fixed; z-index: 2; inset: 0; overflow-y: auto; overscroll-behavior: contain;
