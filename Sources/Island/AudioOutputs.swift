@@ -36,20 +36,34 @@ final class AudioOutputs {
             }
             guard Self.number(process, kAudioProcessPropertyIsRunningOutput) != 0 else { continue }
             // Les navigateurs jouent par un processus annexe : on remonte à l'app responsable.
-            let pid = pid_t(bitPattern: Self.number(process, kAudioProcessPropertyPID))
-            for owner in [pid, Self.responsible?(pid) ?? pid] {
-                if let bundle = NSRunningApplication(processIdentifier: owner)?.bundleIdentifier { found.insert(bundle) }
-            }
+            found.formUnion(Self.owners(process))
         }
         defer { apps = found }
         return found != apps
+    }
+
+    /// Les processus audio d'une app (ses processus annexes compris).
+    static func processes(of bundle: String) -> [AudioObjectID] {
+        processes().filter { owners($0).contains(bundle) }.sorted()
+    }
+
+    private static func owners(_ process: AudioObjectID) -> [String] {
+        guard #available(macOS 14.2, *) else { return [] }
+        let pid = pid_t(bitPattern: number(process, kAudioProcessPropertyPID))
+        return [pid, responsible?(pid) ?? pid].compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
+    }
+
+    /// Un processus audio de cette app envoie-t-il du son en ce moment ?
+    static func playing(_ bundle: String) -> Bool {
+        guard #available(macOS 14.2, *) else { return false }
+        return processes(of: bundle).contains { number($0, kAudioProcessPropertyIsRunningOutput) != 0 }
     }
 
     private typealias Responsible = @convention(c) (pid_t) -> pid_t
     private static let responsible = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")
         .map { unsafeBitCast($0, to: Responsible.self) }
 
-    private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+    static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
                                    mElement: kAudioObjectPropertyElementMain)
     }
