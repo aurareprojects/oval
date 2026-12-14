@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.*;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -55,33 +56,78 @@ public class MainActivity extends Activity {
         else remote(token);
     }
 
+    /** Écran de connexion : même dessin que la page d'installation (voir design/). */
     private void form(String linkHost, String linkPin) {
         web = null;
-        int pad = (int) (28 * getResources().getDisplayMetrics().density);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setPadding(pad, pad, pad, pad);
-        box.setBackgroundColor(Color.BLACK);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(dp(28), dp(92), dp(28), dp(28));
 
-        TextView text = new TextView(this);
-        text.setText("Sur le Mac : Préférences → Téléphone");
-        text.setTextColor(Color.LTGRAY);
-        text.setGravity(Gravity.CENTER);
+        View pill = new View(this);
+        pill.setBackground(rounded(0xFF050507, 32));
+        add(box, pill, dp(168), dp(64), 0);
+        ImageView name = new ImageView(this);
+        name.setImageResource(R.drawable.wordmark);
+        name.setContentDescription("Oval");
+        add(box, name, dp(177), dp(58), 34);
+        add(box, label("La télécommande de ton Mac", 16, 0xFFB4B1C2), -1, -2, 14);
+
         host = field("Adresse du Mac (192.168.…)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         host.setText(linkHost != null ? linkHost : prefs.getString("host", ""));
+        add(box, host, -1, dp(56), 72);
         pin = field("Code à 6 chiffres", InputType.TYPE_CLASS_NUMBER);
         if (linkPin != null) pin.setText(linkPin);
+        add(box, pin, -1, dp(56), 14);
         Button connect = new Button(this);
         connect.setText("Connecter");
+        connect.setAllCaps(false);
+        connect.setTextSize(17);
+        connect.setTextColor(Color.WHITE);
+        connect.setStateListAnimator(null);
+        connect.setBackground(rounded(0xFF8B5CF6, 18));
         connect.setOnClickListener(v -> pair(connect));
+        add(box, connect, -1, dp(56), 14);
+        add(box, label("Sur le Mac : Préférences → Téléphone", 14, 0xFF8A8793), -1, -2, 24);
 
-        for (View view : new View[] {text, host, pin, connect}) {
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-            params.bottomMargin = pad / 2;
-            box.addView(view, params);
-        }
-        setContentView(box);
+        // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(0xFF08080A);
+        ImageView halo = new ImageView(this);
+        halo.setImageResource(R.drawable.halo);
+        halo.setScaleType(ImageView.ScaleType.FIT_START);
+        halo.setAdjustViewBounds(true);
+        frame.addView(halo, -1, -2);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        frame.addView(scroll);
+        setContentView(frame);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void add(LinearLayout box, View view, int width, int height, int above) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, height);
+        params.topMargin = dp(above);
+        box.addView(view, params);
+    }
+
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+
+    private TextView label(String words, int size, int color) {
+        TextView text = new TextView(this);
+        text.setText(words);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        text.setGravity(Gravity.CENTER);
+        return text;
     }
 
     private EditText field(String hint, int type) {
@@ -89,8 +135,9 @@ public class MainActivity extends Activity {
         field.setHint(hint);
         field.setInputType(type);
         field.setTextColor(Color.WHITE);
-        field.setHintTextColor(Color.GRAY);
+        field.setHintTextColor(0xFF8A8793);
         field.setGravity(Gravity.CENTER);
+        field.setBackground(rounded(0x17FFFFFF, 18));
         return field;
     }
 

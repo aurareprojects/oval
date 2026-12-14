@@ -175,6 +175,7 @@ public class RemoteService extends Service {
         int step = Math.max(0, Math.min(STEPS, value));
         volume.setCurrentVolume(step);
         command("volume", step / (double) STEPS);
+        publish();
     }
 
     // --- Affichage -------------------------------------------------------
@@ -241,11 +242,15 @@ public class RemoteService extends Service {
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, duration > 0 ? duration : -1);
         if (artwork != null) metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
         session.setMetadata(metadata.build());
+        // Volume du Mac à zéro : la musique est en pause, mais Android rend alors les boutons
+        // de volume au téléphone et on ne pourrait plus remonter. On se dit « en chargement ».
+        int state = playing ? PlaybackState.STATE_PLAYING
+                : volume.getCurrentVolume() == 0 ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED;
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
                         | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                         | PlaybackState.ACTION_SEEK_TO)
-                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, position, playing ? 1f : 0f)
+                .setState(state, position, playing ? 1f : 0f)
                 .addCustomAction("quit", "Fermer", android.R.drawable.ic_menu_close_clear_cancel)
                 .build());
         getSystemService(NotificationManager.class).notify(1, notification());

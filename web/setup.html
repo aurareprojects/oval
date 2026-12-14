@@ -4,28 +4,43 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oval : installation</title>
 <style>
-  body { margin: 0 auto; max-width: 460px; padding: 32px 24px; background: #000; color: #fff;
+  /* Même image que l'écran de connexion de l'appli (voir design/). */
+  html { background: #08080a; }
+  body { margin: 0 auto; max-width: 460px; min-height: 100vh; box-sizing: border-box; padding: 92px 28px 40px;
+    background: url(/halo.png) top center / 100% auto no-repeat; color: #f4f1ff; text-align: center;
     font-family: system-ui, Roboto, sans-serif; line-height: 1.5; }
-  h1 { font-size: 24px; } li { margin-bottom: 18px; color: #c7c7cc; }
-  a { display: block; margin-top: 8px; padding: 14px; border-radius: 14px; background: #fff; color: #000;
-    text-align: center; font-weight: 600; text-decoration: none; }
-  small { color: #8a8a8e; }
+  .pill { width: 168px; height: 64px; margin: 0 auto 34px; border-radius: 99px; background: #050507; }
+  h1 { margin: 0; line-height: 0; } h1 img { height: 58px; }
+  .sub { margin: 14px 0 0; color: #b4b1c2; }
+  .actions { margin-top: 110px; }
+  a { display: block; margin-top: 14px; padding: 16px; border-radius: 18px; background: #ffffff17; color: #fff;
+    font-weight: 600; text-decoration: none; }
+  a.main { background: #8b5cf6; }
+  details { margin-top: 34px; text-align: left; color: #8a8793; font-size: 14px; }
+  summary { text-align: center; }
+  li { margin-bottom: 18px; color: #c7c7cc; }
 </style>
 </head>
 <body>
-<h1>Oval, une seule fois</h1>
-<p><b>Android :</b> prends plutôt l'appli (volume, lecteur dans les notifications).
-  <a id="apk">Télécharger l'appli</a><a id="app">L'appli est installée : la connecter</a></p>
-<p><small>L'appli n'a besoin de rien d'autre. Sinon, la version navigateur :</small></p>
-<ol>
-  <li>Télécharge le certificat de ton Mac.<a href="/island.crt" download="island.crt">Télécharger le certificat</a></li>
-  <li>Réglages Android → cherche « certificat » → <b>Installer un certificat</b> →
-    <b>Certificat CA</b> → « Installer quand même » → choisis <b>island.crt</b>.</li>
-  <li>Reviens ici et ouvre l'application.<a id="open">Ouvrir Oval</a></li>
-  <li>Dans Chrome : menu ⋮ → <b>Ajouter à l'écran d'accueil</b> → Installer.</li>
-</ol>
-<small>Android affichera ensuite que « le réseau peut être surveillé » : c'est son message pour tout
-certificat ajouté à la main. Celui-ci ne vaut que pour des adresses de réseau local.</small>
+<div class="pill"></div>
+<h1><img src="/wordmark.png" alt="Oval"></h1>
+<p class="sub">La télécommande de ton Mac</p>
+<div class="actions">
+  <a id="apk" class="main">Télécharger l'appli</a>
+  <a id="app">C'est installé : la connecter</a>
+</div>
+<details>
+  <summary>Sans l'appli (version navigateur)</summary>
+  <ol>
+    <li>Télécharge le certificat de ton Mac.<a href="/island.crt" download="island.crt">Télécharger le certificat</a></li>
+    <li>Réglages Android → cherche « certificat » → <b>Installer un certificat</b> →
+      <b>Certificat CA</b> → « Installer quand même » → choisis <b>island.crt</b>.</li>
+    <li>Reviens ici et ouvre l'application.<a id="open">Ouvrir Oval</a></li>
+    <li>Dans Chrome : menu ⋮ → <b>Ajouter à l'écran d'accueil</b> → Installer.</li>
+  </ol>
+  <p>Android affichera ensuite que « le réseau peut être surveillé » : c'est son message pour tout
+  certificat ajouté à la main. Celui-ci ne vaut que pour des adresses de réseau local.</p>
+</details>
 <script>
   const secure = `https://${location.hostname}:${Number(location.port) + 1}/`;
   document.getElementById("open").href = secure + location.hash;

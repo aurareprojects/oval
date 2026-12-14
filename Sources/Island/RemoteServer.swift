@@ -200,6 +200,7 @@ final class RemoteServer: ObservableObject {
         switch (secure, path) {
         case (false, "/"): file("setup.html", "text/html; charset=utf-8")
         case (false, "/island.apk"), (true, "/island.apk"): file("island.apk", apk)
+        case (false, "/wordmark.png"), (false, "/halo.png"): file(String(path.dropFirst()), "image/png")
         case (false, "/island.crt"): reply(Certificate.authority, "application/x-x509-ca-cert", "no-store")
         case (true, "/"): file("remote.html", "text/html; charset=utf-8")
         case (true, "/remote.css"): file("remote.css", "text/css; charset=utf-8")
