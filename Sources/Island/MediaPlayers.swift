@@ -22,6 +22,7 @@ final class MediaPlayers {
     let model: IslandModel
     // Un seul script à la fois, hors du fil de l'interface.
     private let queue = DispatchQueue(label: "island.players")
+    private let likes = SpotifyLikes()                      // lu sur `queue` seulement
     private var timer: Timer?
     private var artworkKey = ""
     private var artwork: (image: NSImage, tint: NSColor)?
@@ -438,7 +439,7 @@ final class MediaPlayers {
             fields = """
             set t to current track
             set out to {player state as text, name of t, artist of t, album of t, (duration of t) / 1000, ¬
-              player position, shuffling, repeating, "", "", "", artwork url of t, "", "", ""}
+              player position, shuffling, repeating, spotify url of t, "", "", artwork url of t, "", "", ""}
             """
         }
         let script = """
@@ -463,6 +464,9 @@ final class MediaPlayers {
         track.shuffle = f[6] == "true"
         track.repeatMode = ["all": .all, "true": .all, "one": .one][f[7]] ?? .off
         track.favorite = f[8].isEmpty ? nil : f[8] == "true"
+        // Spotify ne dit pas si le titre est liké : on le lit dans sa base. Sans
+        // l'Accessibilité, on ne pourrait pas presser son raccourci : pas de cœur.
+        if player == .spotify { track.favorite = AXIsProcessTrusted() ? likes.isLiked(f[8]) : nil }
         // La playlist en cours ; la bibliothèque entière n'en est pas une.
         if !f[13].isEmpty {
             track.from = f[14].contains("library") ? .init(kind: "ta", name: "bibliothèque") : .init(kind: "la playlist", name: f[13])

@@ -886,10 +886,12 @@ function show(state) {
   $("shuffle").classList.toggle("on", !!media?.shuffle);
   $("repeat").classList.toggle("on", !!media?.repeat && media.repeat !== "off");
   $("repeat").classList.toggle("one", media?.repeat === "one");
-  // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer).
-  const heart = media?.app.bundle === "com.deezer.deezer-desktop";
+  // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer), vert (Spotify).
+  const spotify = media?.app.bundle === "com.spotify.client";
+  const heart = spotify || media?.app.bundle === "com.deezer.deezer-desktop";
   setIcon($("favorite"), (heart ? "heart" : "star") + (media?.favorite ? "" : "line"));
-  $("favorite").classList.toggle("purple", heart && !!media?.favorite);
+  $("favorite").classList.toggle("purple", heart && !spotify && !!media?.favorite);
+  $("favorite").classList.toggle("green", spotify && !!media?.favorite);
   $("volumerow").style.visibility = state.can.includes("volume") ? "" : "hidden";
   if (!holdVolume && state.volume != null) {
     paint($("volume"), Math.round(state.volume * 100));

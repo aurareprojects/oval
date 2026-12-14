@@ -142,6 +142,13 @@ et ajout » est coupé, Oval lit et presse seulement les boutons du lecteur par
 l'Accessibilité (`DeezerButtons.swift`). La grande pochette vient alors de la recherche
 publique de Deezer (`DeezerCover.swift`).
 
+## Le cœur de Spotify
+
+Spotify n'offre ni l'action « liker » ni l'état du like. Oval lit l'état dans sa base locale
+(`SpotifyLikes.swift`, LevelDB, en lecture seule) et presse ⌥⇧B dans Spotify (Accessibilité).
+Le raccourci ajoute ET retire : on relit toujours avant de presser. Si une mise à jour de
+Spotify change sa base, le cœur disparaît (rien n'est pressé à l'aveugle) ou reste vide.
+
 ## Donner Oval à quelqu’un
 
 `./package.sh` fabrique `dist/Island.dmg` (Mac à puce Apple et Intel, macOS 14+, avec l’appli Android

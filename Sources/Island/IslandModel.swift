@@ -313,13 +313,16 @@ final class IslandModel: ObservableObject {
     }
 
     func toggleFavorite() {
-        guard let on = track?.favorite else { return }
-        command("set favorited of current track to \(!on)") {
-            $0.favorite = !on
-            // Music et Deezer redonnent l'ancienne valeur pendant 2-3 s : on ne la croit pas.
-            expectedFavorite = ($0.bundleID, $0.title, !on, Date().addingTimeInterval(5))
+        guard let t = track, let on = t.favorite else { return }
+        // Music et Deezer redonnent l'ancienne valeur pendant 2-3 s : on ne la croit pas.
+        expectedFavorite = (t.bundleID, t.title, !on, Date().addingTimeInterval(5))
+        if t.player == .spotify {
+            track?.favorite = !on
+            SpotifyLikes.set(!on)
+            return
         }
-        if track?.bundleID == DeezerPilot.bundle { players.deezer.press(.favorite) }
+        command("set favorited of current track to \(!on)") { $0.favorite = !on }
+        if t.bundleID == DeezerPilot.bundle { players.deezer.press(.favorite) }
     }
 
     /// Pendant le glissement : affichage seul.
