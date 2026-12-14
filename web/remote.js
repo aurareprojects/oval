@@ -638,11 +638,11 @@ function tint() {
     const saturation = Math.min(75, 100 * (span ? span / (1 - Math.abs(max + min - 1)) : 0));
     const color = (s, l) => `hsl(${Math.round((hue + 360) % 360)} ${Math.round(s)}% ${l}%)`;
     const root = document.documentElement.style;
-    root.setProperty("--top", color(saturation, 24));
-    root.setProperty("--mid", color(saturation * .9, 11));
+    root.setProperty("--top", color(saturation, 11));
+    root.setProperty("--mid", color(saturation * .85, 4));
     root.setProperty("--glow", color(saturation, 60));
-    root.setProperty("--sheet", color(saturation * .35, 8));
-    document.querySelector("meta[name=theme-color]").content = color(saturation, 24);
+    root.setProperty("--sheet", color(saturation * .25, 4.5));
+    document.querySelector("meta[name=theme-color]").content = color(saturation, 11);
   } catch { /* image d'un autre site : on garde les couleurs d'avant */ }
 }
 $("art").onload = tint;

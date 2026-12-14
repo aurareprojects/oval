@@ -1,8 +1,8 @@
 /* Noir, gras, et la couleur de la pochette : dégradé derrière, lueur autour. */
-@property --top { syntax: "<color>"; inherits: true; initial-value: #1c1c1e; }
-@property --mid { syntax: "<color>"; inherits: true; initial-value: #0c0c0d; }
+@property --top { syntax: "<color>"; inherits: true; initial-value: #141416; }
+@property --mid { syntax: "<color>"; inherits: true; initial-value: #08080a; }
 @property --glow { syntax: "<color>"; inherits: true; initial-value: #8e8e93; }
-:root { --sheet: #121214; }
+:root { --sheet: #0b0b0d; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; background: #000; color: #fff; overscroll-behavior: none;
   font: 16px/1.3 -apple-system, "SF Pro Text", Inter, Roboto, sans-serif; user-select: none; }

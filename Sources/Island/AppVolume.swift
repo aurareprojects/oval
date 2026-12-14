@@ -60,9 +60,12 @@ final class AppVolume {
         }
     }
     private var taps: [String: Any] = [:]           // app -> Tap
+    /// Branchements tout neufs qui ne lisent pas encore leur app (et depuis quand).
+    private var joining: [String: Date] = [:]
     private var everyone: Any?                      // Tap de tout le reste
     private var idle: [String: DispatchWorkItem] = [:]  // débrancher une app, après un moment de calme
     private var release: DispatchWorkItem?          // le débrancher, après un moment de calme
+    private var checking = false                    // on attend qu'un branchement soit prêt
     private let outputs = AudioOutputs()            // prévient quand une app joue ou se tait
 
     private init() {
@@ -135,6 +138,12 @@ final class AppVolume {
         // ont du son ouvert : passer d'un branchement à l'autre à chaque pause s'entendait.
         var fresh: [(Tap, Float)] = []
         defer { for (tap, gain) in fresh { tap.gain = gain } }   // une fois les autres écartées
+        // Un branchement neuf met un instant à lire son app. Retirer l'app du « reste du Mac »
+        // avant cela la laissait sortir à PLEIN volume un instant (très fort sous 100 %).
+        // Tant qu'il n'est pas prêt, elle reste dans le reste et lui se tait.
+        for (bundle, since) in joining where (taps[bundle] as? Tap)?.ready != false || Date().timeIntervalSince(since) > 1 {
+            joining[bundle] = nil
+        }
         for bundle in Set(taps.keys).union(faded.keys) {
             if faded[bundle] == nil && !AudioOutputs.playing(bundle) {
                 if idle[bundle] == nil {
@@ -152,23 +161,32 @@ final class AppVolume {
             let processes = AudioOutputs.processes(of: bundle)
             let gain = Self.gain(general * (faded[bundle] ?? 1))
             if let tap = taps[bundle] as? Tap, tap.output == output, !processes.isEmpty, tap.update(processes) {
-                tap.gain = gain
+                tap.gain = joining[bundle] == nil ? gain : 0
             } else {
                 taps[bundle] = nil                  // l'ancien d'abord
                 // Muet au départ : sinon on s'entendrait deux fois, le temps d'écarter l'app du reste.
                 if !processes.isEmpty, let tap = Tap(processes: processes, output: output, gain: 0) {
                     taps[bundle] = tap
-                    fresh.append((tap, gain))
+                    if everyone == nil { fresh.append((tap, gain)) }
+                    else { joining[bundle] = Date() }
                 }
             }
         }
         // Tout le reste du Mac.
         let own = Self.ownProcess()
         var apart = AudioOutputs.processes { names in
-            names.contains { taps[$0] != nil || faded[$0] != nil } || names.contains { name in Self.untouched.contains { name.hasPrefix($0) } }
+            names.contains { (taps[$0] != nil || faded[$0] != nil) && joining[$0] == nil } || names.contains { name in Self.untouched.contains { name.hasPrefix($0) } }
         }
         // Island d'abord : réécouter notre propre son le doublerait (« phasing »).
         if let own, !apart.contains(own) { apart = (apart + [own]).sorted() }
+
+        if !joining.isEmpty && !checking {
+            checking = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                self?.checking = false
+                self?.apply()
+            }
+        }
 
         release?.cancel()
         release = nil
@@ -218,6 +236,8 @@ final class Tap {
     let output: AudioDeviceID
     var gain: Float { get { wanted.pointee } set { wanted.pointee = newValue } }
     var heard: Bool { signal.pointee }
+    /// Le son de l'app passe déjà par nous (environ un dixième de seconde lu).
+    var ready: Bool { written.pointee > 4096 }
     /// Depuis combien de secondes l'app n'a produit aucun son.
     var silence: Double {
         var base = mach_timebase_info_data_t()

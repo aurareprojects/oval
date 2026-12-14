@@ -161,7 +161,15 @@ final class IslandController {
     private var settingsWatch: AnyCancellable?
     private var settings: Settings { .shared }
 
-    func stop() { model.players.system.stop() }
+    func stop() {
+        // Le volume d'Oval disparaît avec lui : ce qui joue sortirait à plein volume.
+        if !AppVolume.macHasVolume && AppVolume.shared.master < 0.95 && model.players.system.info["playing"] as? Bool == true {
+            model.players.system.send(1)                 // pause
+            Thread.sleep(forTimeInterval: 0.5)           // le temps qu'elle arrive
+        }
+        model.players.deezer.remember()
+        model.players.system.stop()
+    }
 
     init() {
         _ = model.players          // commence à lire la musique

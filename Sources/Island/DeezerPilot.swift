@@ -32,9 +32,27 @@ final class DeezerPilot {
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             if let app, app.bundleIdentifier == Self.bundle { self?.takeOver(app) }
         }
-        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundle).first, !playing() {
+        let running = { NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundle).first }
+        // Oval vient de redémarrer (mise à jour, réinstallation) et Deezer s'était fermé avec lui.
+        let closed = UserDefaults.standard.object(forKey: Self.reopen) as? Date
+        UserDefaults.standard.removeObject(forKey: Self.reopen)
+        if let closed, Date().timeIntervalSince(closed) < 600, Settings.shared.pilotDeezer,
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.bundle) {
+            // L'ancien finit peut-être encore de se fermer.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                if let app = running() { if !playing() { self?.takeOver(app) } }
+                else { self?.launch(url, hidden: true) }
+            }
+        } else if let app = running(), !playing() {
             takeOver(app)
         }
+    }
+
+    private static let reopen = "reopenDeezer"
+
+    /// Oval s'arrête, et Deezer avec lui : on le note pour le rouvrir au retour.
+    func remember() {
+        if child != 0 { UserDefaults.standard.set(Date(), forKey: Self.reopen) }
     }
 
     /// Deezer ouvert sans le canal : on le referme et on le rouvre avec.
@@ -52,7 +70,8 @@ final class DeezerPilot {
         }
     }
 
-    private func launch(_ url: URL) {
+    /// `hidden` : rouvert de notre propre chef, il ne passe pas devant ce que tu fais.
+    private func launch(_ url: URL, hidden: Bool = false) {
         guard let path = Bundle(url: url)?.executablePath else { return }
         var toChild: [Int32] = [0, 0], fromChild: [Int32] = [0, 0]
         guard pipe(&toChild) == 0, pipe(&fromChild) == 0 else { return }
@@ -93,6 +112,14 @@ final class DeezerPilot {
         input = mine.input
         listen(mine.output, pid: pid)
         attach(tries: 40)
+        // La fenêtre arrive en plusieurs temps : on la cache plusieurs fois.
+        if hidden {
+            for delay in [0.5, 1.5, 3] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    NSRunningApplication(processIdentifier: pid)?.hide()
+                }
+            }
+        }
     }
 
     // MARK: - Le canal (des messages JSON séparés par un octet nul)
