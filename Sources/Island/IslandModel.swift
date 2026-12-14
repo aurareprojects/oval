@@ -25,6 +25,8 @@ struct NowPlaying {
     var favorite: Bool?
     /// D'où vient la lecture, quand l'app le dit (« la playlist », « Chill du soir »).
     var from: Origin?
+    /// Deezer : les pages de l'album et de l'artiste, pour les clics.
+    var albumPath = "", artistPath = ""
     struct Origin: Equatable {
         let kind, name: String
         var path = ""                // Deezer : « playlist/123 »
@@ -38,7 +40,7 @@ struct NowPlaying {
     func looksLike(_ o: NowPlaying) -> Bool {
         title == o.title && artist == o.artist && sourceName == o.sourceName && isPlaying == o.isPlaying
             && duration == o.duration && shuffle == o.shuffle && repeatMode == o.repeatMode
-            && favorite == o.favorite && from == o.from && quality == o.quality && badge == o.badge && artwork === o.artwork
+            && favorite == o.favorite && from == o.from && albumPath == o.albumPath && artistPath == o.artistPath && quality == o.quality && badge == o.badge && artwork === o.artwork
             && abs(position(at: Date()) - o.position(at: Date())) < 1.5
     }
 

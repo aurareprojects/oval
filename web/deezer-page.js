@@ -74,13 +74,22 @@
 
   window.__island = {
     resume() { player.control.play(); },
+    /** Va sur une page (« album/123 ») sans recharger : la lecture continue. */
+    go(path) {
+      if (!/^(playlist|album|artist)\/[0-9]+$/.test(path)) return false;
+      const lang = (location.hash.match(/^#\/([a-z]{2})\//) || location.pathname.match(/^\/([a-z]{2})\//) || [])[1] || "fr";
+      location.hash = `/${lang}/${path}`;
+      return true;
+    },
     press(button) {
       const known = ["shuffle_play_button", "repeat_button", "add_to_favorite_button"];
       if (known.includes(button)) document.querySelector(`[data-testid^="${button}"]`)?.click();
     },
     async state() {
       const track = list()[at()] || {};
-      return { from: await origin(), shuffle: !!player.shuffle, repeat: player.repeat || 0,
+      const page = (kind, number) => /^[1-9][0-9]*$/.test(String(number)) ? `${kind}/${number}` : "";
+      return { from: await origin(), shuffle: !!player.shuffle,
+        album: page("album", track.ALB_ID), artist: page("artist", track.ART_ID), repeat: player.repeat || 0,
         favorite: !!document.querySelector('[data-testid="add_to_favorite_button_on"]'),
         title: track.SNG_TITLE || "", picture: track.ALB_PICTURE || "" };
     },
@@ -111,6 +120,14 @@
       if (added < 0) return false;
       if (last && block) move(added, added + block);
       return true;
+    },
+    /** La recherche de l'app elle-même : ordre des mots libre, fautes pardonnées. */
+    async find(query) {
+      const found = await gateway("deezer.pageSearch",
+        { query, start: 0, nb: 50, suggest: true, artist_suggest: true, top_tracks: true }, await token());
+      const likes = new Set(await this.liked());
+      return ((found && found.TRACK && found.TRACK.data) || []).map(t => ({ id: id(t), liked: likes.has(id(t)),
+        title: t.SNG_TITLE + (t.VERSION ? " " + t.VERSION : ""), artist: t.ART_NAME, picture: t.ALB_PICTURE }));
     },
     /** Les numéros des titres likés (relus au plus toutes les 5 minutes). */
     async liked() {

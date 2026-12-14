@@ -8,7 +8,12 @@ final class DeezerPilot {
     static let bundle = "com.deezer.deezer-desktop"
     struct State: Equatable { var shuffle = false, repeatMode = 0, favorite = false, title = "", picture = ""
         /// D'où vient la lecture (playlist, album, artiste).
-        var from: NowPlaying.Origin? }
+        var from: NowPlaying.Origin?
+        /// Les pages du titre en cours : « album/123 », « artist/456 ».
+        var album = "", artist = "" }
+
+    /// Celui qui est branché, pour les clics vers une page (`OpenSource`).
+    private(set) static weak var current: DeezerPilot?
 
     var onChange: () -> Void = {}
     private(set) var state: State?
@@ -25,6 +30,7 @@ final class DeezerPilot {
 
     func start() {
         signal(SIGPIPE, SIG_IGN)
+        Self.current = self
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
@@ -170,6 +176,8 @@ final class DeezerPilot {
                let name = from["name"] as? String, !name.isEmpty {
                 new.from = .init(kind: kind, name: name, path: from["path"] as? String ?? "")
             }
+            new.album = value["album"] as? String ?? ""
+            new.artist = value["artist"] as? String ?? ""
             load(new.picture)
             if new != state {
                 state = new
@@ -215,6 +223,11 @@ final class DeezerPilot {
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh() }
+    }
+
+    /// Affiche une page (« album/123 ») dans Deezer, sans toucher à la lecture.
+    func go(_ path: String) {
+        if !path.isEmpty { call("go", [path]) }
     }
 
     /// Le titre en cours et les 39 suivants. Repère : « place:numéro ».
@@ -268,32 +281,45 @@ final class DeezerPilot {
         call("add", ["\(number)", last]) { then($0 as? Bool ?? false) }
     }
 
-    /// Tout le catalogue Deezer, les likes marqués et remontés en premier.
-    /// Tous les likes qui correspondent d'abord, puis la recherche publique de Deezer.
+    /// Tes likes qui contiennent les mots tapés, puis la recherche de l'app Deezer elle-même
+    /// (ordre libre, fautes pardonnées) : les titres qui ont tous les mots passent devant.
     func search(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
-        call("mine", [query]) { value in
-            let mine = (value as? [[String: Any]] ?? []).compactMap { track -> Search.Hit? in
+        func hits(_ value: Any?) -> [Search.Hit] {
+            (value as? [[String: Any]] ?? []).compactMap { track in
                 guard let id = track["id"] as? String, let title = track["title"] as? String else { return nil }
-                let picture = track["picture"] as? String ?? ""
                 return Search.Hit(storeID: id, title: title, artist: track["artist"] as? String ?? "",
-                                  art: picture.isEmpty ? "" : "https://cdn-images.dzcdn.net/images/cover/\(picture)/250x250-000000-80-0-0.jpg",
-                                  liked: true)
+                                  art: Self.address(track["picture"] as? String ?? "", size: 250),
+                                  liked: track["liked"] as? Bool ?? true)
             }
-            let liked = Set(mine.map(\.storeID))
-            var url = URLComponents(string: "https://api.deezer.com/search")!
-            url.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "limit", value: "50")]
-            URLSession.shared.dataTask(with: URLRequest(url: url.url!, timeoutInterval: 8)) { data, _, _ in
-                let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
-                let hits = (json?["data"] as? [[String: Any]] ?? []).compactMap { result -> Search.Hit? in
-                    guard let id = result["id"] as? Int, let title = result["title"] as? String,
-                          !liked.contains("\(id)") else { return nil }
-                    let art = (result["album"] as? [String: Any])?["cover_medium"] as? String ?? ""
-                    return Search.Hit(storeID: "\(id)", title: title,
-                                      artist: (result["artist"] as? [String: Any])?["name"] as? String ?? "",
-                                      art: art.hasPrefix("https://") ? art : "")
-                }
-                DispatchQueue.main.async { then(mine + hits) }
-            }.resume()
         }
+        call("mine", [query]) { [weak self] value in
+            let mine = hits(value)
+            self?.call("find", [query]) { value in
+                let seen = Set(mine.map(\.storeID))
+                let found = hits(value).filter { !seen.contains($0.storeID) }
+                let close = found.filter { Self.matches($0, query) }
+                let others = found.filter { !Self.matches($0, query) }
+                let all = close + others
+                then(mine + all.filter(\.liked) + all.filter { !$0.liked })
+            }
+        }
+    }
+
+    /// Chaque mot tapé est-il le début d'un mot du titre ou de l'artiste, à une lettre près ?
+    private static func matches(_ hit: Search.Hit, _ query: String) -> Bool {
+        func words(_ text: String) -> [[Character]] {
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .split { !$0.isLetter && !$0.isNumber }.map(Array.init)
+        }
+        /// Une lettre de trop, en moins ou changée ; les mots courts doivent être exacts.
+        func near(_ a: [Character], _ b: [Character]) -> Bool {
+            if b.starts(with: a) { return true }
+            guard a.count >= 4, abs(a.count - b.count) <= 1 else { return false }
+            let start = zip(a, b).prefix { $0 == $1 }.count
+            let end = zip(a.reversed(), b.reversed()).prefix { $0 == $1 }.count
+            return start + end >= max(a.count, b.count) - 1
+        }
+        let there = words("\(hit.title) \(hit.artist)")
+        return words(query).allSatisfy { typed in there.contains { near(typed, $0) } }
     }
 }

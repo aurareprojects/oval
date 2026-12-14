@@ -184,6 +184,10 @@ final class MediaPlayers {
                 complete?.repeatMode = [1: .all, 2: .one][extras.repeatMode] ?? .off
                 complete?.favorite = extras.favorite
                 complete?.from = extras.from
+                if let title = complete?.title, title.hasPrefix(extras.title) {
+                    complete?.albumPath = extras.album
+                    complete?.artistPath = extras.artist
+                }
                 if let title = complete?.title, !extras.title.isEmpty {
                     if title.hasPrefix(extras.title), let cover, cover.picture == extras.picture {
                         complete?.artwork = cover.image
