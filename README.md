@@ -135,3 +135,8 @@ Deezer ne donne à macOS ni sa file, ni l'aléatoire, ni le favori. Island le la
 canal privé (`DeezerPilot.swift`, aucune porte réseau) et lit son lecteur. Conséquences : ouvert
 depuis le Dock, Deezer est relancé une fois ; si Island s'arrête, Deezer se ferme. Réglage
 « Piloter Deezer » dans les préférences. Pas encore : recherche et ajout à la file.
+
+## Donner Island à quelqu’un
+
+`./package.sh` fabrique `dist/Island.dmg` (Mac à puce Apple et Intel, macOS 14+, avec l’appli Android
+dedans) et `dist/Island.apk`. Sans compte développeur : voir `Lisez-moi.txt`, joint au DMG.

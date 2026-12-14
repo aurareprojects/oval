@@ -21,22 +21,22 @@ final class Settings: ObservableObject {
     @Published var hideInFullscreen = bool("hideInFullscreen", true) { didSet { save(hideInFullscreen, "hideInFullscreen") } }
     @Published var hideInMissionControl = bool("hideInMissionControl", true) { didSet { save(hideInMissionControl, "hideInMissionControl") } }
     @Published var hideFromCapture = bool("hideFromCapture", false) { didSet { save(hideFromCapture, "hideFromCapture") } }
-    @Published var simulatedNotch = bool("simulatedNotch", false) { didSet { save(simulatedNotch, "simulatedNotch") } }
+    @Published var simulatedNotch = bool("simulatedNotch", true) { didSet { save(simulatedNotch, "simulatedNotch") } }
     /// « all » (tous), « auto » (écran à encoche) ou « main » (écran principal).
     /// Sur un écran sans encoche : « pill » (façon iPhone) ou « notch ».
     @Published var externalStyle = text("externalStyle", "pill") { didSet { save(externalStyle, "externalStyle") } }
-    @Published var showInDock = bool("showInDock", false) { didSet { save(showInDock, "showInDock"); applyDock() } }
+    @Published var showInDock = bool("showInDock", true) { didSet { save(showInDock, "showInDock"); applyDock() } }
     func applyDock() { NSApp.setActivationPolicy(showInDock ? .regular : .accessory) }
     @Published var autoResume = bool("autoResume", true) { didSet { save(autoResume, "autoResume") } }
     @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
     @Published var pilotDeezer = bool("pilotDeezer", true) { didSet { save(pilotDeezer, "pilotDeezer") } }
-    @Published var display = text("display", "all") { didSet { save(display, "display") } }
+    @Published var display = text("display", "main") { didSet { save(display, "display") } }
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.
     @Published var idleActivity = text("idleActivity", "playing") { didSet { save(idleActivity, "idleActivity") } }
     @Published var contrastOutline = bool("contrastOutline", false) { didSet { save(contrastOutline, "contrastOutline") } }
     @Published var progressiveBlur = bool("progressiveBlur", true) { didSet { save(progressiveBlur, "progressiveBlur") } }
     @Published var haptics = bool("haptics", true) { didSet { save(haptics, "haptics") } }
-    @Published var expandOnHover = bool("expandOnHover", false) { didSet { save(expandOnHover, "expandOnHover") } }
+    @Published var expandOnHover = bool("expandOnHover", true) { didSet { save(expandOnHover, "expandOnHover") } }
     @Published var naturalMovement = bool("naturalMovement", false) { didSet { save(naturalMovement, "naturalMovement") } }
     @Published var swipeToOpen = bool("swipeToOpen", true) { didSet { save(swipeToOpen, "swipeToOpen") } }
     @Published var swipeToSkip = bool("swipeToSkip", true) { didSet { save(swipeToSkip, "swipeToSkip") } }
@@ -55,7 +55,7 @@ final class Settings: ObservableObject {
     @Published var showShuffle = bool("showShuffle", true) { didSet { save(showShuffle, "showShuffle") } }
     @Published var showRepeat = bool("showRepeat", true) { didSet { save(showRepeat, "showRepeat") } }
     @Published var showCopy = bool("showCopy", false) { didSet { save(showCopy, "showCopy") } }
-    @Published var quickPeek = bool("quickPeek", true) { didSet { save(quickPeek, "quickPeek") } }
+    @Published var quickPeek = bool("quickPeek", false) { didSet { save(quickPeek, "quickPeek") } }
     @Published var peekDuration = number("peekDuration", 2) { didSet { save(peekDuration, "peekDuration") } }
 
     // Alertes
@@ -69,7 +69,7 @@ final class Settings: ObservableObject {
     @Published var connectivitySound = bool("connectivitySound", false) { didSet { save(connectivitySound, "connectivitySound") } }
     @Published var sound = bool("sound", true) { didSet { save(sound, "sound") } }
     @Published var soundDuration = number("soundDuration", 2) { didSet { save(soundDuration, "soundDuration") } }
-    @Published var soundStyle = text("soundStyle", "white") { didSet { save(soundStyle, "soundStyle") } }
+    @Published var soundStyle = text("soundStyle", "glow") { didSet { save(soundStyle, "soundStyle") } }
     @Published var soundPercent = bool("soundPercent", true) { didSet { save(soundPercent, "soundPercent") } }
     
     @Published var lowWarning = bool("lowWarning", true) { didSet { save(lowWarning, "lowWarning") } }
@@ -80,7 +80,7 @@ final class Settings: ObservableObject {
     @Published var soundIcon = text("soundIcon", "device") { didSet { save(soundIcon, "soundIcon") } }
     @Published var brightness = bool("brightness", true) { didSet { save(brightness, "brightness") } }
     @Published var brightnessDuration = number("brightnessDuration", 1.5) { didSet { save(brightnessDuration, "brightnessDuration") } }
-    @Published var brightnessStyle = text("brightnessStyle", "white") { didSet { save(brightnessStyle, "brightnessStyle") } }
+    @Published var brightnessStyle = text("brightnessStyle", "glow") { didSet { save(brightnessStyle, "brightnessStyle") } }
     @Published var brightnessPercent = bool("brightnessPercent", false) { didSet { save(brightnessPercent, "brightnessPercent") } }
     @Published var brightnessHideLabel = bool("brightnessHideLabel", false) { didSet { save(brightnessHideLabel, "brightnessHideLabel") } }
     @Published var brightnessSpeed = text("brightnessSpeed", "fast") { didSet { save(brightnessSpeed, "brightnessSpeed") } }
@@ -90,8 +90,8 @@ final class Settings: ObservableObject {
     // Calendrier
     @Published var hourlyChime = bool("hourlyChime", false) { didSet { save(hourlyChime, "hourlyChime") } }
     @Published var calendarColor = bool("calendarColor", false) { didSet { save(calendarColor, "calendarColor") } }
-    @Published var calendar = bool("calendar", false) { didSet { save(calendar, "calendar") } }
-    @Published var calendarLead = number("calendarLead", 5) { didSet { save(calendarLead, "calendarLead") } }
+    @Published var calendar = bool("calendar", true) { didSet { save(calendar, "calendar") } }
+    @Published var calendarLead = number("calendarLead", 30) { didSet { save(calendarLead, "calendarLead") } }
     @Published var calendarSound = bool("calendarSound", false) { didSet { save(calendarSound, "calendarSound") } }
     @Published var hiddenCalendars = UserDefaults.standard.stringArray(forKey: "hiddenCalendars") ?? [] {
         didSet { save(hiddenCalendars, "hiddenCalendars") }

@@ -1,4 +1,6 @@
 .build/
+.build-x86/
+dist/
 Island.app/
 .DS_Store
 android/build/

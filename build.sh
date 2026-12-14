@@ -3,10 +3,22 @@
 # Usage : ./build.sh
 set -e
 cd "$(dirname "$0")"
+# « ./build.sh --tous » : pour les Mac à puce Apple ET Intel (à donner à quelqu'un).
+ARCHS="-arch $(uname -m)"
 swift build -c release
+BINARY="$(swift build -c release --show-bin-path)/Island"
+if [ "$1" = "--tous" ]; then
+  ARCHS="-arch arm64 -arch x86_64"
+  swift build -c release --triple x86_64-apple-macosx14.0 --scratch-path .build-x86
+  INTEL="$(swift build -c release --triple x86_64-apple-macosx14.0 --scratch-path .build-x86 --show-bin-path)/Island"
+fi
 rm -rf Island.app
 mkdir -p Island.app/Contents/MacOS
-cp "$(swift build -c release --show-bin-path)/Island" Island.app/Contents/MacOS/Island
+if [ -n "$INTEL" ]; then
+  lipo -create "$BINARY" "$INTEL" -output Island.app/Contents/MacOS/Island
+else
+  cp "$BINARY" Island.app/Contents/MacOS/Island
+fi
 cp Info.plist Island.app/Contents/Info.plist
 mkdir -p Island.app/Contents/Resources
 cp web/* Island.app/Contents/Resources/
@@ -23,12 +35,12 @@ R=Island.app/Contents/Resources
 mkdir -p $R/MediaRemoteAdapter.framework
 cp $V/bin/mediaremote-adapter.pl $R/
 cp $V/LICENSE $R/mediaremote-adapter-LICENSE
-clang -dynamiclib -fobjc-arc -fvisibility=default -O2 -I$V/include -I$V/src \
+clang $ARCHS -dynamiclib -fobjc-arc -fvisibility=default -O2 -I$V/include -I$V/src \
   $V/src/adapter/*.m $V/src/private/MediaRemote.m $V/src/utility/*.m \
   -framework Foundation -framework AppKit -framework UniformTypeIdentifiers \
   -o $R/MediaRemoteAdapter.framework/MediaRemoteAdapter
 # File d'attente de l'app qui joue (voir queue/QueueBridge.m).
-clang -dynamiclib -fobjc-arc -O2 queue/QueueBridge.m -framework Foundation -o $R/IslandQueue.dylib
+clang $ARCHS -dynamiclib -fobjc-arc -O2 queue/QueueBridge.m -framework Foundation -o $R/IslandQueue.dylib
 
 # Certificat créé sur ce Mac s'il est là : macOS garde alors les autorisations
 # (Accessibilité, Calendrier…) d'une version à l'autre. Sinon, signature anonyme.
