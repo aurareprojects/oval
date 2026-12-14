@@ -143,7 +143,7 @@ dedans) et `dist/Island.apk`. Sans compte développeur : voir `Lisez-moi.txt`, j
 
 ## Publier une version
 
-`./release.sh 1.0.1` construit, étiquette et publie sur GitHub (`soundityco/oval`). Les Oval installés
+`./release.sh 1.0.1` construit, étiquette et publie sur GitHub (`aurareprojects/oval`). Les Oval installés
 se mettent à jour seuls (voir `Updates.swift`) et le téléphone suit par le Mac. **À sauvegarder** :
 le certificat « Island (signature locale) » du trousseau et `~/Library/Application Support/Island/android.keystore`
 (+ `android.pass`). Sans eux, plus de mise à jour possible chez personne.

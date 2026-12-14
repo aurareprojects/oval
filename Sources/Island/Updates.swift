@@ -6,7 +6,7 @@ import Security
 /// se relance. Sécurité : seule une app signée avec LE MÊME certificat que celle-ci est installée,
 /// et elle doit d'abord savoir démarrer.
 enum Updates {
-    static let repository = "soundityco/oval"
+    static let repository = "aurareprojects/oval"
     private static let feed = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
     static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     private static var busy = false
