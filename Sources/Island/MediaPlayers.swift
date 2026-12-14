@@ -40,11 +40,7 @@ final class MediaPlayers {
     let system = SystemSource()
     let deezer = DeezerPilot()
     private(set) lazy var oneAtATime: OneAtATime = {
-        let one = OneAtATime(outputs: outputs) { [deezer] in
-            guard deezer.connected else { return false }
-            deezer.pause()
-            return true
-        }
+        let one = OneAtATime(outputs: outputs) { [deezer] in deezer.pause() }
         one.resume = { [weak self] in self?.play($0) }
         one.pauseFront = { [weak self] bundle in
             guard let self, isFront(bundle) else { return false }
@@ -371,8 +367,10 @@ final class MediaPlayers {
             systemArtwork = (key, image)
         }
         let large = YouTubeCover.image(title: title, channel: track.artist, duration: track.duration, small: systemArtwork.image) { [weak self] in self?.refresh() }
-        track.artwork = large ?? systemArtwork.image
-        track.placeholder = large == nil && data.isEmpty
+        let deezerArt = source == DeezerPilot.bundle && !deezer.connected
+            ? DeezerCover.image(title: title, artist: track.artist) { [weak self] in self?.refresh() } : nil
+        track.artwork = large ?? deezerArt ?? systemArtwork.image
+        track.placeholder = large == nil && deezerArt == nil && data.isEmpty
         track.tint = track.artwork?.tint
         return track
     }

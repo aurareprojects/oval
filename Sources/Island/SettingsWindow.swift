@@ -173,7 +173,7 @@ private struct GeneralPage: View {
             SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime)
             SwitchRow("Reprendre la musique après une vidéo", isOn: $settings.autoResume)
             SwitchRow("Pause quand le micro s'ouvre", isOn: $settings.pauseOnMic)
-            SwitchRow("Piloter Deezer (file, aléatoire, favori)", isOn: $settings.pilotDeezer)
+            SwitchRow("Piloter Deezer (file et ajout : le relance)", isOn: $settings.pilotDeezer)
         }
         Card(title: "Activité au repos") {
             TileRow([Tile(id: "none", title: "Aucune", symbol: "nosign"),

@@ -22,7 +22,7 @@ extension MediaPlayers {
 
     private func canResume(_ bundle: String) -> Bool {
         if let player = Player(rawValue: bundle) { return player.isRunning }
-        if bundle == DeezerPilot.bundle { return deezer.connected }
+        if bundle == DeezerPilot.bundle { return deezer.connected || AXIsProcessTrusted() }
         return PagePause.browsers.contains(bundle) && AXIsProcessTrusted()
     }
 

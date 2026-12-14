@@ -219,7 +219,22 @@ final class DeezerPilot {
         }
     }
 
+    private let reading = DispatchQueue(label: "island.deezer.buttons")
+
     func refresh() {
+        // Sans le canal : ce que disent les boutons du lecteur.
+        guard session != nil else {
+            return reading.async { [weak self] in
+                let found = DeezerButtons.find()
+                DispatchQueue.main.async {
+                    guard let self, self.session == nil else { return }
+                    let new = found.map { State(shuffle: $0.isShuffled, repeatMode: $0.repeating, favorite: $0.isFavorite) }
+                    guard new != self.state else { return }
+                    self.state = new
+                    self.onChange()
+                }
+            }
+        }
         island("state()") { [weak self] value in
             guard let self, let value = value as? [String: Any] else { return }
             let new = State(shuffle: value["shuffle"] as? Bool ?? false, repeatMode: value["repeat"] as? Int ?? 0,
@@ -260,6 +275,13 @@ final class DeezerPilot {
 
     /// Appuie sur le vrai bouton du lecteur de Deezer.
     func press(_ button: Button) {
+        if session == nil {
+            reading.async {
+                let found = DeezerButtons.find()
+                let element = button == .shuffle ? found?.shuffle : button == .favorite ? found?.favorite : found?.repeatMode
+                _ = DeezerButtons.press(element)
+            }
+        }
         run("document.querySelector('[data-testid^=\"\(button.rawValue)\"]')?.click()")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh() }
     }
@@ -293,8 +315,16 @@ final class DeezerPilot {
         island("play(\(song.at), \"\(song.id)\")")
     }
 
-    func pause() { island("pause()") }
-    func resume() { island("resume()") }
+    /// Faux : rien n'a pu être fait.
+    @discardableResult func pause() -> Bool {
+        if session != nil { island("pause()"); return true }
+        guard let found = DeezerButtons.find(), found.isPlaying else { return false }
+        return DeezerButtons.press(found.play)
+    }
+    func resume() {
+        if session != nil { island("resume()") }
+        else if let found = DeezerButtons.find(), !found.isPlaying { _ = DeezerButtons.press(found.play) }
+    }
 
     /// Place `key` juste après `after`.
     func move(_ key: String, after: String, then: @escaping () -> Void) {

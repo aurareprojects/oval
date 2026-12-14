@@ -131,10 +131,14 @@ macOS : « À suivre » ne marche qu'avec Apple Music.
 
 ## Deezer
 
-Deezer ne donne à macOS ni sa file, ni l'aléatoire, ni le favori. Oval le lance lui-même avec un
-canal privé (`DeezerPilot.swift`, aucune porte réseau) et lit son lecteur. Conséquences : ouvert
-depuis le Dock, Deezer est relancé une fois ; si Oval s'arrête, Deezer se ferme. Réglage
-« Piloter Deezer » dans les préférences. Pas encore : recherche et ajout à la file.
+Oval ne ferme ni ne relance Deezer : il lit et presse les boutons de son lecteur (cœur,
+aléatoire, répétition, lecture) par l'accès Accessibilité (`DeezerButtons.swift`). La fenêtre
+de Deezer doit exister. La grande pochette vient de la recherche publique de Deezer
+(`DeezerCover.swift`, titre et artiste envoyés à Deezer).
+
+Deezer ne montre ainsi ni sa file ni l'ajout d'un titre. Le réglage « Piloter Deezer »
+(coupé par défaut, `DeezerPilot.swift`) les rend, mais Oval doit alors lancer Deezer lui-même
+avec un canal privé : il est relancé une fois, et se ferme si Oval s'arrête.
 
 ## Donner Oval à quelqu’un
 
