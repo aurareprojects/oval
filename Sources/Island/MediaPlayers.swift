@@ -37,7 +37,11 @@ final class MediaPlayers {
 
     let system = SystemSource()
     let deezer = DeezerPilot()
-    private lazy var oneAtATime = OneAtATime(outputs: outputs)
+    private lazy var oneAtATime = OneAtATime(outputs: outputs) { [deezer] in
+        guard deezer.connected else { return false }
+        deezer.pause()
+        return true
+    }
     private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
     init(model: IslandModel) {
@@ -172,7 +176,12 @@ final class MediaPlayers {
         return track.placeholder && !old.placeholder && track.title != old.title
     }
 
-    private func show(_ track: NowPlaying?) {
+    private func show(_ value: NowPlaying?) {
+        var track = value
+        if let wanted = model.expected, wanted.app == track?.bundleID, Date() < wanted.until,
+           track?.isPlaying != wanted.playing {
+            track?.isPlaying = wanted.playing
+        }
         if let track {
             shownApp = track.bundleID
             if let image = track.artwork {

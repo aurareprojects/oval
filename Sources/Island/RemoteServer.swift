@@ -369,11 +369,11 @@ final class RemoteServer: ObservableObject {
 
     /// Seul Music sait recevoir un titre.
     private var canAdd: Bool {
-        model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music"
+        piloted || (model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music")
     }
 
     private func search(_ query: String, for connection: NWConnection) {
-        Search.run(query) { [weak self] found in
+        let answer = { [weak self] (found: [Search.Hit]) in
             guard let self else { return }
             if hits.count > 300 { hits = [:] }
             found.forEach { self.hits[$0.key] = $0 }
@@ -381,11 +381,18 @@ final class RemoteServer: ObservableObject {
                 ["key": $0.key, "title": $0.title, "artist": $0.artist, "art": $0.art, "liked": $0.liked]
             }], to: connection)
         }
+        if piloted { model.players.deezer.search(query, then: answer) } else { Search.run(query, then: answer) }
     }
 
     private func add(_ hit: Search.Hit, last: Bool, for connection: NWConnection) {
         let answer = { [weak self] (ok: Bool) in
             self?.send(["type": "added", "title": hit.title, "last": last, "ok": ok], to: connection)
+        }
+        if piloted {
+            return model.players.deezer.add(hit.storeID, last: last) { [weak self] ok in
+                answer(ok)
+                self?.readQueue()
+            }
         }
         let insert = { [weak self] (id: String) in
             let before = Set(self?.upNext.items.map(\.key) ?? [])
@@ -486,7 +493,7 @@ final class RemoteServer: ObservableObject {
             media["favorite"] = t.favorite
             media["artworkId"] = artworkID(t.artwork)
             message["media"] = media
-            can += ["toggle", "next", "previous", "seek"]
+            if !t.detached || t.bundleID == DeezerPilot.bundle { can += ["toggle", "next", "previous", "seek"] }
             if t.shuffle != nil { can.append("shuffle") }
             if t.repeatMode != nil { can.append("repeat") }
             if t.favorite != nil { can.append("favorite") }

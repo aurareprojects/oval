@@ -1,0 +1,94 @@
+// Posé par Island dans la page de Deezer : lit et range sa file, ajoute un titre,
+// et garde les titres ajoutés à la main quand une autre liste est lancée.
+(() => {
+  if (window.__island) return "déjà là";
+  const player = window.dzPlayer;
+  const mine = new Set();                       // titres ajoutés ou déplacés à la main
+  const id = track => String(track.SNG_ID);
+  const list = () => player.getTrackList() || [];
+  const at = () => player.getTrackListIndex() || 0;
+
+  const original = { set: player.setTrackList, next: player.addNextTracks, end: player.enqueueTracks };
+  // « Lire ensuite » et « Ajouter à la file », d'où qu'ils viennent, comptent comme à la main.
+  player.addNextTracks = function (data, context) {
+    (data || []).forEach(t => mine.add(id(t)));
+    return original.next.call(this, data, context);
+  };
+  player.enqueueTracks = function (data, context) {
+    if ((data || []).length === 1) mine.add(id(data[0]));   // les radios ajoutent par paquets
+    return original.end.call(this, data, context);
+  };
+  // Une nouvelle liste remplace la file : ce qui attendait encore est remis juste après.
+  player.setTrackList = function (request, append, next) {
+    const kept = !append && !next ? list().slice(at() + 1).filter(t => mine.has(id(t))) : [];
+    const result = original.set.apply(this, arguments);
+    if (kept.length) setTimeout(() => {
+      const coming = new Set(list().slice(at(), at() + kept.length + 1).map(id));
+      const missing = kept.filter(t => !coming.has(id(t)));
+      if (missing.length) original.next.call(player, missing, request && request.context);
+    }, 600);
+    return result;
+  };
+
+  async function gateway(method, body, token) {
+    const answer = await fetch(`/ajax/gw-light.php?method=${method}&input=3&api_version=1.0&api_token=${token}`,
+      { method: "POST", body: JSON.stringify(body), credentials: "include" });
+    return (await answer.json()).results;
+  }
+  const token = async () => (await gateway("deezer.getUserData", {}, "null")).checkForm;
+  let liked = null;
+
+  /** Place le titre `from` juste après le titre `after` (positions dans la file). */
+  function move(from, after) {
+    const ids = list().map(id);
+    const [item] = ids.splice(from, 1);
+    ids.splice(from < after ? after : after + 1, 0, item);
+    player.orderTracks(ids);
+  }
+
+  window.__island = {
+    state() {
+      const track = list()[at()] || {};
+      return { shuffle: !!player.shuffle, repeat: player.repeat || 0,
+        favorite: !!document.querySelector('[data-testid="add_to_favorite_button_on"]'),
+        title: track.SNG_TITLE || "", picture: track.ALB_PICTURE || "" };
+    },
+    queue() {
+      return list().slice(at(), at() + 40).map((t, n) => ({ key: `${at() + n}:${id(t)}`,
+        title: t.SNG_TITLE + (t.VERSION ? " " + t.VERSION : ""), artist: t.ART_NAME, picture: t.ALB_PICTURE,
+        manual: mine.has(id(t)) }));
+    },
+    play(index, song) {
+      if (list()[index] && id(list()[index]) === song) void player.playTrackAtIndex(index);
+    },
+    pause() { player.control.pause(); },
+    move(from, song, after, target) {
+      const queue = list();
+      if (!queue[from] || !queue[after] || id(queue[from]) !== song || id(queue[after]) !== target || from === after) return;
+      mine.add(song);
+      move(from, after);
+    },
+    /** Juste après le titre en cours, ou (`last`) après les titres déjà ajoutés à la main. */
+    async add(song, last) {
+      const found = await gateway("song.getListData", { sng_ids: [song] }, await token());
+      if (!found || !found.data || !found.data.length) return false;
+      let block = 0;
+      while (list()[at() + 1 + block] && mine.has(id(list()[at() + 1 + block]))) block++;
+      player.addNextTracks(found.data, player.getContextTrack() || {});
+      await new Promise(done => setTimeout(done, 300));
+      const added = list().findIndex((t, i) => i > at() && id(t) === song);
+      if (added < 0) return false;
+      if (last && block) move(added, added + block);
+      return true;
+    },
+    /** Les numéros des titres likés (relus au plus toutes les 5 minutes). */
+    async liked() {
+      if (!liked || Date.now() - liked.at > 300000) {
+        const found = await gateway("song.getFavoriteIds", { nb: 10000 }, await token());
+        liked = { at: Date.now(), ids: ((found && found.data) || []).map(id) };
+      }
+      return liked.ids;
+    },
+  };
+  return "posé";
+})()

@@ -72,10 +72,4 @@ enum NowQueue {
             })
         }
     }
-
-    /// Commande à une app précise (2 lecture/pause, 4 suivant, 5 précédent, 24 position).
-    static func send(_ command: Int, to bundle: String, at position: Double = 0, then: @escaping () -> Void) {
-        launch(["ISLAND_ACTION": "send", "ISLAND_APP": bundle, "ISLAND_CMD": "\(command)",
-                "ISLAND_AT": "\(position)"], on: others) { _ in then() }
-    }
 }

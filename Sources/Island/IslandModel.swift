@@ -199,6 +199,7 @@ final class IslandModel: ObservableObject {
     /// Music / Spotify, sinon par le système (`code` : voir SystemSource).
     private func command(_ script: String, code: Int? = nil, _ change: (inout NowPlaying) -> Void = { _ in }) {
         guard var t = track else { return }
+        if t.detached && t.bundleID != DeezerPilot.bundle { return }
         t.position = t.position(at: Date())
         t.updatedAt = Date()
         change(&t)
@@ -208,8 +209,9 @@ final class IslandModel: ObservableObject {
     }
 
     private func send(_ code: Int, for track: NowPlaying, at position: Double = 0) {
+        // macOS remet tout ordre à la source mise en avant : on ne vise qu'elle.
         if track.detached {
-            NowQueue.send(code, to: track.bundleID, at: position) { [weak self] in self?.players.refresh() }
+            if track.bundleID == DeezerPilot.bundle && code == 2 && track.isPlaying == false { players.deezer.pause() }
         } else if code == 24 {
             players.system.seek(to: position)
         } else {
@@ -217,7 +219,15 @@ final class IslandModel: ObservableObject {
         }
     }
 
-    func togglePlay() { command("playpause", code: 2) { $0.isPlaying.toggle() } }
+    /// Lecture ou pause demandée : un avis contraire encore en route est ignoré un instant.
+    private(set) var expected: (app: String, playing: Bool, until: Date)?
+
+    func togglePlay() {
+        command("playpause", code: 2) {
+            $0.isPlaying.toggle()
+            expected = ($0.bundleID, $0.isPlaying, Date().addingTimeInterval(1.5))
+        }
+    }
     func next() { command("next track", code: 4) }
 
     func previous() {

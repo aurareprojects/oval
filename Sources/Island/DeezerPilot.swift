@@ -21,7 +21,6 @@ final class DeezerPilot {
     private var session: String?
     private var next = 0
     private var waiting: [Int: ([String: Any]) -> Void] = [:]
-    private var moved = Set<String>()               // titres placés à la main
     private let writer = DispatchQueue(label: "island.deezer")
 
     /// `playing` : Deezer sort-il du son ? On ne le coupe jamais en pleine écoute.
@@ -171,21 +170,29 @@ final class DeezerPilot {
     /// Exécute `script` dans la page ; il doit rendre du JSON (ou rien).
     private func run(_ script: String, then: @escaping (Any?) -> Void = { _ in }) {
         guard let session else { return }
-        call("Runtime.evaluate", ["expression": script, "returnByValue": true], session: session) { answer in
+        call("Runtime.evaluate", ["expression": script, "returnByValue": true, "awaitPromise": true], session: session) { answer in
             let result = ((answer["result"] as? [String: Any])?["result"] as? [String: Any])?["value"] as? String
             then(result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8), options: .fragmentsAllowed) })
         }
     }
 
-    // MARK: - Ce que fait Deezer
+    // MARK: - Ce que fait Deezer (voir web/deezer-page.js, posé dans la page)
+
+    private lazy var page = Bundle.main.url(forResource: "deezer-page", withExtension: "js")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+
+    /// Appelle une fonction de `__island`, en posant le script s'il n'y est pas encore.
+    private func island(_ call: String, then: @escaping (Any?) -> Void = { _ in }) {
+        run("window.__island ? 1 : 0") { [weak self] present in
+            guard let self else { return }
+            let ask = "Promise.resolve(window.__island.\(call)).then(v => JSON.stringify(v === undefined ? null : v))"
+            if present as? Int == 1 { run(ask, then: then) }
+            else { run(page) { _ in self.run(ask, then: then) } }
+        }
+    }
 
     func refresh() {
-        run("""
-        (() => { const t = (dzPlayer.getTrackList() || [])[dzPlayer.getTrackListIndex()] || {};
-          return JSON.stringify({ shuffle: !!dzPlayer.shuffle, repeat: dzPlayer.repeat || 0,
-            favorite: !!document.querySelector('[data-testid="add_to_favorite_button_on"]'),
-            title: t.SNG_TITLE || "", picture: t.ALB_PICTURE || "" }); })()
-        """) { [weak self] value in
+        island("state()") { [weak self] value in
             guard let self, let value = value as? [String: Any] else { return }
             let new = State(shuffle: value["shuffle"] as? Bool ?? false, repeatMode: value["repeat"] as? Int ?? 0,
                             favorite: value["favorite"] as? Bool ?? false, title: value["title"] as? String ?? "",
@@ -231,50 +238,63 @@ final class DeezerPilot {
 
     /// Le titre en cours et les 39 suivants. Repère : « place:numéro ».
     func queue(then: @escaping (NowQueue.State) -> Void) {
-        run("""
-        (() => { const list = dzPlayer.getTrackList() || [], at = dzPlayer.getTrackListIndex();
-          return JSON.stringify(list.slice(at, at + 40).map((t, n) => ({ key: (at + n) + ":" + t.SNG_ID, id: t.SNG_ID,
-            title: t.SNG_TITLE + (t.VERSION ? " " + t.VERSION : ""), artist: t.ART_NAME, picture: t.ALB_PICTURE }))); })()
-        """) { [weak self] value in
-            guard let self, let list = value as? [[String: Any]] else { return }
+        island("queue()") { value in
+            guard let list = value as? [[String: Any]] else { return }
             var state = NowQueue.State()
             state.canMove = true
             state.canPlay = true
             state.items = list.compactMap {
                 guard let key = $0["key"] as? String, let title = $0["title"] as? String else { return nil }
-                let picture = $0["picture"] as? String ?? ""
-                let art = Self.address(picture, size: 250)
                 return NowQueue.Item(key: key, title: title, artist: $0["artist"] as? String ?? "", art: nil,
-                                     manual: self.moved.contains($0["id"] as? String ?? ""), artURL: art)
+                                     manual: $0["manual"] as? Bool ?? false,
+                                     artURL: Self.address($0["picture"] as? String ?? "", size: 250))
             }
             then(state)
         }
     }
 
+    // Les numéros sont vérifiés avant d'entrer dans la page.
     private func parse(_ key: String) -> (at: Int, id: String)? {
         let parts = key.components(separatedBy: ":")
-        guard parts.count == 2, let at = Int(parts[0]), at >= 0, Int(parts[1]) != nil else { return nil }
-        return (at, parts[1])
+        guard parts.count == 2, let at = Int(parts[0]), at >= 0, let number = Int(parts[1]) else { return nil }
+        return (at, "\(number)")
     }
 
     func play(_ key: String) {
         guard let song = parse(key) else { return }
-        // Seulement si la file n'a pas bougé entre-temps.
-        run("""
-        if (String(dzPlayer.getTrackList()[\(song.at)]?.SNG_ID) === "\(song.id)") void dzPlayer.playTrackAtIndex(\(song.at))
-        """)
+        island("play(\(song.at), \"\(song.id)\")")
     }
+
+    func pause() { island("pause()") }
 
     /// Place `key` juste après `after`.
     func move(_ key: String, after: String, then: @escaping () -> Void) {
-        guard let song = parse(key), let target = parse(after), song.at != target.at else { return }
-        moved.insert(song.id)
-        run("""
-        (() => { const ids = dzPlayer.getTrackList().map(t => String(t.SNG_ID));
-          if (ids[\(song.at)] !== "\(song.id)" || ids[\(target.at)] !== "\(target.id)") return;
-          const [x] = ids.splice(\(song.at), 1);
-          ids.splice(\(song.at < target.at ? target.at : target.at + 1), 0, x);
-          dzPlayer.orderTracks(ids); })()
-        """) { _ in then() }
+        guard let song = parse(key), let target = parse(after) else { return }
+        island("move(\(song.at), \"\(song.id)\", \(target.at), \"\(target.id)\")") { _ in then() }
+    }
+
+    func add(_ id: String, last: Bool, then: @escaping (Bool) -> Void) {
+        guard let number = Int(id) else { return then(false) }
+        island("add(\"\(number)\", \(last))") { then($0 as? Bool ?? false) }
+    }
+
+    /// Tout le catalogue Deezer, les likes marqués et remontés en premier.
+    func search(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
+        island("liked()") { value in
+            let liked = Set(value as? [String] ?? [])
+            var url = URLComponents(string: "https://api.deezer.com/search")!
+            url.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "limit", value: "30")]
+            URLSession.shared.dataTask(with: URLRequest(url: url.url!, timeoutInterval: 8)) { data, _, _ in
+                let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+                let hits = (json?["data"] as? [[String: Any]] ?? []).compactMap { result -> Search.Hit? in
+                    guard let id = result["id"] as? Int, let title = result["title"] as? String else { return nil }
+                    let art = (result["album"] as? [String: Any])?["cover_medium"] as? String ?? ""
+                    return Search.Hit(storeID: "\(id)", title: title,
+                                      artist: (result["artist"] as? [String: Any])?["name"] as? String ?? "",
+                                      art: art.hasPrefix("https://") ? art : "", liked: liked.contains("\(id)"))
+                }
+                DispatchQueue.main.async { then(hits.filter(\.liked) + hits.filter { !$0.liked }) }
+            }.resume()
+        }
     }
 }

@@ -13,7 +13,12 @@ final class OneAtATime {
     private var started = false
     private let outputs: AudioOutputs
 
-    init(outputs: AudioOutputs) { self.outputs = outputs }
+    private let pauseDeezer: () -> Bool
+
+    init(outputs: AudioOutputs, pauseDeezer: @escaping () -> Bool) {
+        self.outputs = outputs
+        self.pauseDeezer = pauseDeezer
+    }
 
     /// À chaque nouvelle de la source mise en avant. `here` : elle joue bien sur ce Mac.
     func observe(_ app: String, playing: Bool, sounds: Bool, here: Bool) {
@@ -49,16 +54,17 @@ final class OneAtATime {
         guard Settings.shared.oneAtATime, active.contains(app), outputs.sounds(app) else { return }
         NowQueue.sources { [weak self] found in
             guard let self else { return }
-            for source in found where source.bundle != app && outputs.sounds(source.bundle) {
+            for source in found where source.bundle != app && source.rate > 0 && outputs.sounds(source.bundle) {
+                // Seulement ce qu'on sait viser : un ordre général irait à l'app qui vient de démarrer.
+                if let player = Player(rawValue: source.bundle), player.isRunning {
+                    AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
+                } else if source.bundle != DeezerPilot.bundle || !pauseDeezer() {
+                    Self.log("\(app) démarre : \(source.bundle) ne peut pas être mis en pause")
+                    continue
+                }
                 paused[source.bundle] = Date()
                 active.remove(source.bundle)
                 Self.log("\(app) démarre : \(source.bundle) en pause")
-                // Music et Spotify obéissent au script ; les autres à la commande du système (1 : pause).
-                if let player = Player(rawValue: source.bundle), player.isRunning {
-                    AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
-                } else {
-                    NowQueue.send(1, to: source.bundle) {}
-                }
             }
         }
     }
