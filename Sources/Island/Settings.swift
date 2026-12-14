@@ -21,7 +21,6 @@ final class Settings: ObservableObject {
     @Published var hideInFullscreen = bool("hideInFullscreen", true) { didSet { save(hideInFullscreen, "hideInFullscreen") } }
     @Published var hideInMissionControl = bool("hideInMissionControl", true) { didSet { save(hideInMissionControl, "hideInMissionControl") } }
     @Published var hideFromCapture = bool("hideFromCapture", false) { didSet { save(hideFromCapture, "hideFromCapture") } }
-    @Published var simulatedNotch = bool("simulatedNotch", true) { didSet { save(simulatedNotch, "simulatedNotch") } }
     /// « all » (tous), « auto » (écran à encoche) ou « main » (écran principal).
     /// Sur un écran sans encoche : « pill » (façon iPhone) ou « notch ».
     @Published var externalStyle = text("externalStyle", "pill") { didSet { save(externalStyle, "externalStyle") } }

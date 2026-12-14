@@ -166,7 +166,6 @@ private struct GeneralPage: View {
             SwitchRow("Cacher dans Mission Control", isOn: $settings.hideInMissionControl)
             SwitchRow(soon: "Cacher pendant un jeu")
             SwitchRow("Cacher des captures d'écran", isOn: $settings.hideFromCapture)
-            SwitchRow("Forcer l'encoche simulée", isOn: $settings.simulatedNotch)
             MenuRow(title: "Afficher sur", choice: $settings.display,
                     options: [("all", "Tous les écrans"), ("auto", "L'écran à encoche"), ("main", "L'écran principal")])
             MenuRow(title: "Sans encoche", choice: $settings.externalStyle,

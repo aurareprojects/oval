@@ -53,7 +53,8 @@ final class IslandWindow {
         panel.sharingType = settings.hideFromCapture ? .none : .readOnly
 
         var centerX = screen.frame.midX
-        if !settings.simulatedNotch, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+        // Une vraie encoche : on l'épouse toujours. « Sans encoche » ne concerne que les autres écrans.
+        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             state.pill = false
             state.notch = CGSize(width: right.minX - left.maxX, height: screen.safeAreaInsets.top)
             centerX = (left.maxX + right.minX) / 2

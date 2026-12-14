@@ -110,7 +110,7 @@ Du son coupe la musique ; moins d'une seconde de silence et elle repart (vidéos
 
 ## Plusieurs écrans
 
-Une fenêtre par écran (`IslandController.swift`) : encoche sur le MacBook, pilule façon
+Une fenêtre par écran (`IslandController.swift`) : vraie encoche sur le MacBook (toujours), pilule façon
 iPhone ailleurs (tailles dans `Theme.swift`). Préférences → Général : écrans et forme.
 
 ## Chercher et ajouter depuis le téléphone

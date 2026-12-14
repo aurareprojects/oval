@@ -55,6 +55,7 @@ final class MediaPlayers {
     }()
     private var micCut: String?                        // mise en pause parce que le micro s'est ouvert
     private var micBack: DispatchWorkItem?
+    private var micTimer: Timer?
 
     /// Dictée, message vocal, appel : la musique se met en pause, puis repart.
     private func micChanged() {
@@ -64,6 +65,10 @@ final class MediaPlayers {
         micBack?.cancel()
         OneAtATime.log(open ? "micro ouvert par \(users.sorted().joined(separator: ", "))" : "micro fermé")
         oneAtATime.micOpen = open
+        if open {
+            let shown = model.track.map { "\($0.bundleID) \($0.isPlaying ? "en lecture" : "en pause")" } ?? "rien"
+            OneAtATime.log("à l'ouverture du micro : affiché \(shown), son : \(AudioOutputs.playingApps().sorted().joined(separator: ", "))")
+        }
         if open {
             // Jamais l'app qui se sert du micro : c'est peut-être l'appel lui-même.
             guard micCut == nil, let track = model.track, track.isPlaying, !users.contains(track.bundleID) else { return }
@@ -95,6 +100,8 @@ final class MediaPlayers {
             self?.refresh()
             self?.oneAtATime.outputsChanged()
         }
+        // macOS prévient parfois avec plusieurs secondes de retard qu'un micro s'ouvre : on regarde aussi.
+        micTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in self?.micChanged() }
         outputs.onAny = { [weak self] in
             self?.watched.update()
             self?.micChanged()
