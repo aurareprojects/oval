@@ -57,6 +57,7 @@ input[type=range]:active::-webkit-slider-thumb { width: 10px; height: 10px; }
 .volume i { display: grid; }
 .volume svg { width: 18px; height: 18px; }
 
+#peek .grabber { margin-bottom: 16px; }
 #peek { display: block; width: 100%; padding: 0; touch-action: none; }
 #peek:active { transform: scale(.98); }
 #peek .card { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; text-align: left;
