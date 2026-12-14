@@ -133,3 +133,13 @@ ou d'une app de `sources` ; 404 pour toute autre.
 `queue` porte `previous` `{ title, artist, art }` ou `null` : le dernier titre joué avant
 celui-ci, retenu par l'hôte (macOS ne donne que la suite). La télécommande s'en sert, avec
 `items[0]`, pour faire glisser la pochette et le titre voisins.
+
+## Réglages du téléphone (14/12/2026)
+
+- `welcome` porte `version` : la version d'Oval sur l'ordinateur.
+- `update_check` : l'hôte cherche une mise à jour (et l'installe s'il y en a une, puis redémarre),
+  et répond `{"type":"update","message":"…"}`.
+- `forget` : l'hôte oublie le jeton de ce téléphone et ferme ses connexions.
+- Dans l'appli Android, la page parle à l'appli par `window.OvalApp` : `info()` (JSON
+  `{ build, notifications, localNetwork }`), `openSettings()`, `update()`, `forget()`.
+  Absent (navigateur, ancienne appli) : ces rubriques sont cachées.

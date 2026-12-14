@@ -13,7 +13,7 @@ enum Updates {
 
     /// `said` : ce qu'il faut répondre quand c'est toi qui demandes (rien pour un contrôle automatique).
     static func check(said: ((String) -> Void)? = nil) {
-        guard !busy else { return }
+        guard !busy else { said?("Vérification déjà en cours."); return }
         busy = true
         func end(_ message: String) {
             DispatchQueue.main.async {

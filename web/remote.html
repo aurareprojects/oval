@@ -19,6 +19,9 @@
 </form>
 
 <main id="player" hidden>
+  <button id="gear" aria-label="Réglages">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M10.3 3h3.400l.5 2.600 1.600.9 2.500-.9 1.700 3-2 1.700v1.800l2 1.700-1.700 3-2.500-.9-1.600.9-.5 2.600h-3.400l-.5-2.600-1.600-.9-2.500.9-1.700-3 2-1.700v-1.800l-2-1.700 1.700-3 2.500.9 1.600-.9z"/></svg>
+  </button>
   <nav id="sources" aria-label="Source"></nav>
   <div id="hero">
     <div id="artbox"><img id="art" alt=""></div>
@@ -66,6 +69,26 @@
     <h1 id="listtitle">À suivre</h1>
   </div>
   <div id="list"><div id="rows"></div><div id="found" hidden></div><p id="empty"></p></div>
+</section>
+<section id="settings" aria-label="Réglages" hidden>
+  <header><button id="closeSettings" aria-label="Retour">‹</button><h1>Réglages</h1></header>
+  <div class="logo"><img src="/wordmark.png" alt="Oval"><small id="macVersion"></small></div>
+  <h3>Connecté à</h3>
+  <div class="group">
+    <div class="line"><span id="macName">Ordinateur</span><em id="online"></em></div>
+    <button class="line danger" id="forget"><span>Oublier cet ordinateur</span></button>
+  </div>
+  <h3>Mises à jour</h3>
+  <div class="group">
+    <button class="line" id="checkUpdate"><span>Rechercher une mise à jour</span><em>›</em></button>
+    <button class="line" id="appRow" data-app><span>Appli Android</span><em id="appState"></em></button>
+    <div class="line"><span>Oval sur l'ordinateur</span><em id="macState"></em></div>
+  </div>
+  <h3 data-app>Autorisations</h3>
+  <div class="group" data-app>
+    <button class="line" id="notifRow"><span>Notifications</span><em id="notifState"></em></button>
+    <button class="line" id="networkRow"><span>Réseau local</span><em id="networkState"></em></button>
+  </div>
 </section>
 <script src="/remote.js"></script>
 </body>

@@ -204,6 +204,8 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        // Ce que la page des réglages demande à l'appli (la page vient du Mac appairé, et lui seul).
+        web.addJavascriptInterface(new Bridge(), "OvalApp");
         // Les marges vont sur un cadre : une WebView ignore son propre « padding ».
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.BLACK);
@@ -236,6 +238,44 @@ public class MainActivity extends Activity {
     }
 
     private int barTop, barBottom;
+
+    /** Appelé par la page, hors du fil de l'interface. */
+    private class Bridge {
+        @JavascriptInterface public String info() {
+            try {
+                JSONObject info = new JSONObject()
+                        .put("build", getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode())
+                        .put("notifications", getSystemService(android.app.NotificationManager.class).areNotificationsEnabled());
+                info.put("localNetwork", Build.VERSION.SDK_INT >= 37
+                        ? checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        : JSONObject.NULL);
+                return info.toString();
+            } catch (Exception e) {
+                return "null";
+            }
+        }
+
+        @JavascriptInterface public void openSettings() {
+            runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null))));
+        }
+
+        @JavascriptInterface public void update() {
+            runOnUiThread(() -> {
+                Toast.makeText(MainActivity.this, "Téléchargement de la mise à jour…", Toast.LENGTH_SHORT).show();
+                Updater.check(MainActivity.this, prefs.getString("host", ""), prefs.getString("key", ""));
+            });
+        }
+
+        @JavascriptInterface public void forget() {
+            runOnUiThread(() -> {
+                prefs.edit().remove("token").remove("host").remove("key").apply();
+                stopService(new Intent(MainActivity.this, RemoteService.class));
+                setIntent(new Intent());
+                show();
+            });
+        }
+    }
 
     private void sendBars() {
         if (web == null) return;

@@ -95,6 +95,7 @@ function connect() {
   };
   ws.onmessage = event => receive(JSON.parse(event.data));
   ws.onclose = () => {
+    drawSettings();
     status("Ordinateur injoignable, nouvel essai…");
     retry = setTimeout(connect, delay);
     delay = Math.min(delay * 2, 8000);
@@ -113,6 +114,7 @@ function status(title, detail = "", kind = "") {
 }
 
 function askPin(message) {
+  $("settings").hidden = true;
   $("player").hidden = true;
   openSheet(false);
   $("pair").hidden = false;
@@ -127,6 +129,8 @@ function receive(message) {
       delay = 1000;
       if (message.token) { token = message.token; localStorage.setItem("token", token); }
       pin = null;
+      mac = { name: message.host?.name || "Ordinateur", version: message.version || "" };
+      drawSettings();
       $("pair").hidden = true;
       $("player").hidden = false;
       status("");
@@ -138,6 +142,7 @@ function receive(message) {
       askPin(message.code === "bad_pin" ? "Code refusé. Rouvre la fenêtre sur l'ordinateur." : undefined);
       break;
     case "state": show(message); break;
+    case "update": macAnswer = message.message; drawSettings(); break;
     case "queue": queue = message; preload(); drawQueue(); break;
     case "search": if (message.q === query()) { found = message.items; drawFound(); } break;
     case "added":
@@ -502,7 +507,7 @@ $("sheethead").addEventListener("click", e => { if (!e.target.closest(".field, b
 let gesture = null;
 document.addEventListener("touchstart", e => {
   gesture = null;
-  if ($("player").hidden || e.touches.length > 1 || e.target.closest("input[type=range], .grip")) return;
+  if ($("player").hidden || !$("settings").hidden || e.touches.length > 1 || e.target.closest("input[type=range], .grip")) return;
   const { clientX: x, clientY: y } = e.touches[0];
   gesture = { x, y, axis: null, from: progress, last: { x, y, time: e.timeStamp }, speed: { x: 0, y: 0 }, dx: 0,
               list: !!e.target.closest("#list"), cover: !!e.target.closest("#artbox") };
@@ -741,9 +746,77 @@ for (const end of ["pointerup", "pointercancel"]) $("sources").addEventListener(
 
 // Bouton retour d'Android. Rend false s'il n'y a plus rien à fermer.
 window.islandBack = () => {
+  if (!$("settings").hidden) { $("settings").hidden = true; return true; }
   if (!isOpen()) return false;
   if (query()) clearSearch(); else openSheet(false);
   return true;
+};
+
+// --- Réglages ----------------------------------------------------------------
+let mac = { name: "Ordinateur", version: "" }, macAnswer = "", latestApp = 0, forgetting = 0;
+/** Ce que l'appli Android sait dire d'elle-même (rien : navigateur, ou ancienne appli). */
+const appInfo = () => window.OvalApp ? JSON.parse(OvalApp.info()) : null;
+
+function drawSettings() {
+  if ($("settings").hidden) return;
+  const online = ws?.readyState === 1, app = appInfo();
+  $("macName").textContent = mac.name;
+  $("macVersion").textContent = mac.version ? "Version " + mac.version : "";
+  $("online").textContent = online ? "● En ligne" : "Hors ligne";
+  $("online").className = online ? "ok" : "";
+  $("macState").textContent = macAnswer || mac.version;
+  for (const element of document.querySelectorAll("#settings [data-app]")) element.hidden = !app;
+  if (!app) return;
+  $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour" : "";
+  $("notifState").textContent = app.notifications ? "Autorisées ›" : "Refusées ›";
+  $("networkRow").hidden = app.localNetwork === null;
+  $("networkState").textContent = app.localNetwork ? "Autorisé ›" : "Refusé ›";
+}
+async function latest() {
+  try { latestApp = Number(await (await fetch("/android.version", { cache: "no-store" })).text()) || 0; } catch { latestApp = 0; }
+  drawSettings();
+}
+$("gear").onclick = () => {
+  openSheet(false);
+  macAnswer = "";
+  $("forget").firstElementChild.textContent = "Oublier cet ordinateur";
+  forgetting = 0;
+  $("settings").hidden = false;
+  $("settings").scrollTop = 0;
+  drawSettings();
+  if (window.OvalApp) latest();
+};
+$("closeSettings").onclick = () => $("settings").hidden = true;
+$("checkUpdate").onclick = () => {
+  buzz();
+  macAnswer = ws?.readyState === 1 ? "Recherche…" : "Hors ligne";
+  send({ type: "update_check" });
+  drawSettings();
+  if (window.OvalApp) latest();
+};
+$("appRow").onclick = () => { const app = appInfo(); if (app && latestApp > app.build) OvalApp.update(); };
+$("notifRow").onclick = $("networkRow").onclick = () => window.OvalApp?.openSettings();
+// Au retour des réglages d'Android, les autorisations ont pu changer.
+addEventListener("focus", drawSettings);
+document.addEventListener("visibilitychange", drawSettings);
+/** Deux touchers : le premier demande confirmation. */
+$("forget").onclick = () => {
+  buzz();
+  if (Date.now() - forgetting > 4000) {
+    forgetting = Date.now();
+    $("forget").firstElementChild.textContent = "Toucher encore pour confirmer";
+    return;
+  }
+  send({ type: "forget" });
+  token = null; pin = null;
+  localStorage.removeItem("token");
+  clearTimeout(retry);
+  // Le temps que la demande parte.
+  setTimeout(() => {
+    if (ws) { ws.onclose = null; ws.close(); }
+    if (window.OvalApp) OvalApp.forget();
+    else askPin();
+  }, 600);
 };
 
 // --- Lecteur -----------------------------------------------------------------

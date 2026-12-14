@@ -22,6 +22,7 @@ final class RemoteServer: ObservableObject {
     private var web: NWListener?
     private var socket: NWListener?
     private var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
+    private var owners: [ObjectIdentifier: String] = [:]          // empreinte du jeton de chacun
     private var pending = 0
     private var pinExpires = Date.distantPast
     private var pinAttempts = 0
@@ -200,7 +201,7 @@ final class RemoteServer: ObservableObject {
         switch (secure, path) {
         case (false, "/"): file("setup.html", "text/html; charset=utf-8")
         case (false, "/island.apk"), (true, "/island.apk"): file("island.apk", apk)
-        case (false, "/wordmark.png"), (false, "/halo.png"): file(String(path.dropFirst()), "image/png")
+        case (false, "/wordmark.png"), (true, "/wordmark.png"), (false, "/halo.png"): file(String(path.dropFirst()), "image/png")
         case (false, "/island.crt"): reply(Certificate.authority, "application/x-x509-ca-cert", "no-store")
         case (true, "/"): file("remote.html", "text/html; charset=utf-8")
         case (true, "/remote.css"): file("remote.css", "text/css; charset=utf-8")
@@ -307,23 +308,26 @@ final class RemoteServer: ObservableObject {
 
         if clients[id] == nil {
             var newToken: String?
+            var owner = ""
             if type == "pair" {
                 guard let pin, Date() < pinExpires, pinAttempts < 5 else { return refuse("bad_pin") }
                 pinAttempts += 1
                 guard message["pin"] as? String == pin else { return refuse("bad_pin") }
                 // SystemRandomNumberGenerator : aléa de qualité cryptographique sur macOS.
                 newToken = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
-                tokens = Array((tokens + [digest(newToken!)]).suffix(5))
+                owner = digest(newToken!)
+                tokens = Array((tokens + [owner]).suffix(5))
                 self.pin = nil                       // un code ne sert qu'une fois
             } else if type == "auth", let token = message["token"] as? String, tokens.contains(digest(token)) {
-                // connu
+                owner = digest(token)
             } else {
                 return refuse("unauthorized")
             }
             done()
             clients[id] = connection
+            owners[id] = owner
             connected = clients.count
-            var welcome: [String: Any] = ["type": "welcome",
+            var welcome: [String: Any] = ["type": "welcome", "version": Updates.current,
                                           "host": ["name": Host.current().localizedName ?? "Mac", "os": "macOS"]]
             welcome["token"] = newToken
             send(welcome, to: connection)
@@ -349,6 +353,13 @@ final class RemoteServer: ObservableObject {
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
         case "queue_get": readQueue()
+        case "update_check":
+            Updates.check { [weak self] answer in self?.send(["type": "update", "message": answer], to: connection) }
+        case "forget":
+            // Ce téléphone, et lui seul : sa page et son service ont le même jeton.
+            guard let owner = owners[id] else { return }
+            tokens = tokens.filter { $0 != owner }
+            for (other, client) in clients where owners[other] == owner { client.cancel() }
         case "source_play":
             guard let bundle = message["bundle"] as? String, model.others.contains(where: { $0.bundle == bundle }) else { return }
             model.players.play(bundle)
