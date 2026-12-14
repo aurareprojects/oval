@@ -25,6 +25,10 @@ const icons = {
   quiet: [["M5 9.5v5h3l4.500 4V5.500L8 9.500z", 1.400, true]],
   loud: [["M4 9.500v5h3l4.500 4V5.500L7 9.500z", 1.400, true], ["M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11", 1.800]],
   grip: [["M5 9h14M5 15h14", 1.800]],
+  heart: [["M12 19.500C6.500 15.600 4 12.700 4 9.500A4.200 4.200 0 0 1 12 7.600a4.200 4.200 0 0 1 8 1.900c0 3.200-2.500 6.100-8 10z", 1.800, true]],
+  heartline: [["M12 19.500C6.500 15.600 4 12.700 4 9.500A4.200 4.200 0 0 1 12 7.600a4.200 4.200 0 0 1 8 1.900c0 3.200-2.500 6.100-8 10z", 1.900]],
+  playnext: [["M4 13h9M4 18h9M4 8h6", 2.200], ["M17.500 18V7M14.500 10l3-3.5 3 3.500", 2.200]],
+  playlast: [["M4 6h9M4 11h9M4 16h6", 2.200], ["M17.500 6v11M14.500 14l3 3.500 3-3.500", 2.200]],
   added: [["M4 7h16M4 12h8M4 17h8", 2.000], ["M17.500 12.500v7M14 16h7", 2.000]],
 };
 function icon(name) {
@@ -148,16 +152,6 @@ function mark() {
 const artPath = art => art.startsWith("https://") ? art : "/art/" + art;
 
 function drawQueue() {
-  const first = queue.items[0];
-  $("nexttitle").textContent = first ? first.title : "Rien à suivre";
-  $("nextartist").textContent = first ? first.artist : "";
-  $("nextmark").replaceChildren(...(first?.manual ? [mark()] : []));
-  const art = first?.art || "";
-  if ($("nextart").dataset.art !== art) {
-    $("nextart").dataset.art = art;
-    $("nextart").replaceChildren();
-    if (art) picture($("nextart"), artPath(art));
-  }
   $("q").hidden = !queue.canAdd;
   if (!queue.canAdd && query()) clearSearch();
   if (dragging || sliding) return;          // on redessinera au lâcher
@@ -167,12 +161,13 @@ function drawQueue() {
     const cover = el("div", "cover"), names = el("div", "names"), row = el("div", "row");
     if (song.art) picture(cover, artPath(song.art));
     names.append(el("div", "", song.title), el("div", "", song.artist));
-    row.append(cover, names);
-    if (song.manual) row.append(mark());
+    const content = el("div", "content", cover, names);
+    row.append(content);
+    if (song.manual) content.append(mark());
     if (queue.canMove) {
       const grip = el("div", "grip");
       grip.append(icon("grip"));
-      row.append(grip);
+      content.append(grip);
     }
     row.dataset.key = song.key;
     row.onclick = () => {
@@ -251,24 +246,33 @@ sortable($("rows"), (keys, from, to) => {
   send({ type: "queue_move", key, after: to === 0 ? queue.current : keys[to - 1] });
 });
 
-// --- Balayer vers la droite : « En premier » ou « En dernier ». ---------------
+// --- Balayer vers la droite : deux boutons, « Ensuite » et « À la fin ». -------
 let choosing = null, sliding = null, found = [], typing;
 const query = () => $("q").value.trim();
 
-function offer(row) {
+function choices(row) {
   row.querySelector(".choice")?.remove();
   const choice = el("div", "choice");
-  for (const [label, last] of [["En premier", false], ["En dernier", true]]) {
-    const button = el("button", "", label);
+  for (const [label, name, last] of [["Ensuite", "playnext", false], ["À la fin", "playlast", true]]) {
+    const round = el("i", "");
+    round.append(icon(name));
+    const button = el("button", "", round, label);
     button.onclick = event => { event.stopPropagation(); place(row.dataset.key, last); };
     choice.append(button);
   }
-  row.append(choice);
+  row.prepend(choice);
+}
+function offer(row) {
+  if (!row.querySelector(".choice")) choices(row);
+  row.classList.add("open");
 }
 function closeChoice() {
   if (!choosing) return false;
   choosing = null;
-  document.querySelectorAll(".choice").forEach(c => c.remove());
+  for (const row of document.querySelectorAll(".row.open")) {
+    row.classList.remove("open");
+    setTimeout(() => { if (!row.classList.contains("open")) row.querySelector(".choice")?.remove(); }, 250);
+  }
   return true;
 }
 function place(key, last) {
@@ -294,21 +298,27 @@ $("list").addEventListener("pointerdown", event => {
   if (row && !event.target.closest(".grip, button")) sliding = { row, x: event.clientX, y: event.clientY, move: 0 };
 });
 $("list").addEventListener("pointermove", event => {
-  if (!sliding || dragging) return;
+  if (!sliding || dragging || !(queue.canAdd || queue.canMove)) return;
   const x = event.clientX - sliding.x, y = event.clientY - sliding.y;
   if (!slid && (x < 10 || Math.abs(y) > x)) return;
-  if (!slid) { slid = true; sliding.row.setPointerCapture(event.pointerId); }
-  sliding.move = Math.max(0, Math.min(120, x));
-  sliding.row.style.transform = `translateX(${sliding.move}px)`;
+  if (!slid) {
+    slid = true;
+    sliding.row.setPointerCapture(event.pointerId);
+    if (choosing !== sliding.row.dataset.key) { closeChoice(); choices(sliding.row); }
+    sliding.row.classList.add("sliding");
+  }
+  sliding.move = Math.max(0, Math.min(150, x));
+  sliding.row.querySelector(".content").style.translate = sliding.move + "px";
 });
 function release() {
   if (!sliding) return;
   const { row, move } = sliding;
   sliding = null;
-  row.style.transform = "";
-  if (move < 60 || !(queue.canAdd || queue.canMove)) return;
+  row.classList.remove("sliding");
+  row.querySelector(".content").style.translate = "";
+  if (!slid) return;
+  if (move < 60) { row.querySelector(".choice")?.remove(); return closeChoice(); }
   buzz();
-  closeChoice();
   choosing = row.dataset.key;
   offer(row);
 }
@@ -329,11 +339,12 @@ function drawFound() {
     const cover = el("div", "cover"), names = el("div", "names"), row = el("div", "row");
     if (song.art) picture(cover, song.art);
     names.append(el("div", "", song.title), el("div", "", song.artist));
-    row.append(cover, names);
+    const content = el("div", "content", cover, names);
+    row.append(content);
     if (song.liked) {
       const liked = el("span", "mark");
       liked.append(icon("star"));
-      row.append(liked);
+      content.append(liked);
     }
     row.dataset.key = song.key;
     row.onclick = () => { if (!closeChoice()) { buzz(); choosing = song.key; offer(row); } };
@@ -343,6 +354,7 @@ function drawFound() {
 function clearSearch() {
   $("q").value = "";
   $("q").blur();
+  $("sheet").classList.remove("full");
   closeChoice();
   drawFound();
 }
@@ -354,6 +366,9 @@ $("q").oninput = () => {
   $("list").scrollTop = 0;
   typing = setTimeout(() => query() && send({ type: "search", q: query() }), 350);
 };
+// Pendant la recherche, la liste prend tout l'écran (le clavier en cache le bas).
+$("q").onfocus = () => $("sheet").classList.add("full");
+$("q").onblur = () => { if (!query()) $("sheet").classList.remove("full"); };
 $("q").onkeydown = event => { if (event.key === "Enter") $("q").blur(); };
 let fading;
 function flash(text) {
@@ -362,59 +377,191 @@ function flash(text) {
   fading = setTimeout(() => status(""), 2500);
 }
 
-// --- La feuille : elle suit le doigt. ----------------------------------------
-let dragged = false;
+// --- La suite ouverte : le lecteur se ramasse, la liste monte dessous. -------
+const isOpen = () => $("sheet").classList.contains("open");
 function openSheet(open) {
   const sheet = $("sheet");
-  sheet.style.transform = sheet.style.transition = sheet.style.visibility = "";
+  sheet.style.transform = sheet.style.transition = "";
+  if (open === isOpen()) return;
+  // La pochette et le titre glissent de leur ancienne place à la nouvelle.
+  const moving = [$("art"), document.querySelector(".head")];
+  const before = moving.map(e => e.getBoundingClientRect());
+  $("player").classList.toggle("split", open);
+  moving.forEach((e, i) => {
+    const was = before[i], now = e.getBoundingClientRect();
+    if (!was.width || !now.width) return;
+    const translate = `${was.x + was.width / 2 - now.x - now.width / 2}px ${was.y + was.height / 2 - now.y - now.height / 2}px`;
+    e.animate([{ translate, scale: i ? 1 : was.width / now.width }, { translate: "0px 0px", scale: 1 }],
+              { duration: 340, easing: "cubic-bezier(.3,.9,.3,1)" });
+  });
+  if (open) {
+    const controls = document.querySelector(".controls");
+    sheet.style.top = controls.offsetTop + controls.offsetHeight + 12 + "px";
+    $("list").scrollTop = 0;
+    send({ type: "queue_get" });
+  } else {
+    sheet.classList.remove("full");
+    closeChoice();
+    $("q").blur();
+  }
   sheet.classList.toggle("open", open);
-  if (open) { $("list").scrollTop = 0; send({ type: "queue_get" }); }
 }
-function draggable(handle, opening) {
-  let start = null, last = 0, time = 0, speed = 0;
-  handle.addEventListener("pointerdown", e => {
-    if (e.target.closest("input")) return;
-    start = last = e.clientY; time = e.timeStamp; speed = 0; dragged = false;
-    if (!e.target.closest("button") || handle.id === "peek") handle.setPointerCapture(e.pointerId);
-  });
-  handle.addEventListener("pointermove", e => {
-    if (start === null) return;
-    const move = e.clientY - start;
-    if (!dragged) {
-      if (opening ? move > -10 : move < 10) return;
-      dragged = true;
-      handle.setPointerCapture(e.pointerId);
-      $("sheet").style.transition = "none";
-      $("sheet").style.visibility = "visible";
-    }
-    speed = (e.clientY - last) / Math.max(1, e.timeStamp - time);
-    last = e.clientY; time = e.timeStamp;
-    $("sheet").style.transform = `translateY(${Math.max(0, opening ? innerHeight + move : move)}px)`;
-  });
-  const end = () => {
-    if (start === null) return;
-    const move = last - start;
-    start = null;
-    if (!dragged) return;
-    // Un geste vif ou long d'un quart d'écran suffit.
-    const far = Math.abs(move) > innerHeight * .25 || Math.abs(speed) > .5;
-    openSheet(opening ? far && move < 0 : !(far && move > 0));
-  };
-  handle.addEventListener("pointerup", end);
-  handle.addEventListener("pointercancel", end);
-}
-draggable($("peek"), true);
-draggable($("sheethead"), false);
-$("peek").onclick = () => { if (!dragged) openSheet(true); dragged = false; };
-// Balayer vers le haut n'importe où sur le lecteur (hors curseurs) ouvre aussi la suite.
+// Balayer vers le haut sur le lecteur (hors curseurs et sources) ouvre la suite, vers le bas la ferme.
 let swipe = null;
-$("player").addEventListener("pointerdown", e => swipe = e.target.closest("input, button") ? null : { y: e.clientY });
-$("player").addEventListener("pointerup", e => { if (swipe && swipe.y - e.clientY > 60) openSheet(true); swipe = null; });
-$("sheethead").addEventListener("click", e => { if (!e.target.closest("button, input") && !dragged) openSheet(false); });
+$("player").addEventListener("pointerdown", e => swipe = e.target.closest("input, nav") ? null : { y: e.clientY });
+$("player").addEventListener("pointerup", e => {
+  if (!swipe) return;
+  const move = e.clientY - swipe.y;
+  swipe = null;
+  if (move < -50) openSheet(true);
+  else if (move > 50) openSheet(false);
+});
+$("peek").onclick = () => openSheet(true);
+// Le haut de la liste suit le doigt vers le bas.
+let pull = null;
+$("sheethead").addEventListener("pointerdown", e => {
+  if (e.target.closest("input")) return;
+  pull = { y: e.clientY, move: 0 };
+  $("sheethead").setPointerCapture(e.pointerId);
+});
+$("sheethead").addEventListener("pointermove", e => {
+  if (!pull) return;
+  pull.move = Math.max(0, e.clientY - pull.y);
+  $("sheet").style.transition = "none";
+  $("sheet").style.transform = `translateY(${pull.move}px)`;
+});
+function letGo() {
+  if (!pull) return;
+  const { move } = pull;
+  pull = null;
+  $("sheet").style.transform = $("sheet").style.transition = "";
+  if (move > 70 || move < 4) openSheet(false);
+}
+for (const end of ["pointerup", "pointercancel"]) $("sheethead").addEventListener(end, letGo);
+
+// --- La couleur de la pochette : dégradé du fond et lueurs. ------------------
+function tint() {
+  try {
+    const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
+    canvas.width = canvas.height = 20;
+    context.drawImage($("art"), 0, 0, 20, 20);
+    const data = context.getImageData(0, 0, 20, 20).data;
+    let r = 0, g = 0, b = 0, total = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      // Les couleurs vives comptent plus que le gris, le noir et le blanc.
+      const max = Math.max(data[i], data[i + 1], data[i + 2]), min = Math.min(data[i], data[i + 1], data[i + 2]);
+      const weight = (max - min) ** 2 / 255 + 1;
+      r += data[i] * weight; g += data[i + 1] * weight; b += data[i + 2] * weight; total += weight;
+    }
+    r /= total * 255; g /= total * 255; b /= total * 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), span = max - min;
+    const hue = !span ? 0 : 60 * (max === r ? (g - b) / span % 6 : max === g ? (b - r) / span + 2 : (r - g) / span + 4);
+    const saturation = Math.min(75, 100 * (span ? span / (1 - Math.abs(max + min - 1)) : 0));
+    const color = (s, l) => `hsl(${Math.round((hue + 360) % 360)} ${Math.round(s)}% ${l}%)`;
+    const root = document.documentElement.style;
+    root.setProperty("--top", color(saturation, 24));
+    root.setProperty("--mid", color(saturation * .9, 11));
+    root.setProperty("--glow", color(saturation, 60));
+    root.setProperty("--sheet", color(saturation * .35, 8));
+  } catch { /* image d'un autre site : on garde les couleurs d'avant */ }
+}
+$("art").onload = tint;
+
+// --- Les sources, en sélecteur qu'on fait glisser. ---------------------------
+const STEP = 84;                       // écart entre deux icônes
+const wheel = { list: [], key: "", pos: 0, current: "", wanted: null, drag: null, timer: 0 };
+const loops = () => wheel.list.length > 2;            // à deux, pas de boucle : rien ne saute
+const around = (value, n) => ((value % n) + n) % n;
+function offset(i) {
+  const n = wheel.list.length, d = i - wheel.pos;
+  return loops() ? around(d + n / 2, n) - n / 2 : d;
+}
+function layout() {
+  const n = wheel.list.length;
+  [...$("sources").children].forEach((button, i) => {
+    const d = offset(i), far = Math.min(Math.abs(d), 1);
+    let opacity = Math.max(0, Math.abs(d) <= 1 ? 1 - .5 * far : .5 - .35 * (Math.abs(d) - 1));
+    if (loops()) opacity *= Math.min(1, Math.max(0, (n / 2 - Math.abs(d)) * 2));   // s'efface avant de passer de l'autre côté
+    button.classList.toggle("jumped", Math.abs(d - (button.d ?? d)) > 1.5);
+    button.d = d;
+    button.style.translate = `${d * STEP}px`;
+    button.style.opacity = opacity;
+    button.firstChild.style.scale = 1 - .36 * far;
+    button.firstChild.style.filter = `grayscale(${far})`;
+    button.lastChild.style.opacity = Math.max(0, 1 - 2.5 * Math.abs(d));
+  });
+}
+function drawSources(state) {
+  const names = new Map((state.sources || []).map(s => [s.bundle, s.name]));
+  const app = state.media?.app;
+  if (app?.bundle) names.set(app.bundle, app.name);
+  const list = [...names].map(([bundle, name]) => ({ bundle, name })).sort((a, b) => a.bundle < b.bundle ? -1 : 1);
+  wheel.current = app?.bundle || "";
+  if (wheel.wanted && (wheel.wanted.bundle === wheel.current || Date.now() - wheel.wanted.at > 4000)) wheel.wanted = null;
+  const key = list.map(s => s.bundle).join();
+  if (key !== wheel.key) {
+    wheel.key = key;
+    wheel.list = list;
+    wheel.drag = null;
+    $("sources").replaceChildren(...list.map(source => {
+      const image = el("img", "");
+      image.alt = "";
+      image.src = `/appicon/${source.bundle}?k=${encodeURIComponent(token)}`;
+      return el("button", "", image, el("span", "", source.name));
+    }));
+  }
+  if (wheel.drag || wheel.timer) return;
+  const at = wheel.list.findIndex(s => s.bundle === (wheel.wanted?.bundle || wheel.current));
+  if (at >= 0 && offset(at) !== 0) wheel.pos = at;
+  layout();
+}
+/** La roue est arrêtée sur une source : on la lance. */
+function settleWheel(pos) {
+  const n = wheel.list.length;
+  wheel.pos = loops() ? pos : Math.max(0, Math.min(n - 1, pos));
+  layout();
+  clearTimeout(wheel.timer);
+  wheel.timer = setTimeout(() => {
+    wheel.timer = 0;
+    const source = wheel.list[around(Math.round(wheel.pos), n)];
+    if (!source || source.bundle === wheel.current) return;
+    buzz();
+    wheel.wanted = { bundle: source.bundle, at: Date.now() };
+    send({ type: "source_play", bundle: source.bundle });
+  }, 450);
+}
+$("sources").addEventListener("pointerdown", e => {
+  if (wheel.list.length < 2) return;
+  clearTimeout(wheel.timer); wheel.timer = 0;
+  const button = e.target.closest("button");
+  wheel.drag = { x: e.clientX, pos: wheel.pos, moved: false, hit: [...$("sources").children].indexOf(button), last: Math.round(wheel.pos) };
+  $("sources").setPointerCapture(e.pointerId);
+});
+$("sources").addEventListener("pointermove", e => {
+  const drag = wheel.drag;
+  if (!drag) return;
+  const move = e.clientX - drag.x;
+  if (!drag.moved && Math.abs(move) < 8) return;
+  drag.moved = true;
+  $("sources").classList.add("dragging");
+  const pos = drag.pos - move / STEP;
+  wheel.pos = loops() ? pos : Math.max(0, Math.min(wheel.list.length - 1, pos));
+  if (Math.round(wheel.pos) !== drag.last) { drag.last = Math.round(wheel.pos); buzz(); }
+  layout();
+});
+function dropWheel() {
+  const drag = wheel.drag;
+  if (!drag) return;
+  wheel.drag = null;
+  $("sources").classList.remove("dragging");
+  if (!drag.moved && drag.hit >= 0) return settleWheel(Math.round(wheel.pos + offset(drag.hit)));
+  settleWheel(Math.round(wheel.pos));
+}
+for (const end of ["pointerup", "pointercancel"]) $("sources").addEventListener(end, dropWheel);
 
 // Bouton retour d'Android. Rend false s'il n'y a plus rien à fermer.
 window.islandBack = () => {
-  if (!$("sheet").classList.contains("open")) return false;
+  if (!isOpen()) return false;
   if (query()) clearSearch(); else openSheet(false);
   return true;
 };
@@ -422,10 +569,7 @@ window.islandBack = () => {
 // --- Lecteur -----------------------------------------------------------------
 let media = null, receivedAt = 0, holdSeek = false, holdVolume = false, artworkId = null;
 
-function setArt(source) {
-  $("art").src = source;
-  $("miniart").replaceChildren(Object.assign(document.createElement("img"), { src: source, alt: "" }));
-}
+function setArt(source) { $("art").src = source; }
 
 // Ce qu'on vient de demander : les anciennes valeurs du Mac sont ignorées quelques secondes.
 const pending = {};
@@ -446,8 +590,8 @@ function settle(state) {
 let coming = null;
 function preview(song, art) {
   coming = { title: song.title, artist: song.artist, at: Date.now() };
-  $("title").textContent = $("minititle").textContent = song.title;
-  $("artist").textContent = $("miniartist").textContent = song.artist;
+  $("title").textContent = song.title;
+  $("artist").textContent = song.artist;
   if (art) setArt(art);
   artworkId = null;
   queue.current = song.key;
@@ -466,25 +610,18 @@ function show(state) {
   if (!waiting) coming = null;
   else media = { ...media, title: coming.title, artist: coming.artist, position: 0 };
   const playing = !!media && media.rate > 0;
-  $("source").textContent = media ? media.app.name : "";
-  $("others").replaceChildren(...(state.sources || []).map(source => {
-    const button = el("button", "", source.name);
-    button.onclick = () => { buzz(); send({ type: "source_play", bundle: source.bundle }); };
-    return button;
-  }));
-  $("title").textContent = $("minititle").textContent = media ? media.title : "Rien en lecture";
-  $("artist").textContent = $("miniartist").textContent = media ? media.artist : "";
+  drawSources(state);
+  $("title").textContent = media ? media.title : "Rien en lecture";
+  $("artist").textContent = media ? media.artist : "";
   $("quality").textContent = { lossless: "Lossless", hires: "Hi-Res Lossless", atmos: "Dolby Atmos" }[media?.badge] || "";
   $("art").classList.toggle("wide", !!media?.wide);
   $("art").classList.toggle("paused", !playing);
   setIcon($("toggle"), playing ? "pause" : "play");
-  setIcon($("minitoggle"), playing ? "pause" : "play");
   if (!waiting && media?.artworkId !== artworkId) {
     artworkId = media?.artworkId;
     // L'ancienne pochette reste jusqu'à l'arrivée de la nouvelle.
     if (!artworkId) {
       $("art").removeAttribute("src");
-      $("miniart").replaceChildren();
     }
     if (artworkId) send({ type: "artwork_get", artworkId });
   }
@@ -492,7 +629,10 @@ function show(state) {
   $("shuffle").classList.toggle("on", !!media?.shuffle);
   $("repeat").classList.toggle("on", !!media?.repeat && media.repeat !== "off");
   $("repeat").classList.toggle("one", media?.repeat === "one");
-  setIcon($("favorite"), media?.favorite ? "star" : "starline");
+  // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer).
+  const heart = media?.app.bundle === "com.deezer.deezer-desktop";
+  setIcon($("favorite"), (heart ? "heart" : "star") + (media?.favorite ? "" : "line"));
+  $("favorite").classList.toggle("purple", heart && !!media?.favorite);
   $("volumerow").style.visibility = state.can.includes("volume") ? "" : "hidden";
   if (!holdVolume && state.volume != null) paint($("volume"), Math.round(state.volume * 100));
   tick();
@@ -500,7 +640,7 @@ function show(state) {
 
 function paint(slider, value) {
   slider.value = value;
-  slider.style.setProperty("--p", (100 * value / slider.max) + "%");
+  slider.parentElement.style.setProperty("--p", (100 * value / slider.max) + "%");
 }
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function tick() {
@@ -516,10 +656,8 @@ setInterval(tick, 500);
 setInterval(() => { if (!document.hidden) send({ type: "volume_get" }); }, 4000);
 
 for (const id of ["previous", "next", "shuffle", "repeat"]) setIcon($(id), id);
-setIcon($("mininext"), "next");
 setIcon($("favorite"), "starline");
 setIcon($("toggle"), "play");
-setIcon($("minitoggle"), "play");
 for (const holder of document.querySelectorAll("[data-icon]")) holder.append(icon(holder.dataset.icon));
 
 /** Commande, avec l'effet affiché sans attendre le Mac. */
@@ -535,8 +673,6 @@ function press(id) {
   command(id);
 }
 for (const id of ["toggle", "next", "previous", "shuffle", "repeat", "favorite"]) $(id).onclick = () => press(id);
-$("minitoggle").onclick = () => press("toggle");
-$("mininext").onclick = () => press("next");
 
 $("seek").oninput = () => {
   holdSeek = true; paint($("seek"), $("seek").value);

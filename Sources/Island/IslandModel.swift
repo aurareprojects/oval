@@ -229,10 +229,44 @@ final class IslandModel: ObservableObject {
     /// Lecture ou pause demandée : un avis contraire encore en route est ignoré un instant.
     private(set) var expected: (app: String, playing: Bool, until: Date)?
 
+    private var afterFade: DispatchWorkItem?
+
+    /// Lecture ou pause, en fondu (le Mac, le clavier à 0 % et le téléphone passent ici).
     func togglePlay() {
-        command("playpause", code: 2) {
-            $0.isPlaying.toggle()
-            expected = ($0.bundleID, $0.isPlaying, Date().addingTimeInterval(1.5))
+        guard let t = track else { return }
+        // Source dont on ne connaît que le son : rien à fondre.
+        guard !t.detached else {
+            return command("playpause", code: 2) {
+                $0.isPlaying.toggle()
+                expected = ($0.bundleID, $0.isPlaying, Date().addingTimeInterval(1.5))
+            }
+        }
+        let bundle = t.bundleID, audio = AppVolume.shared, play = !t.isPlaying
+        afterFade?.cancel()
+        audio.holding.remove(bundle)
+        expected = (bundle, play, Date().addingTimeInterval(1.5))
+        if play {
+            audio.mute(bundle, true)
+            command("play", code: 0) { $0.isPlaying = true }
+            audio.fade(bundle, to: 1, over: 0.35)
+            return
+        }
+        var shown = t
+        shown.position = t.position(at: Date())
+        shown.updatedAt = Date()
+        shown.isPlaying = false
+        track = shown                       // le bouton change tout de suite
+        audio.holding.insert(bundle)
+        audio.fade(bundle, to: 0, over: 0.3) { [weak self] in
+            guard let self else { return }
+            if let player = t.player { players.send("pause", to: player) } else { send(1, for: t) }
+            // La pause est partie : on rend le son, pour la prochaine lecture.
+            let work = DispatchWorkItem {
+                audio.holding.remove(bundle)
+                audio.mute(bundle, false)
+            }
+            afterFade = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
         }
     }
     func next() { command("next track", code: 4) }

@@ -19,14 +19,16 @@
 </form>
 
 <main id="player" hidden>
-  <header><span id="source"></span><span id="others"></span></header>
-  <div id="artbox"><img id="art" alt=""></div>
-  <div class="head">
-    <div class="names"><div id="title">Rien en lecture</div><div id="artist"></div></div>
-    <button id="favorite" aria-label="Favori"></button>
+  <nav id="sources" aria-label="Source"></nav>
+  <div id="hero">
+    <div id="artbox"><img id="art" alt=""></div>
+    <div class="head">
+      <div class="names"><div id="title">Rien en lecture</div><div id="artist"></div></div>
+      <button id="favorite" aria-label="Favori"></button>
+    </div>
   </div>
   <div class="progress">
-    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+    <div class="slider"><span></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"></div>
     <div class="times"><span id="now">0:00</span><span id="quality"></span><span id="left">0:00</span></div>
   </div>
   <div class="controls">
@@ -38,28 +40,15 @@
   </div>
   <div class="volume" id="volumerow">
     <i data-icon="quiet"></i>
-    <input id="volume" type="range" min="0" max="100" aria-label="Volume">
+    <div class="slider thin"><span></span><input id="volume" type="range" min="0" max="100" aria-label="Volume"></div>
     <i data-icon="loud"></i>
   </div>
-  <button id="peek" aria-label="Voir la suite">
-    <span class="grabber"></span>
-    <span class="card">
-      <span class="cover" id="nextart"></span>
-      <span class="names"><small>À suivre</small><span id="nexttitle"></span><span id="nextartist"></span></span>
-      <span id="nextmark"></span>
-    </span>
-  </button>
+  <button id="peek" aria-label="Voir la suite"><span class="grabber"></span></button>
 </main>
 
 <section id="sheet" aria-label="À suivre">
   <div id="sheethead">
     <span class="grabber"></span>
-    <div class="mini">
-      <div class="cover" id="miniart"></div>
-      <div class="names"><div id="minititle"></div><div id="miniartist"></div></div>
-      <button id="minitoggle" aria-label="Lecture"></button>
-      <button id="mininext" aria-label="Suivant"></button>
-    </div>
     <input id="q" type="search" placeholder="Chercher un titre ou un artiste" aria-label="Chercher"
            autocomplete="off" enterkeyhint="search" maxlength="100" hidden>
     <h1 id="listtitle">À suivre</h1>

@@ -209,8 +209,29 @@ final class RemoteServer: ObservableObject {
                   let token = parts[1].removingPercentEncoding, tokens.contains(digest(token))
             else { return reply(nil, "text/plain", "no-store") }
             reply(art, "image/jpeg", "private, max-age=86400")
+        case (true, _) where path.hasPrefix("/appicon/"):
+            // Seulement les apps montrées en ce moment, et pour un téléphone appairé.
+            let parts = path.dropFirst(9).components(separatedBy: "?k=")
+            let shown = [model.track?.bundleID ?? ""] + model.others.map(\.bundle)
+            guard parts.count == 2, shown.contains(String(parts[0])),
+                  let token = parts[1].removingPercentEncoding, tokens.contains(digest(token))
+            else { return reply(nil, "text/plain", "no-store") }
+            reply(Self.icon(String(parts[0])), "image/png", "private, max-age=86400")
         default: reply(nil, "text/plain", "no-store")
         }
+    }
+
+    private static func icon(_ bundle: String) -> Data? {
+        guard let icon = AppIcons.of(bundle),
+              let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 144, pixelsHigh: 144, bitsPerSample: 8,
+                                            samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        icon.draw(in: NSRect(x: 0, y: 0, width: 144, height: 144))
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap.representation(using: .png, properties: [:])
     }
 
     // MARK: - Appairage
@@ -488,7 +509,7 @@ final class RemoteServer: ObservableObject {
                 "title": t.title, "artist": t.artist, "album": t.album,
                 "duration": t.duration > 0 ? t.duration : NSNull(),
                 "position": t.position(at: Date()), "rate": t.isPlaying ? 1 : 0,
-                "app": ["name": t.sourceName], "wide": t.isWide,
+                "app": ["name": t.sourceName, "bundle": t.bundleID], "wide": t.isWide,
             ]
             media["quality"] = t.quality
             media["badge"] = t.badge

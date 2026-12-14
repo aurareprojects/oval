@@ -63,7 +63,7 @@ Messages JSON en UTF-8 sur WebSocket, réseau local seulement.
         "artworkId": "a1b2",             // absent : pas de pochette
         "wide": false,                   // miniature 16:9
         "shuffle": false, "repeat": "off", "favorite": true, "quality": "96 kHz",   // si disponibles
-        "app": { "name": "Spotify" }
+        "app": { "name": "Spotify", "bundle": "com.spotify.client" }
       },
       "volume": 0.6,                     // volume de l'ordinateur
       "can": ["toggle", "next", "previous", "seek", "volume"]
@@ -112,3 +112,10 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 `state` porte `sources` : `[{"bundle":"…","name":"…"}]`, les lectures en pause qu'on
 sait relancer (Music, Spotify, Deezer, navigateur). La télécommande demande
 `{"type":"source_play","bundle":"…"}` ; l'hôte n'accepte qu'un `bundle` de sa liste.
+
+## Icônes des sources (14/12/2026)
+
+`GET https://<mac>:8766/appicon/<bundle>?k=<jeton>` : icône PNG (144 px) de l'app qui joue
+ou d'une app de `sources` ; 404 pour toute autre.
+
+`command` `toggle`, `play` et `pause` passent par un fondu (0,3 s), comme sur le Mac.

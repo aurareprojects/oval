@@ -24,6 +24,8 @@ final class AppVolume {
     }
     private var faded: [String: Double] = [:]       // app -> fondu (absent : plein)
     private var ramps: [String: Timer] = [:]
+    /// Fondu de pause demandé par toi : rien ne doit rendre le son avant la pause.
+    var holding = Set<String>()
     private var taps: [String: Any] = [:]           // app -> Tap
     private var everyone: Any?                      // Tap de tout le reste
     private var release: DispatchWorkItem?          // le débrancher, après un moment de calme
@@ -65,6 +67,7 @@ final class AppVolume {
 
     /// Coupe net, ou rend le son tout de suite.
     func mute(_ bundle: String, _ on: Bool) {
+        if !on && holding.contains(bundle) { return }
         ramps[bundle]?.invalidate()
         guard (faded[bundle] != nil) != on else { return }
         faded[bundle] = on ? 0 : nil
