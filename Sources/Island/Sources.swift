@@ -37,8 +37,10 @@ extension MediaPlayers {
         // Celle qu'on quitte s'efface tout de suite ; la nouvelle monte ensuite.
         var wait = 0.0
         if let old = model.track, old.isPlaying, old.bundleID != bundle, Settings.shared.oneAtATime {
+            // Un navigateur ne se met en pause qu'AVANT que la suivante ne prenne sa place
+            // chez macOS : on attend alors la fin de son fondu, et que l'ordre soit arrivé.
+            wait = isFront(old.bundleID) && old.player == nil ? 0.8 : 0.35
             oneAtATime.leave(old.bundleID, for: bundle)
-            wait = 0.35
         }
         let title = model.others.first { $0.bundle == bundle }?.title ?? ""
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in

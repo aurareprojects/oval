@@ -15,6 +15,8 @@ final class OneAtATime {
     private let outputs: AudioOutputs
 
     private let pauseDeezer: () -> Bool
+    /// Pause ordinaire de macOS, seulement si c'est cette app qu'elle vise ; faux sinon.
+    var pauseFront: (String) -> Bool = { _ in false }
     /// Reprise automatique : la musique coupée, et ce qui l'a coupée.
     private var interrupted: (music: String, by: String)?
     private var comeback: DispatchWorkItem?
@@ -149,7 +151,8 @@ final class OneAtATime {
         if let player = Player(rawValue: bundle), player.isRunning {
             AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
         } else if bundle != DeezerPilot.bundle || !pauseDeezer() {
-            PagePause.press(bundle)
+            // Le bouton de la page n'est là que si l'onglet de la vidéo est affiché.
+            if !pauseFront(bundle) { PagePause.press(bundle) }
         }
         confirm(bundle, after: 0.6)
     }
@@ -161,7 +164,7 @@ final class OneAtATime {
             NowQueue.sources { found in
                 if found.contains(where: { $0.bundle == bundle && $0.rate > 0 }) && self.outputs.sounds(bundle) {
                     // Joue toujours, en silence : on réappuie (jamais une relance, voir PagePause).
-                    if tries > 0 { PagePause.press(bundle) }
+                    if tries > 0 && !self.pauseFront(bundle) { PagePause.press(bundle) }
                     self.confirm(bundle, after: tries > 0 ? 1.0 : 3, tries: max(tries - 1, 0))
                 } else {
                     AppVolume.shared.mute(bundle, false)

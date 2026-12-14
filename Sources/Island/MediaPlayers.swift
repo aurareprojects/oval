@@ -46,6 +46,11 @@ final class MediaPlayers {
             return true
         }
         one.resume = { [weak self] in self?.play($0) }
+        one.pauseFront = { [weak self] bundle in
+            guard let self, isFront(bundle) else { return false }
+            system.send(1)                       // 1 : pause (jamais une relance)
+            return true
+        }
         return one
     }()
     private var lastShown = ""
@@ -284,6 +289,11 @@ final class MediaPlayers {
     }
 
     // MARK: - Source du système
+
+    /// Cette app est-elle celle que les commandes de macOS visent, et en train de jouer ?
+    func isFront(_ bundle: String) -> Bool {
+        sourceID(system.info) == bundle && system.info["playing"] as? Bool == true
+    }
 
     private func sourceID(_ info: [String: Any]) -> String? {
         // Safari joue via un processus annexe : l'app « parente » est la bonne.
