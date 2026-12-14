@@ -34,7 +34,7 @@ struct PairingView: View {
         VStack(spacing: 14) {
             if let pin = server.pin, let ip = RemoteServer.address {
                 let address = "http://\(ip):\(RemoteServer.port)/"
-                if let code = qrCode(address + "#pin=" + pin) {
+                if let code = qrCode(address + "#pin=" + pin + "&key=" + (server.fingerprint ?? "")) {
                     Image(nsImage: code).interpolation(.none).resizable()
                         .frame(width: 200, height: 200)
                         .padding(12).background(.white).clipShape(RoundedRectangle(cornerRadius: 14))

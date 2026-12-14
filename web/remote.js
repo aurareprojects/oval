@@ -3,7 +3,8 @@
 // Les textes venus du Mac sont toujours posés par textContent, jamais en HTML.
 
 const $ = id => document.getElementById(id);
-const wsURL = `wss://${location.hostname}:${Number(location.port) + 1}/`;
+// Dans l'appli Android la page arrive en « http » par son relais local, qui chiffre lui-même.
+const wsURL = `${location.protocol === "http:" ? "ws" : "wss"}://${location.hostname}:${Number(location.port) + 1}/`;
 const given = location.hash.match(/token=([^&]+)/)?.[1];
 if (given) localStorage.setItem("token", decodeURIComponent(given));
 let token = localStorage.getItem("token"), pin = location.hash.match(/pin=(\d{6})/)?.[1];

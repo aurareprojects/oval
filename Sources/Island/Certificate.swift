@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Security
 
@@ -11,6 +12,19 @@ enum Certificate {
     private static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Island/tls", isDirectory: true)
     static var authority: Data? { try? Data(contentsOf: folder.appendingPathComponent("authority.crt")) }
+
+    /// L'empreinte du Mac : SHA-256 de sa clé publique (au format standard « SPKI »).
+    /// Le téléphone la retient à l'appairage et n'accepte ensuite que ce Mac.
+    static func fingerprint(of identity: SecIdentity) -> String? {
+        var certificate: SecCertificate?
+        guard SecIdentityCopyCertificate(identity, &certificate) == errSecSuccess, let certificate,
+              let key = SecCertificateCopyKey(certificate),
+              let bytes = SecKeyCopyExternalRepresentation(key, nil) as Data? else { return nil }
+        // En-tête fixe d'une clé RSA de 2048 bits.
+        let header: [UInt8] = [0x30, 0x82, 0x01, 0x22, 0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d,
+                               0x01, 0x01, 0x01, 0x05, 0x00, 0x03, 0x82, 0x01, 0x0f, 0x00]
+        return SHA256.hash(data: Data(header) + bytes).map { String(format: "%02x", $0) }.joined()
+    }
 
     static func identity(for address: String) -> SecIdentity? {
         if read("address") != address || load() == nil { create(address) }
@@ -33,8 +47,28 @@ enum Certificate {
         return (identity as! SecIdentity)
     }
 
+    /// La clé du Mac déjà créée, à garder (lisible par toi seul).
+    private static func key() -> String? {
+        if let kept = read("mac.key") { return kept }
+        // Installation d'avant : elle n'est que dans le paquet p12.
+        guard read("mac.p12") != nil || load() != nil else { return nil }
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl")
+        process.arguments = ["pkcs12", "-in", "mac.p12", "-nocerts", "-nodes", "-passin", "file:password"]
+        process.currentDirectoryURL = folder
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let text = String(decoding: data, as: UTF8.self)
+        guard process.terminationStatus == 0, let start = text.range(of: "-----BEGIN") else { return nil }
+        return String(text[start.lowerBound...])
+    }
+
     private static func create(_ address: String) {
         let files = FileManager.default
+        let kept = key()
         try? files.removeItem(at: folder)
         try? files.createDirectory(at: folder, withIntermediateDirectories: true,
                                    attributes: [.posixPermissions: 0o700])
@@ -44,6 +78,7 @@ enum Certificate {
         }
         let password = (0..<24).map { _ in String(format: "%x", Int.random(in: 0...15)) }.joined()
         write("password", password)
+        if let kept { write("mac.key", kept) }
         write("ca.cnf", """
         [req]
         distinguished_name = dn
@@ -65,7 +100,8 @@ enum Certificate {
         let steps = [
             ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "825",
              "-config", "ca.cnf", "-keyout", "ca.key", "-out", "authority.crt"],
-            ["req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=Island", "-keyout", "mac.key", "-out", "mac.csr"],
+            kept == nil ? ["req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=Island", "-keyout", "mac.key", "-out", "mac.csr"]
+                : ["req", "-new", "-key", "mac.key", "-subj", "/CN=Island", "-out", "mac.csr"],
             ["x509", "-req", "-sha256", "-days", "825", "-in", "mac.csr", "-CA", "authority.crt", "-CAkey", "ca.key",
              "-set_serial", "\(Int.random(in: 1...Int(Int32.max)))", "-extfile", "mac.cnf", "-out", "mac.crt"],
             ["pkcs12", "-export", "-inkey", "mac.key", "-in", "mac.crt", "-passout", "file:password", "-out", "mac.p12"],
@@ -82,7 +118,7 @@ enum Certificate {
             ok = ok && process.terminationStatus == 0
         }
         // La clé de l'autorité (et les intermédiaires) disparaissent.
-        for name in ["ca.key", "mac.key", "mac.csr", "ca.cnf", "mac.cnf"] {
+        for name in ["ca.key", "mac.csr", "ca.cnf", "mac.cnf"] {
             try? files.removeItem(at: folder.appendingPathComponent(name))
         }
         if ok { write("address", address) }

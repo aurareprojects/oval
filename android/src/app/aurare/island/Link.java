@@ -15,12 +15,9 @@ final class Link implements Closeable {
     private final OutputStream out;
     private final SecureRandom random = new SecureRandom();
 
-    Link(String host) throws IOException {
-        socket = (SSLSocket) SSLSocketFactory.getDefault().createSocket();
+    Link(String host, Pin pin) throws IOException {
+        socket = (SSLSocket) pin.sockets().createSocket();
         socket.connect(new java.net.InetSocketAddress(host, SOCKET_PORT), 5000);
-        SSLParameters parameters = socket.getSSLParameters();
-        parameters.setEndpointIdentificationAlgorithm("HTTPS"); // le certificat doit être celui de cette adresse
-        socket.setSSLParameters(parameters);
         socket.setSoTimeout(40000);
         socket.startHandshake();
         in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));

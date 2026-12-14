@@ -112,8 +112,11 @@ public class RemoteService extends Service {
             SharedPreferences prefs = getSharedPreferences("island", MODE_PRIVATE);
             String host = prefs.getString("host", null), token = prefs.getString("token", null);
             if (host == null || token == null) break;
-            try (Link l = new Link(host)) {
+            Pin trust = new Pin(prefs.getString("key", ""));
+            try (Link l = new Link(host, trust)) {
                 link = l;
+                // Appairé avant les empreintes : on retient celle de ce Mac.
+                if (!prefs.contains("key")) prefs.edit().putString("key", trust.seen).apply();
                 l.send(new JSONObject().put("type", "auth").put("token", token));
                 while (running) {
                     JSONObject message = l.read();

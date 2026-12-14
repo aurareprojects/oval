@@ -37,6 +37,7 @@ final class RemoteServer: ObservableObject {
     private var queueArt: [String: Data] = [:]
     private var upNext = NowQueue.State()
     private var movedKeys = Set<String>()     // titres déplacés depuis le téléphone
+    private(set) var fingerprint: String?          // voir Certificate.fingerprint
     private var checkingQueue = false
     private var hits: [String: Search.Hit] = [:]     // résultats envoyés, les seuls qu'on accepte d'ajouter
     private var lastTitle = ""
@@ -90,6 +91,7 @@ final class RemoteServer: ObservableObject {
               let secIdentity = sec_identity_create(identity) else { return }
 
         servedAddress = address
+        fingerprint = Certificate.fingerprint(of: identity)
         setup = listen(Self.port, NWParameters.tcp) { [weak self] in self?.serve($0, secure: false) }
         web = listen(Self.port + 1, NWParameters(tls: Self.tls(secIdentity))) { [weak self] in self?.serve($0, secure: true) }
 

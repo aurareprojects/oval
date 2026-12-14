@@ -18,15 +18,16 @@ final class Updater {
     static final String RESULT = "app.aurare.island.INSTALL";
     private static volatile boolean busy;
 
-    static void check(Activity activity, String host) {
+    static void check(Activity activity, String host, String key) {
         if (busy || host.isEmpty()) return;
         busy = true;
+        Pin pin = new Pin(key);
         new Thread(() -> {
             try {
                 String base = "https://" + host + ":" + Link.PAGE_PORT;
-                long latest = Long.parseLong(text(base + "/android.version").trim());
+                long latest = Long.parseLong(text(base + "/android.version", pin).trim());
                 long mine = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).getLongVersionCode();
-                if (latest > mine) install(activity, base + "/island.apk");
+                if (latest > mine) install(activity, base + "/island.apk", pin);
             } catch (Exception ignored) {
                 // Mac éteint ou pas de paquet : on réessaiera à la prochaine ouverture.
             } finally {
@@ -35,28 +36,31 @@ final class Updater {
         }).start();
     }
 
-    private static InputStream open(String url) throws IOException {
+    private static InputStream open(String url, Pin pin) throws IOException {
         HttpsURLConnection connection = (HttpsURLConnection) new URL(url).openConnection();
+        // L'empreinte dit quel Mac c'est, mieux que son nom : voir Pin.
+        connection.setSSLSocketFactory(pin.sockets());
+        connection.setHostnameVerifier((name, session) -> true);
         connection.setConnectTimeout(5000);
         connection.setReadTimeout(15000);
         if (connection.getResponseCode() != 200) throw new IOException("introuvable");
         return connection.getInputStream();
     }
 
-    private static String text(String url) throws IOException {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(open(url)))) {
+    private static String text(String url, Pin pin) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(open(url, pin)))) {
             return reader.readLine();
         }
     }
 
-    private static void install(Activity activity, String url) throws IOException {
+    private static void install(Activity activity, String url, Pin pin) throws IOException {
         PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(activity.getPackageName());
         if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         int id = installer.createSession(params);
         try (PackageInstaller.Session session = installer.openSession(id)) {
-            try (InputStream in = open(url); OutputStream out = session.openWrite("island", 0, -1)) {
+            try (InputStream in = open(url, pin); OutputStream out = session.openWrite("island", 0, -1)) {
                 byte[] buffer = new byte[65536];
                 for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
                 session.fsync(out);

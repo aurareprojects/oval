@@ -40,10 +40,13 @@ public class MainActivity extends Activity {
         if (!wanted.isEmpty()) requestPermissions(wanted.toArray(new String[0]), 1);
     }
 
+    private String linkKey;                       // empreinte du Mac, donnée par le QR code
+
     private void show() {
         Uri link = getIntent().getData();
         String linkHost = link == null ? null : link.getQueryParameter("host");
         String linkPin = link == null ? null : link.getQueryParameter("pin");
+        linkKey = link == null ? null : link.getQueryParameter("key");
         String token = prefs.getString("token", null);
         // Android peut représenter un ancien lien (après une mise à jour) : un code
         // déjà utilisé ne doit pas redemander l'appairage.
@@ -94,19 +97,23 @@ public class MainActivity extends Activity {
     private void pair(Button button) {
         String address = host.getText().toString().trim(), code = pin.getText().toString().trim();
         button.setEnabled(false);
+        // Empreinte du QR code, pour l'adresse qu'il donne ; tapée à la main : retenue à la connexion.
+        Uri link_ = getIntent().getData();
+        boolean scanned = link_ != null && address.equals(link_.getQueryParameter("host"));
+        Pin trust = new Pin(scanned ? linkKey : null);
         new Thread(() -> {
             String failure = null;
-            try (Link link = new Link(address)) {
+            try (Link link = new Link(address, trust)) {
                 link.send(new JSONObject().put("type", "pair").put("pin", code).put("name", Build.MODEL));
                 JSONObject answer = link.read();
                 if ("welcome".equals(answer.optString("type"))) {
                     prefs.edit().putString("host", address).putString("token", answer.getString("token"))
-                            .putString("usedPin", code).apply();
+                            .putString("usedPin", code).putString("key", trust.seen).apply();
                 } else {
                     failure = "Code refusé : rouvre la fenêtre sur le Mac.";
                 }
             } catch (javax.net.ssl.SSLException e) {
-                failure = "Certificat du Mac non reconnu : installe-le d'abord.";
+                failure = "Ce n'est pas le Mac du QR code : scanne-le à nouveau.";
             } catch (Exception e) {
                 failure = "Mac injoignable : vérifie l'adresse et le Wi-Fi.";
             }
@@ -133,7 +140,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             // On reste sur la page du Mac.
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !address.equals(request.getUrl().getHost());
+                return !"127.0.0.1".equals(request.getUrl().getHost());
             }
             @Override public void onPageFinished(WebView view, String url) {
                 sendBars();
@@ -171,8 +178,14 @@ public class MainActivity extends Activity {
             sendBars();
             return WindowInsets.CONSUMED;
         });
-        // Le jeton passe après « # » : il n'est jamais envoyé dans la requête.
-        web.loadUrl("https://" + address + ":" + Link.PAGE_PORT + "/#token=" + Uri.encode(token));
+        // La page arrive par le relais local ; le jeton passe après « # », jamais envoyé.
+        try {
+            Tunnel.start(address, prefs.getString("key", ""));
+        } catch (java.io.IOException e) {
+            Toast.makeText(this, "Impossible d'ouvrir le relais : redémarre l'appli.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        web.loadUrl("http://127.0.0.1:" + Link.PAGE_PORT + "/#token=" + Uri.encode(token));
     }
 
     private int barTop, barBottom;
@@ -203,7 +216,7 @@ public class MainActivity extends Activity {
         super.onResume();
         // Jeton refusé ou oublié par le Mac : retour à l'appairage.
         if (web != null && prefs.getString("token", null) == null) show();
-        Updater.check(this, prefs.getString("host", ""));
+        Updater.check(this, prefs.getString("host", ""), prefs.getString("key", ""));
     }
 
     @Override public void onBackPressed() {

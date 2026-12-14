@@ -18,13 +18,20 @@ Messages JSON en UTF-8 sur WebSocket, réseau local seulement.
 
 - Annonce Bonjour `_island._tcp`, TXT : `v=1`, `name=<nom de l'ordi>`, `id=<uuid de l'hôte>`.
   Utile à une future app native. **Une page web ne sait pas lire Bonjour** : la PWA
-  s'ouvre par le QR code, qui contient `http://<ip>:<port>/#pin=123456`.
+  s'ouvre par le QR code, qui contient `http://<ip>:<port>/#pin=123456&key=<empreinte>`.
 - PIN à 6 chiffres, valable 10 minutes, une seule fois, 5 essais. L'hôte rend un jeton aléatoire
   (32 octets) que le téléphone garde.
 - L'hôte refuse les adresses hors réseau local et tout message avant `auth` ou `pair`.
 - TLS avec une autorité créée par le Mac, limitée aux adresses locales, dont la
-  clé est effacée aussitôt (voir `Certificate.swift`). Le certificat se télécharge
-  en http : à faire sur son propre Wi-Fi.
+  clé est effacée aussitôt (voir `Certificate.swift`).
+- **Appli Android** : elle n'embarque aucun certificat. Elle retient l'**empreinte** du Mac
+  (SHA-256 de sa clé publique, en hexadécimal) et n'accepte ensuite que lui. L'empreinte
+  vient du QR code (`key`) ; adresse tapée à la main : retenue à la première connexion.
+  La clé du Mac ne change pas quand son adresse change.
+  La page de la télécommande passe par un relais dans l'appli (`http://127.0.0.1:8766` et
+  `ws://127.0.0.1:8767`, sur le téléphone seulement) qui chiffre et vérifie l'empreinte.
+- **Navigateur** : il faut installer le certificat de l'autorité, téléchargé en http
+  (à faire sur son propre Wi-Fi).
 
 ## Télécommande → hôte
 
