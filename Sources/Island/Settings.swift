@@ -67,9 +67,26 @@ final class Settings: ObservableObject {
     @Published var soundDuration = number("soundDuration", 2) { didSet { save(soundDuration, "soundDuration") } }
     @Published var soundStyle = text("soundStyle", "white") { didSet { save(soundStyle, "soundStyle") } }
     @Published var soundPercent = bool("soundPercent", true) { didSet { save(soundPercent, "soundPercent") } }
-    @Published var soundDevice = bool("soundDevice", false) { didSet { save(soundDevice, "soundDevice") } }
+    
+    @Published var lowWarning = bool("lowWarning", true) { didSet { save(lowWarning, "lowWarning") } }
+    @Published var batteryHideLabel = bool("batteryHideLabel", false) { didSet { save(batteryHideLabel, "batteryHideLabel") } }
+    @Published var batteryHidePercent = bool("batteryHidePercent", false) { didSet { save(batteryHidePercent, "batteryHidePercent") } }
+    @Published var soundHideLabel = bool("soundHideLabel", false) { didSet { save(soundHideLabel, "soundHideLabel") } }
+    @Published var soundSpeed = text("soundSpeed", "fast") { didSet { save(soundSpeed, "soundSpeed") } }
+    @Published var soundIcon = text("soundIcon", "device") { didSet { save(soundIcon, "soundIcon") } }
+    @Published var brightness = bool("brightness", true) { didSet { save(brightness, "brightness") } }
+    @Published var brightnessDuration = number("brightnessDuration", 1.5) { didSet { save(brightnessDuration, "brightnessDuration") } }
+    @Published var brightnessStyle = text("brightnessStyle", "white") { didSet { save(brightnessStyle, "brightnessStyle") } }
+    @Published var brightnessPercent = bool("brightnessPercent", false) { didSet { save(brightnessPercent, "brightnessPercent") } }
+    @Published var brightnessHideLabel = bool("brightnessHideLabel", false) { didSet { save(brightnessHideLabel, "brightnessHideLabel") } }
+    @Published var brightnessSpeed = text("brightnessSpeed", "fast") { didSet { save(brightnessSpeed, "brightnessSpeed") } }
+    /// Remplacer les barres de volume et de luminosité de macOS (demande l'Accessibilité).
+    @Published var replaceHud = bool("replaceHud", false) { didSet { save(replaceHud, "replaceHud") } }
 
     // Calendrier
+    @Published var calendarInIsland = bool("calendarInIsland", true) { didSet { save(calendarInIsland, "calendarInIsland") } }
+    @Published var hourlyChime = bool("hourlyChime", false) { didSet { save(hourlyChime, "hourlyChime") } }
+    @Published var calendarColor = bool("calendarColor", false) { didSet { save(calendarColor, "calendarColor") } }
     @Published var calendar = bool("calendar", false) { didSet { save(calendar, "calendar") } }
     @Published var calendarLead = number("calendarLead", 5) { didSet { save(calendarLead, "calendarLead") } }
     @Published var calendarSound = bool("calendarSound", false) { didSet { save(calendarSound, "calendarSound") } }

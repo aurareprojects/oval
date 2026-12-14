@@ -8,8 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var server: RemoteServer?
     private var pairing: PairingWindow?
 
-    @objc private func connectPhone() { pairing?.show() }
-    @objc private func forgetPhones() { server?.forgetPhones() }
+    func connectPhone() { pairing?.show() }
+    func forgetPhones() { server?.forgetPhones() }
 
     private let preferences = SettingsWindow()
     @objc private func showPreferences() { preferences.show() }
@@ -34,8 +34,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pairing = PairingWindow(server: server)
 
         let menu = NSMenu()
-        menu.addItem(withTitle: "Connecter mon téléphone…", action: #selector(connectPhone), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Oublier les téléphones", action: #selector(forgetPhones), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Préférences…", action: #selector(showPreferences), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quitter Island", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

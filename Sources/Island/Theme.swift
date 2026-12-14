@@ -11,6 +11,8 @@ enum Theme {
     // Étendu.
     static let expandedWidth: CGFloat = 372
     static let expandedExtraHeight: CGFloat = 148   // sous l'encoche
+    static let duoWidth: CGFloat = 340              // lecteur + calendrier
+    static let duoExtraHeight: CGFloat = 158
 
     // Coins : (haut évasé, bas arrondi)
     static let collapsedCorners: (top: CGFloat, bottom: CGFloat) = (8, 12)

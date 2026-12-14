@@ -193,9 +193,11 @@ final class MediaPlayers {
         }
         track.quality = quality.isEmpty ? nil : quality.joined(separator: " · ")
 
-        // Sans perte : seulement si Music le dit (Dolby Atmos n'est pas lisible).
+        // Logo : seulement si Music le dit. Il ne dit rien de la sortie réelle en streaming.
         let kind = f[12].lowercased()
-        if kind.contains("lossless") || kind.contains("sans perte") {
+        if kind.contains("atmos") {
+            track.badge = "atmos"
+        } else if kind.contains("lossless") || kind.contains("sans perte") {
             track.badge = number(f[10]) > 48_000 ? "hires" : "lossless"
         }
 

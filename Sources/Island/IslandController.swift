@@ -145,7 +145,7 @@ final class IslandController {
         watchMouse()
         watchScroll()
         settingsWatch = settings.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.place(); self?.checkFront() }
+            DispatchQueue.main.async { self?.place(); self?.checkFront(); self?.model.hudKeys?.update() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
                                                           object: nil, queue: .main) { [weak self] _ in self?.checkFront() }
@@ -155,6 +155,13 @@ final class IslandController {
         // « --args --notice » : une alerte d'exemple (pour le design).
         if CommandLine.arguments.contains("--notice") {
             model.show(Notice(symbol: "bolt.fill", title: "En charge", detail: "82 %", tint: .green), for: 15, sound: false)
+        }
+
+        // « --args --demo-calendar » : faux évènements, pour le design.
+        if CommandLine.arguments.contains("--demo-calendar") {
+            model.demoCalendar = true
+            model.events = [DayEvent(id: "1", title: "Studio", time: "14:00 – 16:00", color: .blue),
+                            DayEvent(id: "2", title: "Anniversaire Nathalie", time: "19:00 – 22:00", color: .purple)]
         }
 
         // « open Island.app --args --expanded » : démarre déplié (pratique pour le design).

@@ -8,8 +8,8 @@ JAR="$SDK/platforms/android-36/android.jar"
 OUT=build
 KEYS="$HOME/Library/Application Support/Island"
 rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$KEYS"
-# Le certificat de ce Mac (créé par Island à la première « Connecter mon téléphone »).
-[ -f "$KEYS/tls/authority.crt" ] || { echo "Pas encore de certificat : ouvre « Connecter mon téléphone » une fois."; exit 1; }
+# Le certificat de ce Mac (créé par Island au premier « Connecter un téléphone »).
+[ -f "$KEYS/tls/authority.crt" ] || { echo "Pas encore de certificat : ouvre Préférences → Téléphone → « Connecter un téléphone » une fois."; exit 1; }
 cp -R res "$OUT/res" && mkdir -p "$OUT/res/raw" && cp "$KEYS/tls/authority.crt" "$OUT/res/raw/mac_ca.crt"
 "$TOOLS/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
 "$TOOLS/aapt2" link -o "$OUT/base.apk" -I "$JAR" --manifest AndroidManifest.xml "$OUT/res.zip" \

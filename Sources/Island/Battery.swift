@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import IOKit.ps
 import SwiftUI
 
@@ -40,7 +40,8 @@ final class BatteryWatch {
         if now.plugged != last.plugged {
             show(now.plugged ? "En charge" : "Sur batterie", now.level, now.plugged ? .green : .white,
                  now.plugged ? "bolt.fill" : "battery.75percent")
-        } else if !now.plugged, now.level <= Int(s.lowThreshold), last.level > Int(s.lowThreshold) {
+        } else if s.lowWarning, !now.plugged, now.level <= Int(s.lowThreshold), last.level > Int(s.lowThreshold) {
+            if s.batterySound { NSSound(named: "Tink")?.play() }
             show("Batterie faible", now.level, .red, "battery.25percent")
         }
     }
@@ -53,7 +54,9 @@ final class BatteryWatch {
     }
 
     private func show(_ title: String, _ level: Int, _ tint: Color, _ symbol: String) {
-        model.show(Notice(symbol: symbol, title: title, detail: "\(level) %", tint: tint),
-                   for: Settings.shared.batteryDuration, sound: Settings.shared.batterySound)
+        let s = Settings.shared
+        model.show(Notice(symbol: symbol, title: s.batteryHideLabel ? "" : title,
+                          detail: s.batteryHidePercent ? "" : "\(level) %", tint: tint),
+                   for: s.batteryDuration, sound: false)
     }
 }

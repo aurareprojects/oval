@@ -94,12 +94,36 @@ final class AudioWatch {
         defer { (volume, muted) = (level, mute) }
         let s = Settings.shared
         guard s.sound, let level, mute != muted || abs(level - (volume ?? level)) > 0.001 else { return }
-        let shown = mute ? 0 : Double(level)
-        let tint: Color = s.soundStyle == "accent" ? .accentColor : .white
-        let icon = shown == 0 ? "speaker.slash.fill" : bluetooth ? symbol
+        showVolume(mute ? 0 : Double(level))
+    }
+
+    /// Volume réglable de la sortie actuelle, ou nil (carte son à molette).
+    var level: Float32? { read().0 }
+    var isMuted: Bool { read().1 }
+
+    func set(level: Float32) {
+        var address = Self.address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume)
+        var value = level
+        AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &value)
+        if level > 0 && read().1 { set(muted: false) }
+    }
+
+    func set(muted: Bool) {
+        var address = Self.address(kAudioDevicePropertyMute)
+        var value: UInt32 = muted ? 1 : 0
+        AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
+    }
+
+    func showVolume(_ shown: Double) {
+        let s = Settings.shared
+        let tint: Color = s.soundStyle == "accent" ? Look.accent
+            : s.soundStyle == "glow" ? Color(red: 0.93, green: 0.6, blue: 0.4) : .white
+        let speaker = shown == 0 ? "speaker.slash.fill"
             : shown < 0.34 ? "speaker.wave.1.fill" : shown < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
-        model.show(Notice(symbol: icon, title: s.soundDevice ? name : "Volume",
-                          detail: s.soundPercent ? "\(Int((shown * 100).rounded())) %" : "", level: shown, tint: tint),
+        let icon = shown > 0 && bluetooth && s.soundIcon == "device" ? symbol : speaker
+        model.show(Notice(symbol: icon, title: s.soundHideLabel ? "" : "Volume",
+                          detail: s.soundPercent ? "\(Int((shown * 100).rounded())) %" : "", level: shown,
+                          tint: tint, glow: s.soundStyle == "glow", speed: s.soundSpeed),
                    for: s.soundDuration, sound: false)
     }
 }

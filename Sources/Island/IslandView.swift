@@ -21,13 +21,15 @@ struct IslandView: View {
 
         // Pochette et barres : une seule vue chacune, qui glisse d'une place à l'autre.
         let wide = model.track?.isWide ?? false
-        let art: CGSize = wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
-                               : (open ? CGSize(width: 60, height: 60) : CGSize(width: 20, height: 20))
+        let duo = open && model.showsCalendar
+        let big: CGFloat = duo ? 56 : 60
+        let art: CGSize = wide ? (open ? (duo ? CGSize(width: 96, height: 54) : CGSize(width: 96, height: 54)) : CGSize(width: 22, height: 13))
+                               : (open ? CGSize(width: big, height: big) : CGSize(width: 20, height: 20))
         let artOrigin = open
-            ? CGPoint(x: 32, y: screen.topInset + 8)
+            ? CGPoint(x: screen.sidePad, y: screen.topInset + 8)
             : CGPoint(x: side, y: (height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: size.width - 32 - 22, y: screen.topInset + 30)
+            ? CGPoint(x: size.width - screen.sidePad - 22, y: screen.topInset + 30)
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
         let notice = open ? nil : model.notice
@@ -41,10 +43,16 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if open, model.track != nil {
-                ExpandedContent(model: model)
+            if open, model.track != nil || duo {
+                Group {
+                    if duo {
+                        DuoContent(model: model, side: screen.sidePad, artHeight: art.height)
+                    } else {
+                        ExpandedContent(model: model, side: screen.sidePad)
+                    }
+                }
                     .padding(.top, screen.topInset + 8)
-                    .frame(width: Theme.expandedWidth, alignment: .top)
+                    .frame(width: size.width, alignment: .top)
                     .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
                                           identity: Appear(progress: 1, blur: settings.progressiveBlur)))
             }
@@ -65,13 +73,16 @@ struct IslandView: View {
                     .frame(width: art.width, height: art.height)
                     .clipShape(RoundedRectangle(cornerRadius: open ? 12 : 5, style: .continuous))
                     .offset(x: artOrigin.x, y: artOrigin.y)
+                    .onTapGesture {
+                        if open { OpenSource.open(track, .album) } else { expand() }
+                    }
 
-                if open || !settings.noCompactWaveform {
+                if (open && !duo) || (!open && !settings.noCompactWaveform) {
                     Equalizer(playing: track.isPlaying, colors: barColors(track))
                         .frame(width: 22, height: 14)
                         .offset(x: barsOrigin.x, y: barsOrigin.y)
                 }
-            } else if open {
+            } else if open && !duo {
                 Text("Rien en lecture")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
@@ -84,12 +95,16 @@ struct IslandView: View {
         .overlay { if settings.contrastOutline { shape.stroke(.white.opacity(0.18), lineWidth: 1) } }
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
-        .onTapGesture {
-            if !screen.expanded { model.islandOpened(true); withAnimation(Theme.open) { screen.expanded = true } }
-        }
+        .onTapGesture { expand() }
         .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
+    }
+
+    private func expand() {
+        guard !screen.expanded else { return }
+        model.islandOpened(true)
+        withAnimation(Theme.open) { screen.expanded = true }
     }
 }
 

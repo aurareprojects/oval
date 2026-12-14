@@ -56,7 +56,7 @@ Quitter Alcove pendant les essais : il passe par-dessus.
 certificat inclus, mise à jour à l'ouverture depuis le Mac. L'APK se télécharge sur la
 page du QR code. La clé de signature est dans `~/Library/Application Support/Island/`.
 
-Sans l'appli : menu pilule > « Connecter mon téléphone », scanner (même Wi-Fi), suivre la page :
+Sans l'appli : menu pilule > Préférences > Téléphone > « Connecter un téléphone », scanner (même Wi-Fi), suivre la page :
 certificat une seule fois, puis « Ajouter à l'écran d'accueil ». Trois onglets :
 lecture, à suivre, bibliothèque. Si la page ne s'ouvre pas sur Android : Réglages >
 Applis > Chrome > Autorisations > « Appareils à proximité ».

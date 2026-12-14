@@ -59,6 +59,10 @@ final class IslandScreen: ObservableObject {
                                    height: notch.height + Settings.shared.notchHeight)
     }
 
+    /// Ouvert : les coins évasés du haut, et la marge à gauche et à droite.
+    var flare: CGFloat { pill ? 0 : Theme.expandedCorners.top }
+    var sidePad: CGFloat { flare + (pill ? 20 : 16) }
+
     /// Au milieu d'une alerte : la caméra, ou presque rien sur une pilule.
     var noticeGap: CGFloat { pill ? 16 : adjustedNotch.width }
 
@@ -68,6 +72,9 @@ final class IslandScreen: ObservableObject {
     /// Taille de l'îlot dans son état actuel (coins compris).
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
+            if model.showsCalendar {
+                return CGSize(width: Theme.duoWidth + 2 * flare, height: topInset + Theme.duoExtraHeight)
+            }
             return CGSize(width: Theme.expandedWidth, height: topInset + Theme.expandedExtraHeight)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
@@ -129,6 +136,10 @@ final class IslandModel: ObservableObject {
     }
 
     @Published private(set) var notice: Notice?
+    /// Évènements du jour, relus à chaque ouverture de l'îlot.
+    @Published var events: [DayEvent] = []
+    var demoCalendar = false
+    var showsCalendar: Bool { demoCalendar || (Settings.shared.calendar && Settings.shared.calendarInIsland && Agenda.allowed) }
     private var noticeWork: DispatchWorkItem?
 
     func show(_ value: Notice, for seconds: Double, sound: Bool) {
@@ -141,18 +152,30 @@ final class IslandModel: ObservableObject {
     }
 
     private var battery: BatteryWatch?
-    private var audio: AudioWatch?
+    private(set) var audio: AudioWatch?
+    private(set) var hudKeys: HudKeys?
     private(set) var agenda: Agenda?
+
+    func showBrightness(_ shown: Double) {
+        let s = Settings.shared
+        let tint: Color = s.brightnessStyle == "accent" ? Look.accent : .white
+        show(Notice(symbol: shown < 0.5 ? "sun.min.fill" : "sun.max.fill", title: s.brightnessHideLabel ? "" : "Écran",
+                    detail: s.brightnessPercent ? "\(Int((shown * 100).rounded())) %" : "", level: shown,
+                    tint: tint, glow: s.brightnessStyle == "glow", speed: s.brightnessSpeed),
+             for: s.brightnessDuration, sound: false)
+    }
 
     func startWatching() {
         battery = BatteryWatch(model: self)
         audio = AudioWatch(model: self)
         agenda = Agenda(model: self)
+        hudKeys = HudKeys(model: self)
     }
 
     private var openIslands = 0
     func islandOpened(_ open: Bool) {
         openIslands = max(0, openIslands + (open ? 1 : -1))
+        if open, !demoCalendar, showsCalendar { events = agenda?.today() ?? [] }
         players.watch(openIslands > 0)
     }
     /// Vrai pendant qu'on fait glisser la barre de progression.

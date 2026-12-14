@@ -5,15 +5,17 @@ import SwiftUI
 struct ExpandedContent: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var settings = Settings.shared
+    let side: CGFloat
 
     var body: some View {
         if let track = model.track {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(displayTitle(track)).font(.system(size: 15, weight: .semibold))
+                        TitleLine(track: track, title: cleanTitle(track.title), size: 15)
                         Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary)
-                        Text([track.sourceName, settings.badge == "format" ? track.quality : nil].compactMap { $0 }.joined(separator: " · "))
+                            .onTapGesture { OpenSource.open(track, .artist) }
+                        Text(track.sourceName)
                             .font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary)
                     }
                     .lineLimit(1)
@@ -50,19 +52,71 @@ struct ExpandedContent: View {
                         .disabled(!settings.showRepeat)
                 }
             }
-            .padding(.horizontal, 32)
+            .padding(.horizontal, side)
             .foregroundStyle(.white)
         }
     }
 
-    /// Sans « (Remastered) », « [feat. …] », « - Radio Edit »… si demandé.
-    private func displayTitle(_ track: NowPlaying) -> String {
-        guard settings.hideTitleExtras else { return track.title }
-        let clean = track.title.replacingOccurrences(
+}
+
+/// Titre cliquable, suivi du logo de qualité.
+struct TitleLine: View {
+    let track: NowPlaying
+    let title: String
+    let size: CGFloat
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title).font(.system(size: size, weight: .semibold)).lineLimit(1)
+                .onTapGesture { OpenSource.open(track, .track) }
+            if Settings.shared.badge == "format", let badge = track.badge { QualityBadge(kind: badge) }
+        }
+    }
+}
+
+/// Îlot ouvert en deux moitiés : le lecteur à gauche, le calendrier à droite.
+struct DuoContent: View {
+    @ObservedObject var model: IslandModel
+    let side: CGFloat
+    let artHeight: CGFloat
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Color.clear.frame(height: artHeight)      // place de la pochette
+                if let track = model.track {
+                    TitleLine(track: track, title: displayTitle(track), size: 13.5).padding(.top, 9)
+                    Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+                        .onTapGesture { OpenSource.open(track, .artist) }
+                    HStack(spacing: 10) {
+                        ControlButton(symbol: "backward.fill", size: 16, action: model.previous)
+                        ControlButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 24, action: model.togglePlay)
+                        ControlButton(symbol: "forward.fill", size: 16, action: model.next)
+                    }
+                    .padding(.top, 6)
+                } else {
+                    Text("Rien en lecture").font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 9)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Rectangle().fill(.white.opacity(0.12)).frame(width: 1)
+            CalendarColumn(events: model.events).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(height: 136, alignment: .top)
+        .padding(.horizontal, side)
+        .foregroundStyle(.white)
+    }
+
+    private func displayTitle(_ track: NowPlaying) -> String { cleanTitle(track.title) }
+}
+
+/// Sans « (Remastered) », « [feat. …] », « - Radio Edit »… si demandé.
+private func cleanTitle(_ title: String) -> String {
+    guard Settings.shared.hideTitleExtras else { return title }
+        let clean = title.replacingOccurrences(
             of: #"\s*([\(\[][^\)\]]*[\)\]]|-\s[^-]*(Remaster|Edit|Version|Mix|Live)[^-]*$)"#,
             with: "", options: [.regularExpression, .caseInsensitive])
-        return clean.isEmpty ? track.title : clean
-    }
+        return clean.isEmpty ? title : clean
 }
 
 struct ProgressRow: View {

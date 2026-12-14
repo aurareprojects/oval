@@ -137,7 +137,7 @@ const status = text => { $("status").textContent = text || ""; $("status").hidde
 function askPin(message) {
   $("views").hidden = $("dock").hidden = $("mini").hidden = true;
   $("pair").hidden = false;
-  status(message || "Sur le Mac : « Connecter mon téléphone »");
+  status(message || "Sur le Mac : Préférences → Téléphone");
 }
 $("pair").onsubmit = event => { event.preventDefault(); pin = $("pin").value; token = null; delay = 1000; connect(); };
 

@@ -8,6 +8,9 @@ struct Notice: Equatable {
     /// Jauge entre 0 et 1, à la place du texte de droite (volume).
     var level: Double?
     var tint: Color = .white
+    var glow = false
+    /// Façon dont la jauge rejoint sa nouvelle valeur.
+    var speed = "fast"
 }
 
 struct NoticeView: View {
@@ -23,7 +26,7 @@ struct NoticeView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(notice.tint)
                     .frame(width: 18)
-                Text(notice.title).lineLimit(1).truncationMode(.tail)
+                if !notice.title.isEmpty { Text(notice.title).lineLimit(1).truncationMode(.tail) }
                 Spacer(minLength: 0)
             }
             .padding(.leading, side)
@@ -32,11 +35,15 @@ struct NoticeView: View {
             HStack(spacing: 6) {
                 Spacer(minLength: 0)
                 if let level = notice.level {
+                    let motion: Animation? = notice.speed == "instant" ? nil
+                        : .smooth(duration: notice.speed == "smooth" ? 0.35 : 0.15)
                     Capsule().fill(.white.opacity(0.22))
                         .frame(width: 46, height: 5)
                         .overlay(alignment: .leading) {
                             Capsule().fill(notice.tint).frame(width: 46 * min(max(level, 0), 1))
+                                .shadow(color: notice.glow ? notice.tint.opacity(0.9) : .clear, radius: 5)
                         }
+                        .animation(motion, value: level)
                 }
                 Text(notice.detail).lineLimit(1).monospacedDigit().foregroundStyle(notice.tint)
             }

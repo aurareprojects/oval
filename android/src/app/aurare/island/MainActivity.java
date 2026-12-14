@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         box.setBackgroundColor(Color.BLACK);
 
         TextView text = new TextView(this);
-        text.setText("Sur le Mac : icône pilule → « Connecter mon téléphone »");
+        text.setText("Sur le Mac : Préférences → Téléphone");
         text.setTextColor(Color.LTGRAY);
         text.setGravity(Gravity.CENTER);
         host = field("Adresse du Mac (192.168.…)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);

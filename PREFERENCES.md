@@ -18,8 +18,12 @@ Fenêtre : barre latérale à gauche, groupes de réglages à droite.
 
 ## État au 14/12/2026
 
-- Fait : Général, Lecture en cours, Batterie, Connectivité (Bluetooth, sans le niveau de charge
-  des écouteurs), Son (blanc ou accent ; pas la « lueur » ; la barre de macOS reste), Calendrier
-  (rappel, délai, son, choix des agendas ; pas la météo, la vue du mois ni « partir maintenant »).
-- Pas fait : Concentration (demande l'accès complet au disque), Écran verrouillé (rien d'officiel),
-  Écran / luminosité (pas de moyen officiel), « cacher en jeu », activités « calendrier » et « duo ».
+Fenêtre refaite d'après les captures (cartes, interrupteurs, curseurs, tuiles). Ce qui n'est pas
+fait est grisé avec un marteau.
+
+- Fait : Général, Batterie, Connectivité (symboles seulement), Écran et Son (avec « Remplacer les
+  barres de macOS », autorisation Accessibilité), Lecture en cours, Calendrier (vue dans l'îlot
+  ouvert), Téléphone (connecter, oublier).
+- Pas fait : Concentration, Écran verrouillé, Fichiers, jeu, activités au repos « calendrier » et
+  « duo », gestes d'activités, météo, vue du mois, « partir maintenant », badge explicite, onde du
+  vrai son, retournement de pochette, niveau de charge des écouteurs, modèles 3D.
