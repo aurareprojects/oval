@@ -44,7 +44,10 @@ struct LocalSources {
         if waited { local.remove(app) }
         // Un blanc entre deux titres ne fait rien disparaître.
         if local.contains(app) { return .here }
+        // Retenue comme « ailleurs » seulement après le délai : mise en pause avant (lecture puis
+        // pause coup sur coup, le son n'ayant pas eu le temps de sortir), elle disparaissait.
+        guard waited else { return .pending }
         silent.insert(app)
-        return waited ? .elsewhere : .pending
+        return .elsewhere
     }
 }
