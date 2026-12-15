@@ -145,24 +145,7 @@ struct QualityBadge: View {
                 }
                 .frame(width: 14, height: 10)
             } else {
-                // La vague « Sans perte » d'Apple Music : trois rubans qui s'entrelacent, de plus en plus hauts
-                // vers le milieu, puis qui retombent.
-                Canvas { context, size in
-                    let mid = size.height / 2
-                    for k in 0..<3 {
-                        var ribbon = Path()
-                        for step in 0...40 {
-                            let u = Double(step) / 40
-                            let x = (u * 0.58 + Double(k) * 0.21) * size.width
-                            let amplitude = 0.55 + 0.45 * sin(Double.pi * u)
-                            let y = mid - CGFloat(sin(u * Double.pi * 2) * amplitude) * (mid - 0.8)
-                            let point = CGPoint(x: x, y: y)
-                            if step == 0 { ribbon.move(to: point) } else { ribbon.addLine(to: point) }
-                        }
-                        context.stroke(ribbon, with: .foreground, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-                    }
-                }
-                .frame(width: 24, height: 14)
+                LosslessWave().fill(.foreground).frame(width: 20, height: 12)
             }
         }
         .foregroundStyle(.white.opacity(0.55))

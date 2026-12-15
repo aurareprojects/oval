@@ -492,7 +492,7 @@ final class MediaPlayers {
         // et ce que la sortie sait faire (au-dessus de 48 kHz : haute résolution).
         if track.badge == nil, player == .music, let prefs = UserDefaults(suiteName: "com.apple.Music"),
            prefs.bool(forKey: "losslessEnabled") {
-            track.badge = AudioReport.read().sampleRate > 48_000 ? "hires" : "lossless"
+            track.badge = model.outputRate > 48_000 ? "hires" : "lossless"
         }
 
         let key = "\(player.rawValue)|\(f[11])|\(f[3])"

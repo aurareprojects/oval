@@ -224,6 +224,8 @@ final class IslandModel: ObservableObject {
     @Published var outputName = ""
     /// Le format réel de la sortie (« 24 bits · 44,1 kHz ») : montré quand Music ne dit pas la qualité du titre.
     @Published var outputFormat = ""
+    /// Fréquence de la sortie (Hz), relue avec le nom : pas de lecture Core Audio à chaque relevé du lecteur.
+    var outputRate: Double = 0
     private var outputTimer: Timer?
     func watchOutput() {
         guard outputTimer == nil else { return }
@@ -232,6 +234,7 @@ final class IslandModel: ObservableObject {
             let name = report.device
             if name != "—", name != outputName { outputName = name }
             let format = report.sampleRate > 0 ? [report.bits > 0 ? "\(report.bits) bits" : nil, AudioReport.khz(report.sampleRate)].compactMap { $0 }.joined(separator: " · ") : ""
+            outputRate = report.sampleRate
             if format != outputFormat { outputFormat = format }
         }
         read()
