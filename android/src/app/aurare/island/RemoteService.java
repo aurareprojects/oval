@@ -232,7 +232,7 @@ public class RemoteService extends Service {
             running = true;
             thread = new Thread(this::run, "island-link");
             thread.start();
-            pinger.scheduleWithFixedDelay(() -> send("ping", new JSONObject()), 15, 15, TimeUnit.SECONDS);
+            pinger.scheduleWithFixedDelay(() -> send("ping", new JSONObject()), 30, 30, TimeUnit.SECONDS);
         }
         return START_STICKY;
     }

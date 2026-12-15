@@ -85,6 +85,13 @@ final class MediaPlayers {
         if open {
             // Jamais l'app qui se sert du micro : c'est peut-être l'appel lui-même.
             guard micCut == nil, let track = model.track, track.isPlaying, !users.contains(track.bundleID) else { return }
+            // Si un autre lecteur fait du bruit que celui affiché (YouTube pendant qu'Apple Music reste « affiché »),
+            // ce n'est pas lui qu'on a coupé : on ne le relancera pas à la fin du micro.
+            let sounding = AudioOutputs.playingApps()
+            if !sounding.isEmpty, !sounding.contains(track.bundleID) {
+                OneAtATime.log("micro : \(track.bundleID) affiché mais c'est \(sounding.sorted().joined(separator: ", ")) qui joue : rien à reprendre")
+                return
+            }
             micCut = track.bundleID
             model.togglePlay(fadeOut: 0.6)               // plus doux : personne n'a appuyé
         } else {

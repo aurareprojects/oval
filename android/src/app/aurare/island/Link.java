@@ -18,7 +18,7 @@ final class Link implements Closeable {
     Link(String host, Pin pin) throws IOException {
         socket = (SSLSocket) pin.sockets().createSocket();
         socket.connect(new java.net.InetSocketAddress(host, SOCKET_PORT), 5000);
-        socket.setSoTimeout(40000);
+        socket.setSoTimeout(75000);
         socket.startHandshake();
         in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
         out = socket.getOutputStream();
