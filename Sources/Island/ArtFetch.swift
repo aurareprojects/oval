@@ -5,6 +5,7 @@ import AppKit
 enum ArtFetch {
     private static var cache: [String: Data] = [:]
     private static var pending: Set<String> = []
+    private static var attempts: [String: Int] = [:]      // essais ratés par adresse (trois au plus)
     /// Posé au démarrage : redessiner l'îlot et renvoyer la liste aux téléphones.
     static var onLoad: () -> Void = {}
 
@@ -12,12 +13,17 @@ enum ArtFetch {
     static func data(_ address: String) -> Data? {
         guard !address.isEmpty, address.hasPrefix("https://cdn-images.dzcdn.net/") else { return nil }
         if let data = cache[address] { return data }
-        guard !pending.contains(address), let url = URL(string: address) else { return nil }
+        guard !pending.contains(address), attempts[address, default: 0] < 3, let url = URL(string: address) else { return nil }
         pending.insert(address)
         URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 8)) { data, _, _ in
             DispatchQueue.main.async {
                 pending.remove(address)
-                guard let data, NSImage(data: data) != nil else { return }
+                guard let data, NSImage(data: data) != nil else {
+                    // Raté (réseau, trop de demandes d'un coup) : on réessaie dans deux secondes, trois fois au plus.
+                    attempts[address, default: 0] += 1
+                    if attempts[address]! < 3 { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { onLoad() } }
+                    return
+                }
                 if cache.count > 300 { cache = [:] }
                 cache[address] = data
                 onLoad()
