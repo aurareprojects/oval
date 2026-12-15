@@ -155,12 +155,17 @@ extension IslandModel {
     func queueSwipeChanged(_ item: NowQueue.Item, x: CGFloat) {
         // Une seule ligne découverte à la fois : en balayer une autre referme la première.
         if let open = queueRevealed, open != item.key { withAnimation(Theme.close) { queueRevealed = nil } }
-        queueSwipe = (item.key, min(max(x, 0), Self.swipeWidth + 16))
+        // Au-delà des deux boutons, la ligne résiste (élastique) au lieu de se bloquer net : tirée très vite,
+        // elle revenait en arrière d'un coup de ressort une fois lâchée.
+        let limit = Self.swipeWidth
+        let shown = x <= limit ? max(x, 0) : limit + min((x - limit) * 0.2, 14)
+        queueSwipe = (item.key, shown)
     }
 
     func queueSwipeEnded() {
         guard let swipe = queueSwipe else { return }
-        withAnimation(Theme.open) {
+        // Sans rebond : la ligne se pose sur les boutons (ou revient), sans aller-retour.
+        withAnimation(.smooth(duration: 0.22)) {
             queueRevealed = swipe.x > Self.swipeWidth * 0.4 ? swipe.key : nil
             queueSwipe = nil
         }

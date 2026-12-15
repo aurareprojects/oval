@@ -8,6 +8,12 @@ final class IslandPanel: NSPanel {
     /// (la fenêtre ne rend pas l'app active, Music garde le focus).
     var allowKey = false
     override var canBecomeKey: Bool { allowKey }
+    /// Le premier clic dans la fenêtre la rend clé en plein milieu du geste : SwiftUI perdait alors ce premier glissé
+    /// (il fallait recommencer). On la rend clé AVANT de lui donner le clic.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, allowKey, !isKeyWindow { makeKey() }
+        super.sendEvent(event)
+    }
     // Sans ça, macOS peut repousser la fenêtre sous la barre des menus.
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 }
