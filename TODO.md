@@ -27,3 +27,4 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 ## Idées d'Andy (15/12)
 - Toucher « Sur le Mac » dans l'îlot Android : le Mac se met en pause, et ~2-3 s après la même musique reprend sur Apple Music du téléphone, au même endroit (titre + position). Nécessite : un message `handoff` dans PROTOCOL.md (titre, id, position), lancement côté téléphone via le lien Apple Music (position à caler à la main, pas toujours exacte).
 - Toutes les notifications dans l'îlot / masquer le Now Bar Samsung : gros chantier, masquer l'UI Samsung probablement impossible.
+- Recherche dans l'îlot (Mac + Android), même chose des deux côtés : la barre au-dessus de « À suivre », ou qui la remplace quand on tape ; glisser un résultat dans « À suivre ». (Plan à valider avant de coder.)

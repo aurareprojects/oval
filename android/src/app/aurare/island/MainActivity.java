@@ -29,6 +29,11 @@ public class MainActivity extends Activity {
                     .putExtra("demo", getIntent().getStringExtra("demo"))
                     .putExtra("playing", getIntent().getBooleanExtra("playing", true)));
         }
+        // Développement : règle le calibrage comme le font les boutons des réglages (--ef nudgeY 10).
+        if (getIntent() != null && getIntent().hasExtra("nudgeY")) {
+            prefs.edit().putFloat("nudge.y", getIntent().getFloatExtra("nudgeY", 0)).apply();
+            new android.os.Handler(getMainLooper()).postDelayed(RemoteService::recalibrate, 2500);
+        }
         askPermissions();
         show();
     }

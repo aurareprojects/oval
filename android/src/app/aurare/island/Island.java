@@ -88,7 +88,7 @@ final class Island {
         nudgeX = prefs.getFloat("nudge.x", 0);
         nudgeY = prefs.getFloat("nudge.y", 0);
         nudgeW = prefs.getFloat("nudge.w", 0);
-        if (shown) setOpen(open);
+        if (shown) { if (!expanded) fixWindow(false); setOpen(open); }
     }
 
     /** Les réglages s'ouvrent ou se ferment : l'îlot de calibrage apparaît ou part. */
@@ -206,6 +206,13 @@ final class Island {
             return;
         }
         setOpen(0);
+        // Apparition : la pilule sort de la caméra en grandissant (fondu + léger rebond).
+        island.setPivotY(0);
+        island.setAlpha(0);
+        island.setScaleX(.55f);
+        island.setScaleY(.55f);
+        island.animate().alpha(1).scaleX(1).scaleY(1).setDuration(380)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.3f)).start();
         // Le vrai trou de la caméra n'est connu qu'une fois la fenêtre posée.
         host.post(this::measureHole);
     }
@@ -216,10 +223,18 @@ final class Island {
         expanded = false;
         openSpring.stop();
         queueSpring.stop();
-        try {
-            wm.removeView(host);
-        } catch (RuntimeException ignored) {
-        }
+        // Disparition : la pilule rentre dans la caméra avant que la fenêtre ne soit retirée.
+        final View gone = host;
+        final View pillGone = island;
+        pillGone.animate().cancel();
+        pillGone.animate().alpha(0).scaleX(.55f).scaleY(.55f).setDuration(240)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(() -> {
+                    try {
+                        wm.removeView(gone);
+                    } catch (RuntimeException ignored) {
+                    }
+                }).start();
         pillBars.run(false);
         bars.run(false);
         main.removeCallbacks(tick);
@@ -257,6 +272,7 @@ final class Island {
         }
         int bar = insets.getInsets(WindowInsets.Type.statusBars()).top;
         useHole(hole, bar);
+        if (!expanded) fixWindow(false);
         setOpen(open);
     }
 
@@ -317,7 +333,7 @@ final class Island {
         FrameLayout.LayoutParams b = new FrameLayout.LayoutParams(dp(22), dp(14), Gravity.CENTER_VERTICAL | Gravity.END);
         b.rightMargin = dp(10);
         pill.addView(pillBars, b);
-        island.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(PILL_H), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        island.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pill.setOnClickListener(v -> setExpanded(true));
 
         // Déplié : le lecteur.
@@ -662,12 +678,27 @@ final class Island {
     private void fixWindow(boolean full) {
         if (params == null || !shown) return;
         int edge = dp(14);
-        params.width = full ? openW() + 2 * edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        // Fenêtre toujours centrée sur l'écran ; fermée, juste assez large pour la pilule décalée vers la caméra.
+        int shift = Math.abs(pillShift());
+        params.width = full ? openW() + 2 * edge
+                : Math.min(pillW() + 2 * shift + 2 * edge, ctx.getResources().getDisplayMetrics().widthPixels);
         params.height = full ? boxHeight() + dp(UpNext.HEIGHT) + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
         try {
             wm.updateViewLayout(host, params);
         } catch (RuntimeException ignored) {
         }
+    }
+
+    /** Hauteur de la pilule repliée : elle recouvre toute la caméra (un peu plus haute qu'elle). */
+    private int pillH() {
+        return holeW > 0 ? Math.max(dp(PILL_H), cutoutBottom - cutoutTop + dp(8)) : dp(PILL_H);
+    }
+
+    /** Décalage horizontal de la pilule repliée vers la caméra, sans sortir de l'écran. */
+    private int pillShift() {
+        int screen = ctx.getResources().getDisplayMetrics().widthPixels;
+        int room = Math.max((screen - pillW()) / 2, 0);
+        return Math.max(-room, Math.min(room, Math.round(holeDx + dp(nudgeX))));
     }
 
     private int topPad() { return Math.max(cutoutBottom, dp(PILL_H)) + dp(10); }
@@ -688,19 +719,19 @@ final class Island {
         float content = boxH + queueH * q;
         int pillW = pillW(), openW = openW();
         float w = pillW + (openW - pillW) * Math.max(t, 0);
-        float h = dp(PILL_H) + (content - dp(PILL_H)) * Math.max(t, 0);
-        float radius = dp(PILL_H / 2) + (dp(30) - dp(PILL_H / 2)) * tc;
+        float h = pillH() + (content - pillH()) * Math.max(t, 0);
+        float radius = pillH() / 2f + (dp(30) - pillH() / 2f) * tc;
         // Replié : à la hauteur de la caméra ; déplié : en haut de l'écran.
-        int collapsedTop = Math.max(Math.round((cutoutTop + cutoutBottom) / 2f - dp(PILL_H) / 2f + dp(nudgeY)), 0);
+        int collapsedTop = Math.max(Math.round((cutoutTop + cutoutBottom) / 2f - pillH() / 2f + dp(nudgeY)), 0);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) island.getLayoutParams();
         lp.width = Math.round(w);
         lp.height = Math.round(h);
         lp.topMargin = Math.round(collapsedTop * (1 - tc));
         island.setLayoutParams(lp);
         // Replié : décalé vers le trou de la caméra (et le calibrage) ; déplié : au milieu de l'écran.
-        int shift = Math.round((holeDx + dp(nudgeX)) * (1 - tc));
-        int edge = dp(14);
-        host.setPadding(edge + Math.max(2 * shift, 0), 0, edge + Math.max(-2 * shift, 0), 0);
+        int shift = Math.round(pillShift() * (1 - tc));
+        host.setPadding(0, 0, 0, 0);
+        island.setTranslationX(shift);
         ((GradientDrawable) island.getBackground()).setCornerRadius(radius);
         island.invalidateOutline();
         pill.setAlpha(1 - Math.min(tc * 2.2f, 1));
