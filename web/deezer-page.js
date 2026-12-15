@@ -37,6 +37,17 @@
       { method: "POST", body: JSON.stringify(body), credentials: "include" });
     return (await answer.json()).results;
   }
+  // Le mode audio choisi, relu au plus une fois par minute.
+  let wantedQuality = { at: 0, value: "" };
+  async function qualitySetting() {
+    if (Date.now() - wantedQuality.at < 60000) return wantedQuality.value;
+    wantedQuality.at = Date.now();
+    try {
+      const data = await gateway("deezer.getUserData", {}, "null");
+      wantedQuality.value = (data && data.USER && data.USER.SETTING && data.USER.SETTING.site && data.USER.SETTING.site.player_audio_quality) || "";
+    } catch { /* on garde la dernière valeur */ }
+    return wantedQuality.value;
+  }
   // Gardé dix minutes : une requête de moins avant chaque appel.
   let known = null;
   const token = async () => {
@@ -99,11 +110,15 @@
         title: track.SNG_TITLE || "", picture: track.ALB_PICTURE || "",
         // « HiFi » : la page l'indique dans la barre du lecteur quand le titre est en qualité sans perte (selon l'abonnement).
         // Les trois modes de Deezer : le format réellement diffusé est celui dont la taille est celle du fichier du titre.
-        probe: (() => { try { const S = window.__DZR_APP_STATE__ || {}; const pick = o => o && typeof o === "object" ? Object.keys(o).slice(0, 60).map(k => k + (typeof o[k] === "object" ? "{}" : "=" + String(o[k]).slice(0, 30))).join(",") : String(o);
-          return [`S:${Object.keys(S).slice(0, 40).join(",")}`, `USER:${pick(S.USER)}`, `OPT:${pick(S.USER && S.USER.OPTIONS)}`, `SET:${pick(S.USER && (S.USER.SETTING || S.USER.SETTINGS))}`]; } catch (e) { return ["err " + e]; } })(),
-        quality: (() => { const size = Number(track.FILESIZE) || 0;
-          return !size ? "" : size === Number(track.FILESIZE_FLAC) || size === Number(track.FILESIZE_FLAC_24) ? "hifi"
-            : size === Number(track.FILESIZE_MP3_320) ? "320" : size === Number(track.FILESIZE_MP3_128) ? "128" : ""; })(),
+        // Le mode choisi dans Deezer (Réglages > Audio) : « lossless » (HiFi), « high » (320) ou « standard » (128) ;
+        // si le titre n'existe pas dans ce format, Deezer descend d'un cran.
+        quality: await (async () => {
+          const wanted = await qualitySetting();
+          const has = name => Number(track[name]) > 0;
+          if (wanted === "lossless" && (has("FILESIZE_FLAC") || has("FILESIZE_FLAC_24"))) return "hifi";
+          if ((wanted === "lossless" || wanted === "high") && has("FILESIZE_MP3_320")) return "320";
+          return has("FILESIZE_MP3_128") || wanted ? "128" : "";
+        })(),
         hifi: [...document.querySelectorAll('[data-testid*="hifi" i],[data-testid*="quality" i],[aria-label*="hifi" i],[title*="hifi" i],[aria-label*="flac" i]')]
           .some(e => /hi-?fi|flac/i.test((e.textContent || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("data-testid") || ""))) };
     },
