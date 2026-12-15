@@ -70,7 +70,7 @@ final class IslandWindow {
 
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
-    private let panelSize = CGSize(width: 780, height: 380)
+    private let panelSize = CGSize(width: 780, height: 540)
     private var backdrop = NSVisualEffectView()
 
     init(model: IslandModel) {
