@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="island_access_description">Affiche l\'îlot de Mirror au-dessus de la barre d\'état. Ne lit rien de ce qui est à l\'écran.</string>
+    <string name="island_access_description">Affiche l\'îlot de Mirror au-dessus de la barre d\'état. Ne lit l\'écran que pour t\'indiquer un réglage, quand tu le demandes, et seulement dans les Réglages du téléphone.</string>
 </resources>

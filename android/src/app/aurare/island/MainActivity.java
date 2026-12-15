@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
 import android.view.*;
 import android.webkit.*;
@@ -29,6 +31,14 @@ public class MainActivity extends Activity {
             startForegroundService(new Intent(this, RemoteService.class).setAction("demo")
                     .putExtra("demo", getIntent().getStringExtra("demo"))
                     .putExtra("playing", getIntent().getBooleanExtra("playing", true)));
+        }
+        // Développement : lance le guidage sur un mot (--es guide "wi-fi") puis ouvre les Réglages.
+        if (getIntent() != null && getIntent().hasExtra("guide")) {
+            final String w = getIntent().getStringExtra("guide").toLowerCase();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                IslandService.startGuide(w); // après onResume, qui arrête tout guidage
+                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+            }, 1500);
         }
         // Développement : règle le calibrage comme le font les boutons des réglages (--ef nudgeY 10).
         if (getIntent() != null && getIntent().hasExtra("nudgeY")) {
@@ -306,6 +316,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openSystemIsland(String which) {
             runOnUiThread(() -> {
                 String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+                // Guidage : entoure la ligne à toucher dans les Réglages (si le service d'accessibilité est actif).
+                if ("lock".equals(which))
+                    IslandService.startGuide("now bar", "now brief", "écran de verrouillage et aod", "écran de verrouillage", "lock screen");
+                else
+                    IslandService.startGuide("notifications en direct", "live notifications", "notifications en temps réel",
+                            "lecteur multimédia", "media", "musique", "music");
                 java.util.List<Intent> tries = new java.util.ArrayList<>();
                 if ("lock".equals(which)) {
                     if (maker.contains("samsung")) {
@@ -386,6 +402,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         RemoteService.calibrating(true);
+        IslandService.stopGuide(); // retour dans Mirror : fin du guidage
         // Jeton refusé ou oublié par le Mac : retour à l'appairage.
         if (web != null && prefs.getString("token", null) == null) show();
         Updater.check(this, prefs.getString("host", ""), prefs.getString("key", ""));

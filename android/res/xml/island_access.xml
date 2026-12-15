@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ne lit rien à l'écran : le service ne sert qu'à poser l'îlot au-dessus de la barre d'état. -->
+<!--
+  Le service pose l'îlot au-dessus de la barre d'état. Il ne lit l'écran que pendant le « guidage »
+  (bouton « Îlot du système » des réglages de Mirror) et seulement dans l'appli Réglages du téléphone :
+  il y repère une ligne par son titre pour l'entourer. Rien n'est enregistré ni envoyé.
+-->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:canRetrieveWindowContent="false"
+    android:canRetrieveWindowContent="true"
     android:description="@string/island_access_description"
-    android:notificationTimeout="500" />
+    android:notificationTimeout="150" />

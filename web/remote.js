@@ -777,7 +777,7 @@ function drawSettings() {
     const samsung = maker.includes("samsung");
     $("sysLock").hidden = !samsung;
     $("sysHint").textContent = samsung
-      ? "Samsung affiche sa propre pilule (Now Bar / Now Brief) en plus de celle de Mirror. Pour ne garder que celle de Mirror : désactive les « Notifications en direct » (ou celle du lecteur multimédia), puis le Now Bar dans « Écran de verrouillage ». Les noms varient selon la version de One UI."
+      ? "Samsung affiche sa propre pilule (Now Bar / Now Brief) en plus de celle de Mirror. Pour ne garder que celle de Mirror : désactive les « Notifications en direct » (ou celle du lecteur multimédia), puis le Now Bar dans « Écran de verrouillage ». Touche un bouton ci-dessus : Mirror ouvre les Réglages et entoure la ligne à toucher (il faut que Mirror soit activé dans l'accessibilité). Les noms varient selon la version de One UI."
       : /xiaomi|redmi|poco|oppo|oneplus|realme|vivo|honor|huawei/.test(maker)
         ? "Ton téléphone peut afficher son propre îlot ou ses notifications en direct. Dans les réglages des notifications, désactive celui du lecteur multimédia pour ne garder que celui de Mirror."
         : "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.";
