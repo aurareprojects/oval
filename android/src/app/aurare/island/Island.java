@@ -47,7 +47,7 @@ final class Island {
     private LinearLayout box;
     private ImageView pillArt, art, star;
     private BarsView pillBars, bars;
-    private TextView title, artist, tag, left, right;
+    private TextView title, artist, tag, left, right, handoffB;
     private ProgressView progress;
     private ImageView shuffleB, prevB, playB, nextB, repeatB, copyB;
     private WindowManager.LayoutParams params;
@@ -137,7 +137,7 @@ final class Island {
 
     /** Le Mac annonce son état (`null` : rien en lecture, ou plus relié). */
     void macChanged(Now now) {
-        if (now != null && now.playing && (mac == null || !mac.playing)) started(true);
+        transition(true, mac, now);
         mac = now;
         refresh();
     }
@@ -145,7 +145,7 @@ final class Island {
     /** Une app du téléphone a changé. */
     void phoneChanged() {
         Now next = PhoneWatch.phoneNow();
-        if (next != null && next.playing && (phone == null || !phone.playing)) started(false);
+        transition(false, phone, next);
         phone = next;
         refresh();
     }
@@ -164,37 +164,45 @@ final class Island {
         refresh();
     }
 
-    // Quand les deux jouent : celui qui a démarré en dernier passe devant, sauf si la personne a touché
-    // l'étiquette (« Sur le Mac » / « Sur le téléphone ») pour choisir l'autre.
-    private long macStart, phoneStart;
-    private Boolean pinMac;   // null = pas de choix à la main
+    // Source montrée : celle qui a démarré en dernier. Elle reste là même en pause (la personne ne veut pas
+    // que l'îlot saute tout seul vers l'autre) ; seule une autre source qui DÉMARRE, ou un tap sur l'étiquette,
+    // la change. Si la source choisie reste en pause plus de IDLE_MS, l'îlot passe à l'autre qui joue.
+    private Boolean focusMac;          // null : pas encore de choix
+    private long focusPausedAt;
 
-    /** Une source se met à jouer : elle passe devant, et le choix à la main est oublié. */
-    private void started(boolean onMac) {
-        if (onMac) macStart = SystemClock.elapsedRealtime();
-        else phoneStart = SystemClock.elapsedRealtime();
-        pinMac = null;
+    /** Une source se met à jour : on note si elle vient de démarrer ou de se mettre en pause. */
+    private void transition(boolean onMac, Now before, Now after) {
+        boolean was = before != null && before.playing, is = after != null && after.playing;
+        if (is && !was) focusMac = onMac;
+        if (was && !is && focusMac != null && focusMac == onMac) focusPausedAt = SystemClock.elapsedRealtime();
     }
 
-    /** Toucher l'étiquette : montrer l'autre source, si elle joue aussi. */
+    /** Toucher l'étiquette : montrer l'autre source (si elle existe). */
     private void switchSource() {
         Now now = last;
         if (now == null) return;
-        boolean otherPlays = now.mac ? (phone != null && phone.playing) : (mac != null && mac.playing);
-        if (!otherPlays) return;
-        pinMac = !now.mac;
+        if ((now.mac ? phone : mac) == null) return;
+        focusMac = !now.mac;
+        focusPausedAt = SystemClock.elapsedRealtime();
         refresh();
     }
 
-    /** Ce qu'on montre : ce qui joue (le dernier démarré si les deux), sinon ce qui est en pause depuis peu. */
+    /** Ce qu'on montre. */
     private Now current() {
-        boolean macPlays = mac != null && mac.playing, phonePlays = phone != null && phone.playing;
-        if (macPlays && phonePlays) {
-            if (pinMac != null) return pinMac ? mac : phone;
-            return phoneStart > macStart ? phone : mac;
+        Now mine = focusMac == null ? null : focusMac ? mac : phone;
+        Now other = focusMac == null ? null : focusMac ? phone : mac;
+        if (mine != null) {
+            if (mine.playing) return mine;
+            if (other != null && other.playing
+                    && !(expanded || SystemClock.elapsedRealtime() - focusPausedAt < IDLE_MS)) return other;
+            if (other == null || !other.playing) {
+                if (expanded || SystemClock.elapsedRealtime() - pausedSince < IDLE_MS) return mine;
+                return null;
+            }
+            return mine;
         }
-        if (macPlays) return mac;
-        if (phonePlays) return phone;
+        if (mac != null && mac.playing) return mac;
+        if (phone != null && phone.playing) return phone;
         if (calibrating && mac == null && phone == null) return calibrationNow();
         Now paused = mac != null ? mac : phone;
         if (paused == null) return calibrating ? calibrationNow() : null;
@@ -217,7 +225,7 @@ final class Island {
         if (!shown) show();
         draw(now);
         main.removeCallbacks(idle);
-        if (!playing) main.postDelayed(idle, IDLE_MS + 200);
+        if (!playing || (now != null && !now.playing)) main.postDelayed(idle, IDLE_MS + 200);
     }
 
     private final Runnable idle = this::refresh;
@@ -472,7 +480,22 @@ final class Island {
         text.addView(artist);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tl.topMargin = dp(7);
-        text.addView(tag, tl);
+        // Étiquette de la source, et (quand ça joue sur le Mac) le bouton pour reprendre ici, sur le téléphone.
+        LinearLayout tagRow = new LinearLayout(ctx);
+        tagRow.setOrientation(LinearLayout.HORIZONTAL);
+        tagRow.addView(tag);
+        handoffB = label(11, Typeface.DEFAULT_BOLD, 0xFF000000);
+        handoffB.setPadding(dp(8), dp(1), dp(8), dp(2));
+        GradientDrawable chip2 = new GradientDrawable();
+        chip2.setColor(0xE6FFFFFF);
+        chip2.setCornerRadius(dp(99));
+        handoffB.setBackground(chip2);
+        handoffB.setText("Reprendre ici");
+        handoffB.setOnClickListener(v -> handoff());
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hl.leftMargin = dp(6);
+        tagRow.addView(handoffB, hl);
+        text.addView(tagRow, tl);
         LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         textLp.leftMargin = dp(12);
         head.addView(text, textLp);
@@ -637,6 +660,7 @@ final class Island {
         title.setText(now.title);
         artist.setText(now.artist);
         tag.setText(now.mac ? "Sur le Mac" : "Sur le téléphone");
+        handoffB.setVisibility(now.mac && now.playing && handoffState == 0 ? View.VISIBLE : View.GONE);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);
         if (now.favorite != null) {
             setIcon(star, now.favorite ? "sym_star_fill" : "sym_star", 14);
@@ -904,11 +928,88 @@ final class Island {
     private void command(String action) {
         Now now = last;
         if (now == null) return;
+        final boolean wasPlaying = now.playing;
+        if (action.equals("toggle")) {
+            // Réponse tout de suite : l'icône et la barre changent avant que le lecteur ne réponde.
+            now.position = now.now();
+            now.at = SystemClock.elapsedRealtime();
+            now.playing = !now.playing;
+            draw(now);
+        }
         if (now.mac) {
             RemoteService.macCommand(action, null);
             return;
         }
-        PhoneWatch.control(ctx, action, now.playing);
+        PhoneWatch.control(ctx, action, wasPlaying);
+    }
+
+    // --- Reprendre ici : la musique du Mac continue dans Apple Music du téléphone ----------------------
+
+    private static final String APPLE_MUSIC = "com.apple.android.music";
+    private int handoffState;   // 0 : rien en cours, 1 : on attend qu'Apple Music joue
+
+    /**
+     * Demande à Apple Music (téléphone) de jouer le même titre, se cale sur la même seconde, puis met le Mac
+     * en pause. Le Mac continue de jouer tant qu'Apple Music n'a pas démarré : pas de silence si ça échoue.
+     */
+    private void handoff() {
+        final Now from = last;
+        if (from == null || !from.mac || handoffState != 0) return;
+        handoffState = 1;
+        handoffB.setVisibility(View.GONE);
+        toast("Apple Music : recherche de « " + from.title + " »…");
+        final String query = (from.title + " " + from.artist).trim();
+        android.os.Bundle extras = new android.os.Bundle();
+        extras.putString(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/audio");
+        extras.putString(android.provider.MediaStore.EXTRA_MEDIA_TITLE, from.title);
+        extras.putString(android.provider.MediaStore.EXTRA_MEDIA_ARTIST, from.artist);
+        MediaController apple = PhoneWatch.controllerFor(APPLE_MUSIC);
+        try {
+            if (apple != null) {
+                apple.getTransportControls().playFromSearch(query, extras);   // Apple Music déjà ouvert : sans changer d'écran
+            } else {
+                android.content.Intent i = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+                i.setPackage(APPLE_MUSIC);
+                i.putExtras(extras);
+                i.putExtra(android.app.SearchManager.QUERY, query);
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            }
+        } catch (RuntimeException e) {
+            handoffState = 0;
+            toast("Apple Music n'a pas pu être lancé (est-il installé ?)");
+            refresh();
+            return;
+        }
+        final long started = SystemClock.elapsedRealtime();
+        final Runnable[] poll = new Runnable[1];
+        poll[0] = () -> {
+            MediaController c = PhoneWatch.controllerFor(APPLE_MUSIC);
+            android.media.MediaMetadata m = c == null ? null : c.getMetadata();
+            android.media.session.PlaybackState st = c == null ? null : c.getPlaybackState();
+            String t = m == null ? "" : String.valueOf(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE));
+            boolean playing = st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING;
+            if (playing && t.toLowerCase().contains(from.title.toLowerCase())) {
+                // C'est le bon titre : même seconde que le Mac (+ le temps passé), puis le Mac se tait.
+                c.getTransportControls().seekTo(from.now());
+                RemoteService.macCommand("pause", null);
+                focusMac = false;
+                focusPausedAt = SystemClock.elapsedRealtime();
+                handoffState = 0;
+                refresh();
+            } else if (SystemClock.elapsedRealtime() - started > 15000) {
+                handoffState = 0;
+                toast("Apple Music n'a pas lancé ce titre : le Mac continue.");
+                refresh();
+            } else {
+                main.postDelayed(poll[0], 400);
+            }
+        };
+        main.postDelayed(poll[0], 800);
+    }
+
+    private void toast(String text) {
+        android.widget.Toast.makeText(ctx, text, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     private void seek(float fraction, boolean done) {
@@ -921,6 +1022,8 @@ final class Island {
             updateTimes(now);
             return;
         }
+        now.position = ms;   // la barre reste où on l'a lâchée en attendant la réponse du lecteur
+        now.at = SystemClock.elapsedRealtime();
         if (now.mac) RemoteService.macCommand("seek", ms / 1000.0);
         else {
             MediaController c = PhoneWatch.phoneController();

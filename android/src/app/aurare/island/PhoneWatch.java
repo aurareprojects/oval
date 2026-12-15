@@ -76,6 +76,12 @@ public class PhoneWatch extends NotificationListenerService {
         RemoteService.phoneChanged();
     }
 
+    /** Le lecteur d'une app précise, s'il est ouvert sur le téléphone. */
+    static MediaController controllerFor(String pkg) {
+        for (MediaController c : sessions) if (pkg.equals(c.getPackageName())) return c;
+        return null;
+    }
+
     /** L'app qui joue, sinon la première en pause. */
     static MediaController phoneController() {
         MediaController first = null;
@@ -144,7 +150,7 @@ public class PhoneWatch extends NotificationListenerService {
                     MediaMetadata nm = now.getMetadata();
                     moved = nm == null || !beforeTitle.equals(String.valueOf(nm.getString(MediaMetadata.METADATA_KEY_TITLE)));
                 }
-                String note = action + " → " + pkg + " : actions=" + beforeActions + (wasDeclared ? " (transport)" : " (touche)")
+                String note = action + " → " + pkg + " : actions=" + beforeActions + (wasDeclared ? " (transport)" : " (touche)") + customNames(st)
                         + (moved ? " : OK" : " : sans effet, repli système");
                 ctx.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).edit().putString("crash.note", note).apply();
                 if (!moved) {
@@ -157,6 +163,14 @@ public class PhoneWatch extends NotificationListenerService {
             ctx.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).edit()
                     .putString("crash.note", "Commande " + action + " refusée par " + c.getPackageName() + " : " + e).apply();
         }
+    }
+
+    /** Les boutons spéciaux que l'app déclare (mélange, répétition…) : utile pour savoir ce qu'on peut commander. */
+    private static String customNames(PlaybackState st) {
+        if (st == null || st.getCustomActions() == null || st.getCustomActions().isEmpty()) return "";
+        StringBuilder b = new StringBuilder(" ; boutons : ");
+        for (PlaybackState.CustomAction a : st.getCustomActions()) b.append(a.getName()).append(" / ");
+        return b.toString();
     }
 
     /** `null` : rien sur le téléphone. */
