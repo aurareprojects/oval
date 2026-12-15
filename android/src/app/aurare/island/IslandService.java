@@ -53,6 +53,7 @@ public class IslandService extends AccessibilityService {
         if (s == null) return;
         s.main.post(() -> {
             s.guide = words;
+            s.listen(true);
             s.guideUntil = System.currentTimeMillis() + 3 * 60_000;
             s.main.removeCallbacks(s.expire);
             s.main.postDelayed(s.expire, 3 * 60_000);
@@ -66,13 +67,56 @@ public class IslandService extends AccessibilityService {
 
     private final Runnable expire = this::endGuide;
 
+    /** Pendant le guidage seulement : écouter aussi le contenu des fenêtres (défilement, changement de page). */
+    private void listen(boolean content) {
+        android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        int base = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | AccessibilityEvent.TYPE_WINDOWS_CHANGED;
+        info.eventTypes = content
+                ? base | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED | AccessibilityEvent.TYPE_VIEW_SCROLLED
+                : base;
+        setServiceInfo(info);
+    }
+
     private void endGuide() {
+        if (guide.length > 0) listen(false);
         guide = new String[0];
         main.removeCallbacks(expire);
         hideFrame();
     }
 
+    private boolean covered;
+
+    /**
+     * Le volet des notifications (ou l'écran de verrouillage) est une fenêtre du système qui couvre une grande
+     * partie de l'écran : l'îlot, posé au-dessus de tout, doit alors s'effacer au lieu de le recouvrir.
+     */
+    private void checkShade() {
+        boolean now = false;
+        try {
+            List<android.view.accessibility.AccessibilityWindowInfo> windows = getWindows();
+            int screenH = getResources().getDisplayMetrics().heightPixels;
+            Rect r = new Rect();
+            for (android.view.accessibility.AccessibilityWindowInfo w : windows) {
+                if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) continue;
+                AccessibilityNodeInfo root = w.getRoot();
+                if (root == null) continue;
+                CharSequence pkg = root.getPackageName();
+                root.recycle();
+                if (pkg == null || !pkg.toString().equals("com.android.systemui")) continue;
+                w.getBoundsInScreen(r);
+                if (r.height() > screenH * 0.4f) { now = true; break; }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        if (now == covered) return;
+        covered = now;
+        RemoteService.islandCovered(now);
+    }
+
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        int type = event.getEventType();
+        if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) checkShade();
         if (guide.length == 0) return;
         if (System.currentTimeMillis() > guideUntil) { endGuide(); return; }
         CharSequence pkg = event.getPackageName();

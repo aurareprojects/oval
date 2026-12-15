@@ -69,6 +69,12 @@ public class RemoteService extends Service {
         });
     }
 
+    /** Le volet des notifications s'ouvre ou se ferme : l'îlot s'efface ou revient. */
+    static void islandCovered(boolean covered) {
+        RemoteService service = instance;
+        if (service != null) service.main.post(() -> service.island.setCovered(covered));
+    }
+
     /** L'îlot demande une action au Mac (lecture, suivant, position…). */
     static void macCommand(String action, Double value) {
         RemoteService service = instance;

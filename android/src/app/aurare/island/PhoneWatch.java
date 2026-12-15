@@ -87,6 +87,49 @@ public class PhoneWatch extends NotificationListenerService {
         return first;
     }
 
+    /**
+     * Commande le lecteur du téléphone. D'abord les commandes de transport ; si l'app ne déclare pas l'action
+     * (certaines ne le font pas), on lui envoie la touche média, comme un casque. Un refus est noté dans les
+     * réglages de Mirror (sous « Mises à jour »).
+     */
+    static void control(android.content.Context ctx, String action, boolean playing) {
+        MediaController c = phoneController();
+        if (c == null) return;
+        try {
+            PlaybackState st = c.getPlaybackState();
+            long actions = st == null ? 0 : st.getActions();
+            MediaController.TransportControls t = c.getTransportControls();
+            int key;
+            boolean declared;
+            switch (action) {
+                case "next":
+                    key = android.view.KeyEvent.KEYCODE_MEDIA_NEXT;
+                    declared = (actions & PlaybackState.ACTION_SKIP_TO_NEXT) != 0;
+                    if (declared) t.skipToNext();
+                    break;
+                case "previous":
+                    key = android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+                    declared = (actions & PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0;
+                    if (declared) t.skipToPrevious();
+                    break;
+                case "toggle":
+                    key = playing ? android.view.KeyEvent.KEYCODE_MEDIA_PAUSE : android.view.KeyEvent.KEYCODE_MEDIA_PLAY;
+                    declared = (actions & (playing ? PlaybackState.ACTION_PAUSE : PlaybackState.ACTION_PLAY)) != 0;
+                    if (declared) { if (playing) t.pause(); else t.play(); }
+                    break;
+                default:
+                    return;
+            }
+            if (!declared) {
+                c.dispatchMediaButtonEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key));
+                c.dispatchMediaButtonEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key));
+            }
+        } catch (RuntimeException e) {
+            ctx.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).edit()
+                    .putString("crash.note", "Commande " + action + " refusée par " + c.getPackageName() + " : " + e).apply();
+        }
+    }
+
     /** `null` : rien sur le téléphone. */
     static Now phoneNow() {
         MediaController c = phoneController();

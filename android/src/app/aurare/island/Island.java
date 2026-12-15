@@ -239,6 +239,19 @@ final class Island {
         }
     }
 
+    /** Volet des notifications ouvert : l'îlot s'efface (et ne reçoit plus les touchers) puis revient. */
+    void setCovered(boolean covered) {
+        if (!shown || host == null || params == null) return;
+        if (covered) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        else params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        try {
+            wm.updateViewLayout(host, params);
+        } catch (RuntimeException ignored) {
+        }
+        host.animate().cancel();
+        host.animate().alpha(covered ? 0f : 1f).setDuration(160).start();
+    }
+
     private void hide() { hide(true); }
 
     private void hide(boolean animate) {
@@ -864,14 +877,7 @@ final class Island {
             RemoteService.macCommand(action, null);
             return;
         }
-        MediaController c = PhoneWatch.phoneController();
-        if (c == null) return;
-        switch (action) {
-            case "toggle": if (now.playing) c.getTransportControls().pause(); else c.getTransportControls().play(); break;
-            case "next": c.getTransportControls().skipToNext(); break;
-            case "previous": c.getTransportControls().skipToPrevious(); break;
-            default: break;
-        }
+        PhoneWatch.control(ctx, action, now.playing);
     }
 
     private void seek(float fraction, boolean done) {
