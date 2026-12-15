@@ -27,7 +27,7 @@ enum Updates {
             guard let data, let release = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let tag = release["tag_name"] as? String else { return end("Impossible de vérifier pour l'instant.") }
             let version = tag.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
-            guard newer(version, than: current) else { return end("Oval est à jour (\(current)).") }
+            guard newer(version, than: current) else { return end("Mirror est à jour (\(current)).") }
             let assets = release["assets"] as? [[String: Any]] ?? []
             guard let link = assets.first(where: { $0["name"] as? String == "Oval.zip" })?["browser_download_url"] as? String,
                   let url = URL(string: link) else { return end("La version \(version) n'est pas encore prête.") }

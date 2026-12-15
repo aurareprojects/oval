@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
         add(box, pill, dp(168), dp(64), 0);
         ImageView name = new ImageView(this);
         name.setImageResource(R.drawable.wordmark);
-        name.setContentDescription("Oval");
+        name.setContentDescription("Mirror");
         add(box, name, dp(177), dp(58), 34);
         add(box, label("La télécommande de ton Mac", 16, 0xFFB4B1C2), -1, -2, 14);
 

@@ -117,6 +117,7 @@ function status(title, detail = "", kind = "") {
 }
 
 function askPin(message) {
+  document.body.classList.remove("app");
   $("settings").hidden = true;
   $("player").hidden = true;
   openSheet(false);
@@ -133,10 +134,11 @@ function receive(message) {
       if (message.token) { token = message.token; localStorage.setItem("token", token); }
       pin = null;
       mac = { name: message.host?.name || "Ordinateur", version: message.version || "" };
-      drawSettings();
       $("pair").hidden = true;
-      $("player").hidden = false;
       status("");
+      // Appli Android : l'îlot flottant fait le lecteur ; l'appli ne montre que les réglages.
+      if (window.OvalApp) { document.body.classList.add("app"); $("player").hidden = true; $("sheet").hidden = true; openSettings(); }
+      else { $("player").hidden = false; drawSettings(); }
       break;
     case "error":
       if (message.code !== "unauthorized" && message.code !== "bad_pin") break;
@@ -749,7 +751,7 @@ for (const end of ["pointerup", "pointercancel"]) $("sources").addEventListener(
 
 // Bouton retour d'Android. Rend false s'il n'y a plus rien à fermer.
 window.islandBack = () => {
-  if (!$("settings").hidden) { $("settings").hidden = true; return true; }
+  if (!$("settings").hidden && !document.body.classList.contains("app")) { $("settings").hidden = true; return true; }
   if (!isOpen()) return false;
   if (query()) clearSearch(); else openSheet(false);
   return true;
@@ -783,7 +785,8 @@ async function latest() {
   try { latestApp = Number(await (await fetch("/android.version", { cache: "no-store" })).text()) || 0; } catch { latestApp = 0; }
   drawSettings();
 }
-$("gear").onclick = () => {
+$("gear").onclick = openSettings;
+function openSettings() {
   openSheet(false);
   macAnswer = "";
   $("forget").firstElementChild.textContent = "Oublier cet ordinateur";
@@ -792,7 +795,7 @@ $("gear").onclick = () => {
   $("settings").scrollTop = 0;
   drawSettings();
   if (window.OvalApp) latest();
-};
+}
 $("closeSettings").onclick = () => $("settings").hidden = true;
 $("checkUpdate").onclick = () => {
   buzz();

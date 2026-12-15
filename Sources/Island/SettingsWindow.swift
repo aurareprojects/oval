@@ -19,7 +19,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 690),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
-            w.title = "Préférences d'Oval"
+            w.title = "Préférences de Mirror"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
             w.toolbar = NSToolbar()          // descend les boutons rouge / jaune / vert
@@ -68,7 +68,7 @@ private let groups: [(String, [Page])] = [
     ("", [general]),
     ("Notifications", [battery, connectivity, focus, display, sound]),
     ("Activités en direct", [playing, calendar, tray, lock]),
-    ("Oval", [phone, about]),
+    ("Mirror", [phone, about]),
 ]
 
 struct SettingsView: View {
@@ -265,7 +265,7 @@ private struct FocusPage: View {
             SwitchRow(soon: "Remplacer l'onde pendant la concentration")
             SwitchRow(soon: "Cacher le texte")
         }
-        Note(text: "macOS ne dit pas quel mode de concentration est actif sans « Accès complet au disque » pour Oval. À décider.")
+        Note(text: "macOS ne dit pas quel mode de concentration est actif sans « Accès complet au disque » pour Mirror. À décider.")
     }
 }
 
@@ -292,7 +292,7 @@ private struct HudAccess: View {
             }), first: true)
         }
         if settings.replaceHud && !HudKeys.allowed {
-            Note(text: "Autorise Oval dans Réglages Système → Confidentialité et sécurité → Accessibilité. Après une mise à jour d'Oval, il faut retirer puis remettre Oval dans cette liste.")
+            Note(text: "Autorise Mirror dans Réglages Système → Confidentialité et sécurité → Accessibilité. Après une mise à jour d'Oval, il faut retirer puis remettre Oval dans cette liste.")
         } else {
             Note(text: "Attrape les touches de volume et de luminosité. La luminosité ne concerne que l'écran du MacBook. Avec une carte son à molette, les touches de volume règlent l'application qui joue.")
         }
@@ -401,7 +401,7 @@ private struct CalendarPage: View {
         }
         Card { SwitchRow(soon: "Prévenir quand il faut partir", first: true) }
         if settings.calendar && !Agenda.allowed {
-            Note(text: "Oval n'a pas accès au Calendrier : Réglages Système → Confidentialité et sécurité → Calendriers.")
+            Note(text: "Mirror n'a pas accès au Calendrier : Réglages Système → Confidentialité et sécurité → Calendriers.")
         }
         if Agenda.allowed {
             Card(title: "Agendas") {
@@ -491,7 +491,7 @@ private struct AboutPage: View {
     var body: some View {
         Card {
             HStack {
-                Text("Oval")
+                Text("Mirror")
                 Spacer()
                 Text(Updates.current).foregroundStyle(.white.opacity(0.55))
             }

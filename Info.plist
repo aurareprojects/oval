@@ -9,7 +9,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>app.aurare.island</string>
 	<key>CFBundleName</key>
-	<string>Oval</string>
+	<string>Mirror</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -19,18 +19,18 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Oval affiche le morceau en cours et le contrôle.</string>
+	<string>Mirror affiche le morceau en cours et le contrôle.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Oval règle le volume d'une application (YouTube, Deezer…) : son son passe par Oval, rien n'est enregistré.</string>
+	<string>Mirror règle le volume d'une application (YouTube, Deezer…) : son son passe par Mirror, rien n'est enregistré.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_island._tcp</string>
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Oval affiche une alerte avant vos évènements.</string>
+	<string>Mirror affiche une alerte avant vos évènements.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Oval se laisse piloter par ton téléphone, sur ton réseau local.</string>
+	<string>Mirror se laisse piloter par ton téléphone, sur ton réseau local.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Ta carte son sert aussi de micro : macOS le demande pour qu'Oval rejoue le son plus bas (volume, fondus). Rien n'est écouté au micro ni enregistré.</string>
+	<string>Ta carte son sert aussi de micro : macOS le demande pour que Mirror rejoue le son plus bas (volume, fondus). Rien n'est écouté au micro ni enregistré.</string>
 </dict>
 </plist>

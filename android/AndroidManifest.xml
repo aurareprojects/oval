@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-    <application android:label="Oval" android:icon="@drawable/icon" android:allowBackup="false"
+    <application android:label="Mirror" android:icon="@drawable/icon" android:allowBackup="false"
         android:enableOnBackInvokedCallback="false"
         android:networkSecurityConfig="@xml/network"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -37,7 +37,7 @@
         <service android:name=".RemoteService" android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <!-- L'îlot flottant, au-dessus de la barre d'état. -->
-        <service android:name=".IslandService" android:exported="true" android:label="Oval, îlot"
+        <service android:name=".IslandService" android:exported="true" android:label="Mirror, îlot"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -46,7 +46,7 @@
         </service>
         <!-- « Mode ordinateur » : lit les lecteurs ouverts (Deezer) pour les passer au Mac. -->
         <service android:name=".PhoneWatch" android:exported="true"
-            android:label="Oval"
+            android:label="Mirror"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

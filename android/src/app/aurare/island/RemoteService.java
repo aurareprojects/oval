@@ -134,7 +134,7 @@ public class RemoteService extends Service {
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Lecture sur le Mac", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
 
-        session = new MediaSession(this, "Oval");
+        session = new MediaSession(this, "Mirror");
         session.setSessionActivity(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE));
         session.setCallback(new MediaSession.Callback() {
