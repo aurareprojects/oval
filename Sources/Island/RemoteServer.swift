@@ -28,6 +28,7 @@ final class RemoteServer: ObservableObject {
     private var pinAttempts = 0
     private var watch: AnyCancellable?
     private var others: AnyCancellable?
+    private var marks: AnyCancellable?
     private var timer: Timer?
     private var volume: Double?
     private var volumeSet = Date.distantPast
@@ -108,6 +109,13 @@ final class RemoteServer: ObservableObject {
             DispatchQueue.main.async { self?.trackChanged() }
         }
         others = model.$others.sink { [weak self] _ in DispatchQueue.main.async { self?.broadcast() } }
+        // Une pastille posée sur le Mac doit aussi apparaître sur le téléphone : on renvoie la file.
+        marks = model.$queueMarked.dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, !self.clients.isEmpty else { return }
+                self.clients.values.forEach { self.send(self.queueMessage(), to: $0) }
+            }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
             readVolume()
@@ -472,7 +480,7 @@ final class RemoteServer: ObservableObject {
                 queueArt[art] = data
             }
             return ["key": item.key, "title": item.title, "artist": item.artist, "art": art,
-                    "manual": item.manual || movedKeys.contains(item.key)]
+                    "manual": item.manual || movedKeys.contains(item.key) || model.queueMarked.contains(item.key)]
         }
         var previous: Any = NSNull()
         if let last = history.last, last.bundle == model.track?.bundleID {

@@ -313,7 +313,7 @@ final class IslandModel: ObservableObject {
     @Published var queueScroll: CGFloat = 0
     /// Un tour de plus = « revenir en haut » demandé.
     @Published var queueScrollTop = 0
-    static let swipeWidth: CGFloat = 80
+    static let swipeWidth: CGFloat = 90
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }

@@ -127,7 +127,7 @@ private struct UpNextRow: View {
                 action(next: true, help: "En premier") { model.queueMoveFirst(item); model.queueCloseReveal() }
                 action(next: false, help: "En dernier") { model.queueMoveLast(item); model.queueCloseReveal() }
             }
-            .padding(.leading, 2)
+            .padding(.leading, 12)   // la pochette ne doit pas coller au dernier bouton
             .opacity(min(x / 40, 1))
 
             HStack(spacing: 10) {
@@ -145,13 +145,13 @@ private struct UpNextRow: View {
                 if model.queueCanMove {
                     Image(systemName: "line.3.horizontal")
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(dragging ? 0.9 : 0.4))
-                        .frame(width: 28, height: UpNextPanel.row).contentShape(Rectangle())
+                        .frame(width: 28, height: UpNextPanel.row, alignment: .trailing).contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                             .onChanged { model.queueDragChanged(item, dy: $0.translation.height) }
                             .onEnded { _ in model.queueDragEnded() })
                 }
             }
-            .padding(.horizontal, 2)
+            .padding(.leading, 2)   // à droite rien : la poignée colle au bord, comme la barre de recherche
             .frame(height: UpNextPanel.row)
             .background(Color.black)
             .contentShape(Rectangle())
@@ -177,12 +177,13 @@ private struct UpNextRow: View {
 
     /// Rond avec le dessin de la télécommande : des lignes et une flèche (vers le haut : en premier ; vers le bas : en dernier).
     private func action(next: Bool, help: String, _ run: @escaping () -> Void) -> some View {
+        // Le premier (« En premier ») est blanc, le second (« En dernier ») gris : on les distingue d'un coup d'œil.
         QueueGlyph(next: next)
-            .stroke(.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            .stroke(next ? Color.black : Color.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             .frame(width: 24, height: 24)
             .scaleEffect(0.66)
             .frame(width: 30, height: 30)
-            .background(.white.opacity(0.16), in: Circle())
+            .background(next ? Color.white : Color.white.opacity(0.25), in: Circle())
             .contentShape(Circle())
             .help(help)
             .onTapGesture(perform: run)
