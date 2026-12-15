@@ -1,0 +1,32 @@
+{
+  "_doc": "Source unique des messages entre l'hôte (Mac) et les télécommandes. `python3 protocol/check.py` vérifie que le Mac et Android sont d'accord avec cette liste ; `--write` réécrit le tableau de PROTOCOL.md. Un message se déclare ICI d'abord.",
+  "to_host": [
+    {"type": "pair",         "fields": "pin, name",            "role": "premier branchement",                          "android": "send", "mac": "before-switch"},
+    {"type": "auth",         "fields": "token",                "role": "branchements suivants",                        "android": "send", "mac": "before-switch"},
+    {"type": "command",      "fields": "id, action, value?",   "role": "agir sur la lecture (voir les actions)",       "android": "send"},
+    {"type": "artwork_get",  "fields": "artworkId",            "role": "demander une pochette",                        "android": "send"},
+    {"type": "ping",         "fields": "",                     "role": "toutes les 15 s",                              "android": "send"},
+    {"type": "queue_get",    "fields": "",                     "role": "relire la file",                               "android": "send"},
+    {"type": "queue_play",   "fields": "key",                  "role": "jouer ce titre",                               "android": "send"},
+    {"type": "queue_move",   "fields": "key, after",           "role": "placer key juste après after",                 "android": "send"},
+    {"type": "queue_add",    "fields": "key, last",            "role": "ajouter un résultat de recherche",             "android": "send"},
+    {"type": "search",       "fields": "q",                    "role": "chercher dans Apple Music",                    "android": "send"},
+    {"type": "volume_get",   "fields": "",                     "role": "valeurs fraîches (volume, file)",              "android": "unused"},
+    {"type": "source_play",  "fields": "bundle",               "role": "relancer une autre source en pause",           "android": "unused"},
+    {"type": "update_check", "fields": "",                     "role": "l'hôte cherche et installe sa mise à jour",    "android": "settings"},
+    {"type": "forget",       "fields": "",                     "role": "oublier ce téléphone",                         "android": "settings"}
+  ],
+  "from_host": [
+    {"type": "welcome",  "fields": "host, token?, version",  "role": "connexion acceptée",                  "android": "handled-by-link"},
+    {"type": "state",    "fields": "media, volume, can, look, sources", "role": "ce qui joue",              "android": "handle"},
+    {"type": "queue",    "fields": "app, current, items, canAdd, canMove, canPlay, previous", "role": "la file", "android": "handle"},
+    {"type": "search",   "fields": "q, items",               "role": "résultats de recherche",              "android": "handle"},
+    {"type": "added",    "fields": "title, last, ok",        "role": "résultat d'un ajout",                 "android": "handle"},
+    {"type": "artwork",  "fields": "artworkId, mime, data",  "role": "une pochette",                        "android": "handle"},
+    {"type": "ack",      "fields": "id, ok, error?",         "role": "réponse à une commande",              "android": "ignored"},
+    {"type": "pong",     "fields": "",                       "role": "réponse à ping",                      "android": "ignored"},
+    {"type": "update",   "fields": "message",                "role": "réponse à update_check",              "android": "settings"},
+    {"type": "error",    "fields": "code",                   "role": "bad_version, bad_pin, unauthorized, bad_message", "android": "handled-by-link"}
+  ],
+  "actions": ["play", "pause", "toggle", "next", "previous", "back", "seek", "volume", "shuffle", "repeat", "favorite"]
+}

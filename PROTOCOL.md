@@ -157,3 +157,43 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 
 `state` porte `look` : `{ bars: "mono" | "colored" | "gradient", favorite, shuffle, repeat, copy, wave }`
 (booléens : ce que le Mac montre). L'îlot flottant du téléphone s'en sert pour avoir la même allure.
+
+## Tous les messages (généré)
+
+<!-- MESSAGES:BEGIN (généré par protocol/check.py --write depuis protocol/messages.json : ne pas modifier ici) -->
+### Télécommande → hôte
+
+| type | champs | rôle |
+|---|---|---|
+| `pair` | `pin, name` | premier branchement |
+| `auth` | `token` | branchements suivants |
+| `command` | `id, action, value?` | agir sur la lecture (voir les actions) |
+| `artwork_get` | `artworkId` | demander une pochette |
+| `ping` |  | toutes les 15 s |
+| `queue_get` |  | relire la file |
+| `queue_play` | `key` | jouer ce titre |
+| `queue_move` | `key, after` | placer key juste après after |
+| `queue_add` | `key, last` | ajouter un résultat de recherche |
+| `search` | `q` | chercher dans Apple Music |
+| `volume_get` |  | valeurs fraîches (volume, file) |
+| `source_play` | `bundle` | relancer une autre source en pause |
+| `update_check` |  | l'hôte cherche et installe sa mise à jour |
+| `forget` |  | oublier ce téléphone |
+
+### Hôte → télécommande
+
+| type | champs | rôle |
+|---|---|---|
+| `welcome` | `host, token?, version` | connexion acceptée |
+| `state` | `media, volume, can, look, sources` | ce qui joue |
+| `queue` | `app, current, items, canAdd, canMove, canPlay, previous` | la file |
+| `search` | `q, items` | résultats de recherche |
+| `added` | `title, last, ok` | résultat d'un ajout |
+| `artwork` | `artworkId, mime, data` | une pochette |
+| `ack` | `id, ok, error?` | réponse à une commande |
+| `pong` |  | réponse à ping |
+| `update` | `message` | réponse à update_check |
+| `error` | `code` | bad_version, bad_pin, unauthorized, bad_message |
+
+`command.action` : `play`, `pause`, `toggle`, `next`, `previous`, `back`, `seek`, `volume`, `shuffle`, `repeat`, `favorite`
+<!-- MESSAGES:END -->
