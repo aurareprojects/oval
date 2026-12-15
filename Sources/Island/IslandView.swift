@@ -63,7 +63,7 @@ struct IslandView: View {
                         CalendarColumn(events: model.events)
                             .padding(.horizontal, screen.sidePad)
                             // Au milieu de ce qui reste entre le haut et les points.
-                            .frame(width: Theme.expandedWidth, height: size.height - screen.topInset - 14)
+                            .frame(width: Theme.expandedWidth, height: size.height - model.queueHeight - screen.topInset - 14)
                             .padding(.top, screen.topInset)
                     }
                 }
@@ -74,18 +74,18 @@ struct IslandView: View {
             }
 
             if open, model.hasPages {
-                // Plus gros qu'avant (on les voyait mal) ; ils restent au-dessus de la liste « À suivre ».
-                HStack(spacing: 4) {
+                // Discrets : petits, serrés, presque transparents (la souris sur les bords change aussi de page).
+                HStack(spacing: 2) {
                     ForEach(0..<2, id: \.self) { number in
-                        Capsule().fill(.white.opacity(number == page ? 0.95 : 0.35))
-                            .frame(width: number == page ? 22 : 7, height: 7)
-                            .frame(width: number == page ? 30 : 15, height: 18)
+                        Capsule().fill(.white.opacity(number == page ? 0.5 : 0.18))
+                            .frame(width: number == page ? 12 : 5, height: 5)
+                            .frame(width: number == page ? 16 : 9, height: 14)
                             .contentShape(Rectangle())
                             .onTapGesture { model.show(page: number) }
                     }
                 }
                 .frame(width: size.width)
-                .offset(y: size.height - model.queueHeight - 20)
+                .offset(y: size.height - model.queueHeight - 17)
                 .transition(.opacity)
             }
 
@@ -93,6 +93,7 @@ struct IslandView: View {
                 UpNextPanel(model: model, side: screen.sidePad)
                     .frame(width: Theme.expandedWidth, alignment: .topLeading)
                     .offset(y: size.height - model.queueHeight)
+                    .opacity(1 - min(abs(model.dragX) / 90, 1))
                     .transition(.opacity)
             }
 

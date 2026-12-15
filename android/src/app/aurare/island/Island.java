@@ -383,6 +383,7 @@ final class Island {
                 return true;
             }
         });
+        if (lastQueue != null) upNext.queue(lastQueue);
         setOpen(0);
     }
 
@@ -635,9 +636,12 @@ final class Island {
         }
     }
 
-    void queueMessage(JSONObject m) { upNext.queue(m); }
-    void searchMessage(JSONObject m) { upNext.found(m); }
-    void addedMessage(JSONObject m) { upNext.added(m); }
+    // Ces messages arrivent dès la connexion, avant que l'îlot ait été construit (pas d'autorisation, ou
+    // rien en lecture) : on les retient et on les donne à la page une fois construite.
+    private JSONObject lastQueue;
+    void queueMessage(JSONObject m) { lastQueue = m; if (upNext != null) upNext.queue(m); }
+    void searchMessage(JSONObject m) { if (upNext != null) upNext.found(m); }
+    void addedMessage(JSONObject m) { if (upNext != null) upNext.added(m); }
 
     // --- Actions ------------------------------------------------------------------------
 

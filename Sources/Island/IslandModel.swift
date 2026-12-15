@@ -172,13 +172,15 @@ final class IslandModel: ObservableObject {
         let target = x < -Theme.expandedWidth * 0.15 ? page + 1 : x > Theme.expandedWidth * 0.15 ? page - 1 : page
         withAnimation(Theme.open) {
             dragX = 0
-            page = hasPages ? min(max(target, 0), 1) : 0
+            let newPage = hasPages ? min(max(target, 0), 1) : 0
+            if newPage != page { queueOpen = false }
+            page = newPage
         }
     }
 
     func show(page value: Int) {
         let value = hasPages ? min(max(value, 0), 1) : 0
-        if value != page { withAnimation(Theme.open) { page = value } }
+        if value != page { withAnimation(Theme.open) { queueOpen = false; page = value } }
     }
     private var noticeWork: DispatchWorkItem?
 
@@ -267,12 +269,74 @@ final class IslandModel: ObservableObject {
         }
     }
 
-    func queueMoveNext(_ item: NowQueue.Item) {
-        guard let current = queueCurrentKey else { return }
-        NowQueue.run("move", item: item.key, after: current) { [weak self] _ in
+    // Titres que nous avons déplacés ici : une pastille les signale (comme sur le téléphone).
+    @Published private(set) var queueMarked: Set<String> = []
+    func isMarked(_ item: NowQueue.Item) -> Bool { item.manual || queueMarked.contains(item.key) }
+
+    /// Place `item` à l'indice `to` de la liste affichée (0 : juste après le titre en cours).
+    func queueMove(_ item: NowQueue.Item, to: Int) {
+        guard let from = queue.firstIndex(where: { $0.key == item.key }), let current = queueCurrentKey else { return }
+        var list = queue
+        list.remove(at: from)
+        let to = min(max(to, 0), list.count)
+        guard to != from else { return }
+        let after = to == 0 ? current : list[to - 1].key
+        list.insert(item, at: to)
+        withAnimation(Theme.open) { queue = list }
+        queueMarked.insert(item.key)
+        NowQueue.run("move", item: item.key, after: after) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.loadQueue() }
         }
     }
+
+    /// « En premier » : juste après le titre en cours.
+    func queueMoveFirst(_ item: NowQueue.Item) { queueMove(item, to: 0) }
+
+    /// « En dernier » : après les titres déjà remontés à la main (avant le reste de la file).
+    func queueMoveLast(_ item: NowQueue.Item) {
+        let others = queue.filter { $0.key != item.key }
+        let block = others.prefix { isMarked($0) }.count
+        // Déjà au bout du bloc : rien à faire.
+        queueMove(item, to: block)
+    }
+
+    // Geste en cours sur la liste : glisser une ligne (poignée) ou la balayer vers la droite.
+    @Published private(set) var queueDrag: (key: String, from: Int, dy: CGFloat)?
+    @Published private(set) var queueSwipe: (key: String, x: CGFloat)?
+    @Published private(set) var queueRevealed: String?
+    static let swipeWidth: CGFloat = 138
+
+    func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
+        guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
+        queueDrag = (item.key, from, dy)
+    }
+
+    /// Où la ligne tirée tomberait.
+    var queueTarget: Int? {
+        guard let drag = queueDrag else { return nil }
+        let rows = min(queue.count, 5)
+        return min(max(drag.from + Int((drag.dy / UpNextPanel.row).rounded()), 0), max(rows - 1, 0))
+    }
+
+    func queueDragEnded() {
+        guard let drag = queueDrag, let to = queueTarget, let item = queue.first(where: { $0.key == drag.key }) else { return }
+        queueDrag = nil
+        if to != drag.from { queueMove(item, to: to) }
+    }
+
+    func queueSwipeChanged(_ item: NowQueue.Item, x: CGFloat) {
+        queueSwipe = (item.key, min(max(x, 0), Self.swipeWidth + 16))
+    }
+
+    func queueSwipeEnded() {
+        guard let swipe = queueSwipe else { return }
+        withAnimation(Theme.open) {
+            queueRevealed = swipe.x > Self.swipeWidth * 0.4 ? swipe.key : nil
+            queueSwipe = nil
+        }
+    }
+
+    func queueCloseReveal() { withAnimation(Theme.close) { queueRevealed = nil } }
 
     /// La clé du titre en cours (premier de la liste de Music) : on la garde à chaque lecture de la file.
     private(set) var queueCurrentKey: String?

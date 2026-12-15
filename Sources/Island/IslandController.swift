@@ -27,6 +27,7 @@ final class IslandWindow {
     private var dragSwiped = false
     private var dragLive = false
     private var startedOnArtwork = false
+    private var startedOnQueue = false
     private var scrolling = false
     private var settings: Settings { .shared }
 
@@ -126,6 +127,15 @@ final class IslandWindow {
         DispatchQueue.main.asyncAfter(deadline: .now() + (wants ? 0.25 : 0.1), execute: work)
     }
 
+    /// La liste « À suivre », en coordonnées de la fenêtre (l'origine est en bas).
+    private func overQueue(_ point: NSPoint) -> Bool {
+        guard model.queueHeight > 0 else { return false }
+        let size = state.size(model)
+        let left = panel.frame.width / 2 - size.width / 2
+        let top = panel.frame.height - state.margin - size.height + model.queueHeight
+        return NSRect(x: left, y: panel.frame.height - state.margin - size.height, width: size.width, height: top - (panel.frame.height - state.margin - size.height)).contains(point)
+    }
+
     /// La pochette, en coordonnées de la fenêtre (l'origine est en bas).
     private func overArtwork(_ point: NSPoint) -> Bool {
         guard model.page == 0, model.track != nil else { return false }
@@ -147,9 +157,11 @@ final class IslandWindow {
         case .leftMouseDown:
             swipe = .zero; swiped = false; dragSwiped = false; dragLive = false
             startedOnArtwork = overArtwork(event.locationInWindow)
+            startedOnQueue = overQueue(event.locationInWindow)
         case .leftMouseDragged:
             // Pendant un glissé sur la barre de progression, rien d'autre.
-            guard !swiped, !model.scrubbing else { return }
+            // Sur la liste « À suivre » (balayer une ligne, la tirer) : c'est elle qui répond.
+            guard !swiped, !model.scrubbing, !startedOnQueue else { return }
             swipe.width += event.deltaX
             swipe.height += event.deltaY
             let pages = state.expanded && model.hasPages
