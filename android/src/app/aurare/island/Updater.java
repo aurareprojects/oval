@@ -49,7 +49,10 @@ final class Updater {
                 }
             } catch (Exception e) {
                 // Mac éteint ou pas de paquet : on réessaiera à la prochaine ouverture (et on le dit dans les réglages).
-                note(activity, "Échec de la vérification : " + e);
+                // Pas de Mac sur ce réseau (4G, Mac éteint) : normal, on ne garde pas de message d'erreur.
+                boolean away = e instanceof java.net.SocketTimeoutException || e instanceof java.net.ConnectException
+                        || e instanceof java.net.UnknownHostException || e instanceof java.net.NoRouteToHostException;
+                note(activity, away ? "" : "Échec de la vérification : " + e);
                 if (loud) activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, Tr.t("Mise à jour impossible : ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show());
             } finally {
                 busy = false;

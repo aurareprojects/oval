@@ -99,9 +99,8 @@ function connect() {
   ws.onmessage = event => receive(JSON.parse(event.data));
   ws.onclose = () => {
     // Appli Android : sans le Mac, les réglages restent là (ils s'enregistrent sur le téléphone).
-    if (window.OvalApp && $("settings").hidden) { document.body.classList.add("app"); $("player").hidden = true; openSettings(); }
     drawSettings();
-    status("Ordinateur injoignable, nouvel essai…");
+    if (!window.OvalApp) status("Ordinateur injoignable, nouvel essai…");   // l'appli le dit dans les réglages, sans bandeau
     retry = setTimeout(connect, delay);
     delay = Math.min(delay * 2, 8000);
   };
@@ -1018,6 +1017,8 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) send({ type: "queue_get" });
   if (!document.hidden && (ws?.readyState !== 1 || Date.now() - lastSeen > 8000)) { delay = 1000; connect(); }
 });
+// Appli Android : l'interface s'affiche tout de suite, avec ou sans le Mac ; la connexion se fait derrière.
+if (window.OvalApp && token) { document.body.classList.add("app"); $("player").hidden = true; $("pair").hidden = true; openSettings(); }
 connect();
 
 
@@ -1071,10 +1072,27 @@ function translatePage() {
 let translateTimer;
 new MutationObserver(() => { clearTimeout(translateTimer); translateTimer = setTimeout(translatePage, 30); })
   .observe(document.body, { childList: true, subtree: true, characterData: true });
+// Un appui ouvre la liste (Système, Français, English) ; la langue actuelle est cochée ; le choix s'applique à l'instant.
 $("langRow").onclick = () => {
-  const next = LANGS[(LANGS.indexOf(langChoice()) + 1) % LANGS.length];
-  if (window.OvalApp) OvalApp.setLanguage(next); else localStorage.setItem("lang", next);
-  translatePage();
-  if (window.OvalApp) setTimeout(() => location.reload(), 150);   // la page repart proprement dans la nouvelle langue
+  const open = $("langList");
+  if (open) return open.remove();
+  const list = document.createElement("div");
+  list.id = "langList";
+  for (const choice of LANGS) {
+    const button = document.createElement("button");
+    button.className = "line";
+    const label = document.createElement("span");
+    label.textContent = choice === "auto" ? (langCode() === "en" ? "System" : "Système") : LANG_NAMES[choice][0];
+    const mark = document.createElement("em");
+    mark.textContent = langChoice() === choice ? "✓" : "";
+    button.append(label, mark);
+    button.onclick = () => {
+      if (window.OvalApp) OvalApp.setLanguage(choice); else localStorage.setItem("lang", choice);
+      list.remove();
+      translatePage();
+    };
+    list.append(button);
+  }
+  $("langRow").after(list);
 };
 translatePage();
