@@ -36,11 +36,11 @@ enum BackdropBlur {
     private static func mask(size: CGSize) -> NSImage {
         let w = Int(size.width), h = Int(size.height)
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        let reach: CGFloat = 270          // jusqu'où (depuis le haut) le flou descend
-        let core: CGFloat = 170           // demi-largeur pleine, au centre
+        let reach: CGFloat = 520          // jusqu'où (depuis le haut) le flou descend
+        let core: CGFloat = 230           // demi-largeur pleine, au centre (l'îlot en fait 186)
         func smooth(_ t: CGFloat) -> CGFloat { let c = min(max(t, 0), 1); return c * c * (3 - 2 * c) }
         for row in 0..<h {                // row 0 = haut de l'image
-            let vertical = 1 - smooth(CGFloat(row) / reach)
+            let vertical = 1 - smooth((CGFloat(row) - 150) / (reach - 150))     // plein sur les 150 premiers points, puis il s'estompe
             for column in 0..<w {
                 let dx = abs(CGFloat(column) - CGFloat(w) / 2)
                 let horizontal = 1 - smooth((dx - core) / (CGFloat(w) / 2 - core))

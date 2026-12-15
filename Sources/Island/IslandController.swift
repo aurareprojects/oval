@@ -77,6 +77,7 @@ final class IslandWindow {
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
     private let panelSize = CGSize(width: 780, height: 540)
+    private static let blurSize = CGSize(width: 1100, height: 560)      // plus large que l'îlot : le flou déborde de chaque côté
     private var backdropWindow: NSWindow!
     private var backdrop: NSView { backdropWindow.contentView! }
 
@@ -97,7 +98,7 @@ final class IslandWindow {
         panel.contentView = content
         // Le flou du bureau vit dans sa propre fenêtre, sous celle de l'îlot : celle de l'îlot reste exactement
         // comme avant (clics, glissés, clavier), rien de plus entre le SwiftUI et la souris.
-        backdropWindow = BackdropBlur.window(size: panelSize, level: panel.level)
+        backdropWindow = BackdropBlur.window(size: Self.blurSize, level: panel.level)
         keyWatch = model.$queueOpen.sink { [weak self] open in
             guard let self else { return }
             panel.allowKey = open
@@ -145,7 +146,8 @@ final class IslandWindow {
         panel.setFrame(NSRect(x: centerX - panelSize.width / 2, y: screen.frame.maxY - panelSize.height,
                               width: panelSize.width, height: panelSize.height), display: true)
         panel.orderFrontRegardless()
-        backdropWindow.setFrame(panel.frame, display: true)
+        backdropWindow.setFrame(NSRect(x: panel.frame.midX - Self.blurSize.width / 2, y: panel.frame.maxY - Self.blurSize.height,
+                                       width: Self.blurSize.width, height: Self.blurSize.height), display: true)
         backdropWindow.collectionBehavior = behavior
         backdropWindow.sharingType = panel.sharingType
         backdropWindow.orderFrontRegardless()

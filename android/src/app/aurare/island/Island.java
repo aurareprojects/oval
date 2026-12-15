@@ -379,10 +379,10 @@ final class Island {
             copy.setBounds(0, 0, dp(14), dp(14));
             tag.setCompoundDrawablesRelative(copy, null, null, null);
             tag.setCompoundDrawablePadding(dp(5));
-            tag.setPadding(dp(5), dp(1), dp(8), dp(2));
+            tag.setPadding(0, dp(1), dp(8), dp(2));
         } else {
             tag.setCompoundDrawablesRelative(null, null, null, null);
-            tag.setPadding(dp(8), dp(1), dp(8), dp(2));
+            tag.setPadding(0, dp(1), dp(8), dp(2));
         }
     }
 
@@ -614,11 +614,8 @@ final class Island {
         title = label(17, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 700, false), Color.WHITE);   // gras, comme le Mac
         artist = label(14, Typeface.create("sans-serif-medium", Typeface.NORMAL), 0x99FFFFFF);
         tag = label(11, Typeface.DEFAULT_BOLD, 0xB0FFFFFF);
-        tag.setPadding(dp(8), dp(1), dp(8), dp(2));
-        GradientDrawable chip = new GradientDrawable();
-        chip.setColor(0x1AFFFFFF);
-        chip.setCornerRadius(dp(99));
-        tag.setBackground(chip);
+        tag.setPadding(0, dp(1), dp(8), dp(2));
+        tag.setMaxWidth(dp(130));       // la puce « Reprendre ici » doit toujours rester visible à côté
         // Sur le téléphone : un appui ouvre le sélecteur de sortie d'Android (écouteurs, haut-parleur…). Sur le Mac : l'autre source.
         tag.setOnClickListener(v -> {
             if (last != null && !last.mac && !last.file) {
@@ -830,7 +827,7 @@ final class Island {
         // Qualité et sortie du son (Lossless · MacBook Pro) ; sans l'info, on dit seulement où ça joue.
         String where = now.mac ? now.output : Output.name(ctx);
         String grade = now.badge.equals("hires") ? "Hi-Res Lossless" : now.badge.equals("lossless") ? "Lossless" : now.badge.equals("atmos") ? "Dolby Atmos" : "";
-        String line = grade.isEmpty() ? where : where.isEmpty() ? grade : grade + " · " + where;
+        String line = !grade.isEmpty() ? grade : where;      // comme sur le Mac : la qualité seule ; sinon, où ça sort
         tag.setText(line.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone") : line);
         // Sur le Mac qui joue : « Reprendre ici » ; sur le téléphone, avec un Mac relié : « Reprendre sur le Mac ».
         boolean toMac = !now.mac && !now.file && now.playing && RemoteService.linked();
@@ -843,7 +840,7 @@ final class Island {
             wave.setBounds(0, 0, dp(15), dp(9));
             tag.setCompoundDrawablesRelative(wave, null, null, null);
             tag.setCompoundDrawablePadding(dp(5));
-            tag.setPadding(dp(8), dp(1), dp(8), dp(2));
+            tag.setPadding(0, dp(1), dp(8), dp(2));
         }
         title.setEllipsize(now.file ? android.text.TextUtils.TruncateAt.MIDDLE : android.text.TextUtils.TruncateAt.END);
         if (now.file) {          // un fichier : ni commandes, ni liste ; son icône ; « Ouvrir » s'il est arrivé
