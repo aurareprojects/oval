@@ -312,6 +312,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String language() { return Tr.code(); }
         @JavascriptInterface public String languageChoice() { return Tr.choice(); }
         @JavascriptInterface public void setLanguage(String choice) { Tr.setChoice(choice); }
+        /** Après un changement de langue : l'îlot se redessine dans la nouvelle langue. */
+        @JavascriptInterface public void relabel() { RemoteService.relabel(); }
 
         @JavascriptInterface public void openSettings() {
             runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

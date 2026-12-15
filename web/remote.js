@@ -778,7 +778,7 @@ function drawSettings() {
     const samsung = maker.includes("samsung");
     $("sysLock").hidden = !samsung;
     $("sysHint").textContent = samsung
-      ? "Samsung affiche sa propre pilule (Now Bar / Now Brief) en plus de celle de Mirror. Pour ne garder que celle de Mirror : désactive les « Notifications en direct » (ou celle du lecteur multimédia), puis le Now Bar dans « Écran de verrouillage ». Touche un bouton ci-dessus : Mirror ouvre les Réglages et entoure la ligne à toucher (il faut que Mirror soit activé dans l'accessibilité). Les noms varient selon la version de One UI."
+      ? "Samsung affiche sa propre pilule (Now Bar / Now Brief) en plus de celle de Mirror. Pour ne garder que Mirror : désactive les « Notifications en direct », puis le Now Bar dans « Écran de verrouillage »."
       : /xiaomi|redmi|poco|oppo|oneplus|realme|vivo|honor|huawei/.test(maker)
         ? "Ton téléphone peut afficher son propre îlot ou ses notifications en direct. Dans les réglages des notifications, désactive celui du lecteur multimédia pour ne garder que celui de Mirror."
         : "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.";
@@ -1025,6 +1025,12 @@ connect();
 // --- Langue : Automatique (celle du téléphone), Français ou English ----------------------------
 // Les textes de la page sont écrits en français ; en anglais, chaque texte connu est remplacé (et remis si on revient au français).
 const EN = {
+  "Samsung affiche sa propre pilule (Now Bar / Now Brief) en plus de celle de Mirror. Pour ne garder que Mirror : désactive les « Notifications en direct », puis le Now Bar dans « Écran de verrouillage ».":
+    "Samsung shows its own pill (Now Bar / Now Brief) on top of Mirror's. To keep only Mirror: turn off “Live notifications”, then the Now Bar in “Lock screen”.",
+  "Ton téléphone peut afficher son propre îlot ou ses notifications en direct. Dans les réglages des notifications, désactive celui du lecteur multimédia pour ne garder que celui de Mirror.":
+    "Your phone may show its own island or live notifications. In the notification settings, turn off the media player's to keep only Mirror's.",
+  "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.":
+    "If your phone shows its own player or island, turn it off in the notification settings to keep only Mirror's.",
   "Réglages": "Settings", "Connecté à": "Connected to", "Ordinateur": "Computer", "Oublier cet ordinateur": "Forget this computer",
   "Toucher encore pour confirmer": "Tap again to confirm", "Mises à jour": "Updates", "Rechercher une mise à jour": "Check for updates",
   "Appli Android": "Android app", "Mirror sur l'ordinateur": "Mirror on the computer", "Lecteur du téléphone": "Phone player",
@@ -1075,6 +1081,12 @@ let translateTimer;
 new MutationObserver(() => { clearTimeout(translateTimer); translateTimer = setTimeout(translatePage, 30); })
   .observe(document.body, { childList: true, subtree: true, characterData: true });
 // Un appui ouvre la liste (Système, Français, English) ; la langue actuelle est cochée ; le choix s'applique à l'instant.
+// Après un changement de langue : l'îlot du téléphone, la page et tous ses textes se redessinent tout de suite.
+function relabel() {
+  window.OvalApp?.relabel?.();
+  if (typeof drawSettings === "function") drawSettings();
+  translatePage();
+}
 $("langRow").onclick = () => {
   const open = $("langList");
   if (open) return open.remove();
@@ -1091,7 +1103,7 @@ $("langRow").onclick = () => {
     button.onclick = () => {
       if (window.OvalApp) OvalApp.setLanguage(choice); else localStorage.setItem("lang", choice);
       list.remove();
-      translatePage();
+      relabel();
     };
     list.append(button);
   }

@@ -80,6 +80,11 @@ public class RemoteService extends Service {
         try { return hex.length() == 7 ? 0xFF000000 | Integer.parseInt(hex.substring(1), 16) : 0; } catch (NumberFormatException e) { return 0; }
     }
 
+    static void relabel() {
+        RemoteService service = instance;
+        if (service != null) service.main.post(service.island::relabel);
+    }
+
     static void macCommand(String action, Double value) {
         RemoteService service = instance;
         if (service != null) service.main.post(() -> service.command(action, value));

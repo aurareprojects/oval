@@ -300,6 +300,8 @@ final class Island {
         }
     }
 
+    void relabel() { refresh(); }
+
     private void refresh() {
         Now now = current();
         boolean playing = (mac != null && mac.playing) || (phone != null && phone.playing);
