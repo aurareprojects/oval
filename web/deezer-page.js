@@ -153,18 +153,18 @@
         const who = plain(t.ART_NAME);
         if (wantArtist && (who === wantArtist || wantArtist.includes(who) || who.includes(wantArtist))) score += 3;
         const gap = Math.abs(Number(t.DURATION) - duration);
-        if (duration > 0) score += gap <= 2 ? 3 : gap <= 6 ? 1 : -2;
+        if (duration > 0) score += gap <= 2 ? 3 : gap <= 6 ? 1 : 0;   // la durée départage, elle n'élimine pas
         if (score > bestScore) { best = t; bestScore = score; }
       }
-      if (!best || bestScore < 6) return false;
+      if (!best || bestScore < 5) return `aucun titre assez proche (meilleur : ${best ? best.SNG_TITLE + " / " + best.ART_NAME + " = " + bestScore : "rien"}, cherché « ${title} » de « ${artist} », ${duration} s)`;
       const song = id(best);
       if (list()[at()] && id(list()[at()]) === song) { player.control.play(); return true; }
       const data = await gateway("song.getListData", { sng_ids: [song] }, key);
-      if (!data || !data.data || !data.data.length) return false;
+      if (!data || !data.data || !data.data.length) return "titre illisible";
       player.addNextTracks(data.data, player.getContextTrack() || {});
       await new Promise(done => setTimeout(done, 120));
       const index = list().findIndex((t, i) => i > at() && id(t) === song);
-      if (index < 0) return false;
+      if (index < 0) return `ajout dans la file impossible (${list().length} titres, en cours : ${at()})`;
       await player.playTrackAtIndex(index);
       return true;
     },

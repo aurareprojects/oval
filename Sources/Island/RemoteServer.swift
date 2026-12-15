@@ -421,14 +421,14 @@ final class RemoteServer: ObservableObject {
         let artist = String((message["artist"] as? String ?? "").prefix(200))
         let duration = min(max(message["duration"] as? Double ?? 0, 0), 36000)
         let position = min(max(message["position"] as? Double ?? 0, 0), 36000)
-        let reply = { [weak self] (ok: Bool) in
+        let reply = { [weak self] (ok: Bool, why: String) in
             self?.send(["type": "phone_play_result", "ok": ok], to: connection)
-            OneAtATime.log("Mode ordinateur : \(title) → \(ok ? "joué" : "échec")")
+            OneAtATime.log("Mode ordinateur : \(title) → \(ok ? "joué" : "échec : " + why)")
         }
-        guard !title.isEmpty else { return reply(false) }
+        guard !title.isEmpty else { return reply(false, "titre vide") }
         // Le même titre redemandé tout de suite (deux alertes d'un seul démarrage) : déjà en route.
         let key = title + "|" + artist
-        if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 4 { return reply(true) }
+        if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 4 { return reply(true, "") }
         lastHandoff = key
         lastHandoffAt = Date()
         // Le titre est déjà celui du Mac : le bouton lecture / pause de Deezer sur le téléphone
@@ -451,10 +451,10 @@ final class RemoteServer: ObservableObject {
                     }
                 }
             }
-            return reply(true)
+            return reply(true, "")
         }
-        model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok in
-            reply(ok)
+        model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok, why in
+            reply(ok, why)
             // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
             guard ok, position > 3 else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { _ = self?.perform("seek", position) }

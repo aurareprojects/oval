@@ -260,9 +260,11 @@ final class DeezerPilot {
     }
 
     /// « Mode ordinateur » : joue ici le titre que le téléphone vient de lancer. Faux : introuvable.
-    func handoff(title: String, artist: String, duration: Double, then: @escaping (Bool) -> Void) {
-        guard connected else { return then(false) }
-        call("handoff", [title, artist, duration]) { then($0 as? Bool ?? false) }
+    func handoff(title: String, artist: String, duration: Double, then: @escaping (Bool, String) -> Void) {
+        guard connected else { return then(false, "Deezer du Mac pas relié") }
+        call("handoff", [title, artist, duration]) { value in
+            if value as? Bool == true { then(true, "") } else { then(false, value as? String ?? "pas de réponse") }
+        }
     }
 
     /// Faux : rien n'a pu être fait.
