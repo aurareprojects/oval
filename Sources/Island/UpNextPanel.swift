@@ -57,7 +57,8 @@ struct UpNextPanel: View {
                 if !atTop {
                     Button { model.queueScrollTop += 1 } label: {
                         Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                            .frame(width: 24, height: 24).background(.white.opacity(0.18), in: Circle())
+                            .offset(y: -0.5)
+                            .frame(width: 26, height: 26).background(Color(white: 0.22), in: Circle())
                     }
                     .buttonStyle(.plain).padding(.trailing, 4).padding(.bottom, 6).help("Revenir en haut")
                     .transition(.opacity)
