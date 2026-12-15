@@ -209,6 +209,18 @@ final class IslandModel: ObservableObject {
     @Published var others: [OtherSource] = []
 
     /// Où sort le son du Mac (« Quantum 2626 », « AirPods »…), relu toutes les 5 s : on change de sortie sans prévenir.
+    /// Les lecteurs entre lesquels on glisse (celui qui joue et ceux qu'on peut reprendre), dans un ordre fixe.
+    var sourceBundles: [String] { Set(others.map(\.bundle) + [track?.bundleID ?? ""]).filter { !$0.isEmpty }.sorted() }
+
+    /// Glisser de côté : le lecteur suivant ou précédent. Au bout de la liste, rien ne bouge.
+    func switchPlayer(forward: Bool) {
+        let all = sourceBundles
+        guard let now = track?.bundleID, let i = all.firstIndex(of: now) else { return }
+        let target = i + (forward ? 1 : -1)
+        guard all.indices.contains(target) else { return }
+        players.play(all[target])
+    }
+
     @Published var outputName = ""
     /// Le format réel de la sortie (« 24 bits · 44,1 kHz ») : montré quand Music ne dit pas la qualité du titre.
     @Published var outputFormat = ""

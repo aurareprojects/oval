@@ -108,26 +108,14 @@ struct SourceRow: View {
                 Text(notice.detail).font(.system(size: 10, weight: .medium)).monospacedDigit()
                     .foregroundStyle(notice.tint)
             } else {
-                // Les icônes ne servent qu'à passer d'une source à l'autre : seule, la source se voit déjà à la pochette.
-                if bundles.count > 1 {
-                    ForEach(bundles, id: \.self) { bundle in
-                        SourceButton(bundle: bundle, playing: bundle == track.bundleID,
-                                     name: model.others.first { $0.bundle == bundle }?.name ?? track.sourceName) {
-                            if bundle != track.bundleID { model.players.play(bundle) }
-                        }
-                    }
-                }
                 // Qualité (le logo officiel d'Apple Music) à gauche, sortie du son à droite, qu'on change d'un clic.
                 if let badge = track.badge {
                     HStack(spacing: 4) {
                         QualityBadge(kind: badge)
                         Text(badge == "hires" ? "Hi-Res Lossless" : badge == "atmos" ? "Dolby Atmos" : "Lossless")
-                            .font(.system(size: 10, weight: .semibold)).lineLimit(1)
+                            .font(.system(size: 10, weight: .semibold)).lineLimit(1).help(model.outputFormat)
                     }
                     .foregroundStyle(.white.opacity(0.6))
-                } else if !model.outputFormat.isEmpty {
-                    Text(model.outputFormat).font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                        .foregroundStyle(.white.opacity(0.45))
                 }
                 Spacer(minLength: 4)
                 OutputMenu(model: model)
