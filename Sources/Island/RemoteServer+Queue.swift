@@ -1,0 +1,123 @@
+import AppKit
+import Combine
+import CryptoKit
+import Network
+
+// Recherche et file d'attente de la télécommande (voir RemoteServer.swift pour l'ensemble et PROTOCOL.md pour le protocole).
+
+extension RemoteServer {
+    // MARK: - File d'attente
+
+    // MARK: - Recherche
+
+    /// Seul Music sait recevoir un titre.
+
+    var canAdd: Bool {
+        model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music"
+    }
+
+    func search(_ query: String, for connection: NWConnection) {
+        let answer = { [weak self] (found: [Search.Hit]) in
+            guard let self else { return }
+            if hits.count > 300 { hits = [:] }
+            found.forEach { self.hits[$0.key] = $0 }
+            send(["type": "search", "q": query, "items": found.map {
+                ["key": $0.key, "title": $0.title, "artist": $0.artist, "art": $0.art, "liked": $0.liked]
+            }], to: connection)
+        }
+        Search.run(query, then: answer)
+    }
+
+    func add(_ hit: Search.Hit, last: Bool, for connection: NWConnection) {
+        let answer = { [weak self] (ok: Bool) in
+            self?.send(["type": "added", "title": hit.title, "last": last, "ok": ok], to: connection)
+        }
+        let insert = { [weak self] (id: String) in
+            let before = Set(self?.upNext.items.map(\.key) ?? [])
+            NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
+                // Ce qui vient d'arriver dans la file porte la pastille, sur le Mac comme sur le téléphone.
+                state.items.filter { !before.contains($0.key) }.forEach { self?.model.mark($0.key) }
+                self?.show(state)
+                answer(state.items.contains { !before.contains($0.key) })
+            }
+        }
+        if !hit.storeID.isEmpty { return insert(hit.storeID) }
+        Search.storeID(of: hit) { id in
+            if let id { insert(id) } else { answer(false) }
+        }
+    }
+
+
+    func readQueue() {
+        guard !clients.isEmpty else { return }
+        NowQueue.run("list") { [weak self] in self?.show($0) }
+    }
+
+    /// Un titre ajouté ou déplacé sur le Mac ne prévient personne : tant qu'un
+    /// téléphone regarde, on relit sans les pochettes et on ne renvoie que si ça a bougé.
+    func checkQueue() {
+        guard !clients.isEmpty, !checkingQueue else { return }
+        checkingQueue = true
+        NowQueue.run("list", pictures: false) { [weak self] state in
+            guard let self else { return }
+            checkingQueue = false
+            if state.items.map(\.key) != upNext.items.map(\.key) { readQueue() }
+        }
+    }
+
+    func show(_ state: NowQueue.State) {
+        upNext = state
+        clients.values.forEach { send(queueMessage(), to: $0) }
+    }
+
+    /// Le premier élément est le titre en cours : la suite est ce qui vient après.
+    func queueMessage() -> [String: Any] {
+        queueArt = [:]
+        let mine = model.track.map { $0.bundleID == model.players.elected } ?? false
+        let items: [[String: Any]] = (mine ? Array(upNext.items.dropFirst()) : []).map { item in
+            var art = item.artURL
+            if let data = item.art {
+                art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
+                queueArt[art] = data
+            }
+            return ["key": item.key, "title": item.title, "artist": item.artist, "art": art,
+                    "manual": item.manual || movedKeys.contains(item.key) || model.queueMarked.contains(item.key)]
+        }
+        var previous: Any = NSNull()
+        if let last = history.last, last.bundle == model.track?.bundleID {
+            var art = ""
+            if let data = last.art?.jpeg(width: 480) {
+                art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
+                queueArt[art] = data
+            }
+            previous = ["title": last.title, "artist": last.artist, "art": art]
+        }
+        return ["type": "queue", "previous": previous, "current": upNext.items.first?.key ?? "", "items": items,
+                "app": model.track?.sourceName ?? "", "canAdd": canAdd, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
+    }
+
+    func remember() {
+        guard let t = model.track, !t.placeholder else { return }
+        let new = Played(bundle: t.bundleID, title: t.title, artist: t.artist, art: t.artwork)
+        if let old = nowPlayed, old.bundle != new.bundle {
+            history = []
+        } else if let old = nowPlayed, old.title != new.title {
+            // Revenu en arrière : on dépile. Sinon on empile celui qu'on quitte.
+            if history.last?.title == new.title { history.removeLast() } else { history.append(old) }
+            if history.count > 30 { history.removeFirst() }
+        }
+        nowPlayed = new
+    }
+
+    func trackChanged() {
+        remember()
+        guard !clients.isEmpty else { return }
+        broadcast()
+        let title = (model.track?.sourceName ?? "") + (model.track?.title ?? "")
+        if title != lastTitle {
+            lastTitle = title
+            // L'app met un instant à préparer la suite.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.readQueue() }
+        }
+    }
+}

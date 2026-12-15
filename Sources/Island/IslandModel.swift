@@ -116,15 +116,15 @@ final class IslandScreen: ObservableObject {
 final class IslandModel: ObservableObject {
     @Published var track: NowPlaying? { didSet { trackChanged(from: oldValue) } }
     /// En pause depuis plus longtemps que le délai réglé.
-    @Published private(set) var idle = false
+    @Published var idle = false
     /// Aperçu du titre au changement de morceau.
-    @Published private(set) var peeking = false
+    @Published var peeking = false
     /// L'app qui joue est au premier plan.
     @Published var sourceIsFront = false
-    private var idleWork: DispatchWorkItem?
-    private var peekWork: DispatchWorkItem?
+    var idleWork: DispatchWorkItem?
+    var peekWork: DispatchWorkItem?
 
-    private func trackChanged(from old: NowPlaying?) {
+    func trackChanged(from old: NowPlaying?) {
         let settings = Settings.shared
         if old?.isPlaying != track?.isPlaying {
             idleWork?.cancel()
@@ -152,15 +152,15 @@ final class IslandModel: ObservableObject {
         return track.isPlaying || settings.idleActivity == "playing" || !idle
     }
 
-    @Published private(set) var notice: Notice?
+    @Published var notice: Notice?
     /// Évènements du jour, relus à chaque ouverture de l'îlot.
     @Published var events: [DayEvent] = []
     var demoCalendar = false
     /// L'îlot ouvert a des pages côte à côte : 0 la musique, 1 l'agenda.
-    @Published private(set) var page = 0
+    @Published var page = 0
     var hasPages: Bool { demoCalendar || (Settings.shared.calendar && Agenda.allowed) }
     /// Décalage en direct pendant qu'on fait glisser les pages (0 au repos). Au bord, ça résiste.
-    @Published private(set) var dragX: CGFloat = 0
+    @Published var dragX: CGFloat = 0
     func drag(_ x: CGFloat) {
         guard hasPages else { return }
         let edge = (page == 0 && x > 0) || (page == 1 && x < 0)
@@ -182,7 +182,7 @@ final class IslandModel: ObservableObject {
         let value = hasPages ? min(max(value, 0), 1) : 0
         if value != page { withAnimation(Theme.open) { queueOpen = false; page = value } }
     }
-    private var noticeWork: DispatchWorkItem?
+    var noticeWork: DispatchWorkItem?
 
     func show(_ value: Notice, for seconds: Double, sound: Bool) {
         noticeWork?.cancel()
@@ -196,10 +196,10 @@ final class IslandModel: ObservableObject {
     /// Les autres sources en pause, à reprendre d'un clic (voir Sources.swift).
     @Published var others: [OtherSource] = []
 
-    private var battery: BatteryWatch?
-    private(set) var audio: AudioWatch?
-    private(set) var hudKeys: HudKeys?
-    private(set) var agenda: Agenda?
+    var battery: BatteryWatch?
+    var audio: AudioWatch?
+    var hudKeys: HudKeys?
+    var agenda: Agenda?
 
     func showBrightness(_ shown: Double) {
         let s = Settings.shared
@@ -217,7 +217,7 @@ final class IslandModel: ObservableObject {
         hudKeys = HudKeys(model: self)
     }
 
-    private var openIslands = 0
+    var openIslands = 0
     func islandOpened(_ open: Bool) {
         if !open { queueOpen = false; searchReset() }
         if open && !demoCalendar { events = agenda?.today() ?? [] }
@@ -226,206 +226,42 @@ final class IslandModel: ObservableObject {
         players.watch(openIslands > 0)
         if open { players.refreshOthers() }
     }
-    // MARK: - « À suivre » sous l'îlot (souris en bas de l'îlot ouvert)
-
-    @Published private(set) var queue: [NowQueue.Item] = []
-    @Published private(set) var queueOpen = false
-    private(set) var queueCanPlay = false, queueCanMove = false
-    private var queueLoading = false
-
-    /// Hauteur ajoutée à l'îlot ouvert par la liste (0 fermée) : titre, barre de recherche, lignes.
-    var queueHeight: CGFloat {
-        guard queueOpen, page == 0 else { return 0 }
-        let rows = searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
-        return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + CGFloat(rows) * UpNextPanel.row + 10
-    }
-
-    // MARK: - Recherche (comme sur le téléphone : on tape, on ajoute en premier ou en dernier)
-
+    @Published var queue: [NowQueue.Item] = []
+    @Published var queueOpen = false
+    var queueCanPlay = false, queueCanMove = false
+    var queueLoading = false
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
-    @Published private(set) var searchHits: [Search.Hit] = []
-    @Published private(set) var searchAdded: Set<String> = []
+    @Published var searchHits: [Search.Hit] = []
+    @Published var searchAdded: Set<String> = []
     /// La barre de recherche a le clavier : l'îlot reste ouvert tant qu'on tape.
     @Published var searchActive = false
-    private var searchWork: DispatchWorkItem?
-
+    var searchWork: DispatchWorkItem?
     var searching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
-
-    private func searchChanged() {
-        searchWork?.cancel()
-        let query = searchText.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { withAnimation(Theme.open) { searchHits = [] }; return }
-        let work = DispatchWorkItem { [weak self] in
-            Search.run(query) { hits in
-                DispatchQueue.main.async {
-                    guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
-                    withAnimation(Theme.open) { self.searchHits = hits }
-                }
-            }
-        }
-        searchWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
-    }
-
-    func searchReset() {
-        searchWork?.cancel()
-        searchText = ""
-        searchHits = []
-        searchAdded = []
-    }
-
-    /// Ajoute un résultat à la file : juste après le titre en cours, ou (`last`) après ceux ajoutés à la main.
-    func searchAdd(_ hit: Search.Hit, last: Bool) {
-        let insert = { [weak self] (id: String) in
-            let before = Set(self?.queue.map(\.key) ?? []) .union(self?.queueCurrentKey.map { [$0] } ?? [])
-            NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    state.items.filter { !before.contains($0.key) }.forEach { self.mark($0.key) }
-                    self.searchAdded.insert(hit.key)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.loadQueue() }
-                }
-            }
-        }
-        if !hit.storeID.isEmpty { return insert(hit.storeID) }
-        Search.storeID(of: hit) { id in if let id { insert(id) } }
-    }
-
     /// La file existe seulement pour Music (seule app dont on lit la suite).
     var canShowQueue: Bool { designMode || (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
-
     /// « --snapshot » : l'îlot est dessiné avec de fausses données, sans lecteur ni réseau (voir Snapshot.swift).
     var designMode = false
-
-    /// Pour les photos de design seulement : montre les deux boutons d'une ligne balayée.
-    func designSwipe(key: String) { queueRevealed = key }
-
-    /// Pour les photos de design seulement : pose une file, ouverte ou non.
-    func designQueue(_ items: [NowQueue.Item], open: Bool, canMove: Bool = true) {
-        queue = items
-        queueCanMove = canMove
-        queueCanPlay = true
-        queueOpen = open
-    }
-
-    func setQueue(open value: Bool) {
-        guard value != queueOpen, !value || canShowQueue else { return }
-        if value { loadQueue() }
-        withAnimation(value ? Theme.open : Theme.close) { queueOpen = value }
-    }
-
-    func loadQueue() {
-        guard !queueLoading else { return }
-        queueLoading = true
-        NowQueue.run("list") { [weak self] state in
-            guard let self else { return }
-            queueLoading = false
-            queueCanPlay = state.canPlay
-            queueCanMove = state.canMove
-            // Le premier est le titre en cours.
-            queueCurrentKey = state.items.first?.key
-            let next = Array(state.items.dropFirst())
-            // Un titre joué ou retiré perd sa pastille (mais une liste vide, pas encore lue, ne doit rien effacer).
-            if !next.isEmpty { queueMarked.formIntersection(next.map(\.key)) }
-            if next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
-        }
-    }
-
-    func queuePlay(_ item: NowQueue.Item) {
-        NowQueue.run("play", item: item.key) { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self?.loadQueue() }
-        }
-    }
-
-    // Titres que nous avons déplacés ici : une pastille les signale (comme sur le téléphone).
-    // Gardées d'un lancement à l'autre : la pastille ne disparaît pas quand on relance l'app.
-    @Published private(set) var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {
+    @Published var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {
         didSet { UserDefaults.standard.set(Array(queueMarked), forKey: "queueMarked") }
     }
-    /// Un titre ajouté ou déplacé depuis le téléphone : même pastille que s'il l'avait été ici.
-    func mark(_ key: String) { queueMarked.insert(key) }
-    func isMarked(_ item: NowQueue.Item) -> Bool { item.manual || queueMarked.contains(item.key) }
-
-    /// Place `item` à l'indice `to` de la liste affichée (0 : juste après le titre en cours).
-    func queueMove(_ item: NowQueue.Item, to: Int) {
-        guard let from = queue.firstIndex(where: { $0.key == item.key }), let current = queueCurrentKey else { return }
-        var list = queue
-        list.remove(at: from)
-        let to = min(max(to, 0), list.count)
-        // Déjà à cette place : on l'épingle quand même (pastille + ordre envoyé à Music), pour qu'elle y reste.
-        let after = to == 0 ? current : list[to - 1].key
-        list.insert(item, at: to)
-        if to != from { withAnimation(Theme.open) { queue = list } }
-        queueMarked.insert(item.key)
-        NowQueue.run("move", item: item.key, after: after) { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.loadQueue() }
-        }
-    }
-
-    /// « En premier » : juste après le titre en cours.
-    func queueMoveFirst(_ item: NowQueue.Item) { queueMove(item, to: 0) }
-
-    /// « En dernier » : après les titres déjà remontés à la main (avant le reste de la file).
-    func queueMoveLast(_ item: NowQueue.Item) {
-        let others = queue.filter { $0.key != item.key }
-        let block = others.prefix { isMarked($0) }.count
-        // Déjà au bout du bloc : rien à faire.
-        queueMove(item, to: block)
-    }
-
-    // Geste en cours sur la liste : glisser une ligne (poignée) ou la balayer vers la droite.
-    @Published private(set) var queueDrag: (key: String, from: Int, dy: CGFloat)?
-    @Published private(set) var queueSwipe: (key: String, x: CGFloat)?
-    @Published private(set) var queueRevealed: String?
+    @Published var queueDrag: (key: String, from: Int, dy: CGFloat)?
+    @Published var queueSwipe: (key: String, x: CGFloat)?
+    @Published var queueRevealed: String?
     /// Où la liste « À suivre » a défilé (pour les dégradés des bords).
     @Published var queueScroll: CGFloat = 0
     /// Un tour de plus = « revenir en haut » demandé.
     @Published var queueScrollTop = 0
-    static let swipeWidth: CGFloat = Tokens.swipe
-
-    func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
-        guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
-        queueDrag = (item.key, from, dy)
-    }
-
-    /// Où la ligne tirée tomberait.
-    var queueTarget: Int? {
-        guard let drag = queueDrag else { return nil }
-        let rows = min(queue.count, UpNextPanel.maxRows)
-        return min(max(drag.from + Int((drag.dy / UpNextPanel.row).rounded()), 0), max(rows - 1, 0))
-    }
-
-    func queueDragEnded() {
-        guard let drag = queueDrag, let to = queueTarget, let item = queue.first(where: { $0.key == drag.key }) else { return }
-        queueDrag = nil
-        if to != drag.from { queueMove(item, to: to) }
-    }
-
-    func queueSwipeChanged(_ item: NowQueue.Item, x: CGFloat) {
-        queueSwipe = (item.key, min(max(x, 0), Self.swipeWidth + 16))
-    }
-
-    func queueSwipeEnded() {
-        guard let swipe = queueSwipe else { return }
-        withAnimation(Theme.open) {
-            queueRevealed = swipe.x > Self.swipeWidth * 0.4 ? swipe.key : nil
-            queueSwipe = nil
-        }
-    }
-
-    func queueCloseReveal() { withAnimation(Theme.close) { queueRevealed = nil } }
-
     /// La clé du titre en cours (premier de la liste de Music) : on la garde à chaque lecture de la file.
-    private(set) var queueCurrentKey: String?
-
+    var queueCurrentKey: String?
     /// Vrai pendant qu'on fait glisser la barre de progression.
     var scrubbing = false
+
     lazy var players = MediaPlayers(model: self)
     // MARK: - Commandes
 
     /// Change l'affichage tout de suite, puis envoie la commande : par script à
     /// Music / Spotify, sinon par le système (`code` : voir SystemSource).
-    private func command(_ script: String, code: Int? = nil, _ change: (inout NowPlaying) -> Void = { _ in }) {
+    func command(_ script: String, code: Int? = nil, _ change: (inout NowPlaying) -> Void = { _ in }) {
         guard var t = track else { return }
         if t.detached { return }
         t.position = t.position(at: Date())
@@ -436,7 +272,7 @@ final class IslandModel: ObservableObject {
         else if let code { send(code, for: t) }
     }
 
-    private func send(_ code: Int, for track: NowPlaying, at position: Double = 0) {
+    func send(_ code: Int, for track: NowPlaying, at position: Double = 0) {
         // macOS remet tout ordre à la source mise en avant : on ne vise qu'elle.
         if track.detached {
             return
@@ -448,12 +284,12 @@ final class IslandModel: ObservableObject {
     }
 
     /// Favori demandé, le temps que l'app le confirme.
-    private(set) var expectedFavorite: (app: String, title: String, on: Bool, until: Date)?
+    var expectedFavorite: (app: String, title: String, on: Bool, until: Date)?
 
     /// Lecture ou pause demandée : un avis contraire encore en route est ignoré un instant.
-    private(set) var expected: (app: String, playing: Bool, until: Date)?
+    var expected: (app: String, playing: Bool, until: Date)?
 
-    private var afterFade: DispatchWorkItem?
+    var afterFade: DispatchWorkItem?
 
     /// Lecture ou pause, en fondu (le Mac, le clavier à 0 % et le téléphone passent ici).
     func togglePlay(fadeOut: Double = 0.3) {
@@ -508,7 +344,7 @@ final class IslandModel: ObservableObject {
         if wasPaused { resumeSoon() }
     }
 
-    private func resumeSoon() {
+    func resumeSoon() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             if self?.track?.isPlaying == false { self?.togglePlay() }
         }

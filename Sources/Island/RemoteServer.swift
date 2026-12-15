@@ -14,45 +14,46 @@ final class RemoteServer: ObservableObject {
     static let port: UInt16 = 8765
 
     /// Code d'appairage affiché à l'écran (`nil` : pas d'appairage en cours).
-    @Published private(set) var pin: String?
-    @Published private(set) var connected = 0
+    @Published var pin: String?
+    @Published var connected = 0
 
-    private let model: IslandModel
-    private var setup: NWListener?
-    private var web: NWListener?
-    private var socket: NWListener?
-    private var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
-    private var owners: [ObjectIdentifier: String] = [:]          // empreinte du jeton de chacun
-    private var pending = 0
-    private var pinExpires = Date.distantPast
-    private var pinAttempts = 0
-    private var watch: AnyCancellable?
-    private var others: AnyCancellable?
-    private var marks: AnyCancellable?
-    private var timer: Timer?
-    private var volume: Double?
-    private var volumeSet = Date.distantPast
-    private var artworks: [String: Data] = [:]
+    let model: IslandModel
+    var setup: NWListener?
+    var web: NWListener?
+    var socket: NWListener?
+    var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
+    var owners: [ObjectIdentifier: String] = [:]          // empreinte du jeton de chacun
+    var pending = 0
+    var pinExpires = Date.distantPast
+    var pinAttempts = 0
+    var watch: AnyCancellable?
+    var others: AnyCancellable?
+    var marks: AnyCancellable?
+    var timer: Timer?
+    var volume: Double?
+    var volumeSet = Date.distantPast
+    var artworks: [String: Data] = [:]
     /// Les dernières listes envoyées, par numéro (« joue le 3e titre de la liste n° 12 »,
     /// même après un retour en arrière ou une reconnexion).
     /// Pochettes de la dernière file envoyée, par numéro.
-    private var queueArt: [String: Data] = [:]
-    private var upNext = NowQueue.State()
-    private var movedKeys = Set<String>()     // titres déplacés depuis le téléphone
+    var queueArt: [String: Data] = [:]
+    var upNext = NowQueue.State()
+    var movedKeys = Set<String>()     // titres déplacés depuis le téléphone
     private(set) var fingerprint: String?          // voir Certificate.fingerprint
-    private var checkingQueue = false
-    private var hits: [String: Search.Hit] = [:]     // résultats envoyés, les seuls qu'on accepte d'ajouter
-    private var lastTitle = ""
+    var checkingQueue = false
+    var hits: [String: Search.Hit] = [:]     // résultats envoyés, les seuls qu'on accepte d'ajouter
+    var lastTitle = ""
     /// Le titre en cours et ceux d'avant : macOS ne donne que la suite de la file.
-    private struct Played { let bundle, title, artist: String; let art: NSImage? }
-    private var nowPlayed: Played?
-    private var history: [Played] = []
-    private let network = NWPathMonitor()
-    private var servedAddress: String?
-    private var wanted = false
+    struct Played { let bundle, title, artist: String; let art: NSImage? }
+    var nowPlayed: Played?
+    var history: [Played] = []
+    let network = NWPathMonitor()
+    var servedAddress: String?
+    var wanted = false
+    var lastArtwork: (image: NSImage?, id: String?) = (nil, nil)
 
     // On ne garde que l'empreinte des jetons.
-    private var tokens: [String] {
+    var tokens: [String] {
         get { UserDefaults.standard.stringArray(forKey: "phones") ?? [] }
         set { UserDefaults.standard.set(newValue, forKey: "phones") }
     }
@@ -68,13 +69,13 @@ final class RemoteServer: ObservableObject {
         network.start(queue: .main)
     }
 
-    private func networkChanged() {
+    func networkChanged() {
         guard wanted, Self.address != servedAddress else { return }
         stop()
         start()
     }
 
-    private func stop() {
+    func stop() {
         setup?.cancel(); web?.cancel(); socket?.cancel()
         setup = nil; web = nil; socket = nil
         clients.values.forEach { $0.cancel() }
@@ -130,7 +131,7 @@ final class RemoteServer: ObservableObject {
         return options
     }
 
-    private func listen(_ port: UInt16, _ parameters: NWParameters,
+    func listen(_ port: UInt16, _ parameters: NWParameters,
                         _ handler: @escaping (NWConnection) -> Void) -> NWListener? {
         parameters.allowLocalEndpointReuse = true
         let listener = try? NWListener(using: parameters, on: NWEndpoint.Port(rawValue: port)!)
@@ -180,7 +181,7 @@ final class RemoteServer: ObservableObject {
 
     /// Liste fermée de fichiers : aucun chemin demandé n'est lu sur le disque.
     /// La connexion reste ouverte pour les demandes suivantes (images).
-    private func serve(_ connection: NWConnection, secure: Bool) {
+    func serve(_ connection: NWConnection, secure: Bool) {
         let idle = DispatchWorkItem { connection.cancel() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: idle)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, _, error in
@@ -200,7 +201,7 @@ final class RemoteServer: ObservableObject {
         }
     }
 
-    private func route(_ path: String, secure: Bool, _ reply: @escaping (Data?, String, String) -> Void) {
+    func route(_ path: String, secure: Bool, _ reply: @escaping (Data?, String, String) -> Void) {
         func file(_ name: String, _ type: String) {
             reply(Bundle.main.url(forResource: name, withExtension: nil).flatMap { try? Data(contentsOf: $0) },
                   type, "no-store")
@@ -248,397 +249,5 @@ final class RemoteServer: ObservableObject {
         icon.draw(in: NSRect(x: 0, y: 0, width: 144, height: 144))
         NSGraphicsContext.restoreGraphicsState()
         return bitmap.representation(using: .png, properties: [:])
-    }
-
-    // MARK: - Appairage
-
-    func startPairing() {
-        start()
-        pin = String(format: "%06d", Int.random(in: 0...999_999))
-        pinExpires = Date().addingTimeInterval(600)   // le temps d'installer le certificat
-        pinAttempts = 0
-    }
-
-    func stopPairing() { pin = nil }
-
-    func forgetPhones() {
-        tokens = []
-        clients.values.forEach { $0.cancel() }
-        clients = [:]
-        connected = 0
-    }
-
-    private func digest(_ token: String) -> String {
-        SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
-    }
-
-    // MARK: - WebSocket
-
-    private func accept(_ connection: NWConnection) {
-        guard pending < 8 else { return connection.cancel() }
-        pending += 1
-        var waiting = true
-        let id = ObjectIdentifier(connection)
-        let done = { [weak self] in if waiting { waiting = false; self?.pending -= 1 } }
-        connection.stateUpdateHandler = { [weak self] state in
-            switch state {
-            case .failed, .cancelled:
-                done()
-                self?.clients[id] = nil
-                self?.connected = self?.clients.count ?? 0
-            default: break
-            }
-        }
-        // 10 s pour s'identifier.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-            if self?.clients[id] == nil { connection.cancel() }
-        }
-        receive(connection, done)
-    }
-
-    private func receive(_ connection: NWConnection, _ done: @escaping () -> Void) {
-        connection.receiveMessage { [weak self] data, context, _, error in
-            guard let self, error == nil, let data,
-                  let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            else { return connection.cancel() }
-            handle(message, from: connection, done)
-            receive(connection, done)
-        }
-    }
-
-    private func handle(_ message: [String: Any], from connection: NWConnection, _ done: () -> Void) {
-        func refuse(_ code: String) {
-            send(["type": "error", "code": code], to: connection) { connection.cancel() }
-        }
-        guard message["v"] as? Int == 1 else { return refuse("bad_version") }
-        let type = message["type"] as? String
-        let id = ObjectIdentifier(connection)
-
-        if clients[id] == nil {
-            var newToken: String?
-            var owner = ""
-            if type == "pair" {
-                guard let pin, Date() < pinExpires, pinAttempts < 5 else { return refuse("bad_pin") }
-                pinAttempts += 1
-                guard message["pin"] as? String == pin else { return refuse("bad_pin") }
-                // SystemRandomNumberGenerator : aléa de qualité cryptographique sur macOS.
-                newToken = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
-                owner = digest(newToken!)
-                tokens = Array((tokens + [owner]).suffix(5))
-                self.pin = nil                       // un code ne sert qu'une fois
-            } else if type == "auth", let token = message["token"] as? String, tokens.contains(digest(token)) {
-                owner = digest(token)
-            } else {
-                return refuse("unauthorized")
-            }
-            done()
-            clients[id] = connection
-            owners[id] = owner
-            connected = clients.count
-            var welcome: [String: Any] = ["type": "welcome", "version": Updates.current,
-                                          "host": ["name": Host.current().localizedName ?? "Mac", "os": "macOS"]]
-            welcome["token"] = newToken
-            send(welcome, to: connection)
-            send(state(), to: connection)
-            send(queueMessage(), to: connection)
-            readQueue()
-            readVolume()
-            return
-        }
-
-        switch type {
-        case "ping": send(["type": "pong"], to: connection)
-        case "volume_get":                 // le lecteur est à l'écran : valeurs fraîches
-            readVolume()
-            model.players.refresh()
-            model.players.refreshOthers()
-            checkQueue()
-        case "artwork_get":
-            if let key = message["artworkId"] as? String, let data = artworks[key] {
-                send(["type": "artwork", "artworkId": key, "mime": "image/jpeg", "data": data.base64EncodedString()], to: connection)
-            }
-        case "command":
-            let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
-            send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
-        case "queue_get": readQueue()
-        case "update_check":
-            Updates.check { [weak self] answer in self?.send(["type": "update", "message": answer], to: connection) }
-        case "forget":
-            // Ce téléphone, et lui seul : sa page et son service ont le même jeton.
-            guard let owner = owners[id] else { return }
-            tokens = tokens.filter { $0 != owner }
-            for (other, client) in clients where owners[other] == owner { client.cancel() }
-        case "source_play":
-            guard let bundle = message["bundle"] as? String, model.others.contains(where: { $0.bundle == bundle }) else { return }
-            model.players.play(bundle)
-        case "search":
-            let query = String((message["q"] as? String ?? "").prefix(100)).trimmingCharacters(in: .whitespaces)
-            guard !query.isEmpty, canAdd else { return }
-            search(query, for: connection)
-        case "queue_add":
-            guard canAdd, let key = message["key"] as? String, let hit = hits[key] else { return }
-            add(hit, last: message["last"] as? Bool ?? false, for: connection)
-        case "queue_play", "queue_move":
-            // On n'accepte que des repères de la file qu'on vient d'envoyer.
-            let keys = Set(upNext.items.map(\.key))
-            guard let key = message["key"] as? String, keys.contains(key) else { return }
-            if type == "queue_play" {
-                NowQueue.run("play", item: key) { [weak self] in self?.show($0) }
-            } else {
-                guard let after = message["after"] as? String, keys.contains(after) else { return }
-                movedKeys.insert(key)
-                model.mark(key)
-                NowQueue.run("move", item: key, after: after) { [weak self] state in
-                    self?.show(state)
-                    // Music met un instant à ranger sa file.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.readQueue() }
-                }
-            }
-        default: send(["type": "error", "code": "bad_message"], to: connection)
-        }
-    }
-
-    private func send(_ message: [String: Any], to connection: NWConnection, then: @escaping () -> Void = {}) {
-        var message = message
-        message["v"] = 1
-        guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
-        let context = NWConnection.ContentContext(identifier: "text",
-                                                  metadata: [NWProtocolWebSocket.Metadata(opcode: .text)])
-        connection.send(content: data, contentContext: context, isComplete: true,
-                        completion: .contentProcessed { _ in then() })
-    }
-
-    // MARK: - File d'attente
-
-    // MARK: - Recherche
-
-    /// Seul Music sait recevoir un titre.
-
-    private var canAdd: Bool {
-        model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music"
-    }
-
-    private func search(_ query: String, for connection: NWConnection) {
-        let answer = { [weak self] (found: [Search.Hit]) in
-            guard let self else { return }
-            if hits.count > 300 { hits = [:] }
-            found.forEach { self.hits[$0.key] = $0 }
-            send(["type": "search", "q": query, "items": found.map {
-                ["key": $0.key, "title": $0.title, "artist": $0.artist, "art": $0.art, "liked": $0.liked]
-            }], to: connection)
-        }
-        Search.run(query, then: answer)
-    }
-
-    private func add(_ hit: Search.Hit, last: Bool, for connection: NWConnection) {
-        let answer = { [weak self] (ok: Bool) in
-            self?.send(["type": "added", "title": hit.title, "last": last, "ok": ok], to: connection)
-        }
-        let insert = { [weak self] (id: String) in
-            let before = Set(self?.upNext.items.map(\.key) ?? [])
-            NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
-                // Ce qui vient d'arriver dans la file porte la pastille, sur le Mac comme sur le téléphone.
-                state.items.filter { !before.contains($0.key) }.forEach { self?.model.mark($0.key) }
-                self?.show(state)
-                answer(state.items.contains { !before.contains($0.key) })
-            }
-        }
-        if !hit.storeID.isEmpty { return insert(hit.storeID) }
-        Search.storeID(of: hit) { id in
-            if let id { insert(id) } else { answer(false) }
-        }
-    }
-
-
-    private func readQueue() {
-        guard !clients.isEmpty else { return }
-        NowQueue.run("list") { [weak self] in self?.show($0) }
-    }
-
-    /// Un titre ajouté ou déplacé sur le Mac ne prévient personne : tant qu'un
-    /// téléphone regarde, on relit sans les pochettes et on ne renvoie que si ça a bougé.
-    private func checkQueue() {
-        guard !clients.isEmpty, !checkingQueue else { return }
-        checkingQueue = true
-        NowQueue.run("list", pictures: false) { [weak self] state in
-            guard let self else { return }
-            checkingQueue = false
-            if state.items.map(\.key) != upNext.items.map(\.key) { readQueue() }
-        }
-    }
-
-    private func show(_ state: NowQueue.State) {
-        upNext = state
-        clients.values.forEach { send(queueMessage(), to: $0) }
-    }
-
-    /// Le premier élément est le titre en cours : la suite est ce qui vient après.
-    private func queueMessage() -> [String: Any] {
-        queueArt = [:]
-        let mine = model.track.map { $0.bundleID == model.players.elected } ?? false
-        let items: [[String: Any]] = (mine ? Array(upNext.items.dropFirst()) : []).map { item in
-            var art = item.artURL
-            if let data = item.art {
-                art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
-                queueArt[art] = data
-            }
-            return ["key": item.key, "title": item.title, "artist": item.artist, "art": art,
-                    "manual": item.manual || movedKeys.contains(item.key) || model.queueMarked.contains(item.key)]
-        }
-        var previous: Any = NSNull()
-        if let last = history.last, last.bundle == model.track?.bundleID {
-            var art = ""
-            if let data = last.art?.jpeg(width: 480) {
-                art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
-                queueArt[art] = data
-            }
-            previous = ["title": last.title, "artist": last.artist, "art": art]
-        }
-        return ["type": "queue", "previous": previous, "current": upNext.items.first?.key ?? "", "items": items,
-                "app": model.track?.sourceName ?? "", "canAdd": canAdd, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
-    }
-
-    private func remember() {
-        guard let t = model.track, !t.placeholder else { return }
-        let new = Played(bundle: t.bundleID, title: t.title, artist: t.artist, art: t.artwork)
-        if let old = nowPlayed, old.bundle != new.bundle {
-            history = []
-        } else if let old = nowPlayed, old.title != new.title {
-            // Revenu en arrière : on dépile. Sinon on empile celui qu'on quitte.
-            if history.last?.title == new.title { history.removeLast() } else { history.append(old) }
-            if history.count > 30 { history.removeFirst() }
-        }
-        nowPlayed = new
-    }
-
-    private func trackChanged() {
-        remember()
-        guard !clients.isEmpty else { return }
-        broadcast()
-        let title = (model.track?.sourceName ?? "") + (model.track?.title ?? "")
-        if title != lastTitle {
-            lastTitle = title
-            // L'app met un instant à préparer la suite.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.readQueue() }
-        }
-    }
-
-    // MARK: - État et commandes
-
-    private func broadcast() {
-        guard !clients.isEmpty else { return }
-        let message = state()
-        clients.values.forEach { send(message, to: $0) }
-    }
-
-    private func state() -> [String: Any] {
-        var message: [String: Any] = ["type": "state", "media": NSNull(), "volume": volume ?? NSNull(),
-                                      "volumeOf": "Mac"]
-        var can: [String] = volume == nil ? [] : ["volume"]
-        if let t = model.track {
-            var media: [String: Any] = [
-                "title": t.title, "artist": t.artist, "album": t.album,
-                "duration": t.duration > 0 ? t.duration : NSNull(),
-                "position": t.position(at: Date()), "rate": t.isPlaying ? 1 : 0,
-                "app": ["name": t.sourceName, "bundle": t.bundleID], "wide": t.isWide,
-            ]
-            media["quality"] = t.quality
-            media["badge"] = t.badge
-            media["shuffle"] = t.shuffle
-            media["repeat"] = t.repeatMode?.rawValue
-            media["favorite"] = t.favorite
-            if t.favoritePending { media["favoritePending"] = true }
-            media["artworkId"] = artworkID(t.artwork)
-            message["media"] = media
-            if !t.detached { can += ["toggle", "next", "previous", "seek"] }
-            if t.shuffle != nil { can.append("shuffle") }
-            if t.repeatMode != nil { can.append("repeat") }
-            if t.favorite != nil { can.append("favorite") }
-        }
-        message["can"] = can
-        // L'apparence réglée sur le Mac : l'îlot du téléphone la reprend.
-        let look = Settings.shared
-        message["look"] = ["bars": look.barStyle, "favorite": look.showFavorite, "shuffle": look.showShuffle,
-                           "repeat": look.showRepeat, "copy": look.showCopy, "wave": !look.noCompactWaveform]
-        message["sources"] = model.others.map { ["bundle": $0.bundle, "name": $0.name] }
-        return message
-    }
-
-    private var lastArtwork: (image: NSImage?, id: String?) = (nil, nil)
-
-    /// Prépare la pochette (1280 px au plus) et lui donne un identifiant.
-    private func artworkID(_ image: NSImage?) -> String? {
-        if image === lastArtwork.image { return lastArtwork.id }
-        var id: String?
-        if let jpeg = image?.jpeg(width: 1280, quality: 0.88) {
-            id = SHA256.hash(data: jpeg).prefix(6).map { String(format: "%02x", $0) }.joined()
-            artworks = [id!: jpeg]
-        }
-        lastArtwork = (image, id)
-        return id
-    }
-
-    private func perform(_ action: String, _ value: Double?) -> Bool {
-        if action == "volume", let value {
-            volume = min(max(value, 0), 1)
-            volumeSet = Date()
-            let level = Int((volume! * 100).rounded())
-            if AppVolume.macHasVolume { runScript("set volume output volume \(level)") }
-            else {
-                AppVolume.shared.master = volume!
-                // macOS ne prévient pas pour notre volume : on montre la jauge nous-mêmes.
-                if Settings.shared.sound { model.audio?.showVolume(volume!) }
-            }
-            if let app = model.track?.bundleID { model.hudKeys?.volumeReached(level, app) }
-            broadcast()      // tous les affichages suivent tout de suite
-            return true
-        }
-        guard let t = model.track else { return false }
-        switch action {
-        case "toggle": model.togglePlay()
-        case "play": if !t.isPlaying { model.togglePlay() }
-        case "pause": if t.isPlaying { model.togglePlay() }
-        case "next": model.next()
-        case "previous": model.previous()
-        case "back":
-            if let player = t.player { model.players.send("previous track", to: player) } else { model.previous() }
-        case "shuffle": model.toggleShuffle()
-        case "repeat": model.cycleRepeat()
-        case "favorite": model.toggleFavorite()
-        case "seek":
-            guard let value else { return false }
-            model.scrub(to: value)
-            model.endScrub()
-        default: return false
-        }
-        return true
-    }
-
-    /// La carte son à molette : notre volume général. Sinon celui du Mac.
-    private func readVolume() {
-        guard AppVolume.macHasVolume else {
-            volume = AppVolume.shared.master
-            return broadcast()
-        }
-        let asked = Date()
-        runScript("output volume of (get volume settings)") { [weak self] output in
-            // Une valeur lue avant le dernier réglage est périmée.
-            guard let self, volumeSet < asked else { return }
-            volume = Double(output).map { $0 / 100 }
-            broadcast()
-        }
-    }
-
-    private func runScript(_ script: String, _ result: @escaping (String) -> Void = { _ in }) {
-        let process = Process()
-        let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script]
-        process.standardOutput = pipe
-        process.terminationHandler = { _ in
-            let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            DispatchQueue.main.async { result(output.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        }
-        try? process.run()
     }
 }

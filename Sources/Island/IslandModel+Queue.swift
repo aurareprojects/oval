@@ -1,0 +1,170 @@
+import SwiftUI
+
+// Le « À suivre » et la recherche du Mac (la liste, les marques, le glisser, la recherche en ligne).
+extension IslandModel {
+    // MARK: - « À suivre » sous l'îlot (souris en bas de l'îlot ouvert)
+
+
+    /// Hauteur ajoutée à l'îlot ouvert par la liste (0 fermée) : titre, barre de recherche, lignes.
+    var queueHeight: CGFloat {
+        guard queueOpen, page == 0 else { return 0 }
+        let rows = searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
+        return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + CGFloat(rows) * UpNextPanel.row + 10
+    }
+
+    // MARK: - Recherche (comme sur le téléphone : on tape, on ajoute en premier ou en dernier)
+
+
+
+    func searchChanged() {
+        searchWork?.cancel()
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { withAnimation(Theme.open) { searchHits = [] }; return }
+        let work = DispatchWorkItem { [weak self] in
+            Search.run(query) { hits in
+                DispatchQueue.main.async {
+                    guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
+                    withAnimation(Theme.open) { self.searchHits = hits }
+                }
+            }
+        }
+        searchWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    func searchReset() {
+        searchWork?.cancel()
+        searchText = ""
+        searchHits = []
+        searchAdded = []
+    }
+
+    /// Ajoute un résultat à la file : juste après le titre en cours, ou (`last`) après ceux ajoutés à la main.
+    func searchAdd(_ hit: Search.Hit, last: Bool) {
+        let insert = { [weak self] (id: String) in
+            let before = Set(self?.queue.map(\.key) ?? []) .union(self?.queueCurrentKey.map { [$0] } ?? [])
+            NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    state.items.filter { !before.contains($0.key) }.forEach { self.mark($0.key) }
+                    self.searchAdded.insert(hit.key)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.loadQueue() }
+                }
+            }
+        }
+        if !hit.storeID.isEmpty { return insert(hit.storeID) }
+        Search.storeID(of: hit) { id in if let id { insert(id) } }
+    }
+
+
+
+    /// Pour les photos de design seulement : montre les deux boutons d'une ligne balayée.
+    func designSwipe(key: String) { queueRevealed = key }
+
+    /// Pour les photos de design seulement : pose une file, ouverte ou non.
+    func designQueue(_ items: [NowQueue.Item], open: Bool, canMove: Bool = true) {
+        queue = items
+        queueCanMove = canMove
+        queueCanPlay = true
+        queueOpen = open
+    }
+
+    func setQueue(open value: Bool) {
+        guard value != queueOpen, !value || canShowQueue else { return }
+        if value { loadQueue() }
+        withAnimation(value ? Theme.open : Theme.close) { queueOpen = value }
+    }
+
+    func loadQueue() {
+        guard !queueLoading else { return }
+        queueLoading = true
+        NowQueue.run("list") { [weak self] state in
+            guard let self else { return }
+            queueLoading = false
+            queueCanPlay = state.canPlay
+            queueCanMove = state.canMove
+            // Le premier est le titre en cours.
+            queueCurrentKey = state.items.first?.key
+            let next = Array(state.items.dropFirst())
+            // Un titre joué ou retiré perd sa pastille (mais une liste vide, pas encore lue, ne doit rien effacer).
+            if !next.isEmpty { queueMarked.formIntersection(next.map(\.key)) }
+            if next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
+        }
+    }
+
+    func queuePlay(_ item: NowQueue.Item) {
+        NowQueue.run("play", item: item.key) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self?.loadQueue() }
+        }
+    }
+
+    // Titres que nous avons déplacés ici : une pastille les signale (comme sur le téléphone).
+    // Gardées d'un lancement à l'autre : la pastille ne disparaît pas quand on relance l'app.
+    /// Un titre ajouté ou déplacé depuis le téléphone : même pastille que s'il l'avait été ici.
+    func mark(_ key: String) { queueMarked.insert(key) }
+    func isMarked(_ item: NowQueue.Item) -> Bool { item.manual || queueMarked.contains(item.key) }
+
+    /// Place `item` à l'indice `to` de la liste affichée (0 : juste après le titre en cours).
+    func queueMove(_ item: NowQueue.Item, to: Int) {
+        guard let from = queue.firstIndex(where: { $0.key == item.key }), let current = queueCurrentKey else { return }
+        var list = queue
+        list.remove(at: from)
+        let to = min(max(to, 0), list.count)
+        // Déjà à cette place : on l'épingle quand même (pastille + ordre envoyé à Music), pour qu'elle y reste.
+        let after = to == 0 ? current : list[to - 1].key
+        list.insert(item, at: to)
+        if to != from { withAnimation(Theme.open) { queue = list } }
+        queueMarked.insert(item.key)
+        NowQueue.run("move", item: item.key, after: after) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.loadQueue() }
+        }
+    }
+
+    /// « En premier » : juste après le titre en cours.
+    func queueMoveFirst(_ item: NowQueue.Item) { queueMove(item, to: 0) }
+
+    /// « En dernier » : après les titres déjà remontés à la main (avant le reste de la file).
+    func queueMoveLast(_ item: NowQueue.Item) {
+        let others = queue.filter { $0.key != item.key }
+        let block = others.prefix { isMarked($0) }.count
+        // Déjà au bout du bloc : rien à faire.
+        queueMove(item, to: block)
+    }
+
+    // Geste en cours sur la liste : glisser une ligne (poignée) ou la balayer vers la droite.
+    static let swipeWidth: CGFloat = Tokens.swipe
+
+    func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
+        guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
+        queueDrag = (item.key, from, dy)
+    }
+
+    /// Où la ligne tirée tomberait.
+    var queueTarget: Int? {
+        guard let drag = queueDrag else { return nil }
+        let rows = min(queue.count, UpNextPanel.maxRows)
+        return min(max(drag.from + Int((drag.dy / UpNextPanel.row).rounded()), 0), max(rows - 1, 0))
+    }
+
+    func queueDragEnded() {
+        guard let drag = queueDrag, let to = queueTarget, let item = queue.first(where: { $0.key == drag.key }) else { return }
+        queueDrag = nil
+        if to != drag.from { queueMove(item, to: to) }
+    }
+
+    func queueSwipeChanged(_ item: NowQueue.Item, x: CGFloat) {
+        queueSwipe = (item.key, min(max(x, 0), Self.swipeWidth + 16))
+    }
+
+    func queueSwipeEnded() {
+        guard let swipe = queueSwipe else { return }
+        withAnimation(Theme.open) {
+            queueRevealed = swipe.x > Self.swipeWidth * 0.4 ? swipe.key : nil
+            queueSwipe = nil
+        }
+    }
+
+    func queueCloseReveal() { withAnimation(Theme.close) { queueRevealed = nil } }
+
+
+}

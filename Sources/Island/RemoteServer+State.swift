@@ -1,0 +1,126 @@
+import AppKit
+import Combine
+import CryptoKit
+import Network
+
+// État envoyé et commandes de la télécommande (voir RemoteServer.swift pour l'ensemble et PROTOCOL.md pour le protocole).
+
+extension RemoteServer {
+    // MARK: - État et commandes
+
+    func broadcast() {
+        guard !clients.isEmpty else { return }
+        let message = state()
+        clients.values.forEach { send(message, to: $0) }
+    }
+
+    func state() -> [String: Any] {
+        var message: [String: Any] = ["type": "state", "media": NSNull(), "volume": volume ?? NSNull(),
+                                      "volumeOf": "Mac"]
+        var can: [String] = volume == nil ? [] : ["volume"]
+        if let t = model.track {
+            var media: [String: Any] = [
+                "title": t.title, "artist": t.artist, "album": t.album,
+                "duration": t.duration > 0 ? t.duration : NSNull(),
+                "position": t.position(at: Date()), "rate": t.isPlaying ? 1 : 0,
+                "app": ["name": t.sourceName, "bundle": t.bundleID], "wide": t.isWide,
+            ]
+            media["quality"] = t.quality
+            media["badge"] = t.badge
+            media["shuffle"] = t.shuffle
+            media["repeat"] = t.repeatMode?.rawValue
+            media["favorite"] = t.favorite
+            if t.favoritePending { media["favoritePending"] = true }
+            media["artworkId"] = artworkID(t.artwork)
+            message["media"] = media
+            if !t.detached { can += ["toggle", "next", "previous", "seek"] }
+            if t.shuffle != nil { can.append("shuffle") }
+            if t.repeatMode != nil { can.append("repeat") }
+            if t.favorite != nil { can.append("favorite") }
+        }
+        message["can"] = can
+        // L'apparence réglée sur le Mac : l'îlot du téléphone la reprend.
+        let look = Settings.shared
+        message["look"] = ["bars": look.barStyle, "favorite": look.showFavorite, "shuffle": look.showShuffle,
+                           "repeat": look.showRepeat, "copy": look.showCopy, "wave": !look.noCompactWaveform]
+        message["sources"] = model.others.map { ["bundle": $0.bundle, "name": $0.name] }
+        return message
+    }
+
+
+    /// Prépare la pochette (1280 px au plus) et lui donne un identifiant.
+    func artworkID(_ image: NSImage?) -> String? {
+        if image === lastArtwork.image { return lastArtwork.id }
+        var id: String?
+        if let jpeg = image?.jpeg(width: 1280, quality: 0.88) {
+            id = SHA256.hash(data: jpeg).prefix(6).map { String(format: "%02x", $0) }.joined()
+            artworks = [id!: jpeg]
+        }
+        lastArtwork = (image, id)
+        return id
+    }
+
+    func perform(_ action: String, _ value: Double?) -> Bool {
+        if action == "volume", let value {
+            volume = min(max(value, 0), 1)
+            volumeSet = Date()
+            let level = Int((volume! * 100).rounded())
+            if AppVolume.macHasVolume { runScript("set volume output volume \(level)") }
+            else {
+                AppVolume.shared.master = volume!
+                // macOS ne prévient pas pour notre volume : on montre la jauge nous-mêmes.
+                if Settings.shared.sound { model.audio?.showVolume(volume!) }
+            }
+            if let app = model.track?.bundleID { model.hudKeys?.volumeReached(level, app) }
+            broadcast()      // tous les affichages suivent tout de suite
+            return true
+        }
+        guard let t = model.track else { return false }
+        switch action {
+        case "toggle": model.togglePlay()
+        case "play": if !t.isPlaying { model.togglePlay() }
+        case "pause": if t.isPlaying { model.togglePlay() }
+        case "next": model.next()
+        case "previous": model.previous()
+        case "back":
+            if let player = t.player { model.players.send("previous track", to: player) } else { model.previous() }
+        case "shuffle": model.toggleShuffle()
+        case "repeat": model.cycleRepeat()
+        case "favorite": model.toggleFavorite()
+        case "seek":
+            guard let value else { return false }
+            model.scrub(to: value)
+            model.endScrub()
+        default: return false
+        }
+        return true
+    }
+
+    /// La carte son à molette : notre volume général. Sinon celui du Mac.
+    func readVolume() {
+        guard AppVolume.macHasVolume else {
+            volume = AppVolume.shared.master
+            return broadcast()
+        }
+        let asked = Date()
+        runScript("output volume of (get volume settings)") { [weak self] output in
+            // Une valeur lue avant le dernier réglage est périmée.
+            guard let self, volumeSet < asked else { return }
+            volume = Double(output).map { $0 / 100 }
+            broadcast()
+        }
+    }
+
+    func runScript(_ script: String, _ result: @escaping (String) -> Void = { _ in }) {
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", script]
+        process.standardOutput = pipe
+        process.terminationHandler = { _ in
+            let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            DispatchQueue.main.async { result(output.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        try? process.run()
+    }
+}

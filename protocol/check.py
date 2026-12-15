@@ -6,12 +6,12 @@
 android : send = l'appli envoie / handle = l'appli traite / unused = pas encore branché sur Android (écart connu)
           settings = géré par la page de réglages (WebView) / handled-by-link = traité hors du `switch` / ignored = sans effet voulu
 """
-import json, os, re, sys
+import glob, json, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 read = lambda p: open(os.path.join(ROOT, p), encoding="utf-8").read()
 spec = json.load(open(os.path.join(ROOT, "protocol/messages.json"), encoding="utf-8"))
-mac = read("Sources/Island/RemoteServer.swift")
+mac = "".join(read(f) for f in sorted(glob.glob("Sources/Island/RemoteServer*.swift")))
 android = "\n".join(read("android/src/app/aurare/island/" + f) for f in os.listdir(os.path.join(ROOT, "android/src/app/aurare/island")) if f.endswith(".java"))
 remote_service = read("android/src/app/aurare/island/RemoteService.java")
 
