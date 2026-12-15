@@ -28,3 +28,9 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - Toucher « Sur le Mac » dans l'îlot Android : le Mac se met en pause, et ~2-3 s après la même musique reprend sur Apple Music du téléphone, au même endroit (titre + position). Nécessite : un message `handoff` dans PROTOCOL.md (titre, id, position), lancement côté téléphone via le lien Apple Music (position à caler à la main, pas toujours exacte).
 - Toutes les notifications dans l'îlot / masquer le Now Bar Samsung : gros chantier, masquer l'UI Samsung probablement impossible.
 - Recherche dans l'îlot (Mac + Android), même chose des deux côtés : la barre au-dessus de « À suivre », ou qui la remplace quand on tape ; glisser un résultat dans « À suivre ». (Plan à valider avant de coder.)
+
+## Idée d'Andy (16/12) : « AirDrop Android ↔ Mac » (après le lecteur)
+- Glisser-déposer un fichier dans la pilule du Mac → il arrive sur le téléphone, en Wi-Fi local, sans cloud (comme Blip).
+- Sur le téléphone, la pilule s'ouvre en mode « fichier » (pas en mode lecteur), comme elle le fait déjà pour d'autres contenus.
+- Demande un audit / une restructuration du code avant : l'îlot doit accueillir plusieurs « modes » (lecteur, calendrier, fichiers…) au lieu d'un seul. Voir ce que `PROTOCOL.md` doit porter (transfert de fichiers, progression, refus).
+- Priorité actuelle : finir le lecteur (recherche sur le Mac, bascule Mac ↔ téléphone), puis l'audit, puis ça.

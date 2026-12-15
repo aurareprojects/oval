@@ -129,6 +129,21 @@ final class UpNext {
         fadeBottom = fade(false);
         listBox.addView(fadeTop, new FrameLayout.LayoutParams(-1, dp(FADE), Gravity.TOP));
         listBox.addView(fadeBottom, new FrameLayout.LayoutParams(-1, dp(FADE), Gravity.BOTTOM));
+        // « Revenir en haut » : un rond gris avec un chevron, comme sur le Mac, quand la liste a défilé.
+        toTop = new ImageView(ctx);
+        toTop.setImageDrawable(new ChevronDrawable(density));
+        toTop.setScaleType(ImageView.ScaleType.CENTER);
+        GradientDrawable topBg = new GradientDrawable();
+        topBg.setShape(GradientDrawable.OVAL);
+        topBg.setColor(0xFF383838);
+        toTop.setBackground(topBg);
+        toTop.setAlpha(0f);
+        toTop.setVisibility(View.INVISIBLE);
+        toTop.setOnClickListener(v -> scroll.smoothScrollTo(0, 0));
+        FrameLayout.LayoutParams tt = new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM | Gravity.END);
+        tt.bottomMargin = dp(8);
+        tt.rightMargin = dp(4);
+        listBox.addView(toTop, tt);
         scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> fades());
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, 0, 1);
         sl.topMargin = dp(6);
@@ -143,6 +158,7 @@ final class UpNext {
 
     private static final float FADE = 26;   // dp : hauteur des dégradés
     private View fadeTop, fadeBottom;
+    private ImageView toTop;
 
     private View fade(boolean top) {
         View v = new View(ctx);
@@ -159,6 +175,9 @@ final class UpNext {
         float edge = dp(20);
         fadeTop.setAlpha(Math.min(y / edge, 1f));
         fadeBottom.setAlpha(Math.min(Math.max(max - y, 0) / edge, 1f));
+        float top = Math.min(y / edge, 1f);
+        toTop.setVisibility(top > 0.02f ? View.VISIBLE : View.INVISIBLE);
+        toTop.setAlpha(top);
     }
 
     void look(int[] c) { colors = c; }
@@ -280,7 +299,7 @@ final class UpNext {
     }
 
     private static final float FIELD = 44;         // dp : hauteur du champ de recherche
-    private static final float ACTIONS = 96;       // dp : place des deux boutons découverts par le balayage
+    private static final float ACTIONS = 86;       // dp : place des deux boutons découverts par le balayage
     private View revealed;                         // la ligne dont les boutons sont sortis
 
     private boolean marked(Song s) { return s.manual || marks.contains(s.key); }
@@ -348,7 +367,7 @@ final class UpNext {
             second.leftMargin = dp(6);
             actions.addView(glyphButton(false, v -> { place(s, lastIndexFor(s)); closeRow(); }), second);
             FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL);
-            al.leftMargin = dp(14);
+            al.leftMargin = 0;   // aligné sur la pochette ; c'est la ligne qui glisse assez loin pour les laisser libres
             holder.addView(actions, al);
         }
         holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
@@ -545,6 +564,33 @@ final class UpNext {
     }
 
     private int dp(float v) { return Math.round(v * density); }
+
+    /** Le chevron vers le haut du bouton « Revenir en haut ». */
+    static final class ChevronDrawable extends android.graphics.drawable.Drawable {
+        private final float density;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        ChevronDrawable(float density) {
+            this.density = density;
+            paint.setColor(Color.WHITE);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(2f * density);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float cx = b.exactCenterX(), cy = b.exactCenterY(), w = 5.5f * density, h = 3f * density;
+            android.graphics.Path p = new android.graphics.Path();
+            p.moveTo(cx - w, cy + h); p.lineTo(cx, cy - h); p.lineTo(cx + w, cy + h);
+            c.drawPath(p, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
 
     /** Dessins faits à la main : les deux de la télécommande (grille de 24) et la poignée à trois traits. */
     static final class GlyphDrawable extends android.graphics.drawable.Drawable {

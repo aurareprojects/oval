@@ -8,6 +8,7 @@ import android.os.SystemClock;
 final class Now {
     boolean mac;                         // vrai : ça joue sur le Mac ; faux : sur le téléphone
     String title = "", artist = "", app = "";
+    String appBundle = "";              // Mac : l'identifiant de l'app (pour son icône) ; téléphone : le nom du paquet
     long duration;                       // ms, 0 : direct
     long position;                       // ms, au moment `at`
     long at = SystemClock.elapsedRealtime();

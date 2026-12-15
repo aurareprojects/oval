@@ -88,7 +88,12 @@ public class RemoteService extends Service {
     }
 
     /** Une pochette de la file : servie par le Mac en https (empreinte vérifiée), `/art/<id>?k=<jeton>`. */
-    static void fetchArt(String art, java.util.function.Consumer<Bitmap> done) {
+    static void fetchArt(String art, java.util.function.Consumer<Bitmap> done) { fetch("/art/" + art, done); }
+
+    /** L'icône de l'app qui joue sur le Mac (Musique, Dia…). */
+    static void fetchAppIcon(String bundle, java.util.function.Consumer<Bitmap> done) { fetch("/appicon/" + bundle, done); }
+
+    private static void fetch(String route, java.util.function.Consumer<Bitmap> done) {
         RemoteService service = instance;
         if (service == null || service.sender.isShutdown()) return;
         service.sender.execute(() -> {
@@ -96,8 +101,8 @@ public class RemoteService extends Service {
             try {
                 SharedPreferences prefs = service.getSharedPreferences("island", MODE_PRIVATE);
                 String host = prefs.getString("host", null), token = prefs.getString("token", null);
-                if (host != null && token != null && !art.startsWith("http")) {
-                    java.net.URL url = new java.net.URL("https://" + host + ":" + Link.PAGE_PORT + "/art/" + art
+                if (host != null && token != null && !route.startsWith("/art/http")) {
+                    java.net.URL url = new java.net.URL("https://" + host + ":" + Link.PAGE_PORT + route
                             + "?k=" + java.net.URLEncoder.encode(token, "UTF-8"));
                     javax.net.ssl.HttpsURLConnection c = (javax.net.ssl.HttpsURLConnection) url.openConnection();
                     c.setSSLSocketFactory(new Pin(prefs.getString("key", "")).sockets());
@@ -396,6 +401,7 @@ public class RemoteService extends Service {
         now.artist = media.optString("artist");
         JSONObject app = media.optJSONObject("app");
         now.app = app == null ? "" : app.optString("name");
+        now.appBundle = app == null ? "" : app.optString("bundle");
         now.duration = (long) (media.optDouble("duration", 0) * 1000);
         now.position = (long) (media.optDouble("position", 0) * 1000);
         now.playing = media.optDouble("rate", 0) > 0;

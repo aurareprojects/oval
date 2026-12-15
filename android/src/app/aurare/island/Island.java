@@ -136,7 +136,22 @@ final class Island {
     // --- Ce qui arrive ------------------------------------------------------------------
 
     /** Le Mac annonce son état (`null` : rien en lecture, ou plus relié). */
+    // Position lâchée à la main : pendant 2,5 s on ne laisse pas une réponse tardive (ancienne position) faire sauter la barre.
+    private long seekTarget, seekAt, seekUntil;
+    private boolean seekOnMac;
+
+    private void holdSeek(Now n) {
+        long t = SystemClock.elapsedRealtime();
+        if (n == null || t > seekUntil || n.mac != seekOnMac) return;
+        long expected = seekTarget + (n.playing ? t - seekAt : 0);
+        if (Math.abs(n.now() - expected) > 2500) {
+            n.position = expected;
+            n.at = t;
+        }
+    }
+
     void macChanged(Now now) {
+        holdSeek(now);
         transition(true, mac, now);
         mac = now;
         refresh();
@@ -145,6 +160,7 @@ final class Island {
     /** Une app du téléphone a changé. */
     void phoneChanged() {
         Now next = PhoneWatch.phoneNow();
+        holdSeek(next);
         transition(false, phone, next);
         phone = next;
         refresh();
@@ -274,6 +290,41 @@ final class Island {
             java.lang.reflect.Field flags = WindowManager.LayoutParams.class.getField("privateFlags");
             flags.setInt(p, flags.getInt(p) | 0x00000040);   // PRIVATE_FLAG_NO_MOVE_ANIMATION
         } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
+    }
+
+    // --- L'icône de la source (Musique, Dia, Apple Music du téléphone…) devant « Sur le Mac » ---------
+
+    private final java.util.Map<String, Drawable> icons = new java.util.HashMap<>();
+    private final java.util.Set<String> asked = new java.util.HashSet<>();
+
+    private void showSourceIcon(Now now) {
+        String key = now.mac ? now.appBundle : now.app;
+        Drawable icon = key == null || key.isEmpty() ? null : icons.get(key);
+        if (icon == null && key != null && !key.isEmpty() && asked.add(key)) {
+            if (now.mac) {
+                RemoteService.fetchAppIcon(key, bitmap -> {
+                    if (bitmap == null) { asked.remove(key); return; }
+                    icons.put(key, new android.graphics.drawable.BitmapDrawable(ctx.getResources(), bitmap));
+                    if (last != null) draw(last);
+                });
+            } else {
+                try {
+                    icons.put(key, ctx.getPackageManager().getApplicationIcon(key));
+                    icon = icons.get(key);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        if (icon != null) {
+            Drawable copy = icon.getConstantState() == null ? icon : icon.getConstantState().newDrawable().mutate();
+            copy.setBounds(0, 0, dp(14), dp(14));
+            tag.setCompoundDrawablesRelative(copy, null, null, null);
+            tag.setCompoundDrawablePadding(dp(5));
+            tag.setPadding(dp(5), dp(1), dp(8), dp(2));
+        } else {
+            tag.setCompoundDrawablesRelative(null, null, null, null);
+            tag.setPadding(dp(8), dp(1), dp(8), dp(2));
         }
     }
 
@@ -637,10 +688,14 @@ final class Island {
         setIcon(v, icon, size);
         v.setOnClickListener(click);
         // Petit enfoncement, comme sur le Mac.
+        // Le ressort du Mac (`Theme.hover` : 0,3 s, rebond) : on s'enfonce vite, on revient en rebondissant.
         v.setOnTouchListener((view, e) -> {
-            if (e.getAction() == MotionEvent.ACTION_DOWN) view.animate().scaleX(0.82f).scaleY(0.82f).setDuration(80).start();
+            if (e.getAction() == MotionEvent.ACTION_DOWN)
+                view.animate().cancel();
+            if (e.getAction() == MotionEvent.ACTION_DOWN)
+                view.animate().scaleX(0.82f).scaleY(0.82f).setDuration(90).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)
-                view.animate().scaleX(1).scaleY(1).setDuration(120).start();
+                view.animate().scaleX(1).scaleY(1).setDuration(320).setInterpolator(new android.view.animation.OvershootInterpolator(3.2f)).start();
             return false;
         });
         v.setTag(size);
@@ -689,6 +744,7 @@ final class Island {
         artist.setText(now.artist);
         tag.setText(now.mac ? "Sur le Mac" : "Sur le téléphone");
         handoffB.setVisibility(now.mac && now.playing && handoffState == 0 ? View.VISIBLE : View.GONE);
+        showSourceIcon(now);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);
         if (now.favorite != null) {
             setIcon(star, now.favorite ? "sym_star_fill" : "sym_star", 14);
@@ -1111,6 +1167,10 @@ final class Island {
         }
         now.position = ms;   // la barre reste où on l'a lâchée en attendant la réponse du lecteur
         now.at = SystemClock.elapsedRealtime();
+        seekTarget = ms;
+        seekAt = now.at;
+        seekUntil = now.at + 2500;
+        seekOnMac = now.mac;
         if (now.mac) RemoteService.macCommand("seek", ms / 1000.0);
         else {
             MediaController c = PhoneWatch.phoneController();

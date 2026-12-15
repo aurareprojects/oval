@@ -387,6 +387,7 @@ final class RemoteServer: ObservableObject {
             } else {
                 guard let after = message["after"] as? String, keys.contains(after) else { return }
                 movedKeys.insert(key)
+                model.mark(key)
                 NowQueue.run("move", item: key, after: after) { [weak self] state in
                     self?.show(state)
                     // Music met un instant à ranger sa file.
@@ -436,8 +437,10 @@ final class RemoteServer: ObservableObject {
         let insert = { [weak self] (id: String) in
             let before = Set(self?.upNext.items.map(\.key) ?? [])
             NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
+                // Ce qui vient d'arriver dans la file porte la pastille, sur le Mac comme sur le téléphone.
+                state.items.filter { !before.contains($0.key) }.forEach { self?.model.mark($0.key) }
                 self?.show(state)
-                answer(state.items.contains { !before.contains($0.key) && $0.manual })
+                answer(state.items.contains { !before.contains($0.key) })
             }
         }
         if !hit.storeID.isEmpty { return insert(hit.storeID) }

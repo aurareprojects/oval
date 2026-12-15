@@ -276,6 +276,8 @@ final class IslandModel: ObservableObject {
     @Published private(set) var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {
         didSet { UserDefaults.standard.set(Array(queueMarked), forKey: "queueMarked") }
     }
+    /// Un titre ajouté ou déplacé depuis le téléphone : même pastille que s'il l'avait été ici.
+    func mark(_ key: String) { queueMarked.insert(key) }
     func isMarked(_ item: NowQueue.Item) -> Bool { item.manual || queueMarked.contains(item.key) }
 
     /// Place `item` à l'indice `to` de la liste affichée (0 : juste après le titre en cours).
@@ -313,7 +315,7 @@ final class IslandModel: ObservableObject {
     @Published var queueScroll: CGFloat = 0
     /// Un tour de plus = « revenir en haut » demandé.
     @Published var queueScrollTop = 0
-    static let swipeWidth: CGFloat = 90
+    static let swipeWidth: CGFloat = 80
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }

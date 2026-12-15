@@ -127,7 +127,7 @@ private struct UpNextRow: View {
                 action(next: true, help: "En premier") { model.queueMoveFirst(item); model.queueCloseReveal() }
                 action(next: false, help: "En dernier") { model.queueMoveLast(item); model.queueCloseReveal() }
             }
-            .padding(.leading, 12)   // la pochette ne doit pas coller au dernier bouton
+            .padding(.leading, 0)   // alignés sur la pochette : c'est la ligne qui glisse assez loin pour les laisser libres
             .opacity(min(x / 40, 1))
 
             HStack(spacing: 10) {
