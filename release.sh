@@ -17,6 +17,6 @@ fi
 ditto -c -k --keepParent /Applications/Oval.app dist/Oval.zip
 git diff --quiet || git commit -qam "Version $VERSION"
 git tag "v$VERSION"
-gh release create "v$VERSION" --repo aurareprojects/oval --title "Oval $VERSION" --notes "Oval $VERSION" \
+gh release create "v$VERSION" --repo aurareprojects/oval --title "Mirror $VERSION" --notes "Mirror $VERSION" \
   dist/Oval.zip dist/Oval.dmg dist/Oval.apk
 echo "Version $VERSION publiée."
