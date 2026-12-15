@@ -305,6 +305,8 @@ final class IslandModel: ObservableObject {
     @Published private(set) var queueDrag: (key: String, from: Int, dy: CGFloat)?
     @Published private(set) var queueSwipe: (key: String, x: CGFloat)?
     @Published private(set) var queueRevealed: String?
+    /// Où la liste « À suivre » a défilé (pour les dégradés des bords).
+    @Published var queueScroll: CGFloat = 0
     static let swipeWidth: CGFloat = 80
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
@@ -315,7 +317,7 @@ final class IslandModel: ObservableObject {
     /// Où la ligne tirée tomberait.
     var queueTarget: Int? {
         guard let drag = queueDrag else { return nil }
-        let rows = min(queue.count, 5)
+        let rows = min(queue.count, UpNextPanel.maxRows)
         return min(max(drag.from + Int((drag.dy / UpNextPanel.row).rounded()), 0), max(rows - 1, 0))
     }
 

@@ -8,12 +8,19 @@ struct UpNextPanel: View {
     let side: CGFloat
 
     static let row: CGFloat = 40
+    /// Lignes visibles d'un coup ; la liste défile au-delà.
+    static let visibleRows = 5
+    static let maxRows = 100
 
     var body: some View {
-        let rows = Array(model.queue.prefix(5))
+        let rows = Array(model.queue.prefix(Self.maxRows))
+        let shown = min(max(rows.count, 1), Self.visibleRows)
+        let scroll = model.queueScroll
+        let content = Self.row * CGFloat(max(rows.count, 1))
         VStack(alignment: .leading, spacing: 0) {
             Text("À suivre").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
                 .frame(height: 22, alignment: .center)
+            ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
                 if rows.isEmpty {
                     Text("Rien de prévu").font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
@@ -25,7 +32,22 @@ struct UpNextPanel: View {
                         .zIndex(model.queueDrag?.key == item.key ? 1 : 0)
                 }
             }
-            .frame(height: Self.row * CGFloat(max(rows.count, 1)), alignment: .topLeading)
+            .frame(height: content, alignment: .topLeading)
+            .background(GeometryReader { Color.clear.preference(key: ScrollOffsetKey.self, value: -$0.frame(in: .named("upnext")).minY) })
+            }
+            .coordinateSpace(name: "upnext")
+            .onPreferenceChange(ScrollOffsetKey.self) { model.queueScroll = $0 }
+            .frame(height: Self.row * CGFloat(shown))
+            // Dégradé noir vers transparent, seulement du côté où la liste continue.
+            .mask(
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.black.opacity(scroll > 2 ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: scroll > 2 ? 18 : 0)
+                    Rectangle()
+                    LinearGradient(colors: [.black, .black.opacity(scroll < content - Self.row * CGFloat(shown) - 2 ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: scroll < content - Self.row * CGFloat(shown) - 2 ? 22 : 0)
+                }
+            )
         }
         .padding(.horizontal, side)
     }
@@ -42,6 +64,11 @@ struct UpNextPanel: View {
         if drag.from > target, index < drag.from, index >= target { return base + Self.row }
         return base
     }
+}
+
+private struct ScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 private struct UpNextRow: View {
@@ -78,7 +105,7 @@ private struct UpNextRow: View {
                     Image(systemName: "line.3.horizontal")
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(dragging ? 0.9 : 0.4))
                         .frame(width: 28, height: UpNextPanel.row).contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 0)
+                        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                             .onChanged { model.queueDragChanged(item, dy: $0.translation.height) }
                             .onEnded { _ in model.queueDragEnded() })
                 }
