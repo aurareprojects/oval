@@ -479,6 +479,7 @@ final class MediaPlayers {
             quality.append(String(format: "%g kHz", number(f[10]) / 1000).replacingOccurrences(of: ".", with: ","))
         }
         track.quality = quality.isEmpty ? nil : quality.joined(separator: " · ")
+        track.sourceRate = number(f[10]) > 0 ? number(f[10]) : nil
 
         // Logo : seulement si Music le dit. Il ne dit rien de la sortie réelle en streaming.
         let kind = f[12].lowercased()

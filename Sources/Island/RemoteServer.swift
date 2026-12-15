@@ -28,6 +28,7 @@ final class RemoteServer: ObservableObject {
     var offerOrder: [String] = []
     var offeredSize: [String: Int64] = [:]
     var uploadCancel: (() -> Void)?
+    var lastShuffle: Bool?
     var owners: [ObjectIdentifier: String] = [:]          // empreinte du jeton de chacun
     var pending = 0
     var pinExpires = Date.distantPast

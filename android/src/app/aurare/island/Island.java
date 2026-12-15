@@ -1130,6 +1130,8 @@ final class Island {
         if (action.equals("favorite") && now.favorite != null) { now.favorite = !now.favorite; draw(now); }
         PhoneWatch.control(ctx, action, wasPlaying);
         if (action.equals("shuffle") || action.equals("repeat")) phoneChanged();   // l'état supposé a changé
+        // Le shuffle refait l'ordre de « À suivre » : on relit la liste du téléphone un instant après.
+        if (action.equals("shuffle")) for (int d : new int[]{1000, 2500}) main.postDelayed(() -> { if (shown && last != null && !last.mac) feedPhoneQueue(true); }, d);
     }
 
     // --- Reprendre ici : la musique du Mac continue dans Apple Music du téléphone ----------------------

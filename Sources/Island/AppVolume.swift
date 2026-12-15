@@ -22,6 +22,10 @@ final class AppVolume {
             apply()
         }
     }
+    /// Mirror est-il dans le chemin du son (un branchement « tap » rejoue le son, plus bas) ? Voir AudioQuality.
+    var touching: Bool { !taps.isEmpty || everyone != nil }
+    /// Mode audiophile : Mirror ne retraite jamais le son (ni fondu, ni volume général). Réglage « Qualité audio ».
+    private var audiophile: Bool { Settings.shared.audiophile }
     private var faded: [String: Double] = [:]       // app -> fondu (absent : plein)
     private var ramps: [String: Timer] = [:]
     /// Fondu de pause demandé par toi : rien ne doit rendre le son avant la pause.
@@ -31,6 +35,7 @@ final class AppVolume {
     /// Montée en fondu : on coupe, puis on ne monte qu'une fois le son vraiment là
     /// (lancée tout de suite, la montée passait avant le premier son).
     func fadeIn(_ bundle: String, over seconds: Double = 0.6) {
+        guard !audiophile else { return }
         ramps[bundle]?.invalidate()
         holding.insert(bundle)
         faded[bundle] = 0
@@ -88,6 +93,7 @@ final class AppVolume {
 
     /// Fondu d'une app vers `target` (0 : coupée, 1 : normal).
     func fade(_ bundle: String, to target: Double, over seconds: Double, then: @escaping () -> Void = {}) {
+        guard !audiophile else { return then() }      // pas de fondu : l'action suit tout de suite
         ramps[bundle]?.invalidate()
         waitingIn[bundle] = nil
         let start = faded[bundle] ?? 1
@@ -113,6 +119,7 @@ final class AppVolume {
 
     /// Coupe net, ou rend le son tout de suite.
     func mute(_ bundle: String, _ on: Bool) {
+        guard !audiophile else { return }
         if !on && holding.contains(bundle) { return }
         ramps[bundle]?.invalidate()
         guard (faded[bundle] != nil) != on else { return }
@@ -144,6 +151,10 @@ final class AppVolume {
 
     private func apply() {
         guard #available(macOS 14.2, *), !unplugged else { return }
+        if audiophile {                      // on se retire du chemin du son : plus aucun branchement
+            if touching { taps = [:]; everyone = nil; faded = [:]; joining = [:] }
+            return
+        }
         let output = Self.defaultOutput()
         // Une sortie qui a son volume : c'est lui qui sert, pas le nôtre.
         let general = Self.macHasVolume ? 1 : master

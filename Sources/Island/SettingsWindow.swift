@@ -57,6 +57,7 @@ private let connectivity = Page(id: "connectivity", title: "Connectivité", symb
 private let focus = Page(id: "focus", title: "Concentration", symbol: "moon.fill", color: rgb(96, 100, 228))
 private let display = Page(id: "display", title: "Écran", symbol: "sun.max.fill", color: rgb(165, 92, 232))
 private let sound = Page(id: "sound", title: "Son", symbol: "speaker.wave.2.fill", color: rgb(212, 88, 222))
+private let quality = Page(id: "quality", title: "Qualité audio", symbol: "waveform", color: rgb(60, 170, 200))
 private let playing = Page(id: "playing", title: "Lecture en cours", symbol: "play.fill", color: rgb(224, 86, 106))
 private let calendar = Page(id: "calendar", title: "Calendrier", symbol: "calendar", color: .white)
 private let tray = Page(id: "tray", title: "Fichiers", symbol: "tray.fill", color: rgb(130, 128, 125), soon: true)
@@ -67,6 +68,7 @@ private let about = Page(id: "about", title: "À propos", symbol: "info", color:
 private let groups: [(String, [Page])] = [
     ("", [general]),
     ("Notifications", [battery, connectivity, focus, display, sound]),
+    ("Audio", [quality]),
     ("Activités en direct", [playing, calendar, tray, lock]),
     ("Mirror", [phone, about]),
 ]
@@ -138,6 +140,7 @@ struct SettingsView: View {
                     case "focus": FocusPage(settings: settings)
                     case "display": DisplayPage(settings: settings)
                     case "sound": SoundPage(settings: settings)
+                    case "quality": QualityPage(settings: settings)
                     case "playing": PlayingPage(settings: settings)
                     case "calendar": CalendarPage(settings: settings)
                     case "lock": LockPage()
@@ -331,6 +334,51 @@ private struct SoundPage: View {
         HudAccess(settings: settings)
     }
 }
+
+/// « Qualité audio » : la chaîne du son en clair, et le mode audiophile (Mirror ne retraite jamais le son).
+private struct QualityPage: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var model = IslandModel.current
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1.5)) { _ in
+            let r = AudioReport.read()
+            let verdict = r.verdict(sourceRate: model.track?.sourceRate, audiophile: settings.audiophile)
+            let color: Color = [Color.green, .orange, .red][verdict.level]
+            Card {
+                HStack(spacing: 10) {
+                    Image(systemName: verdict.level == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill").foregroundStyle(color)
+                    Text(verdict.text).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+            }
+            Card {
+                info("Sortie", r.device + (r.transport.isEmpty ? "" : " · " + r.transport), first: true)
+                info("Format de sortie", r.sampleRate > 0 ? AudioReport.khz(r.sampleRate) + (r.bits > 0 ? " · \(r.bits) bits" : "") : "—")
+                info("Morceau", [model.track?.sourceRate.map(AudioReport.khz), model.track?.badge.map { $0 == "hires" ? "Hi-Res Lossless" : $0 == "lossless" ? "Lossless" : "Dolby Atmos" }]
+                        .compactMap { $0 }.joined(separator: " · ").nilIfEmpty ?? "Rien d'indiqué par l'app")
+                info("Volume du Mac", r.muted ? "Muet" : r.volume.map { "\(Int(($0 * 100).rounded())) %" } ?? "Réglé sur la sortie (molette)")
+                info("Mirror dans le chemin du son", r.mirrorTouches ? "Oui" : "Non")
+            }
+            Card {
+                SwitchRow("Mode audiophile", isOn: $settings.audiophile, symbol: "waveform", first: true)
+            }
+            Note(text: "Mode audiophile : Mirror ne retraite jamais le son. Plus de fondu quand tu changes de source, et le volume général de Mirror (pour les cartes son à molette) est désactivé. Les sources ne s'arrêtent plus en douceur, mais le signal part tel quel vers la sortie.")
+            Note(text: "À savoir : un volume du Mac sous 100 % est appliqué en numérique par macOS ; Bluetooth et AirPlay compressent toujours le son ; pour du Hi-Res, la fréquence de la sortie doit suivre celle du morceau (Configuration audio et MIDI). Mirror ne peut pas lire la fréquence réelle jouée par Apple Music en streaming : la ligne « Morceau » n'apparaît que si l'app la donne.")
+        }
+    }
+
+    private func info(_ title: String, _ value: String, first: Bool = false) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.trailing)
+        }
+        .frame(minHeight: 42).padding(.horizontal, 12)
+    }
+}
+
+private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
 
 private struct PlayingPage: View {
     @ObservedObject var settings: Settings

@@ -111,6 +111,12 @@ extension RemoteServer {
 
     func trackChanged() {
         remember()
+        // Shuffle activé ou coupé : l'ordre de la suite change, les téléphones reçoivent la nouvelle liste.
+        let shuffle = model.track?.shuffle
+        if let was = lastShuffle, let now = shuffle, was != now {
+            for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.readQueue() } }
+        }
+        lastShuffle = shuffle
         guard !clients.isEmpty else { return }
         broadcast()
         let title = (model.track?.sourceName ?? "") + (model.track?.title ?? "")

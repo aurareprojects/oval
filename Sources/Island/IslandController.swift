@@ -308,7 +308,7 @@ final class IslandWindow {
 }
 
 final class IslandController {
-    let model = IslandModel()
+    let model = IslandModel.current
     /// Une fenêtre par écran affiché, repérée par le numéro de l'écran.
     private var windows: [NSNumber: IslandWindow] = [:]
     private var monitors: [Any] = []

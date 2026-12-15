@@ -66,6 +66,7 @@ final class Settings: ObservableObject {
     @Published var connectivity = bool("connectivity", true) { didSet { save(connectivity, "connectivity") } }
     @Published var connectivityDuration = number("connectivityDuration", 3) { didSet { save(connectivityDuration, "connectivityDuration") } }
     @Published var connectivitySound = bool("connectivitySound", false) { didSet { save(connectivitySound, "connectivitySound") } }
+    @Published var audiophile = bool("audiophile", false) { didSet { save(audiophile, "audiophile"); AppVolume.shared.rebuild() } }
     @Published var sound = bool("sound", true) { didSet { save(sound, "sound") } }
     @Published var soundDuration = number("soundDuration", 2) { didSet { save(soundDuration, "soundDuration") } }
     @Published var soundStyle = text("soundStyle", "glow") { didSet { save(soundStyle, "soundStyle") } }

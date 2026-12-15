@@ -34,6 +34,7 @@ struct NowPlaying {
         var path = ""                // Deezer : « playlist/123 »
     }
     var quality: String?
+    var sourceRate: Double?     // fréquence du fichier en cours (Hz), si l'app la donne
     var badge: String?          // « lossless » ou « hires »
     var artwork: NSImage?
     var tint: NSColor?
@@ -114,6 +115,9 @@ final class IslandScreen: ObservableObject {
 
 /// Ce qui est commun à tous les écrans : la musique.
 final class IslandModel: ObservableObject {
+    /// Le modèle de l'app (pour la fenêtre des réglages, qui montre le morceau en cours).
+    static let current = IslandModel()
+
     @Published var track: NowPlaying? { didSet { trackChanged(from: oldValue) } }
     /// En pause depuis plus longtemps que le délai réglé.
     @Published var idle = false
@@ -126,6 +130,10 @@ final class IslandModel: ObservableObject {
 
     func trackChanged(from old: NowPlaying?) {
         let settings = Settings.shared
+        // Le shuffle change l'ordre de « À suivre » : on relit la liste (Music met un instant à la refaire).
+        if let was = old?.shuffle, let now = track?.shuffle, was != now, old?.title == track?.title {
+            for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
+        }
         if old?.isPlaying != track?.isPlaying {
             idleWork?.cancel()
             idle = false

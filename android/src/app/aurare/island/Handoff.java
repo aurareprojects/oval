@@ -78,7 +78,7 @@ final class Handoff {
                         : "Apple Music " + (playing ? "joue" : "ne joue pas") + " « " + t + " »";
                 ctx.getSharedPreferences("island", Context.MODE_PRIVATE).edit()
                         .putString("crash.note", "Reprendre ici : cherché « " + query + " » ; " + seen).apply();
-                host.toast("Apple Music n'a pas lancé ce titre : le Mac continue.");
+                host.toast("Apple Music n'a pas lancé ce titre (" + seen + ") : le Mac continue.");
                 host.done(false);
             } else {
                 main.postDelayed(poll[0], 400);
