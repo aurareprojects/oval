@@ -453,8 +453,14 @@ final class RemoteServer: ObservableObject {
                     }
                 }
             } else {
-                _ = perform("pause", nil)
+                // Seulement la commande « pause » de la page : la touche média bascule, et relancerait
+                // un Mac que Deezer vient déjà de couper.
                 model.players.deezer.pause()
+                // Une seconde plus tard, au cas où Deezer l'aurait relancé de lui-même.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                    guard let self, !wantPlaying else { return }
+                    model.players.deezer.pause()
+                }
             }
             return reply(true, "")
         }
