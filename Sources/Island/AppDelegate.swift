@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Une pochette de Deezer arrive : l'îlot se redessine, les téléphones reçoivent la liste avec ses pochettes.
         ArtFetch.onLoad = { [weak server, weak model = island!.model] in
             model?.objectWillChange.send()
-            if let server { server.show(server.upNext) }
+            if let server { server.show(server.upNext); server.sendSearch() }
         }
         pairing = PairingWindow(server: server)
 

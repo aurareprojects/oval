@@ -21,11 +21,26 @@ extension RemoteServer {
             guard let self else { return }
             if hits.count > 300 { hits = [:] }
             found.forEach { self.hits[$0.key] = $0 }
-            send(["type": "search", "q": query, "items": found.map {
-                ["key": $0.key, "title": $0.title, "artist": $0.artist, "art": $0.art, "liked": $0.liked]
-            }], to: connection)
+            lastSearch = (query, found, connection)
+            sendSearch()
         }
         if piloted { model.players.deezer.search(query, then: answer) } else { Search.run(query, then: answer) }
+    }
+
+    /// Envoie (ou renvoie, quand une pochette vient d'arriver) les résultats de la dernière recherche.
+    /// Les pochettes passent par le Mac : le téléphone ne sait lire que `/art/<id>`.
+    func sendSearch() {
+        guard let last = lastSearch else { return }
+        if hitArt.count > 200 { hitArt = [:] }
+        let items: [[String: Any]] = last.hits.map { hit in
+            var art = ""
+            if let data = ArtFetch.data(hit.art) {
+                art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
+                hitArt[art] = data
+            }
+            return ["key": hit.key, "title": hit.title, "artist": hit.artist, "art": art, "liked": hit.liked]
+        }
+        send(["type": "search", "q": last.query, "items": items], to: last.connection)
     }
 
     /// Deezer a sa propre file, lue et rangée par son pilote.

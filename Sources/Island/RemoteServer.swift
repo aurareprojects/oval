@@ -49,6 +49,9 @@ final class RemoteServer: ObservableObject {
     /// même après un retour en arrière ou une reconnexion).
     /// Pochettes de la dernière file envoyée, par numéro.
     var queueArt: [String: Data] = [:]
+    /// Pochettes des résultats de recherche (adresse → octets), servies comme celles de la liste.
+    var hitArt: [String: Data] = [:]
+    var lastSearch: (query: String, hits: [Search.Hit], connection: NWConnection)?
     var upNext = NowQueue.State()
     var movedKeys = Set<String>()     // titres déplacés depuis le téléphone
     private(set) var fingerprint: String?          // voir Certificate.fingerprint
@@ -255,7 +258,7 @@ final class RemoteServer: ObservableObject {
         case (true, _) where path.hasPrefix("/art/"):
             // « /art/<pochette>?k=<jeton> » : réservé aux téléphones appairés.
             let parts = path.dropFirst(5).components(separatedBy: "?k=")
-            guard parts.count == 2, let art = queueArt[String(parts[0])],
+            guard parts.count == 2, let art = queueArt[String(parts[0])] ?? hitArt[String(parts[0])],
                   let token = parts[1].removingPercentEncoding, tokens.contains(digest(token))
             else { return reply(nil, "text/plain", "no-store") }
             reply(art, "image/jpeg", "private, max-age=86400")

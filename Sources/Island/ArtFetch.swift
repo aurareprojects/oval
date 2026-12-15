@@ -11,7 +11,7 @@ enum ArtFetch {
 
     /// Les octets de l'image si on les a déjà ; sinon lance le téléchargement et rend `nil`.
     static func data(_ address: String) -> Data? {
-        guard !address.isEmpty, address.hasPrefix("https://cdn-images.dzcdn.net/") else { return nil }
+        guard let host = URL(string: address)?.host, host.hasSuffix("dzcdn.net") || host.hasSuffix("mzstatic.com") else { return nil }
         if let data = cache[address] { return data }
         guard !pending.contains(address), attempts[address, default: 0] < 3, let url = URL(string: address) else { return nil }
         pending.insert(address)

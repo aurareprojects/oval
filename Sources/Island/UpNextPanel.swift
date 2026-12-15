@@ -44,7 +44,7 @@ struct UpNextPanel: View {
                 ForEach(Array(rows.enumerated()), id: \.element.key) { index, item in
                     UpNextRow(model: model, item: item)
                         .offset(y: place(index, count: rows.count, key: item.key))
-                        .zIndex(model.queueDrag?.key == item.key ? 1 : 0)
+                        .zIndex(model.queueDrag?.key == item.key || model.queueJustMoved == item.key ? 1 : 0)
                 }
             }
             .frame(height: content, alignment: .topLeading)

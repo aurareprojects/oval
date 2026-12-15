@@ -139,7 +139,8 @@ extension IslandModel {
         // Déjà à cette place : on l'épingle quand même (pastille + ordre envoyé à Music), pour qu'elle y reste.
         let after = to == 0 ? current : list[to - 1].key
         list.insert(item, at: to)
-        if to != from { withAnimation(Theme.open) { queue = list } }
+        if to != from { withAnimation(Theme.open) { queueJustMoved = item.key; queue = list } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.queueJustMoved = nil }
         queueMarked.insert(item.key)
         if piloted {
             players.deezer.move(item.key, after: after) { [weak self] in self?.loadQueue() }

@@ -295,7 +295,14 @@ final class UpNext {
 
     private int lastHeight;
 
+    /// Ordre des lignes à l'écran avant le redessin, et envie d'animer le prochain (un titre qu'on vient de placer).
+    private List<String> drawnKeys = new ArrayList<>();
+    private boolean slideNext;
+
     private void draw() {
+        final List<String> before = drawnKeys;
+        final boolean slide = slideNext && !searching();
+        slideNext = false;
         rows.removeAllViews();
         main.post(() -> {
             int h = heightPx();
@@ -309,7 +316,22 @@ final class UpNext {
             rows.addView(empty, new LinearLayout.LayoutParams(-1, dp(ROW)));
             return;
         }
-        for (Song s : list) rows.addView(row(s, searching()), new LinearLayout.LayoutParams(-1, dp(ROW)));
+        drawnKeys = new ArrayList<>();
+        int index = 0;
+        for (Song s : list) {
+            View row = row(s, searching());
+            rows.addView(row, new LinearLayout.LayoutParams(-1, dp(ROW)));
+            drawnKeys.add(s.key);
+            // Un titre placé : il glisse de son ancienne place à la nouvelle, les autres se décalent en même temps.
+            int old = before.indexOf(s.key);
+            if (slide && old >= 0 && old != index) {
+                boolean mover = marks.contains(s.key) && Math.abs(old - index) > 1;
+                row.setTranslationY((old - index) * dp(ROW));
+                row.setTranslationZ(mover ? dp(4) : 0);
+                row.animate().translationY(0).setDuration(320).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+            }
+            index++;
+        }
         rows.post(this::fades);
     }
 
@@ -478,6 +500,7 @@ final class UpNext {
             host.send("queue_move", new JSONObject().put("key", s.key).put("after", after));
         } catch (Exception ignored) {
         }
+        slideNext = true;
         main.post(this::draw);
     }
 
@@ -567,6 +590,7 @@ final class UpNext {
                     }
                 }
                 // Pas pendant le geste : retirer la vue qu'on touche fait planter Android.
+                slideNext = e.getActionMasked() == MotionEvent.ACTION_UP && to != src;
                 main.post(this::draw);
                 return true;
             }
