@@ -989,7 +989,7 @@ final class Island {
             android.media.session.PlaybackState st = c == null ? null : c.getPlaybackState();
             String t = m == null ? "" : String.valueOf(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE));
             boolean playing = st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING;
-            if (playing && t.toLowerCase().contains(from.title.toLowerCase())) {
+            if (playing && sameTitle(t, from.title)) {
                 // C'est le bon titre : même seconde que le Mac (+ le temps passé), puis le Mac se tait.
                 c.getTransportControls().seekTo(from.now());
                 RemoteService.macCommand("pause", null);
@@ -999,6 +999,11 @@ final class Island {
                 refresh();
             } else if (SystemClock.elapsedRealtime() - started > 15000) {
                 handoffState = 0;
+                // On garde de quoi comprendre ce qui s'est passé (visible dans les réglages, sous « Mises à jour »).
+                String seen = c == null ? "aucune session Apple Music sur le téléphone"
+                        : "Apple Music " + (playing ? "joue" : "ne joue pas") + " « " + t + " »";
+                ctx.getSharedPreferences("island", Context.MODE_PRIVATE).edit()
+                        .putString("crash.note", "Reprendre ici : cherché « " + query + " » ; " + seen).apply();
                 toast("Apple Music n'a pas lancé ce titre : le Mac continue.");
                 refresh();
             } else {
@@ -1006,6 +1011,18 @@ final class Island {
             }
         };
         main.postDelayed(poll[0], 800);
+    }
+
+    /** Même titre malgré les « (feat. …) », « - Single », accents et majuscules. */
+    private static String plain(String t) {
+        String x = java.text.Normalizer.normalize(t == null ? "" : t, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
+        x = x.replaceAll("\\(.*?\\)|\\[.*?\\]", " ").replaceAll("\\s+-\\s+.*$", " ");
+        return x.replaceAll("[^a-z0-9]+", " ").trim();
+    }
+
+    private static boolean sameTitle(String a, String b) {
+        String x = plain(a), y = plain(b);
+        return !x.isEmpty() && !y.isEmpty() && (x.contains(y) || y.contains(x));
     }
 
     private void toast(String text) {

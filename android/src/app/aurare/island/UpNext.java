@@ -97,7 +97,7 @@ final class UpNext {
         field.setPadding(dp(14), 0, dp(14), 0);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0x1AFFFFFF);
-        bg.setCornerRadius(dp(99));
+        bg.setCornerRadius(dp(12));
         field.setBackground(bg);
         field.setOnFocusChangeListener((v, focus) -> {
             host.typing(focus);
@@ -114,7 +114,7 @@ final class UpNext {
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void afterTextChanged(Editable s) { ask(350); }
         });
-        view.addView(field, new LinearLayout.LayoutParams(-1, dp(36)));
+        view.addView(field, new LinearLayout.LayoutParams(-1, dp(FIELD)));
 
         scroll = new ScrollView(ctx);
         scroll.setVerticalScrollBarEnabled(false);
@@ -122,15 +122,43 @@ final class UpNext {
         rows = new LinearLayout(ctx);
         rows.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(rows, new ViewGroup.LayoutParams(-1, -2));
+        // Dégradés noirs en haut et en bas de la liste : ils apparaissent quand il reste des lignes à découvrir.
+        FrameLayout listBox = new FrameLayout(ctx);
+        listBox.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        fadeTop = fade(true);
+        fadeBottom = fade(false);
+        listBox.addView(fadeTop, new FrameLayout.LayoutParams(-1, dp(FADE), Gravity.TOP));
+        listBox.addView(fadeBottom, new FrameLayout.LayoutParams(-1, dp(FADE), Gravity.BOTTOM));
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> fades());
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, 0, 1);
         sl.topMargin = dp(6);
-        view.addView(scroll, sl);
+        view.addView(listBox, sl);
 
         empty = new TextView(ctx);
         empty.setTextColor(0x80FFFFFF);
         empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(0, dp(40), 0, 0);
+    }
+
+    private static final float FADE = 26;   // dp : hauteur des dégradés
+    private View fadeTop, fadeBottom;
+
+    private View fade(boolean top) {
+        View v = new View(ctx);
+        v.setBackground(new GradientDrawable(top ? GradientDrawable.Orientation.TOP_BOTTOM : GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{Color.BLACK, 0x00000000}));
+        v.setAlpha(0);
+        v.setClickable(false);
+        return v;
+    }
+
+    /** Opacité des dégradés selon l'endroit où la liste a défilé (pleine à 20 dp du bord). */
+    private void fades() {
+        int max = Math.max(rows.getHeight() - scroll.getHeight(), 0), y = scroll.getScrollY();
+        float edge = dp(20);
+        fadeTop.setAlpha(Math.min(y / edge, 1f));
+        fadeBottom.setAlpha(Math.min(Math.max(max - y, 0) / edge, 1f));
     }
 
     void look(int[] c) { colors = c; }
@@ -228,7 +256,7 @@ final class UpNext {
         int shown = list.isEmpty() ? 0 : Math.min(list.size(), MAX_ROWS);
         int body = shown == 0 ? 90 : shown * (int) ROW;
         if (searching() && shown < 3) body = Math.max(body, 3 * (int) ROW);
-        return dp(30 + (canAdd ? 36 + 6 : 0) + body);
+        return dp(30 + (canAdd ? FIELD + 6 : 0) + body);
     }
 
     private int lastHeight;
@@ -248,9 +276,11 @@ final class UpNext {
             return;
         }
         for (Song s : list) rows.addView(row(s, searching()), new LinearLayout.LayoutParams(-1, dp(ROW)));
+        rows.post(this::fades);
     }
 
-    private static final float ACTIONS = 76;       // dp : place des deux boutons découverts par le balayage
+    private static final float FIELD = 44;         // dp : hauteur du champ de recherche
+    private static final float ACTIONS = 96;       // dp : place des deux boutons découverts par le balayage
     private View revealed;                         // la ligne dont les boutons sont sortis
 
     private boolean marked(Song s) { return s.manual || marks.contains(s.key); }
@@ -304,6 +334,7 @@ final class UpNext {
             ImageView grip = new ImageView(ctx);
             grip.setImageDrawable(new GlyphDrawable(GlyphDrawable.GRIP, 0x66FFFFFF, density));
             grip.setScaleType(ImageView.ScaleType.CENTER);
+            grip.setPadding(dp(24), 0, 0, 0);   // zone de toucher large, mais le dessin colle au bord droit
             grip.setOnTouchListener((v, e) -> drag(holder, e));
             row.addView(grip, new LinearLayout.LayoutParams(dp(40), -1));
         }
@@ -317,7 +348,7 @@ final class UpNext {
             second.leftMargin = dp(6);
             actions.addView(glyphButton(false, v -> { place(s, lastIndexFor(s)); closeRow(); }), second);
             FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL);
-            al.leftMargin = dp(2);
+            al.leftMargin = dp(14);
             holder.addView(actions, al);
         }
         holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
@@ -374,12 +405,13 @@ final class UpNext {
 
     /** Un rond avec le dessin de la télécommande : lignes et flèche (haut : en premier ; bas : en dernier). */
     private View glyphButton(boolean first, View.OnClickListener click) {
+        // Le premier (« En premier ») est blanc, le second (« En dernier ») gris : on les distingue d'un coup d'œil.
         ImageView v = new ImageView(ctx);
-        v.setImageDrawable(new GlyphDrawable(first ? GlyphDrawable.FIRST : GlyphDrawable.LAST, Color.WHITE, density));
+        v.setImageDrawable(new GlyphDrawable(first ? GlyphDrawable.FIRST : GlyphDrawable.LAST, first ? Color.BLACK : Color.WHITE, density));
         v.setScaleType(ImageView.ScaleType.CENTER);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(0x29FFFFFF);
+        bg.setColor(first ? 0xFFFFFFFF : 0x40FFFFFF);
         v.setBackground(bg);
         v.setOnClickListener(click);
         return v;
@@ -450,7 +482,7 @@ final class UpNext {
 
     private boolean dragging;
     private float startY;
-    private int from;
+    private int from, lastTo;
 
     /** Tirer une ligne par sa poignée : les autres s'écartent, et au lâcher le Mac déplace le titre. */
     private boolean drag(View row, MotionEvent e) {
@@ -458,6 +490,7 @@ final class UpNext {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 dragging = true;
+                lastTo = -1;
                 from = rows.indexOfChild(row);
                 startY = e.getRawY();
                 row.setElevation(dp(8));
@@ -470,13 +503,15 @@ final class UpNext {
                 dy = Math.max(-from * rowH, Math.min((count - 1 - from) * rowH, dy));
                 row.setTranslationY(dy);
                 int to = target(dy, rowH, count);
+                if (to == lastTo) return true;   // relancer les animations à chaque pixel les ferait ramper
+                lastTo = to;
                 for (int i = 0; i < count; i++) {
                     View other = rows.getChildAt(i);
                     if (other == row) continue;
                     float shift = 0;
                     if (from < to && i > from && i <= to) shift = -rowH;
                     if (from > to && i < from && i >= to) shift = rowH;
-                    other.animate().translationY(shift).setDuration(120).start();
+                    other.animate().translationY(shift).setDuration(160).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
                 }
                 return true;
             }
