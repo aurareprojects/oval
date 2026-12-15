@@ -124,6 +124,21 @@ private struct ScrollSpy: NSViewRepresentable {
     }
 }
 
+/// Les pochettes de la liste, décodées une seule fois par titre.
+private enum QueueArt {
+    private static var cache: [String: NSImage] = [:]
+
+    static func image(_ item: NowQueue.Item) -> NSImage? {
+        guard let data = item.art else { return nil }
+        let key = "\(item.key)|\(data.count)"
+        if let image = cache[key] { return image }
+        guard let image = NSImage(data: data) else { return nil }
+        if cache.count > 200 { cache = [:] }
+        cache[key] = image
+        return image
+    }
+}
+
 private struct UpNextRow: View {
     @ObservedObject var model: IslandModel
     let item: NowQueue.Item
@@ -143,7 +158,10 @@ private struct UpNextRow: View {
             .opacity(min(x / 40, 1))
 
             HStack(spacing: 10) {
-                Artwork(image: item.art.flatMap(NSImage.init(data:)))
+                // Même image à chaque dessin (sinon SwiftUI la prend pour une nouvelle et la fond en fondu : les
+                // pochettes « clignotaient » au relâcher d'un balayage), et jamais animée.
+                Artwork(image: QueueArt.image(item))
+                    .transaction { $0.animation = nil }
                     .frame(width: Tokens.cover, height: Tokens.cover)
                     .clipShape(RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
