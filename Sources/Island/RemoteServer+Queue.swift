@@ -74,7 +74,7 @@ extension RemoteServer {
     func queueMessage() -> [String: Any] {
         queueArt = [:]
         let mine = model.track.map { $0.bundleID == model.players.elected } ?? false
-        let items: [[String: Any]] = (mine ? Array(upNext.items.dropFirst()) : []).map { item in
+        let items: [[String: Any]] = (mine ? NowQueue.upcoming(upNext.items, current: model.track?.title) : []).map { item in
             var art = item.artURL
             if let data = item.art {
                 art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
@@ -122,8 +122,8 @@ extension RemoteServer {
         let title = (model.track?.sourceName ?? "") + (model.track?.title ?? "")
         if title != lastTitle {
             lastTitle = title
-            // L'app met un instant à préparer la suite.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.readQueue() }
+            // L'app met un instant à préparer la suite (une station, plus longtemps) : on relit trois fois.
+            for delay in [0.8, 2.5, 5.0] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.readQueue() } }
         }
     }
 }

@@ -130,6 +130,10 @@ final class IslandModel: ObservableObject {
 
     func trackChanged(from old: NowPlaying?) {
         let settings = Settings.shared
+        // Un autre titre : la liste ouverte se relit quand l'app a préparé la suite.
+        if let old, let track, old.title != track.title, queueOpen {
+            for delay in [0.8, 2.5, 5.0] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
+        }
         // Le shuffle change l'ordre de « À suivre » : on relit la liste (Music met un instant à la refaire).
         if let was = old?.shuffle, let now = track?.shuffle, was != now, old?.title == track?.title {
             for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }

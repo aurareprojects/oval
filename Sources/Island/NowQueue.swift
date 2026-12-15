@@ -57,6 +57,16 @@ enum NowQueue {
         }
     }
 
+    /// La suite, sans le titre en cours. Le premier de la liste est normalement le titre en cours, mais juste après
+    /// un changement (une station qui démarre) il peut être encore l'ancien : on retire tout ce qui précède le
+    /// titre en cours s'il est dans les trois premiers, sinon seulement le premier.
+    static func upcoming(_ items: [Item], current: String?) -> [Item] {
+        guard !items.isEmpty else { return [] }
+        func same(_ a: String, _ b: String) -> Bool { a.lowercased() == b.lowercased() }
+        if let current, let i = items.prefix(3).firstIndex(where: { same($0.title, current) }) { return Array(items.dropFirst(i + 1)) }
+        return Array(items.dropFirst())
+    }
+
     /// Toutes les apps qui ont une lecture en cours ou en pause.
     struct Source { let bundle, title, artist, album: String; let duration, elapsed, rate, stamp: Double }
     private static let others = DispatchQueue(label: "island.sources")

@@ -1073,5 +1073,6 @@ $("langRow").onclick = () => {
   const next = LANGS[(LANGS.indexOf(langChoice()) + 1) % LANGS.length];
   if (window.OvalApp) OvalApp.setLanguage(next); else localStorage.setItem("lang", next);
   translatePage();
+  if (window.OvalApp) setTimeout(() => location.reload(), 150);   // la page repart proprement dans la nouvelle langue
 };
 translatePage();

@@ -33,6 +33,9 @@ final class Handoff {
         if (from == null || !from.mac || state != 0) return;
         state = 1;
         host.busy();
+        // Le Mac se tait tout de suite : deux musiques en même temps se bloquent (et Apple Music refuse de démarrer).
+        final long resumeAt = from.now();
+        if (from.playing) RemoteService.macCommand("pause", null);
         host.toast(Tr.t("Apple Music : recherche de « ") + from.title + (Tr.code().equals("en") ? "”…" : " »…"));
         final String query = (from.title + " " + from.artist).trim();
         final android.os.Bundle extras = new android.os.Bundle();
@@ -64,8 +67,7 @@ final class Handoff {
             boolean right = sameTitle(t, from.title);
             if (playing && right) {
                 // C'est le bon titre : même seconde que le Mac (+ le temps passé), puis le Mac se tait.
-                c.getTransportControls().seekTo(from.now());
-                RemoteService.macCommand("pause", null);
+                c.getTransportControls().seekTo(resumeAt);
                 state = 0;
                 host.done(true);
                 return;
@@ -78,6 +80,7 @@ final class Handoff {
             if (!right && !step[2] && elapsed > 9000) { step[2] = true; tried.append(", lien"); openCatalog(from); }
             if (elapsed > 24000) {
                 state = 0;
+                if (from.playing) RemoteService.macCommand("play", null);      // ça n'a pas marché : le Mac reprend
                 // On garde de quoi comprendre ce qui s'est passé (visible dans les réglages, sous « Mises à jour »).
                 String seen = c == null ? "aucune session Apple Music sur le téléphone"
                         : "Apple Music " + (playing ? "joue" : "ne joue pas") + " « " + t + " »";

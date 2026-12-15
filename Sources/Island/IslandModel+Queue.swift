@@ -85,7 +85,7 @@ extension IslandModel {
             queueCanMove = state.canMove
             // Le premier est le titre en cours.
             queueCurrentKey = state.items.first?.key
-            let next = Array(state.items.dropFirst())
+            let next = NowQueue.upcoming(state.items, current: track?.title)
             // Un titre joué ou retiré perd sa pastille (mais une liste vide, pas encore lue, ne doit rien effacer).
             if !next.isEmpty { queueMarked.formIntersection(next.map(\.key)) }
             if next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
