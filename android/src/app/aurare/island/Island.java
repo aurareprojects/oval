@@ -47,6 +47,8 @@ final class Island {
     private LinearLayout box;
     private ImageView pillArt, art, star;
     private BarsView pillBars, bars;
+    /** « Reprendre ici » / « Reprendre sur le Mac » : mis de côté (Andy, 16/12) — l'îlot reste une télécommande avec sa liste. Le code reste. */
+    private static final boolean HANDOFF = false;
     private TextView title, artist, tag, left, right, handoffB;
     private ProgressView progress;
     private ImageView shuffleB, prevB, playB, nextB, repeatB, copyB;
@@ -849,7 +851,7 @@ final class Island {
         // Sur le Mac qui joue : « Reprendre ici » ; sur le téléphone, avec un Mac relié : « Reprendre sur le Mac ».
         boolean toMac = !now.mac && !now.file && now.playing && RemoteService.linked();
         handoffB.setText(Tr.t(toMac ? "Reprendre sur le Mac" : "Reprendre ici"));
-        handoffB.setVisibility((now.mac && now.playing && handoff.idle()) || toMac ? View.VISIBLE : View.GONE);
+        handoffB.setVisibility(HANDOFF && ((now.mac && now.playing && handoff.idle()) || toMac) ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
         // Qualité connue : la vague Apple Lossless remplace l'icône de l'app, à gauche du texte (comme sur le Mac).
         if (!grade.isEmpty() && !now.badge.equals("hifi") && !now.badge.startsWith("kbps:")) {

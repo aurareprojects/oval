@@ -148,11 +148,9 @@ struct SourceRow: View {
                 Spacer(minLength: 4)
                 // Un téléphone joue : on le dit, et un clic reprend ce titre sur le Mac.
                 if let phone = model.phoneNow {
-                    Button { model.takeFromPhone?(phone) } label: {
-                        Text("\(phone.phone) : \(phone.title)").font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                            .foregroundStyle(.white.opacity(0.6))
-                    }
-                    .buttonStyle(.plain).help(tr("Reprendre ce titre sur le Mac"))
+                    // Simple information (la reprise sur le Mac est mise de côté : télécommande + liste d'attente seulement).
+                    Text("\(phone.phone) : \(phone.title)").font(.system(size: 10, weight: .semibold)).lineLimit(1)
+                        .foregroundStyle(.white.opacity(0.6))
                 }
                 // Le sélecteur de sortie du son (OutputMenu) est gardé plus bas, caché : à remettre ici si besoin.
                 if showsOutputMenu { OutputMenu(model: model) }

@@ -99,6 +99,8 @@
         title: track.SNG_TITLE || "", picture: track.ALB_PICTURE || "",
         // « HiFi » : la page l'indique dans la barre du lecteur quand le titre est en qualité sans perte (selon l'abonnement).
         // Les trois modes de Deezer : le format réellement diffusé est celui dont la taille est celle du fichier du titre.
+        probe: (() => { try { const S = window.__DZR_APP_STATE__ || {}; const pick = o => o && typeof o === "object" ? Object.keys(o).slice(0, 60).map(k => k + (typeof o[k] === "object" ? "{}" : "=" + String(o[k]).slice(0, 30))).join(",") : String(o);
+          return [`S:${Object.keys(S).slice(0, 40).join(",")}`, `USER:${pick(S.USER)}`, `OPT:${pick(S.USER && S.USER.OPTIONS)}`, `SET:${pick(S.USER && (S.USER.SETTING || S.USER.SETTINGS))}`]; } catch (e) { return ["err " + e]; } })(),
         quality: (() => { const size = Number(track.FILESIZE) || 0;
           return !size ? "" : size === Number(track.FILESIZE_FLAC) || size === Number(track.FILESIZE_FLAC_24) ? "hifi"
             : size === Number(track.FILESIZE_MP3_320) ? "320" : size === Number(track.FILESIZE_MP3_128) ? "128" : ""; })(),
