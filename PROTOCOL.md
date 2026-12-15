@@ -148,6 +148,13 @@ celui-ci, retenu par l'hôte (macOS ne donne que la suite). La télécommande s'
   `{ build, notifications, localNetwork }`), `openSettings()`, `update()`, `forget()`.
   Absent (navigateur, ancienne appli) : ces rubriques sont cachées.
 
+## Modes et téléphones (16/12/2026)
+
+L'îlot est un utilitaire : le **lecteur** est le premier de ses « modes » (ensuite : fichiers, calendrier, notifications).
+- `mode` (hôte → télécommande) : `{ mode: "player" | "files" }`, envoyé à la connexion et à chaque changement. Une télécommande qui ne connaît pas un mode reste sur le lecteur.
+- `phones` (hôte → télécommande) : `{ phones: [{ name }] }`, les téléphones branchés (le Mac s'en sert pour « envoyer à… »).
+- `auth` porte maintenant aussi `name` (facultatif), comme `pair`, pour que le Mac connaisse le nom de chaque téléphone.
+
 ## Mode ordinateur (abandonné le 15/12/2026)
 
 Le téléphone qui passait ses titres Deezer / Apple Music au Mac (`phone_play`, `phone_debug`) a été
@@ -166,7 +173,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | type | champs | rôle |
 |---|---|---|
 | `pair` | `pin, name` | premier branchement |
-| `auth` | `token` | branchements suivants |
+| `auth` | `token, name?` | branchements suivants |
 | `command` | `id, action, value?` | agir sur la lecture (voir les actions) |
 | `artwork_get` | `artworkId` | demander une pochette |
 | `ping` |  | toutes les 15 s |
@@ -186,6 +193,8 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 |---|---|---|
 | `welcome` | `host, token?, version` | connexion acceptée |
 | `state` | `media, volume, can, look, sources` | ce qui joue |
+| `phones` | `phones` | les téléphones branchés en ce moment (liste de {name}) |
+| `mode` | `mode` | ce que l'hôte veut montrer : player (défaut) ou files (transfert, phase 6) |
 | `queue` | `app, current, items, canAdd, canMove, canPlay, previous` | la file |
 | `search` | `q, items` | résultats de recherche |
 | `added` | `title, last, ok` | résultat d'un ajout |

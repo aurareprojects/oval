@@ -256,6 +256,9 @@ final class IslandModel: ObservableObject {
     /// Vrai pendant qu'on fait glisser la barre de progression.
     var scrubbing = false
 
+    /// Ce que l'îlot montre (voir Modes.swift) et les téléphones branchés (mis à jour par RemoteServer).
+    @Published var mode: IslandMode = .player
+    @Published var phones: [Phone] = []
     lazy var players = MediaPlayers(model: self)
     // MARK: - Commandes
 

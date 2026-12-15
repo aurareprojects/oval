@@ -8,6 +8,20 @@ import Network
 extension RemoteServer {
     // MARK: - WebSocket
 
+    /// La liste des téléphones a changé : le modèle la garde (pour « envoyer à… »), chaque télécommande la reçoit.
+    func phonesChanged() {
+        let list = clients.keys.compactMap { names[$0] }.sorted()
+        model.phones = list.map { Phone(name: $0) }
+        let message: [String: Any] = ["type": "phones", "phones": list.map { ["name": $0] }]
+        clients.values.forEach { send(message, to: $0) }
+    }
+
+    /// Le mode de l'îlot a changé : on prévient les télécommandes.
+    func sendMode() {
+        let message: [String: Any] = ["type": "mode", "mode": model.mode.rawValue]
+        clients.values.forEach { send(message, to: $0) }
+    }
+
     func accept(_ connection: NWConnection) {
         guard pending < 8 else { return connection.cancel() }
         pending += 1
@@ -19,7 +33,9 @@ extension RemoteServer {
             case .failed, .cancelled:
                 done()
                 self?.clients[id] = nil
+                self?.names[id] = nil
                 self?.connected = self?.clients.count ?? 0
+                self?.phonesChanged()
             default: break
             }
         }
@@ -68,11 +84,14 @@ extension RemoteServer {
             done()
             clients[id] = connection
             owners[id] = owner
+            names[id] = String((message["name"] as? String ?? "Téléphone").prefix(40))
             connected = clients.count
+            phonesChanged()
             var welcome: [String: Any] = ["type": "welcome", "version": Updates.current,
                                           "host": ["name": Host.current().localizedName ?? "Mac", "os": "macOS"]]
             welcome["token"] = newToken
             send(welcome, to: connection)
+            send(["type": "mode", "mode": model.mode.rawValue], to: connection)
             send(state(), to: connection)
             send(queueMessage(), to: connection)
             readQueue()

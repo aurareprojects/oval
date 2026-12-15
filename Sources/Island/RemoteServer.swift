@@ -22,6 +22,8 @@ final class RemoteServer: ObservableObject {
     var web: NWListener?
     var socket: NWListener?
     var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
+    var names: [ObjectIdentifier: String] = [:]           // nom de chaque téléphone (pair / auth)
+    var modeWatch: AnyCancellable?
     var owners: [ObjectIdentifier: String] = [:]          // empreinte du jeton de chacun
     var pending = 0
     var pinExpires = Date.distantPast
@@ -111,6 +113,9 @@ final class RemoteServer: ObservableObject {
         }
         others = model.$others.sink { [weak self] _ in DispatchQueue.main.async { self?.broadcast() } }
         // Une pastille posée sur le Mac doit aussi apparaître sur le téléphone : on renvoie la file.
+        modeWatch = model.$mode.dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.sendMode() }
+        }
         marks = model.$queueMarked.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self, !self.clients.isEmpty else { return }

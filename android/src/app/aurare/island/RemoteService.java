@@ -217,7 +217,7 @@ public class RemoteService extends Service {
                 link = l;
                 // Appairé avant les empreintes : on retient celle de ce Mac.
                 if (!prefs.contains("key")) prefs.edit().putString("key", trust.seen).apply();
-                l.send(new JSONObject().put("type", "auth").put("token", token));
+                l.send(new JSONObject().put("type", "auth").put("token", token).put("name", android.os.Build.MODEL));
                 while (running) {
                     JSONObject message = l.read();
                     if ("error".equals(message.optString("type")) && "unauthorized".equals(message.optString("code"))) {
