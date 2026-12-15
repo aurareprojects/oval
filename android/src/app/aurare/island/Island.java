@@ -219,7 +219,8 @@ final class Island {
         }
         setOpen(0);
         // Apparition : la pilule sort de la caméra en grandissant (fondu + léger rebond).
-        island.setPivotY(0);
+        island.setPivotX(pillW() / 2f);   // du milieu, pas du coin gauche
+        island.setPivotY(pillH() / 2f);
         island.setAlpha(0);
         island.setScaleX(.55f);
         island.setScaleY(.55f);
@@ -248,6 +249,8 @@ final class Island {
         final View gone = host;
         final View pillGone = island;
         pillGone.animate().cancel();
+        pillGone.setPivotX(pillGone.getWidth() / 2f);
+        pillGone.setPivotY(pillGone.getHeight() / 2f);
         pillGone.animate().alpha(0).scaleX(.55f).scaleY(.55f).setDuration(240)
                 .setInterpolator(new android.view.animation.AccelerateInterpolator())
                 .withEndAction(() -> {
@@ -727,9 +730,9 @@ final class Island {
         }
     }
 
-    /** Hauteur de la pilule repliée : elle recouvre toute la caméra (un peu plus haute qu'elle). */
+    /** Hauteur de la pilule repliée. */
     private int pillH() {
-        return holeW > 0 ? Math.max(dp(PILL_H), cutoutBottom - cutoutTop + dp(8)) : dp(PILL_H);
+        return dp(PILL_H);   // hauteur fixe (30 dp), centrée sur la caméra
     }
 
     /** Décalage horizontal de la pilule repliée vers la caméra, sans sortir de l'écran. */
