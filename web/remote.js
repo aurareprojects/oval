@@ -772,7 +772,7 @@ function drawSettings() {
   $("macState").textContent = macAnswer || mac.version;
   for (const element of document.querySelectorAll("#settings [data-app]")) element.hidden = !app;
   if (!app) return;
-  $("appNote").textContent = app.updateNote || "";
+  $("appNote").textContent = [app.updateNote, app.crashNote].filter(Boolean).join("\n");
   $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour" : "";
   for (const axis of ["X", "Y", "W"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
   $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";

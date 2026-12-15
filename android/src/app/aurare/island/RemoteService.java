@@ -135,6 +135,7 @@ public class RemoteService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
+        Updater.watchCrashes(this);
         island = new Island(this, IslandService.instance);
         main.post(() -> island.calibrationChanged());   // les réglages étaient peut-être déjà ouverts
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Lecture sur le Mac", NotificationManager.IMPORTANCE_LOW);

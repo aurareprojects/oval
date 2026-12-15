@@ -53,6 +53,30 @@ final class Updater {
         }).start();
     }
 
+    /** Garde la trace du dernier plantage (affichée dans les réglages) : sans elle, on ne sait pas ce qui s'est passé. */
+    static void watchCrashes(Context context) {
+        final Context app = context.getApplicationContext();
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        if (previous instanceof Crashes) return;
+        Thread.setDefaultUncaughtExceptionHandler(new Crashes(app, previous));
+    }
+
+    private static final class Crashes implements Thread.UncaughtExceptionHandler {
+        private final Context app;
+        private final Thread.UncaughtExceptionHandler previous;
+        Crashes(Context app, Thread.UncaughtExceptionHandler previous) { this.app = app; this.previous = previous; }
+        @Override public void uncaughtException(Thread thread, Throwable error) {
+            try {
+                StringBuilder text = new StringBuilder("Plantage : " + error);
+                StackTraceElement[] trace = error.getStackTrace();
+                for (int i = 0; i < Math.min(trace.length, 4); i++) text.append(" ← ").append(trace[i].getClassName().replace("app.aurare.island.", "")).append('.').append(trace[i].getMethodName()).append(':').append(trace[i].getLineNumber());
+                app.getSharedPreferences("island", Context.MODE_PRIVATE).edit().putString("crash.note", text.toString()).commit();
+            } catch (RuntimeException ignored) {
+            }
+            if (previous != null) previous.uncaughtException(thread, error);
+        }
+    }
+
     /** Garde la dernière nouvelle, affichée dans les réglages : sans elle, un échec est invisible. */
     static void note(Context context, String text) {
         context.getSharedPreferences("island", Context.MODE_PRIVATE).edit().putString("update.note", text).apply();

@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("island", MODE_PRIVATE);
+        Updater.watchCrashes(this);
         // Développement : un faux titre pour voir l'îlot sans Mac (voir RemoteService.demo).
         if (getIntent() != null && getIntent().hasExtra("demo")) {
             startForegroundService(new Intent(this, RemoteService.class).setAction("demo")
@@ -266,6 +267,7 @@ public class MainActivity extends Activity {
                         .put("nudgeX", prefs.getFloat("nudge.x", 0)).put("nudgeY", prefs.getFloat("nudge.y", 0))
                         .put("nudgeW", prefs.getFloat("nudge.w", 0))
                         .put("updateNote", prefs.getString("update.note", ""))
+                        .put("crashNote", prefs.getString("crash.note", ""))
                         .put("listener", android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners") != null
                                 && android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners")
                                         .contains(getPackageName()));

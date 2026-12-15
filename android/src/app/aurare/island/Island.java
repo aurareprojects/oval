@@ -239,7 +239,9 @@ final class Island {
         }
     }
 
-    private void hide() {
+    private void hide() { hide(true); }
+
+    private void hide(boolean animate) {
         if (!shown) return;
         shown = false;
         expanded = false;
@@ -248,17 +250,24 @@ final class Island {
         // Disparition : la pilule rentre dans la caméra avant que la fenêtre ne soit retirée.
         final View gone = host;
         final View pillGone = island;
+        final Runnable remove = () -> {
+            try {
+                wm.removeView(gone);
+            } catch (RuntimeException ignored) {   // déjà retirée
+            }
+        };
         pillGone.animate().cancel();
+        if (!animate) {
+            remove.run();   // on refait l'îlot : l'ancienne fenêtre part tout de suite, jamais de fantôme
+        } else {
+            // Filet de sécurité : si l'animation ne finit pas (fenêtre cachée, volet des notifications), la fenêtre part quand même.
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(remove, 500);
+        }
         pillGone.setPivotX(pillGone.getWidth() / 2f);
         pillGone.setPivotY(pillGone.getHeight() / 2f);
         pillGone.animate().alpha(0).scaleX(.55f).scaleY(.55f).setDuration(240)
                 .setInterpolator(new android.view.animation.AccelerateInterpolator())
-                .withEndAction(() -> {
-                    try {
-                        wm.removeView(gone);
-                    } catch (RuntimeException ignored) {
-                    }
-                }).start();
+                .withEndAction(remove).start();
         pillBars.run(false);
         bars.run(false);
         main.removeCallbacks(tick);
@@ -266,7 +275,7 @@ final class Island {
 
     void destroy() {
         main.removeCallbacksAndMessages(null);
-        hide();
+        hide(false);
     }
 
     /** Premier essai avant que la fenêtre existe : l'écran sait où est le trou (sinon, on devine). */
