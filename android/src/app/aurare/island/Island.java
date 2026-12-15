@@ -642,7 +642,7 @@ final class Island {
         chip2.setCornerRadius(dp(99));
         handoffB.setBackground(chip2);
         handoffB.setText(Tr.t("Reprendre ici"));
-        handoffB.setOnClickListener(v -> { if (last != null && last.file) { if (fileUri != null) openFile(); else if (fileCancel != null) fileCancel.run(); else fileClose(); } else handoff.start(last); });
+        handoffB.setOnClickListener(v -> { if (last != null && last.file) { if (fileUri != null) openFile(); else if (fileCancel != null) fileCancel.run(); else fileClose(); } else if (last != null && !last.mac) toMac(last); else handoff.start(last); });
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hl.leftMargin = dp(6);
         tagRow.addView(handoffB, hl);
@@ -832,7 +832,10 @@ final class Island {
         String grade = now.badge.equals("hires") ? "Hi-Res Lossless" : now.badge.equals("lossless") ? "Lossless" : now.badge.equals("atmos") ? "Dolby Atmos" : "";
         String line = grade.isEmpty() ? where : where.isEmpty() ? grade : grade + " · " + where;
         tag.setText(line.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone") : line);
-        handoffB.setVisibility(now.mac && now.playing && handoff.idle() ? View.VISIBLE : View.GONE);
+        // Sur le Mac qui joue : « Reprendre ici » ; sur le téléphone, avec un Mac relié : « Reprendre sur le Mac ».
+        boolean toMac = !now.mac && !now.file && now.playing && RemoteService.linked();
+        handoffB.setText(Tr.t(toMac ? "Reprendre sur le Mac" : "Reprendre ici"));
+        handoffB.setVisibility((now.mac && now.playing && handoff.idle()) || toMac ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
         title.setEllipsize(now.file ? android.text.TextUtils.TruncateAt.MIDDLE : android.text.TextUtils.TruncateAt.END);
         if (now.file) {          // un fichier : ni commandes, ni liste ; son icône ; « Ouvrir » s'il est arrivé
@@ -851,7 +854,6 @@ final class Island {
             return;
         }
         controls.setVisibility(View.VISIBLE);
-        handoffB.setText(Tr.t("Reprendre ici"));
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         feedQueue(now);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);
@@ -1129,6 +1131,19 @@ final class Island {
         phoneSig = sig;
         upNext.queue(q);
     }
+    /** Le titre du téléphone continue sur le Mac, à la même seconde ; le téléphone se met en pause. */
+    private void toMac(Now now) {
+        try {
+            RemoteService.sendMac("handoff_to_mac", new JSONObject().put("title", now.title).put("artist", now.artist)
+                    .put("position", now.now() / 1000.0));
+        } catch (org.json.JSONException ignored) {
+            return;
+        }
+        if (now.playing) PhoneWatch.control(ctx, "play", true);   // « play » avec playing = vrai : met en pause
+        Toast.makeText(ctx, Tr.t("Le Mac cherche le titre…"), Toast.LENGTH_SHORT).show();
+        handoffB.setVisibility(View.GONE);
+    }
+
     private AgendaView agenda;
     private org.json.JSONArray lastAgenda;
     private boolean agendaShown;

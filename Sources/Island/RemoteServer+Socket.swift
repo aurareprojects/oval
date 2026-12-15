@@ -127,6 +127,10 @@ extension RemoteServer {
         case "source_play":
             guard let bundle = message["bundle"] as? String, model.others.contains(where: { $0.bundle == bundle }) else { return }
             model.players.play(bundle)
+        case "handoff_to_mac":
+            guard let title = message["title"] as? String, !title.isEmpty else { return }
+            handoffToMac(title: String(title.prefix(200)), artist: String((message["artist"] as? String ?? "").prefix(200)),
+                         position: message["position"] as? Double ?? 0)
         case "search":
             let query = String((message["q"] as? String ?? "").prefix(100)).trimmingCharacters(in: .whitespaces)
             guard !query.isEmpty, canAdd else { return }

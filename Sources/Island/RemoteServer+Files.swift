@@ -82,6 +82,27 @@ extension RemoteServer {
         watchStall(url.lastPathComponent)
     }
 
+    /// « Reprendre sur le Mac » : le téléphone passe un titre ; Music le cherche, le joue juste après le titre en cours,
+    /// saute dessus et se cale sur la même seconde. Un titre de la bibliothèque se lance directement.
+    func handoffToMac(title: String, artist: String, position: Double) {
+        OneAtATime.log("reprise sur le Mac : « \(title) »")
+        Search.match(title: title, artist: artist, duration: 0) { [weak self] id in
+            guard let self else { return }
+            DispatchQueue.main.async {
+                guard let id else {
+                    self.model.players.play(Player.music.rawValue)       // à défaut : Music, avec ce qu'il connaît
+                    return
+                }
+                NowQueue.run("add", item: id, after: "0") { _ in
+                    self.model.next()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                        if position > 3 { self.model.scrub(to: position); self.model.endScrub() }
+                    }
+                }
+            }
+        }
+    }
+
     /// Un téléphone dit où il en est.
     func fileStatus(_ message: [String: Any], from connection: NWConnection) {
         guard let id = message["id"] as? String, let url = offered[id], var t = model.transfer, t.url == url else { return }

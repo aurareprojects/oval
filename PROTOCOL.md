@@ -112,6 +112,7 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 ## Pochettes et qualité
 
 - `GET https://<mac>:8766/art/<art>?k=<jeton>` : pochette JPEG (300 px) d'un titre de la file, 404 sinon.
+- `handoff_to_mac` (téléphone → Mac) : `title`, `artist`, `position` (s). Le Mac cherche le titre chez Apple, le joue juste après le titre en cours et se cale.
 - `agenda` (Mac → téléphone) : `events` = liste de `{title, time, color (#RRGGBB), past}`, envoyée à la connexion et à chaque changement.
 - `state.media.output` : le nom de la sortie du son du Mac (« Quantum 2626 »), relu toutes les 5 s.
 - `state.media.badge` : `lossless`, `hires` ou `atmos`, seulement si Music le dit.
@@ -189,6 +190,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `command` | `id, action, value?` | agir sur la lecture (voir les actions) |
 | `artwork_get` | `artworkId` | demander une pochette |
 | `ping` |  | toutes les 15 s |
+| `handoff_to_mac` | `title, artist, position` | Reprendre sur le Mac : le titre du téléphone continue sur le Mac, à la même seconde |
 | `queue_get` |  | relire la file |
 | `queue_play` | `key` | jouer ce titre |
 | `queue_move` | `key, after` | placer key juste après after |
