@@ -27,7 +27,7 @@ interface Seek { void to(float fraction, boolean done); }
 
 final class Island {
     // Tailles, en dp (l'allure du Mac, remise à l'échelle du téléphone).
-    private static final float PILL_W = 196, PILL_H = 30, OPEN_W = 336, SIDE = 18;
+    private static final float PILL_W = 196, PILL_H = 30, OPEN_W = 340, SIDE = 22;   // SIDE : la même marge à gauche, à droite et en haut
     private static final long IDLE_MS = 10000;
 
     private final Context ctx;
@@ -403,12 +403,12 @@ final class Island {
         head.setOrientation(LinearLayout.HORIZONTAL);
         art = new ImageView(ctx);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        round(art, 12);
-        head.addView(art, new LinearLayout.LayoutParams(dp(60), dp(60)));
+        round(art, 14);
+        head.addView(art, new LinearLayout.LayoutParams(dp(64), dp(64)));
         LinearLayout text = new LinearLayout(ctx);
         text.setOrientation(LinearLayout.VERTICAL);
-        title = label(15, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 600, false), Color.WHITE);   // semi-gras, comme le Mac
-        artist = label(13, Typeface.DEFAULT, 0x99FFFFFF);
+        title = label(17, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 700, false), Color.WHITE);   // gras, comme le Mac
+        artist = label(14, Typeface.create("sans-serif-medium", Typeface.NORMAL), 0x99FFFFFF);
         tag = label(11, Typeface.DEFAULT_BOLD, 0xB0FFFFFF);
         tag.setPadding(dp(8), dp(1), dp(8), dp(2));
         GradientDrawable chip = new GradientDrawable();
@@ -418,7 +418,7 @@ final class Island {
         text.addView(title);
         text.addView(artist);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tl.topMargin = dp(5);
+        tl.topMargin = dp(7);
         text.addView(tag, tl);
         LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         textLp.leftMargin = dp(12);
@@ -443,21 +443,21 @@ final class Island {
 
         LinearLayout time = new LinearLayout(ctx);
         time.setGravity(Gravity.CENTER_VERTICAL);
-        left = label(11, Typeface.create("sans-serif-medium", Typeface.NORMAL), 0x99FFFFFF);
-        right = label(11, Typeface.create("sans-serif-medium", Typeface.NORMAL), 0x99FFFFFF);
-        left.setTypeface(Typeface.MONOSPACE);
-        right.setTypeface(Typeface.MONOSPACE);
+        left = label(12, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 600, false), 0x99FFFFFF);
+        right = label(12, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 600, false), 0x99FFFFFF);
+        left.setTypeface(Typeface.create(Typeface.MONOSPACE, 600, false));
+        right.setTypeface(Typeface.create(Typeface.MONOSPACE, 600, false));
         right.setGravity(Gravity.END);
         progress = new ProgressView(ctx);
         progress.onSeek = this::seek;
-        time.addView(left, new LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT));
+        time.addView(left, new LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, dp(14), 1);
         pl.leftMargin = dp(6);
         pl.rightMargin = dp(6);
         time.addView(progress, pl);
-        time.addView(right, new LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.WRAP_CONTENT));
+        time.addView(right, new LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams tm = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tm.topMargin = dp(12);
+        tm.topMargin = dp(18);
         box.addView(time, tm);
 
         LinearLayout controls = new LinearLayout(ctx);
@@ -473,7 +473,7 @@ final class Island {
             controls.addView(v, cl);
         }
         LinearLayout.LayoutParams cm = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cm.topMargin = dp(4);
+        cm.topMargin = dp(10);
         box.addView(controls, cm);
         box.setPadding(dp(SIDE), 0, dp(SIDE), dp(24));
 
@@ -761,10 +761,10 @@ final class Island {
         return Math.max(collapsedTop(), cutoutBottom + dp(6));
     }
 
-    private int topPad() { return dp(12); }
+    private int topPad() { return dp(SIDE); }   // en haut, la même marge que sur les côtés
 
     private int boxHeight() {
-        box.setPadding(dp(SIDE), topPad(), dp(SIDE), dp(16));
+        box.setPadding(dp(SIDE), topPad(), dp(SIDE), dp(SIDE));
         box.measure(View.MeasureSpec.makeMeasureSpec(openW(), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         return box.getMeasuredHeight();
@@ -780,7 +780,7 @@ final class Island {
         int pillW = pillW(), openW = openW();
         float w = pillW + (openW - pillW) * Math.max(t, 0);
         float h = pillH() + (content - pillH()) * Math.max(t, 0);
-        float radius = pillH() / 2f + (dp(30) - pillH() / 2f) * tc;
+        float radius = pillH() / 2f + (Math.min(dp(44), h / 2f) - pillH() / 2f) * tc;   // coins du Mac (42)
         // Replié : à la hauteur de la caméra ; déplié : en haut de l'écran.
         int collapsedTop = collapsedTop();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) island.getLayoutParams();
