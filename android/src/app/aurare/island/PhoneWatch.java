@@ -115,10 +115,12 @@ public class PhoneWatch extends NotificationListenerService {
         controller.getTransportControls().pause();
         main.postDelayed(() -> handOver(controller), 200);
         main.postDelayed(this::restoreVolume, 900);
+        // Deezer n'accepte qu'un appareil à la fois : des appuis rapprochés le font s'emmêler
+        // (« quelqu'un écoute en même temps »). On en laisse passer un toutes les 2,5 s.
+        main.postDelayed(() -> pending = false, 2500);
     }
 
     private void restoreVolume() {
-        pending = false;
         android.content.SharedPreferences prefs = getSharedPreferences("island", MODE_PRIVATE);
         int saved = prefs.getInt("savedVolume", -1);
         if (saved < 0) return;
