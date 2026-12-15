@@ -190,6 +190,7 @@ private struct GeneralPage: View {
         Card(title: "Comportement") {
             SwitchRow("Contour contrasté", isOn: $settings.contrastOutline, first: true)
             SwitchRow("Flou progressif", isOn: $settings.progressiveBlur)
+            SwitchRow("Flou du bureau derrière l'îlot", isOn: $settings.backdropBlur)
             SwitchRow("Retour haptique", isOn: $settings.haptics)
             SwitchRow("Déplier au survol", isOn: $settings.expandOnHover)
         }

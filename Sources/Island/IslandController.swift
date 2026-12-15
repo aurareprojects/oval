@@ -231,7 +231,7 @@ final class IslandWindow {
         guard state.expanded != value else { return }
         model.islandOpened(value)
         withAnimation(value ? Theme.open : Theme.close) { state.expanded = value }
-        NSAnimationContext.runAnimationGroup { $0.duration = value ? 0.35 : 0.2; backdrop.animator().alphaValue = value ? 1 : 0 }
+        NSAnimationContext.runAnimationGroup { $0.duration = value ? 0.35 : 0.2; backdrop.animator().alphaValue = value && settings.backdropBlur ? 1 : 0 }
     }
 
     /// Clic et glisser à la souris : même geste de côté qu'au trackpad (les pages suivent le doigt,
