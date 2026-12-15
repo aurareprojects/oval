@@ -56,8 +56,8 @@ private struct UpNextRow: View {
         ZStack(alignment: .leading) {
             // Derrière la ligne : les deux choix, découverts par le balayage.
             HStack(spacing: 6) {
-                action("arrow.up.to.line", "En premier") { model.queueMoveFirst(item); model.queueCloseReveal() }
-                action("arrow.down.to.line", "En dernier") { model.queueMoveLast(item); model.queueCloseReveal() }
+                action(next: true, help: "En premier") { model.queueMoveFirst(item); model.queueCloseReveal() }
+                action(next: false, help: "En dernier") { model.queueMoveLast(item); model.queueCloseReveal() }
             }
             .padding(.leading, 2)
             .opacity(min(x / 40, 1))
@@ -107,15 +107,35 @@ private struct UpNextRow: View {
         .animation(dragging ? nil : Theme.open, value: model.queueTarget)
     }
 
-    private func action(_ symbol: String, _ title: String, _ run: @escaping () -> Void) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
-            Text(title).font(.system(size: 11, weight: .medium))
+    /// Rond avec le dessin de la télécommande : des lignes et une flèche (vers le haut : en premier ; vers le bas : en dernier).
+    private func action(next: Bool, help: String, _ run: @escaping () -> Void) -> some View {
+        QueueGlyph(next: next)
+            .stroke(.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            .frame(width: 24, height: 24)
+            .scaleEffect(0.66)
+            .frame(width: 30, height: 30)
+            .background(.white.opacity(0.16), in: Circle())
+            .contentShape(Circle())
+            .help(help)
+            .onTapGesture(perform: run)
+    }
+}
+
+/// Les deux dessins de la télécommande (grille de 24 points).
+private struct QueueGlyph: Shape {
+    let next: Bool
+    func path(in rect: CGRect) -> Path {
+        let k = rect.width / 24
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
+        var path = Path()
+        func line(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) { path.move(to: point(x1, y1)); path.addLine(to: point(x2, y2)) }
+        if next {
+            line(4, 13, 13, 13); line(4, 18, 13, 18); line(4, 8, 10, 8)
+            line(17.5, 18, 17.5, 7); path.move(to: point(14.5, 10)); path.addLine(to: point(17.5, 6.5)); path.addLine(to: point(20.5, 10))
+        } else {
+            line(4, 6, 13, 6); line(4, 11, 13, 11); line(4, 16, 10, 16)
+            line(17.5, 6, 17.5, 17); path.move(to: point(14.5, 14)); path.addLine(to: point(17.5, 17.5)); path.addLine(to: point(20.5, 14))
         }
-        .foregroundStyle(.white)
-        .frame(width: 66, height: 28)
-        .background(.white.opacity(0.16), in: Capsule())
-        .contentShape(Capsule())
-        .onTapGesture(perform: run)
+        return path
     }
 }

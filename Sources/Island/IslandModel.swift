@@ -259,6 +259,7 @@ final class IslandModel: ObservableObject {
             // Le premier est le titre en cours.
             queueCurrentKey = state.items.first?.key
             let next = Array(state.items.dropFirst())
+            queueMarked.formIntersection(next.map(\.key))          // un titre joué ou retiré perd sa pastille
             if next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
         }
     }
@@ -279,10 +280,10 @@ final class IslandModel: ObservableObject {
         var list = queue
         list.remove(at: from)
         let to = min(max(to, 0), list.count)
-        guard to != from else { return }
+        // Déjà à cette place : on l'épingle quand même (pastille + ordre envoyé à Music), pour qu'elle y reste.
         let after = to == 0 ? current : list[to - 1].key
         list.insert(item, at: to)
-        withAnimation(Theme.open) { queue = list }
+        if to != from { withAnimation(Theme.open) { queue = list } }
         queueMarked.insert(item.key)
         NowQueue.run("move", item: item.key, after: after) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.loadQueue() }
@@ -304,7 +305,7 @@ final class IslandModel: ObservableObject {
     @Published private(set) var queueDrag: (key: String, from: Int, dy: CGFloat)?
     @Published private(set) var queueSwipe: (key: String, x: CGFloat)?
     @Published private(set) var queueRevealed: String?
-    static let swipeWidth: CGFloat = 138
+    static let swipeWidth: CGFloat = 80
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
