@@ -367,6 +367,7 @@ public class RemoteService extends Service {
             case "file_offer": receiveFile(message); break;
             case "file_cancel": FileReceiver.cancel(message.optString("id")); break;
             case "queue": island.queueMessage(message); break;
+            case "agenda": island.agendaMessage(message); break;
             case "search": island.searchMessage(message); break;
             case "added": island.addedMessage(message); break;
             case "artwork":

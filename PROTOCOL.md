@@ -112,6 +112,7 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 ## Pochettes et qualité
 
 - `GET https://<mac>:8766/art/<art>?k=<jeton>` : pochette JPEG (300 px) d'un titre de la file, 404 sinon.
+- `agenda` (Mac → téléphone) : `events` = liste de `{title, time, color (#RRGGBB), past}`, envoyée à la connexion et à chaque changement.
 - `state.media.output` : le nom de la sortie du son du Mac (« Quantum 2626 »), relu toutes les 5 s.
 - `state.media.badge` : `lossless`, `hires` ou `atmos`, seulement si Music le dit.
 
@@ -207,6 +208,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `state` | `media, volume, can, look, sources` | ce qui joue |
 | `phones` | `phones` | les téléphones branchés en ce moment (liste de {name}) |
 | `mode` | `mode` | ce que l'hôte veut montrer : player (défaut) ou files (transfert, phase 6) |
+| `agenda` | `events` | les évènements du jour (title, time, color, past), pour la page Agenda du téléphone |
 | `queue` | `app, current, items, canAdd, canMove, canPlay, previous` | la file |
 | `search` | `q, items` | résultats de recherche |
 | `added` | `title, last, ok` | résultat d'un ajout |

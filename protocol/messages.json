@@ -120,6 +120,12 @@
       "android": "unused"
     },
     {
+      "type": "agenda",
+      "fields": "events",
+      "role": "les évènements du jour (title, time, color, past), pour la page Agenda du téléphone",
+      "android": "handle"
+    },
+    {
       "type": "queue",
       "fields": "app, current, items, canAdd, canMove, canPlay, previous",
       "role": "la file",

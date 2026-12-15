@@ -593,6 +593,11 @@ final class Island {
         });
         queueBox = new LinearLayout(ctx);
         queueBox.addView(upNext.view, new LinearLayout.LayoutParams(-1, upNext.heightPx()));
+        // L'agenda prend la place de la liste quand on glisse de côté (sous le lecteur), et la rend de même.
+        agenda = new AgendaView(ctx);
+        agenda.view.setVisibility(View.GONE);
+        queueBox.addView(agenda.view, new LinearLayout.LayoutParams(-1, upNext.heightPx()));
+        if (lastAgenda != null) agenda.set(lastAgenda);
         queueBox.setAlpha(0);
         queueBox.setVisibility(View.INVISIBLE);
         island.addView(queueBox, new FrameLayout.LayoutParams(openW(), ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -719,7 +724,11 @@ final class Island {
                 if (e.getAction() == MotionEvent.ACTION_UP) {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
-                    if (!vertical && Math.abs(dx) > dp(56)) { switchSource(); return true; }   // glisser de côté : l'autre lecteur
+                    if (!vertical && Math.abs(dx) > dp(56)) {                  // glisser de côté
+                        if (page == 1) showAgenda(!agendaShown);               // sous le lecteur : liste ↔ agenda
+                        else switchSource();                                   // sinon : l'autre lecteur
+                        return true;
+                    }
                     if (vertical && dy > dp(36) && pagesOn() && page == 0) setPage(1);         // vers le bas : « À suivre »
                     else if (vertical && -dy > dp(36)) { if (page == 1) setPage(0); else setExpanded(false); }
                 }
@@ -1077,7 +1086,7 @@ final class Island {
         if (value == page || !expanded) return;
         loosen();
         page = value;
-        if (value == 0) upNext.hideKeyboard();
+        if (value == 0) { upNext.hideKeyboard(); showAgenda(false); }
         queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, this::settle);
         if (value == 1 && last != null && last.mac) RemoteService.sendMac("queue_get", new JSONObject());
     }
@@ -1120,6 +1129,23 @@ final class Island {
         phoneSig = sig;
         upNext.queue(q);
     }
+    private AgendaView agenda;
+    private org.json.JSONArray lastAgenda;
+    private boolean agendaShown;
+    void agendaMessage(JSONObject m) {
+        lastAgenda = m.optJSONArray("events");
+        if (agenda != null) main.post(() -> agenda.set(lastAgenda));
+    }
+
+    /** Sous le lecteur : la liste « À suivre » ou l'agenda (on passe de l'un à l'autre en glissant de côté). */
+    private void showAgenda(boolean on) {
+        if (agenda == null || agendaShown == on) return;
+        agendaShown = on;
+        agenda.view.setVisibility(on ? View.VISIBLE : View.GONE);
+        upNext.view.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (on) upNext.hideKeyboard();
+    }
+
     void searchMessage(JSONObject m) { if (upNext != null) upNext.found(m); }
     void addedMessage(JSONObject m) { if (upNext != null) upNext.added(m); }
 

@@ -1,3 +1,4 @@
+import SwiftUI
 import AppKit
 import Combine
 import CryptoKit
@@ -12,6 +13,16 @@ extension RemoteServer {
         guard !clients.isEmpty else { return }
         let message = state()
         clients.values.forEach { send(message, to: $0) }
+    }
+
+    /// L'agenda du jour (ceux de l'app Calendrier), pour la page « Agenda » du téléphone.
+    func agendaMessage() -> [String: Any] {
+        func hex(_ color: Color) -> String {
+            let c = NSColor(color).usingColorSpace(.sRGB) ?? .white
+            return String(format: "#%02X%02X%02X", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
+        }
+        let events = model.events.prefix(30).map { ["title": $0.title, "time": $0.time, "color": hex($0.color), "past": $0.past] as [String: Any] }
+        return ["type": "agenda", "events": Array(events)]
     }
 
     func state() -> [String: Any] {

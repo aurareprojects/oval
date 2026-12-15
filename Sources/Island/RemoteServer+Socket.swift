@@ -94,6 +94,7 @@ extension RemoteServer {
             send(welcome, to: connection)
             send(["type": "mode", "mode": model.mode.rawValue], to: connection)
             send(state(), to: connection)
+            send(agendaMessage(), to: connection)
             send(queueMessage(), to: connection)
             readQueue()
             readVolume()
