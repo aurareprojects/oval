@@ -15,11 +15,14 @@ struct UpNextPanel: View {
     var body: some View {
         let rows = Array(model.queue.prefix(Self.maxRows))
         let shown = min(max(rows.count, 1), Self.visibleRows)
-        let scroll = model.queueScroll
         let content = Self.row * CGFloat(max(rows.count, 1))
+        let scroll = model.queueScroll
+        let atTop = scroll < 2
+        let atBottom = rows.count <= Self.visibleRows || scroll > content - Self.row * CGFloat(shown) - 2
         VStack(alignment: .leading, spacing: 0) {
             Text("À suivre").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
                 .frame(height: 22, alignment: .center)
+            ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
                 if rows.isEmpty {
@@ -33,21 +36,37 @@ struct UpNextPanel: View {
                 }
             }
             .frame(height: content, alignment: .topLeading)
+            .id("top")
             .background(GeometryReader { Color.clear.preference(key: ScrollOffsetKey.self, value: -$0.frame(in: .named("upnext")).minY) })
             }
             .coordinateSpace(name: "upnext")
+            .onChange(of: model.queueScrollTop) { _ in withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) } }
             .onPreferenceChange(ScrollOffsetKey.self) { model.queueScroll = $0 }
             .frame(height: Self.row * CGFloat(shown))
-            // Dégradé noir vers transparent, seulement du côté où la liste continue.
-            .mask(
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.black.opacity(scroll > 2 ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
-                        .frame(height: scroll > 2 ? 18 : 0)
-                    Rectangle()
-                    LinearGradient(colors: [.black, .black.opacity(scroll < content - Self.row * CGFloat(shown) - 2 ? 0 : 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: scroll < content - Self.row * CGFloat(shown) - 2 ? 22 : 0)
+            // Dégradés noirs sur les bords : ils apparaissent et disparaissent en fondu selon le défilement.
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 22).allowsHitTesting(false)
+                    .opacity(atTop ? 0 : 1)
+            }
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 26).allowsHitTesting(false)
+                    .opacity(atBottom ? 0 : 1)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !atTop {
+                    Button { model.queueScrollTop += 1 } label: {
+                        Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                            .frame(width: 24, height: 24).background(.white.opacity(0.18), in: Circle())
+                    }
+                    .buttonStyle(.plain).padding(.trailing, 4).padding(.bottom, 6).help("Revenir en haut")
+                    .transition(.opacity)
                 }
-            )
+            }
+            .animation(.easeInOut(duration: 0.2), value: atTop)
+            .animation(.easeInOut(duration: 0.2), value: atBottom)
+            }
         }
         .padding(.horizontal, side)
     }

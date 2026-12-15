@@ -307,6 +307,8 @@ final class IslandModel: ObservableObject {
     @Published private(set) var queueRevealed: String?
     /// Où la liste « À suivre » a défilé (pour les dégradés des bords).
     @Published var queueScroll: CGFloat = 0
+    /// Un tour de plus = « revenir en haut » demandé.
+    @Published var queueScrollTop = 0
     static let swipeWidth: CGFloat = 80
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
@@ -421,10 +423,23 @@ final class IslandModel: ObservableObject {
             }
         }
     }
-    func next() { command("next track", code: 4) }
+    /// Suivant ou précédent : si c'était en pause, la lecture démarre (plus besoin d'un second clic).
+    func next() {
+        let wasPaused = track?.isPlaying == false
+        command("next track", code: 4)
+        if wasPaused { resumeSoon() }
+    }
 
     func previous() {
+        let wasPaused = track?.isPlaying == false
         command(track?.player == .music ? "back track" : "previous track", code: 5)
+        if wasPaused { resumeSoon() }
+    }
+
+    private func resumeSoon() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            if self?.track?.isPlaying == false { self?.togglePlay() }
+        }
     }
 
     // Shuffle, répétition et favori : seulement Music et Spotify.
