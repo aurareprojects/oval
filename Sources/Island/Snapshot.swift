@@ -49,6 +49,21 @@ enum Snapshot {
         if state == "swipe" { model.designSwipe(key: "k2") }
 
         let size = NSSize(width: 780, height: 520)
+        if state == "blur" {
+            // Montre le flou du bureau une seconde en haut de l'écran principal et le photographie (test visuel).
+            let size = CGSize(width: 1100, height: 560)
+            let window = BackdropBlur.window(size: size, level: NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3))
+            let frame = NSScreen.screens[0].frame
+            window.setFrame(NSRect(x: frame.midX - size.width / 2, y: frame.maxY - size.height, width: size.width, height: size.height), display: true)
+            window.alphaValue = 1
+            window.orderFrontRegardless()
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+            let shot = Process()
+            shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            shot.arguments = ["-x", "-R", "\(Int(frame.midX - 550)),0,1100,560", out]
+            try? shot.run(); shot.waitUntilExit()
+            exit(0)
+        }
         if state == "probe" { Probe.run(model: model, screen: screen, size: size) }
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -6000, y: -6000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.backgroundColor = .black

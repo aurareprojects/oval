@@ -27,7 +27,13 @@ enum BackdropBlur {
         effect.blendingMode = .behindWindow
         effect.state = .active
         effect.appearance = NSAppearance(named: .darkAqua)
-        effect.maskImage = mask(size: size)
+        // Le dégradé découpe le flou : un masque posé sur la couche de la vue.
+        effect.wantsLayer = true
+        let maskLayer = CALayer()
+        maskLayer.frame = effect.bounds
+        maskLayer.contents = mask(size: size).cgImage(forProposedRect: nil, context: nil, hints: nil)
+        maskLayer.contentsGravity = .resize
+        effect.layer?.mask = maskLayer
         effect.autoresizingMask = [.width, .height]
         return effect
     }
@@ -50,11 +56,15 @@ enum BackdropBlur {
                 pixels[i] = alpha; pixels[i + 1] = alpha; pixels[i + 2] = alpha
             }
         }
-        let provider = CGDataProvider(data: Data(pixels) as CFData)!
-        let image = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
-                            space: CGColorSpaceCreateDeviceRGB(),
-                            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
-        return NSImage(cgImage: image, size: size)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: w * 4, bitsPerPixel: 32), let data = rep.bitmapData else { return NSImage() }
+        pixels.withUnsafeBufferPointer { data.update(from: $0.baseAddress!, count: w * h * 4) }
+        let image = NSImage(size: size)
+        image.addRepresentation(rep)
+        // Étiré sur toute la vue (sans bords fixes).
+        image.capInsets = NSEdgeInsetsZero
+        image.resizingMode = .stretch
+        return image
     }
 }
