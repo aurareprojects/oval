@@ -7,9 +7,9 @@ struct UpNextPanel: View {
     @ObservedObject var model: IslandModel
     let side: CGFloat
 
-    static let row: CGFloat = 40
+    static let row: CGFloat = Tokens.row
     /// Hauteur de la barre de recherche (plus haute que la ligne d'une liste, comme sur le téléphone).
-    static let field: CGFloat = 36
+    static let field: CGFloat = Tokens.field
     /// Lignes visibles d'un coup ; la liste défile au-delà.
     static let visibleRows = 5
     static let maxRows = 100
@@ -25,16 +25,16 @@ struct UpNextPanel: View {
         let atTop = scroll < 2
         let atBottom = count <= Self.visibleRows || scroll > content - Self.row * CGFloat(shown) - 2
         VStack(alignment: .leading, spacing: 0) {
-            Text(searching ? "Résultats" : "À suivre").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
-                .frame(height: 22, alignment: .center)
+            Text(searching ? Tokens.searchTitle : Tokens.queueTitle).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+                .frame(height: Tokens.sectionHeight, alignment: .center)
             QueueSearchField(model: model)
                 .frame(height: Self.field)
-                .padding(.bottom, 6)
+                .padding(.bottom, Tokens.fieldGap)
             ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
                 if rows.isEmpty && hits.isEmpty {
-                    Text(searching ? "Rien trouvé" : "Rien de prévu").font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                    Text(searching ? Tokens.searchEmpty : Tokens.queueEmpty).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                         .frame(maxWidth: .infinity, minHeight: Self.row)
                 }
                 ForEach(hits, id: \.key) { hit in
@@ -57,12 +57,12 @@ struct UpNextPanel: View {
             // Dégradés noirs sur les bords : ils apparaissent et disparaissent en fondu selon le défilement.
             .overlay(alignment: .top) {
                 LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 22).allowsHitTesting(false)
+                    .frame(height: Tokens.fadeTop).allowsHitTesting(false)
                     .opacity(atTop ? 0 : 1)
             }
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 26).allowsHitTesting(false)
+                    .frame(height: Tokens.fadeBottom).allowsHitTesting(false)
                     .opacity(atBottom ? 0 : 1)
             }
             .overlay(alignment: .bottomTrailing) {
@@ -70,9 +70,9 @@ struct UpNextPanel: View {
                     Button { model.queueScrollTop += 1 } label: {
                         Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                             .offset(y: -0.5)
-                            .frame(width: 26, height: 26).background(Color(white: 0.22), in: Circle())
+                            .frame(width: Tokens.toTop, height: Tokens.toTop).background(Color(white: 0.22), in: Circle())
                     }
-                    .buttonStyle(.plain).padding(.trailing, 4).padding(.bottom, 6).help("Revenir en haut")
+                    .buttonStyle(.plain).padding(.trailing, 4).padding(.bottom, Tokens.fieldGap).help("Revenir en haut")
                     .transition(.opacity)
                 }
             }
@@ -135,29 +135,29 @@ private struct UpNextRow: View {
 
         ZStack(alignment: .leading) {
             // Derrière la ligne : les deux choix, découverts par le balayage.
-            HStack(spacing: 6) {
-                action(next: true, help: "En premier") { model.queueMoveFirst(item); model.queueCloseReveal() }
-                action(next: false, help: "En dernier") { model.queueMoveLast(item); model.queueCloseReveal() }
+            HStack(spacing: Tokens.actionGap) {
+                action(next: true, help: Tokens.first) { model.queueMoveFirst(item); model.queueCloseReveal() }
+                action(next: false, help: Tokens.last) { model.queueMoveLast(item); model.queueCloseReveal() }
             }
             .padding(.leading, 0)   // alignés sur la pochette : c'est la ligne qui glisse assez loin pour les laisser libres
             .opacity(min(x / 40, 1))
 
             HStack(spacing: 10) {
                 Artwork(image: item.art.flatMap(NSImage.init(data:)))
-                    .frame(width: 30, height: 30)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .frame(width: Tokens.cover, height: Tokens.cover)
+                    .clipShape(RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-                    Text(item.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                    Text(item.title).font(.system(size: Tokens.title, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                    Text(item.artist).font(.system(size: Tokens.subtitle)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if model.isMarked(item) {
-                    Circle().fill(tint).frame(width: 6, height: 6).help("Remonté par toi")
+                    Circle().fill(tint).frame(width: Tokens.dot, height: Tokens.dot).help("Remonté par toi")
                 }
                 if model.queueCanMove {
                     Image(systemName: "line.3.horizontal")
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(dragging ? 0.9 : 0.4))
-                        .frame(width: 28, height: UpNextPanel.row, alignment: .trailing).contentShape(Rectangle())
+                        .frame(width: Tokens.grip, height: UpNextPanel.row, alignment: .trailing).contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                             .onChanged { model.queueDragChanged(item, dy: $0.translation.height) }
                             .onEnded { _ in model.queueDragEnded() })
@@ -202,7 +202,7 @@ private struct QueueAction: View {
             .stroke(next ? Color.black : Color.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             .frame(width: 24, height: 24)
             .scaleEffect(0.66)
-            .frame(width: 30, height: 30)
+            .frame(width: Tokens.action, height: Tokens.action)
             .background(next ? Color.white : Color.white.opacity(0.25), in: Circle())
             .contentShape(Circle())
             .help(help)
@@ -237,7 +237,7 @@ private struct QueueSearchField: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.4))
-            TextField("Rechercher un titre", text: $model.searchText)
+            TextField(Tokens.searchPlaceholder, text: $model.searchText)
                 .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                 .onExitCommand { model.searchReset(); NSApp.keyWindow?.makeFirstResponder(nil) }
             if model.searching {
@@ -248,7 +248,7 @@ private struct QueueSearchField: View {
         }
         .padding(.horizontal, 12)
         .frame(maxHeight: .infinity)
-        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: Tokens.fieldRadius, style: .continuous))
     }
 }
 
@@ -269,16 +269,16 @@ private struct SearchRow: View {
             .frame(width: 30, height: 30)
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(hit.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-                Text(hit.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                Text(hit.title).font(.system(size: Tokens.title, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                Text(hit.artist).font(.system(size: Tokens.subtitle)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
             }
             Spacer(minLength: 4)
             if added {
-                Text("Ajouté").font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
+                Text(Tokens.added).font(.system(size: Tokens.subtitle, weight: .semibold)).foregroundStyle(tint)
             } else {
                 HStack(spacing: 6) {
-                    QueueAction(next: true, help: "En premier") { model.searchAdd(hit, last: false) }
-                    QueueAction(next: false, help: "En dernier") { model.searchAdd(hit, last: true) }
+                    QueueAction(next: true, help: Tokens.first) { model.searchAdd(hit, last: false) }
+                    QueueAction(next: false, help: Tokens.last) { model.searchAdd(hit, last: true) }
                 }
             }
         }

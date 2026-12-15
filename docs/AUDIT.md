@@ -89,3 +89,12 @@ la pilule choisit son mode (lecteur, « déposer ici », réception de fichier) 
 - Une constante de dessin vit dans `design/tokens.json`, jamais en dur.
 - Un message de protocole se déclare d'abord dans `protocol/messages.json`.
 - Aucun fichier > 400 lignes sans raison écrite en tête.
+
+
+## 9. Avancement (16/12)
+
+- **Phase 0 faite** : `parity/run.sh` produit `parity/out/sheet.png` (Mac à gauche, Android à droite : lecteur, pause, liste, balayage). Le Mac se photographie sans fenêtre visible (`Island --snapshot <état> <fichier>`).
+- **Phase 1 faite pour le lecteur et la liste** : `design/tokens.json` est la source unique (`python3 design/gen.py` écrit `Tokens.swift` et `Tokens.java`). Preuve de non-changement côté Mac : les 4 images sont identiques au pixel avant/après. Android applique le facteur 1,2 aux valeurs du Mac. Loupe et croix de la recherche ajoutées sur Android, textes de la liste unifiés.
+- **Écarts restants** (planche) : pochette de remplacement (note de musique sur Mac, carré gris sur Android), en-tête du lecteur (titre/artiste/barre/boutons encore en dur des deux côtés, pas encore dans les jetons), « Lecture depuis… » absent d'Android, boutons « Sur le Mac » / « Reprendre ici » propres à Android.
+- **Télécommande web** : la page de réglages d'Android *est* `web/remote.html` (chargée dans une WebView). On ne peut donc pas supprimer `web/` : on en sépare le lecteur web (à archiver) et on garde la partie réglages et appairage (à terme à refaire en vues natives, ce qui supprime la 4e technologie d'interface).
+- **À faire** : phases 2 à 7 (contrat de protocole, rangement Android, rangement Mac, cadre des modes, AirDrop, web).

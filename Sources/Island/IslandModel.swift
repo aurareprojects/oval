@@ -237,7 +237,7 @@ final class IslandModel: ObservableObject {
     var queueHeight: CGFloat {
         guard queueOpen, page == 0 else { return 0 }
         let rows = searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
-        return 22 + UpNextPanel.field + 6 + CGFloat(rows) * UpNextPanel.row + 10
+        return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + CGFloat(rows) * UpNextPanel.row + 10
     }
 
     // MARK: - Recherche (comme sur le téléphone : on tape, on ajoute en premier ou en dernier)
@@ -381,7 +381,7 @@ final class IslandModel: ObservableObject {
     @Published var queueScroll: CGFloat = 0
     /// Un tour de plus = « revenir en haut » demandé.
     @Published var queueScrollTop = 0
-    static let swipeWidth: CGFloat = 80
+    static let swipeWidth: CGFloat = Tokens.swipe
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }

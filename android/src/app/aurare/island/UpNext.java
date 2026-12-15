@@ -45,7 +45,7 @@ final class UpNext {
     }
 
     static final int MAX_ROWS = 5;                    // lignes visibles d'un coup, au-delà on défile
-    private static final float ROW = 54;             // dp
+    private static final float ROW = Tokens.ROW;      // dp (les tailles viennent de design/tokens.json)
 
     private static final class Song {
         String key, title, artist, art;
@@ -59,6 +59,8 @@ final class UpNext {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Bitmap> pictures = new HashMap<>();
     private final EditText field;
+    private final FrameLayout fieldBox;
+    private final ImageView clear;
     private final TextView title, empty;
     private final ScrollView scroll;
     private final LinearLayout rows;
@@ -79,25 +81,24 @@ final class UpNext {
         view.setOrientation(LinearLayout.VERTICAL);
 
         title = new TextView(ctx);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.SECTION);
+        title.setGravity(Gravity.CENTER_VERTICAL);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setTextColor(0x99FFFFFF);
-        title.setText("À suivre");
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
-        tl.bottomMargin = dp(8);
-        view.addView(title, tl);
+        title.setText(Tokens.QUEUE_TITLE);
+        view.addView(title, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
 
         field = new EditText(ctx);
-        field.setHint("Rechercher un titre");
+        field.setHint(Tokens.SEARCH_PLACEHOLDER);
         field.setHintTextColor(0x66FFFFFF);
         field.setTextColor(Color.WHITE);
-        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.TITLE);
         field.setSingleLine(true);
         field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        field.setPadding(dp(14), 0, dp(14), 0);
+        field.setPadding(dp(Tokens.SEARCH_ICON + 2 * 10), 0, dp(Tokens.SEARCH_ICON + 2 * 10), 0);   // place pour la loupe et la croix
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0x1AFFFFFF);
-        bg.setCornerRadius(dp(12));
+        bg.setCornerRadius(dp(Tokens.FIELD_RADIUS));
         field.setBackground(bg);
         field.setOnFocusChangeListener((v, focus) -> {
             host.typing(focus);
@@ -112,9 +113,24 @@ final class UpNext {
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void afterTextChanged(Editable s) { ask(350); }
+            @Override public void afterTextChanged(Editable s) { clear.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE); ask(350); }
         });
-        view.addView(field, new LinearLayout.LayoutParams(-1, dp(FIELD)));
+        // Le champ avec sa loupe à gauche et, quand on a tapé, sa croix à droite : comme sur le Mac.
+        fieldBox = new FrameLayout(ctx);
+        fieldBox.addView(field, new FrameLayout.LayoutParams(-1, -1));
+        ImageView loupe = new ImageView(ctx);
+        loupe.setImageDrawable(new SearchGlyph(density, false));
+        loupe.setScaleType(ImageView.ScaleType.CENTER);
+        fieldBox.addView(loupe, new FrameLayout.LayoutParams(dp(Tokens.SEARCH_ICON + 20), -1, Gravity.START));
+        clear = new ImageView(ctx);
+        clear.setImageDrawable(new SearchGlyph(density, true));
+        clear.setScaleType(ImageView.ScaleType.CENTER);
+        clear.setVisibility(View.GONE);
+        clear.setOnClickListener(v -> field.setText(""));
+        fieldBox.addView(clear, new FrameLayout.LayoutParams(dp(Tokens.SEARCH_ICON + 20), -1, Gravity.END));
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, dp(FIELD));
+        fl.bottomMargin = dp(Tokens.FIELD_GAP);
+        view.addView(fieldBox, fl);
 
         scroll = new ScrollView(ctx);
         scroll.setVerticalScrollBarEnabled(false);
@@ -127,8 +143,8 @@ final class UpNext {
         listBox.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         fadeTop = fade(true);
         fadeBottom = fade(false);
-        listBox.addView(fadeTop, new FrameLayout.LayoutParams(-1, dp(FADE), Gravity.TOP));
-        listBox.addView(fadeBottom, new FrameLayout.LayoutParams(-1, dp(FADE), Gravity.BOTTOM));
+        listBox.addView(fadeTop, new FrameLayout.LayoutParams(-1, dp(Tokens.FADE_TOP), Gravity.TOP));
+        listBox.addView(fadeBottom, new FrameLayout.LayoutParams(-1, dp(Tokens.FADE_BOTTOM), Gravity.BOTTOM));
         // « Revenir en haut » : un rond gris avec un chevron, comme sur le Mac, quand la liste a défilé.
         toTop = new ImageView(ctx);
         toTop.setImageDrawable(new ChevronDrawable(density));
@@ -140,23 +156,22 @@ final class UpNext {
         toTop.setAlpha(0f);
         toTop.setVisibility(View.INVISIBLE);
         toTop.setOnClickListener(v -> scroll.smoothScrollTo(0, 0));
-        FrameLayout.LayoutParams tt = new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM | Gravity.END);
+        FrameLayout.LayoutParams tt = new FrameLayout.LayoutParams(dp(Tokens.TO_TOP), dp(Tokens.TO_TOP), Gravity.BOTTOM | Gravity.END);
         tt.bottomMargin = dp(8);
         tt.rightMargin = dp(4);
         listBox.addView(toTop, tt);
         scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> fades());
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, 0, 1);
-        sl.topMargin = dp(6);
+        sl.topMargin = 0;
         view.addView(listBox, sl);
 
         empty = new TextView(ctx);
         empty.setTextColor(0x80FFFFFF);
-        empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.TITLE);
         empty.setGravity(Gravity.CENTER);
-        empty.setPadding(0, dp(40), 0, 0);
+        empty.setPadding(0, 0, 0, 0);
     }
 
-    private static final float FADE = 26;   // dp : hauteur des dégradés
     private View fadeTop, fadeBottom;
     private ImageView toTop;
 
@@ -199,7 +214,7 @@ final class UpNext {
         JSONArray items = m.optJSONArray("items");
         for (int i = 0; items != null && i < items.length(); i++) queue.add(song(items.optJSONObject(i)));
         marks.retainAll(keysOf(queue));
-        field.setVisibility(canAdd ? View.VISIBLE : View.GONE);
+        fieldBox.setVisibility(canAdd ? View.VISIBLE : View.GONE);
         if (!canAdd && query().length() > 0) field.setText("");
         if (!dragging) draw();
     }
@@ -273,9 +288,9 @@ final class UpNext {
     int heightPx() {
         List<Song> list = searching() ? found : queue;
         int shown = list.isEmpty() ? 0 : Math.min(list.size(), MAX_ROWS);
-        int body = shown == 0 ? 90 : shown * (int) ROW;
+        int body = (int) ROW * Math.max(shown, 1);
         if (searching() && shown < 3) body = Math.max(body, 3 * (int) ROW);
-        return dp(30 + (canAdd ? FIELD + 6 : 0) + body);
+        return dp(Tokens.SECTION_HEIGHT + (canAdd ? FIELD + Tokens.FIELD_GAP : 0) + body);
     }
 
     private int lastHeight;
@@ -287,19 +302,19 @@ final class UpNext {
             if (h != lastHeight) { lastHeight = h; host.resized(); }
         });
         List<Song> list = searching() ? found : queue;
-        title.setText(searching() ? "Résultats" : "À suivre");
+        title.setText(searching() ? Tokens.SEARCH_TITLE : Tokens.QUEUE_TITLE);
         if (list.isEmpty()) {
-            empty.setText(searching() ? "Rien trouvé" : "Rien à suivre, ou " + (app.isEmpty() ? "cette app" : app) + " ne donne pas sa liste.");
+            empty.setText(searching() ? Tokens.SEARCH_EMPTY : Tokens.QUEUE_EMPTY);
             if (empty.getParent() != null) ((ViewGroup) empty.getParent()).removeView(empty);
-            rows.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+            rows.addView(empty, new LinearLayout.LayoutParams(-1, dp(ROW)));
             return;
         }
         for (Song s : list) rows.addView(row(s, searching()), new LinearLayout.LayoutParams(-1, dp(ROW)));
         rows.post(this::fades);
     }
 
-    private static final float FIELD = 44;         // dp : hauteur du champ de recherche
-    private static final float ACTIONS = 86;       // dp : place des deux boutons découverts par le balayage
+    private static final float FIELD = Tokens.FIELD;   // dp : hauteur du champ de recherche
+    private static final float ACTIONS = Tokens.SWIPE;  // dp : place des deux boutons découverts par le balayage
     private View revealed;                         // la ligne dont les boutons sont sortis
 
     private boolean marked(Song s) { return s.manual || marks.contains(s.key); }
@@ -316,21 +331,21 @@ final class UpNext {
         cover.setBackgroundColor(0x1FFFFFFF);
         cover.setClipToOutline(true);
         cover.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8)); }
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(Tokens.COVER_RADIUS)); }
         });
-        row.addView(cover, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        row.addView(cover, new LinearLayout.LayoutParams(dp(Tokens.COVER), dp(Tokens.COVER)));
         picture(s, cover);
         LinearLayout names = new LinearLayout(ctx);
         names.setOrientation(LinearLayout.VERTICAL);
-        names.addView(text(14, Color.WHITE, s.title));
-        names.addView(text(12, 0x99FFFFFF, s.artist));
+        names.addView(text(Tokens.TITLE, Color.WHITE, s.title));
+        names.addView(text(Tokens.SUBTITLE, 0x8CFFFFFF, s.artist));
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
-        nl.leftMargin = dp(10);
+        nl.leftMargin = dp(Tokens.ROW_GAP);
         row.addView(names, nl);
 
         if (result) {
             boolean done = added.contains(s.title);
-            TextView plus = text(done ? 12 : 22, done ? colors[0] : Color.WHITE, done ? "Ajouté" : "+");
+            TextView plus = text(done ? Tokens.SUBTITLE : 22, done ? colors[0] : Color.WHITE, done ? Tokens.ADDED : "+");
             plus.setGravity(Gravity.CENTER);
             row.addView(plus, new LinearLayout.LayoutParams(dp(56), -1));
             row.setOnClickListener(v -> add(s, false));
@@ -345,26 +360,26 @@ final class UpNext {
             d.setShape(GradientDrawable.OVAL);
             d.setColor(colors[0]);
             dot.setBackground(d);
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(6), dp(6));
-            dl.rightMargin = dp(4);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(Tokens.DOT), dp(Tokens.DOT));
+            dl.rightMargin = dp(Tokens.ROW_GAP);
             row.addView(dot, dl);
         }
         if (canMove) {
             ImageView grip = new ImageView(ctx);
             grip.setImageDrawable(new GlyphDrawable(GlyphDrawable.GRIP, 0x66FFFFFF, density));
             grip.setScaleType(ImageView.ScaleType.CENTER);
-            grip.setPadding(dp(24), 0, 0, 0);   // zone de toucher large, mais le dessin colle au bord droit
+            grip.setPadding(dp(Math.max(Tokens.GRIP - 16, 0)), 0, 0, 0);   // zone de toucher large, mais le dessin colle au bord droit
             grip.setOnTouchListener((v, e) -> drag(holder, e));
-            row.addView(grip, new LinearLayout.LayoutParams(dp(40), -1));
+            row.addView(grip, new LinearLayout.LayoutParams(dp(Tokens.GRIP), -1));
         }
 
         if (canMove) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
             LinearLayout actions = new LinearLayout(ctx);
             actions.setGravity(Gravity.CENTER_VERTICAL);
-            actions.addView(glyphButton(true, v -> { place(s, 0); closeRow(); }), new LinearLayout.LayoutParams(dp(34), dp(34)));
-            LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(34), dp(34));
-            second.leftMargin = dp(6);
+            actions.addView(glyphButton(true, v -> { place(s, 0); closeRow(); }), new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+            LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
+            second.leftMargin = dp(Tokens.ACTION_GAP);
             actions.addView(glyphButton(false, v -> { place(s, lastIndexFor(s)); closeRow(); }), second);
             FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL);
             al.leftMargin = 0;   // aligné sur la pochette ; c'est la ligne qui glisse assez loin pour les laisser libres
@@ -386,7 +401,7 @@ final class UpNext {
                             if (revealed != null && revealed != row) slide(revealed, 0);
                             v.getParent().requestDisallowInterceptTouchEvent(true);
                         }
-                        if (swiping) row.setTranslationX(Math.max(0, Math.min(base + dx, dp(ACTIONS) + dp(14))));
+                        if (swiping) row.setTranslationX(Math.max(0, Math.min(base + dx, dp(ACTIONS) + dp(16))));
                         return true;
                     }
                     case MotionEvent.ACTION_UP: {
@@ -564,6 +579,44 @@ final class UpNext {
     }
 
     private int dp(float v) { return Math.round(v * density); }
+
+    /** La loupe (et la croix ronde d'effacement) du champ de recherche : même dessin que le Mac. */
+    static final class SearchGlyph extends android.graphics.drawable.Drawable {
+        private final float density;
+        private final boolean cross;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        SearchGlyph(float density, boolean cross) {
+            this.density = density;
+            this.cross = cross;
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        }
+
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float cx = b.exactCenterX(), cy = b.exactCenterY(), k = density * Tokens.SCALE;
+            if (cross) {
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                paint.setColor(0x66FFFFFF);
+                c.drawCircle(cx, cy, 6.5f * k, paint);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(1.6f * k);
+                paint.setColor(0xFF000000);
+                c.drawLine(cx - 2.4f * k, cy - 2.4f * k, cx + 2.4f * k, cy + 2.4f * k, paint);
+                c.drawLine(cx - 2.4f * k, cy + 2.4f * k, cx + 2.4f * k, cy - 2.4f * k, paint);
+            } else {
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(1.5f * k);
+                paint.setColor(0x66FFFFFF);
+                c.drawCircle(cx - 1.2f * k, cy - 1.2f * k, 4.6f * k, paint);
+                c.drawLine(cx + 2.2f * k, cy + 2.2f * k, cx + 6f * k, cy + 6f * k, paint);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
 
     /** Le chevron vers le haut du bouton « Revenir en haut ». */
     static final class ChevronDrawable extends android.graphics.drawable.Drawable {

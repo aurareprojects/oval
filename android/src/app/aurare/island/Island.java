@@ -704,9 +704,9 @@ final class Island {
             if (e.getAction() == MotionEvent.ACTION_DOWN)
                 view.animate().cancel();
             if (e.getAction() == MotionEvent.ACTION_DOWN)
-                view.animate().scaleX(0.74f).scaleY(0.74f).setDuration(90).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                view.animate().scaleX(Tokens.PRESS).scaleY(Tokens.PRESS).setDuration(90).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)
-                view.animate().scaleX(1).scaleY(1).setDuration(320).setInterpolator(new android.view.animation.OvershootInterpolator(3.2f)).start();
+                view.animate().scaleX(1).scaleY(1).setDuration(320).setInterpolator(new android.view.animation.OvershootInterpolator(4.5f)).start();
             return false;
         });
         v.setTag(size);
