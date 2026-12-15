@@ -48,6 +48,23 @@ final class MediaPlayers {
         }
         return one
     }()
+    // Coupe-circuit : si un lecteur passe de lecture à pause 6 fois en 5 s (quelque chose d'autre le commande en même temps :
+    // la dictée de macOS, une autre appli de contrôle…), Mirror arrête ses propres automatismes 15 s au lieu d'en rajouter.
+    private var flips: [Date] = []
+    private var lastPlaying: [String: Bool] = [:]
+    private var holdUntil = Date.distantPast
+    private var holding: Bool { Date() < holdUntil }
+    private func noteFlip(_ bundle: String, playing: Bool) {
+        defer { lastPlaying[bundle] = playing }
+        guard let before = lastPlaying[bundle], before != playing else { return }
+        let now = Date()
+        flips = flips.filter { now.timeIntervalSince($0) < 5 } + [now]
+        if flips.count >= 6, !holding {
+            holdUntil = now.addingTimeInterval(15)
+            micBack?.cancel(); micCut = nil
+            OneAtATime.log("rebonds lecture/pause détectés (\(flips.count) en 5 s) : automatismes suspendus 15 s")
+        }
+    }
     private var micCut: String?                        // mise en pause parce que le micro s'est ouvert
     private var micBack: DispatchWorkItem?
     private var micTimer: Timer?
@@ -56,6 +73,7 @@ final class MediaPlayers {
     private func micChanged() {
         let users = AudioOutputs.recordingApps()
         let open = !users.isEmpty && Settings.shared.pauseOnMic
+        guard !holding || !open else { return }          // pendant des rebonds, on ne coupe pas pour le micro
         guard open != oneAtATime.micOpen else { return }
         micBack?.cancel()
         OneAtATime.log(open ? "micro ouvert par \(users.sorted().joined(separator: ", "))" : "micro fermé")
@@ -211,7 +229,8 @@ final class MediaPlayers {
         let sounds = outputs.sounds(track.bundleID)
         let verdict = sources.judge(track.bundleID, isPlaying: track.isPlaying, sounds: sounds)
         note("annoncé \(track.bundleID) lecture:\(track.isPlaying) son:\(sounds) -> \(verdict)")
-        oneAtATime.observe(track.bundleID, playing: track.isPlaying, sounds: sounds, here: verdict == .here)
+        noteFlip(track.bundleID, playing: track.isPlaying)
+        if !holding { oneAtATime.observe(track.bundleID, playing: track.isPlaying, sounds: sounds, here: verdict == .here) }
         // Autre source, ou lecture ↔ pause : la liste des autres a pu changer.
         let shown = "\(track.bundleID) \(track.isPlaying)"
         if shown != lastShown {
