@@ -46,9 +46,16 @@ enum Snapshot {
                                       direction: done ? .incoming : .out, fraction: done ? 1 : 0.42, state: done ? .done : .active,
                                       url: URL(fileURLWithPath: "/System/Library/Desktop Pictures/Solid Colors/Black.png"))
         }
+        if state == "calendar" {
+            model.demoCalendar = true
+            model.events = [DayEvent(id: "1", title: "Réunion studio", time: "10:00 – 11:00", color: .orange),
+                            DayEvent(id: "2", title: "Déjeuner", time: "12:30", color: .green),
+                            DayEvent(id: "3", title: "Mix du single", time: "15:00 – 17:00", color: .purple)]
+            model.page = 1
+        }
         if state == "swipe" { model.designSwipe(key: "k2") }
 
-        let size = NSSize(width: 780, height: 520)
+        let size = NSSize(width: state == "calendar" ? 960 : 780, height: 520)
         if state == "probe" { Probe.run(model: model, screen: screen, size: size) }
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -6000, y: -6000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.backgroundColor = .black

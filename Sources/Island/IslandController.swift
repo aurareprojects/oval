@@ -76,7 +76,7 @@ final class IslandWindow {
 
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
-    private let panelSize = CGSize(width: 780, height: 540)
+    private let panelSize = CGSize(width: 960, height: 540)
 
     init(model: IslandModel) {
         self.model = model
@@ -144,7 +144,7 @@ final class IslandWindow {
     private var islandRect: NSRect {
         let size = state.size(model)
         // +2 en haut : la souris collée au bord supérieur compte aussi.
-        return NSRect(x: panel.frame.midX - size.width / 2, y: panel.frame.maxY - state.margin - size.height,
+        return NSRect(x: panel.frame.midX - size.width / 2 + state.shift(model), y: panel.frame.maxY - state.margin - size.height,
                       width: size.width, height: size.height + state.margin + 2)
     }
 
@@ -184,7 +184,8 @@ final class IslandWindow {
         }
         let rect = islandRect
         let x = NSEvent.mouseLocation.x
-        let target: Int? = x > rect.maxX - 20 ? 1 : x < rect.minX + 20 ? 0 : nil
+        // Fermé : le bord droit ouvre l'agenda (l'îlot s'élargit). Ouvert : revenir sur le lecteur le referme.
+        let target: Int? = model.page == 0 ? (x > rect.maxX - 20 ? 1 : nil) : (x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil)
         guard let target, target != model.page else { edgeWork?.cancel(); return }
         edgeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.model.show(page: target) }
@@ -250,7 +251,7 @@ final class IslandWindow {
             guard !swiped, !model.scrubbing, !startedOnQueue else { return }
             swipe.width += event.deltaX
             swipe.height += event.deltaY
-            let pages = state.expanded && model.hasPages
+            let pages = false      // plus de pages à glisser : l'agenda s'ouvre au bord droit
             if pages && !startedOnArtwork {
                 guard dragLive || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) else { return }
                 dragLive = true
@@ -287,9 +288,7 @@ final class IslandWindow {
             guard step != 0, Date().timeIntervalSince(lastWheelStep) > 0.3 else { return }   // un cran = un changement
             lastWheelStep = Date()
             let forward = step < 0
-            if model.hasPages && !overArtwork(event.locationInWindow) {
-                model.show(page: model.page + (forward ? 1 : -1))
-            } else if settings.swipeToSkip {
+            if settings.swipeToSkip {
                 if forward { model.next() } else { model.previous() }
             }
             return
@@ -304,9 +303,10 @@ final class IslandWindow {
         swipe.width += event.scrollingDeltaX * sign
         swipe.height += event.scrollingDeltaY * sign
         // Sur l'agenda, les doigts qui montent ou descendent font défiler sa liste, rien d'autre.
-        let pages = state.expanded && model.hasPages
-        if pages, model.page == 1, abs(swipe.height) >= abs(swipe.width),
-           event.locationInWindow.x > panel.frame.width / 2 - Theme.expandedWidth / 2 + 90 { return }
+        let pages = false
+        // Agenda ouvert : sur lui, les doigts qui montent ou descendent font défiler sa liste, rien d'autre.
+        if state.expanded, model.calendarOpen, abs(swipe.height) >= abs(swipe.width),
+           event.locationInWindow.x > panel.frame.width / 2 - Theme.expandedWidth / 2 + Theme.expandedWidth { return }
         // Les pages suivent les doigts en direct ; au lâcher, elles s'aimantent.
         if pages, !overArtwork(event.locationInWindow),
            scrolling || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) {

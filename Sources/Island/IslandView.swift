@@ -23,7 +23,7 @@ struct IslandView: View {
         let wide = model.track?.isWide ?? false
         // Les pages sont côte à côte : changer de page décale tout vers la gauche.
         let page = open ? model.page : 0
-        let slide = -CGFloat(page) * Theme.expandedWidth + (open ? model.dragX : 0)
+        let slide: CGFloat = 0          // l'agenda ne fait plus glisser le lecteur : l'îlot s'élargit vers la droite
         let playerWidth = open ? Theme.expandedWidth : size.width
         // La ligne « Lecture depuis… » pousse le lecteur vers le bas.
         let top = screen.topInset + screen.fromHeight(model)
@@ -59,34 +59,18 @@ struct IslandView: View {
                     }
                     .padding(.top, top + 8)
                     .frame(width: Theme.expandedWidth)
-                    if model.hasPages {
+                    if model.calendarOpen {
                         CalendarColumn(events: model.events)
                             .padding(.horizontal, screen.sidePad)
-                            // Au milieu de ce qui reste entre le haut et les points.
-                            .frame(width: Theme.expandedWidth, height: size.height - model.queueHeight - screen.topInset - 14)
+                            .frame(width: Theme.calendarWidth, height: size.height - model.queueHeight - screen.topInset - 14)
                             .padding(.top, screen.topInset)
+                            .transition(.opacity)
                     }
                 }
                     .offset(x: slide)
                     .frame(width: size.width, alignment: .topLeading)
                     .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
                                           identity: Appear(progress: 1, blur: settings.progressiveBlur)))
-            }
-
-            if open, model.hasPages, !model.filesShown {
-                // Discrets : petits, serrés, presque transparents (la souris sur les bords change aussi de page).
-                HStack(spacing: 2) {
-                    ForEach(0..<2, id: \.self) { number in
-                        Capsule().fill(.white.opacity(number == page ? 0.5 : 0.18))
-                            .frame(width: number == page ? 12 : 5, height: 5)
-                            .frame(width: number == page ? 16 : 9, height: 14)
-                            .contentShape(Rectangle())
-                            .onTapGesture { model.show(page: number) }
-                    }
-                }
-                .frame(width: size.width)
-                .offset(y: size.height - model.queueHeight - 17)
-                .transition(.opacity)
             }
 
             if open, model.queueHeight > 0, !model.filesShown {
@@ -157,6 +141,7 @@ struct IslandView: View {
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
         .onTapGesture { expand() }
+        .offset(x: screen.shift(model))          // l'agenda ouvert : l'îlot grandit vers la droite, son bord gauche reste
         .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)

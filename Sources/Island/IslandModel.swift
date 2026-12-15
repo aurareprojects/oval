@@ -87,13 +87,16 @@ final class IslandScreen: ObservableObject {
     /// Place de la ligne « Lecture depuis… », quand il y en a une.
     func fromHeight(_ model: IslandModel) -> CGFloat { model.track?.from == nil ? 0 : Theme.fromHeight }
 
+    /// Décalage horizontal de l'îlot ouvert quand l'agenda s'ajoute à droite : le bord gauche ne bouge pas, tout pousse vers la droite.
+    func shift(_ model: IslandModel) -> CGFloat { expanded && model.calendarOpen ? Theme.calendarWidth / 2 : 0 }
+
     /// Taille de l'îlot dans son état actuel (coins compris).
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
             // Même taille sur toutes les pages : les points ne bougent pas.
-            return CGSize(width: Theme.expandedWidth,
+            return CGSize(width: Theme.expandedWidth + (model.calendarOpen ? Theme.calendarWidth : 0),
                           height: topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
-                              + (model.hasPages ? Theme.dotsHeight : 0) + model.queueHeight)
+                              + model.queueHeight)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0
@@ -170,6 +173,8 @@ final class IslandModel: ObservableObject {
     var demoCalendar = false
     /// L'îlot ouvert a des pages côte à côte : 0 la musique, 1 l'agenda.
     @Published var page = 0
+    /// L'agenda est ouvert à droite du lecteur (la souris collée au bord droit) : l'îlot s'élargit vers la droite.
+    var calendarOpen: Bool { hasPages && page == 1 }
     var hasPages: Bool { demoCalendar || (Settings.shared.calendar && Agenda.allowed) }
     /// Décalage en direct pendant qu'on fait glisser les pages (0 au repos). Au bord, ça résiste.
     @Published var dragX: CGFloat = 0

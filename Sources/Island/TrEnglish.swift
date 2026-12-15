@@ -48,8 +48,8 @@ extension Tr {
         "Prévenir avant l'évènement": "Alert before the event", "Prévenir quand il faut partir": "Alert when it's time to leave",
         "Son avant un évènement": "Sound before an event", "Toujours la vue du mois": "Always show the month view",
         "Rien de prévu aujourd'hui": "Nothing planned today", "Rien de prévu": "Nothing planned",
-        "Dans l’îlot ouvert, la deuxième page montre les évènements du jour : balayer à deux doigts, ou cliquer les points en bas.":
-            "In the open island, the second page shows today's events: swipe with two fingers, or click the dots at the bottom.",
+        "Dans l’îlot ouvert, la souris collée au bord droit élargit l’îlot vers la droite et montre les évènements du jour ; revenir sur le lecteur le referme.":
+            "In the open island, keeping the mouse on the right edge widens the island to the right and shows today's events; moving back over the player closes it.",
         "Mirror n'a pas accès au Calendrier : Réglages Système → Confidentialité et sécurité → Calendriers.":
             "Mirror can't access Calendar: System Settings → Privacy & Security → Calendars.",
         "Accent": "Accent", "Blanc": "White", "Symboles": "Symbols", "Mix": "Mix", "Studio": "Studio", "Sport": "Sport",

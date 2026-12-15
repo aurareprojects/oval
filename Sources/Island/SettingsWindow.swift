@@ -435,7 +435,7 @@ private struct CalendarPage: View {
                 settings.calendar = $0
                 if $0 { agenda?.enable() } else { agenda?.schedule() }
             }), symbol: "calendar.badge.clock", first: true)
-            Note(text: "Dans l’îlot ouvert, la deuxième page montre les évènements du jour : balayer à deux doigts, ou cliquer les points en bas.")
+            Note(text: "Dans l’îlot ouvert, la souris collée au bord droit élargit l’îlot vers la droite et montre les évènements du jour ; revenir sur le lecteur le referme.")
             SliderRow(title: "Prévenir avant l'évènement", value: Binding(get: { settings.calendarLead }, set: {
                 settings.calendarLead = $0
                 agenda?.schedule()
