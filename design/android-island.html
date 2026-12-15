@@ -1,0 +1,103 @@
+<!-- Maquette de l'îlot flottant sur Android (5 écrans de 360 × 720, rendue en double taille). -->
+<!doctype html><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1960px; height: 880px; background: #1b1b1f; font: 14px/1.3 -apple-system, "SF Pro Text", Inter, Roboto, sans-serif; color: #fff; }
+  body { display: flex; gap: 30px; padding: 50px 30px 0; }
+  figure { width: 360px; }
+  figcaption { margin-top: 14px; font-size: 13px; color: #ffffffb0; text-align: center; line-height: 1.4; }
+  .phone { position: relative; width: 360px; height: 720px; border-radius: 34px; overflow: hidden;
+    background: radial-gradient(120% 70% at 30% 20%, #3a3260 0%, #1c1a30 55%, #0d0d16 100%); box-shadow: 0 0 0 2px #2c2c33; }
+  .cam { position: absolute; top: 14px; left: 50%; translate: -50% 0; width: 14px; height: 14px; border-radius: 50%; background: #000; }
+  .clock { position: absolute; top: 12px; left: 22px; font-size: 13px; font-weight: 600; }
+  .apps { position: absolute; top: 150px; left: 24px; right: 24px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px 10px; }
+  .apps i { aspect-ratio: 1; border-radius: 16px; background: #ffffff1f; }
+  .dock { position: absolute; bottom: 24px; left: 24px; right: 24px; height: 64px; border-radius: 26px; background: #ffffff14; }
+  /* La pilule : même allure que sur le Mac (noir, pochette à gauche, barres à droite). */
+  .isl { position: absolute; top: 8px; left: 50%; translate: -50% 0; background: #000; color: #fff; overflow: hidden; }
+  .pill { width: 196px; height: 30px; border-radius: 99px; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 5px; }
+  .art { border-radius: 8px; background: linear-gradient(135deg, #ff7a59, #b0307a 60%, #3b1e72); flex: none; }
+  .pill .art { width: 20px; height: 20px; border-radius: 6px; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+  .bars b { width: 3px; border-radius: 2px; background: #fff; }
+  .src { font-size: 10px; font-weight: 700; color: #ffffff8c; letter-spacing: .3px; }
+  /* Déplié : la télécommande, toujours flottante. */
+  .open { width: 336px; border-radius: 30px; padding: 46px 18px 14px; top: 6px; }
+  .head { display: flex; gap: 12px; align-items: center; }
+  .open .art { width: 62px; height: 62px; border-radius: 12px; }
+  .meta { min-width: 0; flex: 1; }
+  .meta b { display: block; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta span { display: block; margin-top: 2px; font-size: 13px; color: #ffffff99; }
+  .tag { margin-top: 5px; display: inline-flex; gap: 5px; align-items: center; font-size: 11px; font-weight: 700; color: #ffffffb0; background: #ffffff1a; padding: 2px 8px; border-radius: 99px; }
+  .seek { margin-top: 16px; height: 5px; border-radius: 9px; background: #ffffff2e; position: relative; }
+  .seek i { position: absolute; inset: 0 55% 0 0; border-radius: 9px; background: #fff; }
+  .times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; font-weight: 600; color: #ffffff8c; }
+  .ctrl { margin-top: 8px; display: flex; justify-content: center; align-items: center; gap: 30px; }
+  .ctrl svg { width: 28px; height: 28px; fill: #fff; }
+  .ctrl .play { width: 54px; height: 54px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .ctrl .play svg { fill: #000; width: 26px; height: 26px; }
+  .vol { margin-top: 14px; display: flex; align-items: center; gap: 10px; color: #ffffff99; font-size: 12px; }
+  .vol div { flex: 1; height: 5px; border-radius: 9px; background: #ffffff2e; position: relative; }
+  .vol div i { position: absolute; inset: 0 40% 0 0; border-radius: 9px; background: #ffffffcc; }
+  .dots { margin-top: 12px; display: flex; justify-content: center; gap: 6px; }
+  .dots i { width: 5px; height: 5px; border-radius: 50%; background: #ffffff40; } .dots i.on { width: 14px; border-radius: 3px; background: #ffffffe6; }
+  .list { margin-top: 4px; }
+  .list h4 { font-size: 11px; font-weight: 800; letter-spacing: .6px; color: #ffffff80; text-transform: uppercase; margin: 14px 2px 6px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 6px 2px; }
+  .row .art { width: 38px; height: 38px; border-radius: 8px; }
+  .row:nth-child(3) .art { background: linear-gradient(135deg, #36d1c4, #1e6fb8); } .row:nth-child(4) .art { background: linear-gradient(135deg, #f6d365, #c96a3c); }
+  .row:nth-child(5) .art { background: linear-gradient(135deg, #a18cd1, #4b3a8a); }
+  .row b { display: block; font-size: 14px; font-weight: 700; } .row span { font-size: 12px; color: #ffffff8c; }
+  .grip { margin-left: auto; color: #ffffff59; font-size: 18px; }
+  .toast { position: absolute; top: 110px; left: 50%; translate: -50% 0; font-size: 13px; color: #ffffff80; }
+  svg { display: block; }
+</style>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18V6l8.5 6z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></symbol>
+  <symbol id="mac" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm-2 13h20v1.5H2z"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm4 17.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></symbol>
+  <symbol id="spk" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></symbol>
+</defs></svg>
+
+<!-- 1 : le Mac joue -->
+<figure><div class="phone"><div class="clock">9:41</div><div class="cam"></div>
+  <div class="apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="dock"></div>
+  <div class="isl pill"><div class="art"></div><div class="bars"><b style="height:8px"></b><b style="height:14px"></b><b style="height:6px"></b><b style="height:11px"></b></div></div></div>
+  <figcaption><b>1 · Replié, le Mac joue</b><br>Même pilule que sur le Mac, autour de la caméra.</figcaption></figure>
+
+<!-- 2 : le téléphone joue, Mac éteint -->
+<figure><div class="phone"><div class="clock">9:41</div><div class="cam"></div>
+  <div class="apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="dock"></div>
+  <div class="isl pill"><div class="art" style="background:linear-gradient(135deg,#36d1c4,#1e6fb8)"></div><div class="bars"><b style="height:12px"></b><b style="height:5px"></b><b style="height:14px"></b><b style="height:8px"></b></div></div></div>
+  <figcaption><b>2 · Replié, le téléphone joue (Mac éteint)</b><br>La même pilule affiche ce que le téléphone joue lui-même (Apple Music, Spotify…).</figcaption></figure>
+
+<!-- 3 : déplié, lecteur -->
+<figure><div class="phone"><div class="clock">9:41</div><div class="cam"></div>
+  <div class="apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="dock"></div>
+  <div class="isl open"><div class="head"><div class="art"></div><div class="meta"><b>My Only Vice</b><span>Justice, The Weeknd</span><div class="tag"><svg width="12" height="12" style="width:12px;height:12px;fill:#ffffffb0"><use href="#mac"/></svg>Sur le Mac</div></div><div class="bars"><b style="height:8px"></b><b style="height:14px"></b><b style="height:6px"></b><b style="height:11px"></b></div></div>
+  <div class="seek"><i></i></div><div class="times"><span>2:14</span><span>-2:46</span></div>
+  <div class="ctrl"><svg><use href="#prev"/></svg><div class="play"><svg><use href="#pause"/></svg></div><svg><use href="#next"/></svg></div>
+  <div class="vol"><svg width="18" height="18" style="width:18px;height:18px;fill:#ffffff99"><use href="#spk"/></svg><div><i></i></div></div>
+  <div class="dots"><i class="on"></i><i></i></div></div></div>
+  <figcaption><b>3 · Déplié : le lecteur</b><br>La télécommande, flottante par-dessus l'écran. Un toucher dehors ou un glissé vers le haut le replie.</figcaption></figure>
+
+<!-- 4 : déplié, à suivre -->
+<figure><div class="phone"><div class="clock">9:41</div><div class="cam"></div>
+  <div class="apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="dock"></div>
+  <div class="isl open" style="height:auto"><div class="head"><div class="art" style="width:38px;height:38px;border-radius:8px"></div><div class="meta"><b>My Only Vice</b><span>Justice, The Weeknd</span></div></div>
+  <div class="list"><h4>À suivre</h4>
+    <div class="row"><div class="art"></div><div><b>The Night's Coming</b><span>Justice</span></div><span class="grip">≡</span></div>
+    <div class="row"><div class="art"></div><div><b>Prologue</b><span>Justice</span></div><span class="grip">≡</span></div>
+    <div class="row"><div class="art"></div><div><b>Wake Up</b><span>Justice</span></div><span class="grip">≡</span></div>
+    <div class="row" style="padding-top:10px;color:#ffffff99"><svg width="20" height="20" style="width:20px;height:20px;fill:#ffffffb0"><use href="#next"/></svg><span style="color:#ffffffb0;font-size:13px">Chercher un titre à ajouter…</span></div></div>
+  <div class="dots"><i></i><i class="on"></i></div></div></div>
+  <figcaption><b>4 · Déplié : À suivre</b><br>Deuxième page (glisser de côté, comme sur le Mac) : réordonner, chercher, ajouter.</figcaption></figure>
+
+<!-- 5 : rien ne joue -->
+<figure><div class="phone"><div class="clock">9:41</div><div class="cam"></div>
+  <div class="apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="dock"></div>
+  <div class="toast">Rien ne joue : pas de pilule</div></div>
+  <figcaption><b>5 · Rien ne joue</b><br>Aucune pilule, aucune consommation. Elle revient dès que le Mac ou le téléphone joue.</figcaption></figure>

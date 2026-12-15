@@ -17,3 +17,4 @@ shot dmg.html 660 460 2 dmg@2x.png
 shot halo.html 390 960 2 halo.png
 cp halo.png ../web/halo.png
 cp halo.png ../android/res/drawable-xhdpi/halo.png
+shot android-island.html 1960 880 1 android-island.png
