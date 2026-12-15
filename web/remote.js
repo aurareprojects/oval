@@ -784,7 +784,7 @@ function drawSettings() {
         : "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.";
   }
   $("appNote").textContent = app.updateNote || "";      // les notes de diagnostic ne s'affichent que sous « Voir ce que permet l'app qui joue »
-  $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour" : "";
+  $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour · " + app.build : "";
   for (const axis of ["X", "Y", "W"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
   $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";
   $("overlayState").textContent = app.overlay ? "Autorisé ›" : "Refusé ›";
@@ -1051,9 +1051,20 @@ const langChoice = () => window.OvalApp ? OvalApp.languageChoice() : (localStora
 const langCode = () => window.OvalApp ? OvalApp.language() : (langChoice() === "auto" ? ((navigator.language || "fr").startsWith("fr") ? "fr" : "en") : langChoice());
 const original = new WeakMap();      // le texte français d'origine de chaque nœud traduit
 let translating = false;
+// La ligne « Langue » montre la langue en vigueur (« Automatique · English » si c'est le réglage du système).
+function drawLang() {
+  const code = langCode() === "en" ? "en" : "fr", choice = langChoice();
+  const names = { fr: "Français", en: "English" };
+  const text = choice === "fr" || choice === "en" ? names[choice] : (code === "en" ? "Automatic · " : "Automatique · ") + names[code];
+  if ($("langState").textContent !== text) $("langState").textContent = text;      // sinon chaque écriture relance la traduction, en boucle
+}
 function translatePage() {
   if (translating) return;
   translating = true;
+  try { translateNodes(); } finally { translating = false; }
+  drawLang();
+}
+function translateNodes() {
   const en = langCode() === "en";
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node; (node = walker.nextNode());) {
@@ -1072,10 +1083,6 @@ function translatePage() {
     }
   }
   document.documentElement.lang = langCode();
-  const shown = langCode() === "en" ? 1 : 0;
-  // La langue réellement utilisée : « Automatique · English » quand c'est le réglage du système.
-  $("langState").textContent = langChoice() === "auto" ? LANG_NAMES.auto[shown] + " · " + LANG_NAMES[langCode()][shown] : LANG_NAMES[langChoice()][shown];
-  translating = false;
 }
 let translateTimer;
 new MutationObserver(() => { clearTimeout(translateTimer); translateTimer = setTimeout(translatePage, 30); })

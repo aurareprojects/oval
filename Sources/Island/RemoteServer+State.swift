@@ -12,6 +12,19 @@ extension RemoteServer {
     func broadcast() {
         guard !clients.isEmpty else { return }
         let message = state()
+        // Rien de changé (la position avance toute seule côté téléphone) : on n'envoie pas, sauf si elle a sauté (un saut dans le titre).
+        var media = message["media"] as? [String: Any]
+        let position = media?["position"] as? Double ?? 0
+        media?["position"] = nil
+        var stripped = message
+        stripped["media"] = media ?? NSNull()
+        let signature = (try? JSONSerialization.data(withJSONObject: stripped, options: [.sortedKeys])).map { String(decoding: $0, as: UTF8.self) } ?? UUID().uuidString
+        let now = Date()
+        if let last = lastSent, last.signature == signature {
+            let expected = last.position + ((media?["rate"] as? Double ?? Double(media?["rate"] as? Int ?? 0)) > 0 ? now.timeIntervalSince(last.at) : 0)
+            if abs(position - expected) < 1.5 { return }
+        }
+        lastSent = (signature, position, now)
         clients.values.forEach { send(message, to: $0) }
     }
 

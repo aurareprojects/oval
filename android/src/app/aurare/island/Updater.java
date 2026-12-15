@@ -40,7 +40,7 @@ final class Updater {
                 String base = "https://" + host + ":" + Link.PAGE_PORT;
                 long latest = Long.parseLong(text(base + "/android.version", pin).trim());
                 long mine = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).getLongVersionCode();
-                note(activity, "Mac : " + latest + ", téléphone : " + mine);
+                note(activity, "");      // plus de ligne « Mac : 80, téléphone : 80 » : la page dit seulement « À jour »
                 if (latest > mine) {
                     activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, "Installation de la version " + latest + "…", android.widget.Toast.LENGTH_LONG).show());
                     install(activity, base + "/island.apk", pin);

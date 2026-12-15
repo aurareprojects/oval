@@ -40,6 +40,8 @@ final class RemoteServer: ObservableObject {
     var others: AnyCancellable?
     var marks: AnyCancellable?
     var timer: Timer?
+    /// Le dernier état envoyé (sans la position) : on ne renvoie rien si rien n'a changé (moins de trafic, moins de batterie côté téléphone).
+    var lastSent: (signature: String, position: Double, at: Date)?
     var volume: Double?
     var volumeSet = Date.distantPast
     var artworks: [String: Data] = [:]

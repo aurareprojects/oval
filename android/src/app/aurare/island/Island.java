@@ -68,6 +68,7 @@ final class Island {
     Island(Context context, Context window) {
         ctx = context;
         Tr.init(context);
+        CrashLog.install(context);
         handoff = new Handoff(ctx, handoffHost());
         windowContext = window == null ? context : window;
         wm = windowContext.getSystemService(WindowManager.class);

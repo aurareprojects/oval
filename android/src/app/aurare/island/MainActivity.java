@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Tr.init(this);
+        CrashLog.install(this);
         prefs = getSharedPreferences("island", MODE_PRIVATE);
         Updater.watchCrashes(this);
         // Développement : un faux titre pour voir l'îlot sans Mac (voir RemoteService.demo).
