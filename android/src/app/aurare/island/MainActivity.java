@@ -245,7 +245,11 @@ public class MainActivity extends Activity {
             try {
                 JSONObject info = new JSONObject()
                         .put("build", getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode())
-                        .put("notifications", getSystemService(android.app.NotificationManager.class).areNotificationsEnabled());
+                        .put("notifications", getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())
+                        .put("pcMode", prefs.getBoolean("pcMode", false))
+                        .put("listener", android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners") != null
+                                && android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners")
+                                        .contains(getPackageName()));
                 info.put("localNetwork", Build.VERSION.SDK_INT >= 37
                         ? checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") == android.content.pm.PackageManager.PERMISSION_GRANTED
                         : JSONObject.NULL);
@@ -258,6 +262,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openSettings() {
             runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.fromParts("package", getPackageName(), null))));
+        }
+
+        /** Active ou coupe le « mode ordinateur » (Deezer du téléphone joué par le Mac). */
+        @JavascriptInterface public void setPcMode(boolean on) {
+            prefs.edit().putBoolean("pcMode", on).apply();
+        }
+
+        /** L'accès aux notifications d'Android, qui laisse lire Deezer. */
+        @JavascriptInterface public void openListenerSettings() {
+            runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         }
 
         @JavascriptInterface public void update() {

@@ -121,6 +121,40 @@
       if (last && block) move(added, added + block);
       return true;
     },
+    /**
+     * « Mode ordinateur » : le téléphone a lancé ce titre, on le joue ici. Cherche le bon titre
+     * (nom, artiste, durée à quelques secondes), l'ajoute après le titre en cours et le lance.
+     */
+    async handoff(title, artist, duration) {
+      const plain = text => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const wantTitle = plain(title), wantArtist = plain(artist);
+      const found = await gateway("deezer.pageSearch",
+        { query: `${artist} ${title}`, start: 0, nb: 25, suggest: false, artist_suggest: false, top_tracks: false }, await token());
+      let best = null, bestScore = 0;
+      for (const t of (found && found.TRACK && found.TRACK.data) || []) {
+        const name = plain(t.SNG_TITLE), full = plain(t.SNG_TITLE + " " + (t.VERSION || ""));
+        let score = 0;
+        if (wantTitle === name || wantTitle === full) score += 5;
+        else if (wantTitle.includes(name) || name.includes(wantTitle)) score += 2;
+        const who = plain(t.ART_NAME);
+        if (wantArtist && (who === wantArtist || wantArtist.includes(who) || who.includes(wantArtist))) score += 3;
+        const gap = Math.abs(Number(t.DURATION) - duration);
+        if (duration > 0) score += gap <= 2 ? 3 : gap <= 6 ? 1 : -2;
+        if (score > bestScore) { best = t; bestScore = score; }
+      }
+      if (!best || bestScore < 6) return false;
+      const song = id(best);
+      if (list()[at()] && id(list()[at()]) === song) { player.control.play(); return true; }
+      const data = await gateway("song.getListData", { sng_ids: [song] }, await token());
+      if (!data || !data.data || !data.data.length) return false;
+      player.addNextTracks(data.data, player.getContextTrack() || {});
+      await new Promise(done => setTimeout(done, 300));
+      const index = list().findIndex((t, i) => i > at() && id(t) === song);
+      if (index < 0) return false;
+      await player.playTrackAtIndex(index);
+      return true;
+    },
     /** La recherche de l'app elle-même : ordre des mots libre, fautes pardonnées. */
     async find(query) {
       const found = await gateway("deezer.pageSearch",

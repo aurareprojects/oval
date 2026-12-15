@@ -352,6 +352,7 @@ final class RemoteServer: ObservableObject {
         case "command":
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
+        case "phone_play": phonePlay(message, for: connection)
         case "queue_get": readQueue()
         case "update_check":
             Updates.check { [weak self] answer in self?.send(["type": "update", "message": answer], to: connection) }
@@ -405,6 +406,36 @@ final class RemoteServer: ObservableObject {
                                                   metadata: [NWProtocolWebSocket.Metadata(opcode: .text)])
         connection.send(content: data, contentContext: context, isComplete: true,
                         completion: .contentProcessed { _ in then() })
+    }
+
+    // MARK: - Mode ordinateur
+
+    private var lastHandoff = ""
+    private var lastHandoffAt = Date.distantPast
+
+    /// Le téléphone a lancé un titre Deezer : on le joue ici, à la même seconde. La réponse dit si
+    /// ça a marché ; sinon le téléphone reprend la lecture.
+    private func phonePlay(_ message: [String: Any], for connection: NWConnection) {
+        let title = String((message["title"] as? String ?? "").prefix(200))
+        let artist = String((message["artist"] as? String ?? "").prefix(200))
+        let duration = min(max(message["duration"] as? Double ?? 0, 0), 36000)
+        let position = min(max(message["position"] as? Double ?? 0, 0), 36000)
+        let reply = { [weak self] (ok: Bool) in
+            self?.send(["type": "phone_play_result", "ok": ok], to: connection)
+            OneAtATime.log("Mode ordinateur : \(title) → \(ok ? "joué" : "échec")")
+        }
+        guard !title.isEmpty else { return reply(false) }
+        // Le même titre redemandé tout de suite (deux alertes d'un seul démarrage) : déjà en route.
+        let key = title + "|" + artist
+        if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 4 { return reply(true) }
+        lastHandoff = key
+        lastHandoffAt = Date()
+        model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok in
+            reply(ok)
+            // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
+            guard ok, position > 3 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { _ = self?.perform("seek", position) }
+        }
     }
 
     // MARK: - File d'attente

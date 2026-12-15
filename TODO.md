@@ -3,6 +3,7 @@
 Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de RAW est dans `rawbyaurare/TODO.md`.
 
 ## À tester par Andy
+- [ ] **Mode ordinateur** (15/12, compilé, pas installé ; appli Android build 20) : Réglages du téléphone → « Deezer joué sur l'ordinateur » (demande l'accès aux notifications ; sur Android récent : Infos de l'appli → ⋮ → Autoriser les réglages restreints d'abord). Lancer un titre dans Deezer sur le téléphone : il se met en pause, le Mac joue le même titre à la même seconde. À regarder : le petit bruit au démarrage, le bon titre trouvé, le retour du téléphone si le Mac échoue.
 - [ ] **Glisser à la souris** (15/12, non publié, compilé mais pas installé) : clic et glisser de côté change de page ; sur la pochette, titre suivant / précédent. Ne doit pas gêner la barre de progression ni les clics sur les boutons.
 - [ ] Réveil après veille (le son qui saccadait, corrigé).
 - [ ] Clic sur un évènement → ouvre Calendrier.
@@ -10,7 +11,7 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - [ ] Installation chez son ami.
 
 ## À faire
-1. **Deezer du téléphone → l'ordi** (à discuter) : d'abord voir si Deezer propose de choisir le Mac comme sortie ; sinon bouton « Jouer sur l'ordi » (pause du Deezer du téléphone via l'accès aux notifications), plutôt qu'automatique ; même Wi-Fi.
+1. **Deezer du téléphone → l'ordi** : fait en essai (mode ordinateur, ci-dessus). Pas de Deezer Connect pour le Mac. Si ça marche : couper le volume du téléphone pendant le mode pour cacher le bruit, puis d'autres sources (Spotify, Apple Music).
 2. Panneau de notifications au glissement (macOS ne donne pas les notifications des autres apps : à étudier).
 3. Réglage de langue.
 4. Préférences grisées « Bientôt » : Concentration, écran verrouillé, fichiers, météo, vue mois (voir `PREFERENCES.md`).

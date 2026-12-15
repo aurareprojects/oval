@@ -259,6 +259,12 @@ final class DeezerPilot {
         call("play", [song.at, song.id])
     }
 
+    /// « Mode ordinateur » : joue ici le titre que le téléphone vient de lancer. Faux : introuvable.
+    func handoff(title: String, artist: String, duration: Double, then: @escaping (Bool) -> Void) {
+        guard connected else { return then(false) }
+        call("handoff", [title, artist, duration]) { then($0 as? Bool ?? false) }
+    }
+
     /// Faux : rien n'a pu être fait.
     @discardableResult func pause() -> Bool {
         if connected { call("pause"); return true }

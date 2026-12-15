@@ -147,3 +147,11 @@ celui-ci, retenu par l'hôte (macOS ne donne que la suite). La télécommande s'
 - Dans l'appli Android, la page parle à l'appli par `window.OvalApp` : `info()` (JSON
   `{ build, notifications, localNetwork }`), `openSettings()`, `update()`, `forget()`.
   Absent (navigateur, ancienne appli) : ces rubriques sont cachées.
+
+## Mode ordinateur (15/12/2026, à l'essai)
+
+Le téléphone (appli Android, accès aux notifications) voit Deezer se mettre à jouer, le met en
+pause et envoie `phone_play` `{ title, artist, duration, position }` (secondes). L'hôte cherche le titre
+dans Deezer (nom, artiste, durée à quelques secondes près), le lance dans son Deezer, se place à
+`position`, et répond `phone_play_result` `{ ok }`. `ok: false` (Deezer fermé, titre introuvable) :
+le téléphone reprend sa lecture. Sans liaison avec le Mac, rien n'est mis en pause.

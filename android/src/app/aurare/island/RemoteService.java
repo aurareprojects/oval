@@ -26,6 +26,7 @@ public class RemoteService extends Service {
     /** Pas relié au Mac : les boutons de volume restent au téléphone. */
     static volatile boolean macIdle = true;
 
+    private static volatile RemoteService instance;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService sender = Executors.newSingleThreadExecutor();
     private final ScheduledExecutorService pinger = Executors.newSingleThreadScheduledExecutor();
@@ -41,8 +42,17 @@ public class RemoteService extends Service {
     private boolean playing;
     private int commandId;
 
+    /** « Mode ordinateur » : dit au Mac quel titre jouer. Faux : pas relié, le téléphone garde la lecture. */
+    static boolean phonePlay(JSONObject message) {
+        RemoteService service = instance;
+        if (service == null || service.link == null) return false;
+        service.send("phone_play", message);
+        return true;
+    }
+
     @Override public void onCreate() {
         super.onCreate();
+        instance = this;
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Lecture sur le Mac", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
 
@@ -97,6 +107,7 @@ public class RemoteService extends Service {
         pinger.shutdownNow();
         sender.shutdownNow();
         macIdle = true;
+        if (instance == this) instance = null;
         session.release();
         super.onDestroy();
     }
@@ -215,6 +226,10 @@ public class RemoteService extends Service {
                 publish();
                 break;
             }
+            case "phone_play_result":
+                // Le Mac n'a pas su jouer ce titre : le téléphone reprend.
+                if (!message.optBoolean("ok")) PhoneWatch.retake();
+                break;
             case "artwork":
                 if (artworkId.equals(message.optString("artworkId"))) {
                     byte[] data = Base64.decode(message.optString("data"), Base64.DEFAULT);
