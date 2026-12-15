@@ -24,6 +24,8 @@ final class RemoteServer: ObservableObject {
     var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
     var names: [ObjectIdentifier: String] = [:]           // nom de chaque téléphone (pair / auth)
     var modeWatch: AnyCancellable?
+    var offered: [String: URL] = [:]                      // fichiers proposés aux téléphones (id → fichier)
+    var offerOrder: [String] = []
     var owners: [ObjectIdentifier: String] = [:]          // empreinte du jeton de chacun
     var pending = 0
     var pinExpires = Date.distantPast
@@ -113,6 +115,7 @@ final class RemoteServer: ObservableObject {
         }
         others = model.$others.sink { [weak self] _ in DispatchQueue.main.async { self?.broadcast() } }
         // Une pastille posée sur le Mac doit aussi apparaître sur le téléphone : on renvoie la file.
+        model.onDrop = { [weak self] urls in self?.sendFiles(urls) }
         modeWatch = model.$mode.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.sendMode() }
         }
@@ -231,6 +234,8 @@ final class RemoteServer: ObservableObject {
                   let token = parts[1].removingPercentEncoding, tokens.contains(digest(token))
             else { return reply(nil, "text/plain", "no-store") }
             reply(art, "image/jpeg", "private, max-age=86400")
+        case (true, _) where path.hasPrefix("/file/"):
+            reply(fileData(path), "application/octet-stream", "no-store")
         case (true, _) where path.hasPrefix("/appicon/"):
             // Seulement les apps montrées en ce moment, et pour un téléphone appairé.
             let parts = path.dropFirst(9).components(separatedBy: "?k=")

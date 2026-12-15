@@ -155,6 +155,14 @@ L'îlot est un utilitaire : le **lecteur** est le premier de ses « modes » (en
 - `phones` (hôte → télécommande) : `{ phones: [{ name }] }`, les téléphones branchés (le Mac s'en sert pour « envoyer à… »).
 - `auth` porte maintenant aussi `name` (facultatif), comme `pair`, pour que le Mac connaisse le nom de chaque téléphone.
 
+## Transfert de fichiers (16/12/2026)
+
+Du Mac vers le téléphone, sans nuage : on glisse un fichier sur la pilule du Mac.
+1. Le Mac garde le fichier (liste fermée en mémoire) et envoie `file_offer` `{ id, name, size, mime }` aux téléphones branchés ; `mode` passe à `files` le temps du transfert.
+2. Le téléphone télécharge `GET https://<mac>:8766/file/<id>?k=<jeton>` (même empreinte épinglée et même jeton que les pochettes) et l'enregistre dans Téléchargements.
+3. Il répond `file_status` `{ id, state: "receiving" | "done" | "failed", bytes? }` ; le Mac l'affiche dans la pilule.
+Limites : 1 Go par fichier, des fichiers seulement (pas de dossiers), 5 offres gardées. Téléphone → Mac : pas encore.
+
 ## Mode ordinateur (abandonné le 15/12/2026)
 
 Le téléphone qui passait ses titres Deezer / Apple Music au Mac (`phone_play`, `phone_debug`) a été
@@ -186,6 +194,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `source_play` | `bundle` | relancer une autre source en pause |
 | `update_check` |  | l'hôte cherche et installe sa mise à jour |
 | `forget` |  | oublier ce téléphone |
+| `file_status` | `id, state, bytes?` | où en est la réception d'un fichier : receiving, done, failed |
 
 ### Hôte → télécommande
 
@@ -203,6 +212,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `pong` |  | réponse à ping |
 | `update` | `message` | réponse à update_check |
 | `error` | `code` | bad_version, bad_pin, unauthorized, bad_message |
+| `file_offer` | `id, name, size, mime` | un fichier à télécharger (GET /file/<id>?k=<jeton>) |
 
 `command.action` : `play`, `pause`, `toggle`, `next`, `previous`, `back`, `seek`, `volume`, `shuffle`, `repeat`, `favorite`
 <!-- MESSAGES:END -->

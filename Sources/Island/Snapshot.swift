@@ -3,7 +3,7 @@ import SwiftUI
 
 /// « Island --snapshot <état> <fichier.png> » : dessine l'îlot avec de fausses données et l'enregistre en image,
 /// sans fenêtre visible, sans lecteur, sans réseau. Sert à comparer le Mac à l'Android (planche de parité,
-/// voir parity/). États : player, paused, queue, search, swipe.
+/// voir parity/). États : player, paused, queue, search, swipe, files.
 enum Snapshot {
     static func run(_ args: [String]) -> Never {
         guard let i = args.firstIndex(of: "--snapshot"), args.count > i + 2 else { print("usage : --snapshot <état> <fichier.png>"); exit(2) }
@@ -37,6 +37,7 @@ enum Snapshot {
                               open: true)
         }
         if state == "search" { model.searchText = "justice" }
+        if state == "files" { model.phones = [Phone(name: "Galaxy S25")]; model.dropActive = true }
         if state == "swipe" { model.designSwipe(key: "k2") }
 
         let size = NSSize(width: 780, height: 520)

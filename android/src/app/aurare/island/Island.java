@@ -203,6 +203,7 @@ final class Island {
 
     /** Ce qu'on montre (les règles sont dans SourceChooser ; ici seulement le mode calibrage). */
     private Now current() {
+        if (fileNow != null) return fileNow;
         SourceChooser.Pick p = source.pick(mac != null, mac != null && mac.playing, phone != null, phone != null && phone.playing,
                 expanded, pausedSince, SystemClock.elapsedRealtime());
         if (p == SourceChooser.Pick.MAC) return mac;
@@ -211,6 +212,39 @@ final class Island {
     }
 
     private Now last;
+    private LinearLayout controls;
+
+    // --- Fichier reçu du Mac : la pilule s'ouvre « en mode fichier » (même carte, sans commandes) ---------
+
+    private Now fileNow;
+    private final Runnable fileEnd = () -> { fileNow = null; refresh(); };
+
+    /** Un fichier arrive : nom, octets reçus sur total (la barre de progression). */
+    void fileState(String name, long bytes, long total, boolean done) {
+        if (fileNow == null) {
+            fileNow = new Now();
+            fileNow.file = true;
+            fileNow.mac = true;
+            fileNow.tint = 0xFFB4B1C2;
+        }
+        main.removeCallbacks(fileEnd);
+        fileNow.title = name;
+        fileNow.duration = total;
+        fileNow.position = bytes;
+        fileNow.at = SystemClock.elapsedRealtime();
+        fileNow.artist = done ? "Enregistré dans Téléchargements" : "Reçu du Mac…";
+        fileNow.playing = false;
+        refresh();
+        if (!expanded) main.postDelayed(() -> { if (fileNow != null && !expanded) setExpanded(true); }, 600);
+    }
+
+    /** Fini (ou raté) : on le dit, puis la pilule retrouve la musique. */
+    void fileDone(String name, boolean ok) {
+        fileState(name, ok && fileNow != null ? fileNow.duration : 0, fileNow == null ? 0 : fileNow.duration, ok);
+        if (!ok) fileNow.artist = "N'est pas arrivé";
+        draw(fileNow);
+        main.postDelayed(fileEnd, 5000);
+    }
 
     private void refresh() {
         Now now = current();
@@ -602,7 +636,7 @@ final class Island {
         tm.topMargin = dp(18);
         box.addView(time, tm);
 
-        LinearLayout controls = new LinearLayout(ctx);
+        controls = new LinearLayout(ctx);
         controls.setGravity(Gravity.CENTER);
         shuffleB = button("sym_shuffle", 14, v -> command("shuffle"));
         prevB = button("sym_backward_fill", 18, v -> command("previous"));
@@ -740,6 +774,17 @@ final class Island {
         tag.setText(now.mac ? "Sur le Mac" : "Sur le téléphone");
         handoffB.setVisibility(now.mac && now.playing && handoff.idle() ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
+        if (now.file) {          // un fichier : ni commandes, ni étiquette, ni liste
+            tag.setText("Fichier");
+            handoffB.setVisibility(View.GONE);
+            controls.setVisibility(View.INVISIBLE);
+            star.setVisibility(View.GONE);
+            copyB.setVisibility(View.GONE);
+            progress.setLook(colors);
+            updateTimes(now);
+            return;
+        }
+        controls.setVisibility(View.VISIBLE);
         feedQueue(now);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);
         if (now.favorite != null) {
@@ -760,6 +805,12 @@ final class Island {
     }
 
     private void updateTimes(Now now) {
+        if (now.file) {          // octets reçus / total, en Mo
+            left.setText(String.format(java.util.Locale.US, "%.1f", now.position / 1e6));
+            right.setText(now.duration > 0 ? String.format(java.util.Locale.US, "%.1f Mo", now.duration / 1e6) : "");
+            progress.setFraction(now.duration > 0 ? now.position / (float) now.duration : 0);
+            return;
+        }
         long p = now.now();
         left.setText(format(p));
         right.setText(now.duration > 0 ? "-" + format(now.duration - p) : "");

@@ -259,6 +259,10 @@ final class IslandModel: ObservableObject {
     /// Ce que l'îlot montre (voir Modes.swift) et les téléphones branchés (mis à jour par RemoteServer).
     @Published var mode: IslandMode = .player
     @Published var phones: [Phone] = []
+    /// Fichiers : un glisser est au-dessus de la pilule ; ce que la pilule en dit ; qui les envoie (RemoteServer).
+    @Published var dropActive = false
+    @Published var fileNote: String?
+    var onDrop: (([URL]) -> Void)?
     lazy var players = MediaPlayers(model: self)
     // MARK: - Commandes
 

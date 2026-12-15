@@ -86,6 +86,12 @@
       "fields": "",
       "role": "oublier ce téléphone",
       "android": "settings"
+    },
+    {
+      "type": "file_status",
+      "fields": "id, state, bytes?",
+      "role": "où en est la réception d'un fichier : receiving, done, failed",
+      "android": "send"
     }
   ],
   "from_host": [
@@ -160,6 +166,12 @@
       "fields": "code",
       "role": "bad_version, bad_pin, unauthorized, bad_message",
       "android": "handled-by-link"
+    },
+    {
+      "type": "file_offer",
+      "fields": "id, name, size, mime",
+      "role": "un fichier à télécharger (GET /file/<id>?k=<jeton>)",
+      "android": "handle"
     }
   ],
   "actions": [

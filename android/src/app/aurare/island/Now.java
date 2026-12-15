@@ -13,6 +13,7 @@ final class Now {
     long position;                       // ms, au moment `at`
     long at = SystemClock.elapsedRealtime();
     boolean playing;
+    boolean file;                        // vrai : ce n'est pas de la musique mais un fichier reçu du Mac
     Bitmap art;
     String artId = "";
     Boolean favorite, shuffle;           // null : l'app ne le dit pas

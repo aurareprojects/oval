@@ -120,6 +120,23 @@ public class RemoteService extends Service {
         });
     }
 
+    /** Le Mac propose un fichier : on le télécharge en arrière-plan, la pilule montre l'avancement. */
+    private void receiveFile(JSONObject offer) {
+        final String id = offer.optString("id"), name = offer.optString("name", "fichier"), mime = offer.optString("mime");
+        final long size = offer.optLong("size");
+        main.post(() -> island.fileState(name, 0, size, false));
+        sender.execute(() -> FileReceiver.receive(this, id, name, size, mime, new FileReceiver.Listener() {
+            @Override public void progress(String i, String n, long bytes, long total) {
+                main.post(() -> island.fileState(n, bytes, total, false));
+                try { send("file_status", new JSONObject().put("id", i).put("state", "receiving").put("bytes", bytes)); } catch (org.json.JSONException ignored) { }
+            }
+            @Override public void finished(String i, String n, boolean ok) {
+                main.post(() -> island.fileDone(n, ok));
+                try { send("file_status", new JSONObject().put("id", i).put("state", ok ? "done" : "failed")); } catch (org.json.JSONException ignored) { }
+            }
+        }));
+    }
+
     /** Une app du téléphone a changé : l'îlot relit. */
     static void phoneChanged() {
         RemoteService service = instance;
@@ -320,6 +337,7 @@ public class RemoteService extends Service {
                 publish();
                 break;
             }
+            case "file_offer": receiveFile(message); break;
             case "queue": island.queueMessage(message); break;
             case "search": island.searchMessage(message); break;
             case "added": island.addedMessage(message); break;
@@ -345,6 +363,11 @@ public class RemoteService extends Service {
      * (`am start -n app.aurare.island/.MainActivity --es demo mac|phone [--ez playing false]`).
      */
     private void demo(Intent intent) {
+        // `--es filedemo <nom>` (donné à MainActivity avec le demo) : montre un fichier à moitié reçu.
+        if (intent.getStringExtra("filedemo") != null) {
+            final String f = intent.getStringExtra("filedemo");
+            main.postDelayed(() -> island.fileState(f, 3_400_000, 8_000_000, false), 2500);
+        }
         Now now = new Now();
         now.mac = "mac".equals(intent.getStringExtra("demo"));
         now.title = "My Only Vice";

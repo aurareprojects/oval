@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
         if (getIntent() != null && getIntent().hasExtra("demo")) {
             startForegroundService(new Intent(this, RemoteService.class).setAction("demo")
                     .putExtra("demo", getIntent().getStringExtra("demo"))
+                    .putExtra("filedemo", getIntent().getStringExtra("filedemo"))
                     .putExtra("playing", getIntent().getBooleanExtra("playing", true)));
         }
         // Développement : lance le guidage sur un mot (--es guide "wi-fi") puis ouvre les Réglages.

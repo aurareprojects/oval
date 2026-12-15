@@ -15,6 +15,27 @@ final class IslandPanel: NSPanel {
 /// Le premier clic doit agir, même si l'app n'est pas active.
 final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// Des fichiers glissés sur la pilule : le modèle le sait (pour l'afficher) et reçoit les fichiers.
+    var model: IslandModel?
+    private let fileOptions: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: fileOptions) else { return [] }
+        model?.dropActive = true
+        return .copy
+    }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+    override func draggingExited(_ sender: NSDraggingInfo?) { model?.dropActive = false }
+    override func draggingEnded(_ sender: NSDraggingInfo) { model?.dropActive = false }
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        model?.dropActive = false
+        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: fileOptions) as? [URL] ?? []
+        guard !urls.isEmpty else { return false }
+        model?.onDrop?(urls)
+        return true
+    }
 }
 
 /// La fenêtre de l'îlot sur un écran.
@@ -50,7 +71,10 @@ final class IslandWindow {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.ignoresMouseEvents = true
-        panel.contentView = FirstClickHostingView(rootView: IslandView(model: model, screen: state))
+        let content = FirstClickHostingView(rootView: IslandView(model: model, screen: state))
+        content.model = model
+        content.registerForDraggedTypes([.fileURL])
+        panel.contentView = content
         keyWatch = model.$queueOpen.sink { [weak self] open in self?.panel.allowKey = open }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
             self?.model.searchActive = true

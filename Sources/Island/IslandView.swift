@@ -140,6 +140,14 @@ struct IslandView: View {
                         .offset(x: barsOrigin.x, y: barsOrigin.y)
                 }
             }
+
+            if open, model.dropActive || model.fileNote != nil {
+                FilesCard(model: model)
+                    .frame(width: size.width, height: size.height - screen.topInset - 14)
+                    .background(shape.fill(.black))
+                    .offset(y: screen.topInset + 4)
+                    .transition(.opacity)
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipShape(shape)

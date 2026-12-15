@@ -34,3 +34,5 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - Sur le téléphone, la pilule s'ouvre en mode « fichier » (pas en mode lecteur), comme elle le fait déjà pour d'autres contenus.
 - Demande un audit / une restructuration du code avant : l'îlot doit accueillir plusieurs « modes » (lecteur, calendrier, fichiers…) au lieu d'un seul. Voir ce que `PROTOCOL.md` doit porter (transfert de fichiers, progression, refus).
 - Priorité actuelle : finir le lecteur (recherche sur le Mac, bascule Mac ↔ téléphone), puis l'audit, puis ça.
+
+- (16/12) AirDrop Mac → téléphone construit (voir docs/AUDIT.md §9) ; reste : téléphone → Mac, bouton « Ouvrir », plusieurs téléphones au choix.
