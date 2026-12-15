@@ -54,6 +54,14 @@ final class Island {
     private ValueAnimator animator;
     private float open;                 // 0 replié, 1 déplié (pendant l'animation, entre les deux)
     private int cutoutTop, cutoutBottom;
+    // Page 2 (« À suivre », Mac seulement).
+    private UpNext upNext;
+    private LinearLayout queueBox, dots;
+    private int page;                   // 0 lecteur, 1 « À suivre »
+    private float pageT;                // 0..1, pendant le glissement entre les deux
+    private ValueAnimator pager;
+    private boolean typing;
+    private float downX, downY;
 
     Island(Context context, Context window) {
         ctx = context;
@@ -208,7 +216,17 @@ final class Island {
         host.setPadding(dp(SHADOW), dp(SHADOW), dp(SHADOW), dp(SHADOW));
         host.setClipChildren(false);
         host.setClipToPadding(false);
-        island = new FrameLayout(ctx);
+        island = new FrameLayout(ctx) {
+            // Un glissé surtout horizontal change de page (sans voler les boutons ni la barre).
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); }
+                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && expanded && pagesOn()) {
+                    float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+                    return Math.abs(dx) > dp(14) && Math.abs(dx) > Math.abs(dy) * 1.5f;
+                }
+                return false;
+            }
+        };
         island.setBackground(black(PILL_H / 2));
         island.setClipToOutline(true);
         island.setClipChildren(true);
@@ -237,6 +255,36 @@ final class Island {
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(dp(OPEN_W), ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         island.addView(box, bl);
+
+        upNext = new UpNext(ctx, new UpNext.Host() {
+            @Override public void send(String type, JSONObject message) { RemoteService.sendMac(type, message); }
+            @Override public void art(String path, java.util.function.Consumer<Bitmap> done) { RemoteService.fetchArt(path, done); }
+            @Override public void typing(boolean on) { setTyping(on); }
+        });
+        queueBox = new LinearLayout(ctx);
+        queueBox.addView(upNext.view, new LinearLayout.LayoutParams(-1, dp(UpNext.HEIGHT)));
+        queueBox.setAlpha(0);
+        queueBox.setVisibility(View.INVISIBLE);
+        island.addView(queueBox, new FrameLayout.LayoutParams(dp(OPEN_W), ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+
+        // Deux points : la page où l'on est.
+        dots = new LinearLayout(ctx);
+        for (int i = 0; i < 2; i++) {
+            View dot = new View(ctx);
+            GradientDrawable d = new GradientDrawable();
+            d.setShape(GradientDrawable.OVAL);
+            d.setColor(Color.WHITE);
+            dot.setBackground(d);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(5), dp(5));
+            dl.leftMargin = dl.rightMargin = dp(3);
+            dots.addView(dot, dl);
+        }
+        dots.setVisibility(View.GONE);
+        FrameLayout.LayoutParams dotsLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        dotsLp.bottomMargin = dp(7);
+        island.addView(dots, dotsLp);
 
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -316,19 +364,22 @@ final class Island {
         LinearLayout.LayoutParams cm = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cm.topMargin = dp(4);
         box.addView(controls, cm);
-        box.setPadding(dp(SIDE), 0, dp(SIDE), dp(14));
+        box.setPadding(dp(SIDE), 0, dp(SIDE), dp(24));
 
         // Un toucher à côté referme ; un glissé vers le haut aussi.
         host.setOnTouchListener((v, e) -> {
-            if (e.getAction() == MotionEvent.ACTION_OUTSIDE && expanded) setExpanded(false);
+            if (e.getAction() == MotionEvent.ACTION_OUTSIDE && expanded && !typing) setExpanded(false);
             return false;
         });
         island.setOnTouchListener(new View.OnTouchListener() {
-            float startY;
             @Override public boolean onTouch(View v, MotionEvent e) {
                 if (!expanded) return false;
-                if (e.getAction() == MotionEvent.ACTION_DOWN) startY = e.getRawY();
-                if (e.getAction() == MotionEvent.ACTION_UP && startY - e.getRawY() > dp(40)) setExpanded(false);
+                if (e.getAction() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); }
+                if (e.getAction() == MotionEvent.ACTION_UP) {
+                    float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+                    if (pagesOn() && Math.abs(dx) > dp(50) && Math.abs(dx) > Math.abs(dy)) setPage(dx < 0 ? 1 : 0);
+                    else if (-dy > dp(40) && Math.abs(dy) > Math.abs(dx)) setExpanded(false);
+                }
                 return true;
             }
         });
@@ -411,6 +462,7 @@ final class Island {
             pillArt.setBackgroundColor(0x1FFFFFFF);
             art.setBackgroundColor(0x1FFFFFFF);
         }
+        upNext.look(colors);
         pillBars.setLook(colors);
         bars.setLook(colors);
         pillBars.setVisibility(wave ? View.VISIBLE : View.INVISIBLE);
@@ -466,6 +518,14 @@ final class Island {
     private void setExpanded(boolean value) {
         if (expanded == value || !shown) return;
         expanded = value;
+        if (!value) {
+            page = 0;
+            pageT = 0;
+            upNext.reset();
+            setTyping(false);
+        } else {
+            RemoteService.sendMac("queue_get", new JSONObject());
+        }
         if (value) {
             box.setVisibility(View.VISIBLE);
             Now now = current();
@@ -498,11 +558,15 @@ final class Island {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         // Sous la caméra : le contenu déplié commence sous le trou.
         int topPad = Math.max(cutoutBottom - (params != null ? params.y + dp(SHADOW) : 0), dp(PILL_H)) + dp(8);
-        box.setPadding(dp(SIDE), topPad, dp(SIDE), dp(14));
+        box.setPadding(dp(SIDE), topPad, dp(SIDE), dp(24));
         box.measure(View.MeasureSpec.makeMeasureSpec(dp(OPEN_W), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        queueBox.setPadding(dp(SIDE), topPad, dp(SIDE), dp(24));
+        queueBox.measure(View.MeasureSpec.makeMeasureSpec(dp(OPEN_W), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        float content = box.getMeasuredHeight() + (queueBox.getMeasuredHeight() - box.getMeasuredHeight()) * pageT;
         float w = dp(PILL_W) + (dp(OPEN_W) - dp(PILL_W)) * t;
-        float h = dp(PILL_H) + (box.getMeasuredHeight() - dp(PILL_H)) * t;
+        float h = dp(PILL_H) + (content - dp(PILL_H)) * t;
         float radius = dp(PILL_H / 2) + (dp(30) - dp(PILL_H / 2)) * t;
         ViewGroup.LayoutParams lp = island.getLayoutParams();
         lp.width = Math.round(w);
@@ -513,7 +577,17 @@ final class Island {
         island.invalidateOutline();
         pill.setAlpha(1 - Math.min(t * 2.2f, 1));
         pill.setVisibility(t > 0.45f ? View.INVISIBLE : View.VISIBLE);
-        box.setAlpha(Math.max((t - 0.35f) / 0.65f, 0));
+        float shownAlpha = Math.max((t - 0.35f) / 0.65f, 0);
+        box.setAlpha(shownAlpha * (1 - pageT));
+        box.setTranslationX(-pageT * dp(OPEN_W) * 0.35f);
+        queueBox.setAlpha(shownAlpha * pageT);
+        queueBox.setTranslationX((1 - pageT) * dp(OPEN_W) * 0.35f);
+        queueBox.setVisibility(pageT > 0 && t > 0.45f ? View.VISIBLE : View.INVISIBLE);
+        box.setVisibility(pageT >= 1 || t <= 0.1f ? View.INVISIBLE : View.VISIBLE);
+        dots.setAlpha(shownAlpha);
+        dots.setVisibility(t > 0.45f && pagesOn() ? View.VISIBLE : View.GONE);
+        dots.getChildAt(0).setAlpha(0.35f + 0.65f * (1 - pageT));
+        dots.getChildAt(1).setAlpha(0.35f + 0.65f * pageT);
         if (params != null && shown) {
             // Replié, la pilule est autour du trou ; déplié, elle part du haut de l'écran.
             int collapsedY = (int) ((cutoutTop + cutoutBottom) / 2f - dp(PILL_H) / 2f - dp(SHADOW));
@@ -525,6 +599,45 @@ final class Island {
             }
         }
     }
+
+    // --- Pages --------------------------------------------------------------------------
+
+    /** La page « À suivre » n'existe que pour le Mac. */
+    private boolean pagesOn() {
+        return last != null && last.mac && RemoteService.linked();
+    }
+
+    private void setPage(int value) {
+        if (value == page || !expanded) return;
+        page = value;
+        if (value == 0) upNext.hideKeyboard();
+        if (pager != null) pager.cancel();
+        pager = ValueAnimator.ofFloat(pageT, value);
+        pager.setDuration(240);
+        pager.setInterpolator(new DecelerateInterpolator(1.6f));
+        pager.addUpdateListener(a -> {
+            pageT = (float) a.getAnimatedValue();
+            setOpen(open);
+        });
+        pager.start();
+        if (value == 1) RemoteService.sendMac("queue_get", new JSONObject());
+    }
+
+    /** Le clavier : la fenêtre prend le focus le temps de taper, puis le rend. */
+    private void setTyping(boolean on) {
+        if (typing == on || params == null) return;
+        typing = on;
+        if (on) params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        else params.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        try {
+            wm.updateViewLayout(host, params);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    void queueMessage(JSONObject m) { upNext.queue(m); }
+    void searchMessage(JSONObject m) { upNext.found(m); }
+    void addedMessage(JSONObject m) { upNext.added(m); }
 
     // --- Actions ------------------------------------------------------------------------
 

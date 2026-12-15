@@ -62,6 +62,40 @@ public class RemoteService extends Service {
         if (service != null) service.main.post(() -> service.command(action, value));
     }
 
+    /** Un message de l'îlot pour le Mac (file d'attente, recherche…). */
+    static void sendMac(String type, JSONObject message) {
+        RemoteService service = instance;
+        if (service != null) service.send(type, message);
+    }
+
+    /** Une pochette de la file : servie par le Mac en https (empreinte vérifiée), `/art/<id>?k=<jeton>`. */
+    static void fetchArt(String art, java.util.function.Consumer<Bitmap> done) {
+        RemoteService service = instance;
+        if (service == null || service.sender.isShutdown()) return;
+        service.sender.execute(() -> {
+            Bitmap bitmap = null;
+            try {
+                SharedPreferences prefs = service.getSharedPreferences("island", MODE_PRIVATE);
+                String host = prefs.getString("host", null), token = prefs.getString("token", null);
+                if (host != null && token != null && !art.startsWith("http")) {
+                    java.net.URL url = new java.net.URL("https://" + host + ":" + Link.PAGE_PORT + "/art/" + art
+                            + "?k=" + java.net.URLEncoder.encode(token, "UTF-8"));
+                    javax.net.ssl.HttpsURLConnection c = (javax.net.ssl.HttpsURLConnection) url.openConnection();
+                    c.setSSLSocketFactory(new Pin(prefs.getString("key", "")).sockets());
+                    c.setHostnameVerifier((name, session) -> true);   // l'empreinte de la clé fait foi
+                    c.setConnectTimeout(5000);
+                    c.setReadTimeout(8000);
+                    try (java.io.InputStream in = c.getInputStream()) {
+                        bitmap = BitmapFactory.decodeStream(in);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            Bitmap result = bitmap;
+            service.main.post(() -> done.accept(result));
+        });
+    }
+
     /** Une app du téléphone a changé : l'îlot relit. */
     static void phoneChanged() {
         RemoteService service = instance;
@@ -78,9 +112,11 @@ public class RemoteService extends Service {
     }
 
     /** Relié au Mac ? */
+    static boolean demoOn;      // essai sans Mac (voir demo)
+
     static boolean linked() {
         RemoteService service = instance;
-        return service != null && service.link != null;
+        return demoOn || (service != null && service.link != null);
     }
 
     /** « Mode ordinateur » : dit au Mac quel titre jouer. Faux : pas relié, le téléphone garde la lecture. */
@@ -274,6 +310,9 @@ public class RemoteService extends Service {
                 publish();
                 break;
             }
+            case "queue": island.queueMessage(message); break;
+            case "search": island.searchMessage(message); break;
+            case "added": island.addedMessage(message); break;
             case "phone_play_result":
                 // Le Mac n'a pas su jouer ce titre : le téléphone reprend.
                 if (!message.optBoolean("ok")) PhoneWatch.retake();
@@ -319,6 +358,19 @@ public class RemoteService extends Service {
         now.tint = Now.tintOf(bitmap);
         macNow = now;
         island.macChanged(now);
+        demoOn = now.mac;
+        if (now.mac) {
+            try {
+                org.json.JSONArray items = new org.json.JSONArray();
+                String[][] songs = {{"Genesis", "Justice"}, {"Starboy", "The Weeknd"}, {"D.A.N.C.E.", "Justice"}, {"Blinding Lights", "The Weeknd"},
+                        {"Stress", "Justice"}, {"Take My Breath", "The Weeknd"}};
+                for (int i = 0; i < songs.length; i++)
+                    items.put(new JSONObject().put("key", "k" + i).put("title", songs[i][0]).put("artist", songs[i][1]).put("art", "").put("manual", i == 1));
+                island.queueMessage(new JSONObject().put("app", "Musique").put("current", "now").put("canAdd", true)
+                        .put("canMove", true).put("canPlay", true).put("items", items));
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     /** Ce que dit le Mac, pour l'îlot flottant. */
