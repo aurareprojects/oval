@@ -17,15 +17,15 @@ struct AudioReport {
 
     /// Une phrase de verdict, et son niveau : 0 parfait, 1 à vérifier, 2 dégradé.
     func verdict(sourceRate: Double?, audiophile: Bool) -> (level: Int, text: String) {
-        if mirrorTouches { return (2, "Mirror retraite le son en ce moment (fondu ou volume général). Ce n'est pas du « bit perfect ».") }
-        if lossyLink { return (2, "La liaison \(transport) compresse le son : ce n'est pas du « bit perfect », quel que soit le réglage.") }
+        if mirrorTouches { return (2, tr("Mirror retraite le son en ce moment (fondu ou volume général). Ce n'est pas du « bit perfect ».")) }
+        if lossyLink { return (2, tr("La liaison ") + transport + tr(" compresse le son : ce n'est pas du « bit perfect », quel que soit le réglage.")) }
         if let volume, volume < 0.995 {
-            return (1, "Le volume du Mac est à \(Int((volume * 100).rounded())) % : sous 100 %, macOS réduit le signal numériquement (sauf DAC à volume matériel). Pour le « bit perfect », règle le volume sur l'ampli ou le DAC et laisse le Mac à 100 %.")
+            return (1, tr("Le volume du Mac est à ") + "\(Int((volume * 100).rounded())) %" + tr(" : sous 100 %, macOS réduit le signal numériquement (sauf DAC à volume matériel). Pour le « bit perfect », règle le volume sur l'ampli ou le DAC et laisse le Mac à 100 %."))
         }
         if let source = sourceRate, sampleRate > 0, abs(source - sampleRate) > 1 {
-            return (1, "Le morceau est en \(Self.khz(source)) mais la sortie tourne à \(Self.khz(sampleRate)) : macOS rééchantillonne. Règle la fréquence de la sortie dans « Configuration audio et MIDI ».")
+            return (1, tr("Le morceau est en ") + Self.khz(source) + tr(" mais la sortie tourne à ") + Self.khz(sampleRate) + tr(" : macOS rééchantillonne. Règle la fréquence de la sortie dans « Configuration audio et MIDI »."))
         }
-        return (0, audiophile ? "Mirror ne touche pas au son. Rien de détecté qui altère le signal." : "Rien de détecté qui altère le signal. Pour que Mirror ne le retraite jamais, active le mode audiophile.")
+        return (0, tr(audiophile ? "Mirror ne touche pas au son. Rien de détecté qui altère le signal." : "Rien de détecté qui altère le signal. Pour que Mirror ne le retraite jamais, active le mode audiophile."))
     }
 
     static func khz(_ hz: Double) -> String { String(format: "%g kHz", hz / 1000).replacingOccurrences(of: ".", with: ",") }

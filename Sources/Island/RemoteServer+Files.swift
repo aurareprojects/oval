@@ -13,10 +13,10 @@ extension RemoteServer {
     /// qui était sous le fichier (`phoneIndex`, voir la carte « déposer »). Un dossier part en .zip.
     func sendFiles(_ urls: [URL], phoneIndex: Int?) {
         let phones = model.phones
-        guard !phones.isEmpty else { model.fileNote = "Aucun téléphone branché"; clearNote(); return }
+        guard !phones.isEmpty else { model.fileNote = tr("Aucun téléphone branché"); clearNote(); return }
         var targets = phones
         if phones.count > 1 {
-            guard let i = phoneIndex, phones.indices.contains(i) else { model.fileNote = "Dépose sur un téléphone"; clearNote(); return }
+            guard let i = phoneIndex, phones.indices.contains(i) else { model.fileNote = tr("Dépose sur un téléphone"); clearNote(); return }
             targets = [phones[i]]
         }
         let ids = Set(targets.map(\.id))
@@ -48,7 +48,7 @@ extension RemoteServer {
             process.waitUntilExit()
             DispatchQueue.main.async {
                 if process.terminationStatus == 0 { done(target) }
-                else { self.model.transfer = nil; self.model.fileNote = "Impossible de compresser « \(folder.lastPathComponent) »"; self.clearNote() }
+                else { self.model.transfer = nil; self.model.fileNote = tr("Impossible de compresser ") + "« \(folder.lastPathComponent) »"; self.clearNote() }
             }
         }
     }
@@ -59,7 +59,7 @@ extension RemoteServer {
         guard let size = values?.fileSize else { return }
         guard Int64(size) <= Self.maxFileSize else {
             model.transfer = nil
-            model.fileNote = "« \(url.lastPathComponent) » dépasse 1 Go"
+            model.fileNote = "« \(url.lastPathComponent) » " + tr("dépasse 1 Go")
             clearNote()
             return
         }
@@ -141,9 +141,9 @@ extension RemoteServer {
 
     /// Replié, l'îlot montre l'avancement dans une alerte brève (nom, jauge, pourcentage).
     func showProgress(_ t: Transfer) {
-        let verb = t.direction == .out ? "Envoyé" : "Reçu"
+        let verb = t.direction == .out ? tr("Envoyé") : tr("Reçu")
         let notice = Notice(symbol: t.direction == .out ? "arrow.up.doc" : "arrow.down.doc", title: t.name,
-                            detail: t.state == .done ? verb : t.state == .failed ? "Échec" : "\(Int(t.fraction * 100)) %",
+                            detail: t.state == .done ? verb : t.state == .failed ? tr("Échec") : "\(Int(t.fraction * 100)) %",
                             level: t.state == .active ? t.fraction : nil, tint: t.state == .failed ? .red : .white)
         model.show(notice, for: t.state == .active ? 2 : 4, sound: t.state == .done && t.direction == .incoming)
     }
@@ -178,7 +178,7 @@ extension RemoteServer {
         guard query.count == 2, let token = query[1].removingPercentEncoding, tokens.contains(digest(token)) else { return reply("401 Unauthorized") }
         guard let length = Int64(headers["content-length"] ?? ""), length > 0 else { return reply("400 Bad Request") }
         guard length <= Self.maxFileSize else { return reply("413 Payload Too Large") }
-        let phone = owners.filter { $0.value == digest(token) }.compactMap { names[$0.key] }.first ?? "Téléphone"
+        let phone = owners.filter { $0.value == digest(token) }.compactMap { names[$0.key] }.first ?? tr("Téléphone")
         let rawName = (headers["x-name"]?.removingPercentEncoding ?? "fichier")
         let name = Self.safeName(rawName)
         let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first

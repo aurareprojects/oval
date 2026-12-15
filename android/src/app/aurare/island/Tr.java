@@ -1,0 +1,65 @@
+package app.aurare.island;
+
+import android.content.Context;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Langue de l'interface : Automatique (celle du téléphone), Français ou English (réglage « Langue »).
+ * Les textes sont écrits en français ; `Tr.t("…")` rend la version anglaise quand la langue est l'anglais.
+ * Un texte absent du dictionnaire reste en français.
+ */
+final class Tr {
+    private static final Map<String, String> EN = new HashMap<>();
+    private static Context ctx;
+
+    private static void add(String fr, String en) { EN.put(fr, en); }
+
+    static {
+        add("Sur le Mac", "On the Mac"); add("Sur le téléphone", "On the phone"); add("Reprendre ici", "Play here");
+        add("Ouvrir", "Open"); add("Annuler", "Cancel"); add("Fermer", "Close"); add("Fichier", "File");
+        add("Reçu du Mac", "Received from the Mac"); add("Envoi au Mac", "Sending to the Mac"); add("Envoyé au Mac", "Sent to the Mac");
+        add("Enregistré dans Téléchargements", "Saved in Downloads"); add("N'est pas arrivé", "Didn't arrive");
+        add("Aucune appli pour ouvrir ce fichier", "No app can open this file");
+        add("Rien à envoyer", "Nothing to send"); add("Mirror n'est pas relié au Mac", "Mirror isn't linked to the Mac");
+        add("Réglage de la position", "Position setup");
+        add("À suivre", "Up Next"); add("Résultats", "Results"); add("Rechercher un titre", "Search for a song");
+        add("Rien de prévu", "Nothing up next"); add("Rien trouvé", "Nothing found"); add("Ajouté", "Added");
+        add("En premier", "Play next"); add("En dernier", "Play last");
+        add("La télécommande de ton Mac", "Your Mac's remote"); add("Code à 6 chiffres", "6-digit code");
+        add("Adresse du Mac (192.168....)", "Mac address (192.168....)"); add("Connecter", "Connect");
+        add("Sur le Mac : Préférences → Téléphone", "On the Mac: Preferences → Phone");
+        add("Code refusé : rouvre la fenêtre sur le Mac.", "Code refused: reopen the window on the Mac.");
+        add("Ce n'est pas le Mac du QR code : scanne-le à nouveau.", "This isn't the Mac from the QR code: scan it again.");
+        add("Mac injoignable : vérifie l'adresse et le Wi-Fi.", "Mac unreachable: check the address and Wi-Fi.");
+        add("Impossible d'ouvrir le relais : redémarre l'appli.", "Couldn't open the relay: restart the app.");
+        add("Téléchargement de la mise à jour…", "Downloading the update…");
+        add("Déjà à jour (", "Already up to date ("); add("Mise à jour impossible : ", "Update failed: ");
+        add("Apple Music : recherche de « ", "Apple Music: looking for “");
+    }
+
+    static void init(Context c) { ctx = c.getApplicationContext(); }
+
+    /** « auto », « fr » ou « en ». */
+    static String choice() {
+        return ctx == null ? "auto" : ctx.getSharedPreferences("island", Context.MODE_PRIVATE).getString("lang", "auto");
+    }
+
+    static void setChoice(String choice) {
+        if (ctx != null) ctx.getSharedPreferences("island", Context.MODE_PRIVATE).edit().putString("lang", choice).apply();
+    }
+
+    /** La langue réellement utilisée : « fr » ou « en ». */
+    static String code() {
+        String c = choice();
+        if (c.equals("fr") || c.equals("en")) return c;
+        return Locale.getDefault().getLanguage().equals("fr") ? "fr" : "en";
+    }
+
+    static String t(String fr) {
+        if (code().equals("fr")) return fr;
+        String en = EN.get(fr);
+        return en == null ? fr : en;
+    }
+}

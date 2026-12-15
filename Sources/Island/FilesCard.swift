@@ -25,7 +25,7 @@ struct FilesCard: View {
     /// Plusieurs téléphones : une colonne chacun, celle sous le fichier s'allume (le Mac décide d'après la position).
     private var chooser: some View {
         VStack(spacing: 10) {
-            Text("Déposer sur un téléphone").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+            Text(tr("Déposer sur un téléphone")).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 ForEach(Array(model.phones.enumerated()), id: \.element.id) { index, phone in
                     let on = model.dropIndex == index
@@ -55,7 +55,7 @@ struct FilesCard: View {
                     .symbolRenderingMode(.hierarchical)
             }
             .frame(width: 60, height: 60)
-            Text(none ? "Aucun téléphone branché" : "Déposer pour envoyer").font(.system(size: 15, weight: .semibold))
+            Text(none ? tr("Aucun téléphone branché") : tr("Déposer pour envoyer")).font(.system(size: 15, weight: .semibold))
             if !none { PhoneChips(names: model.phones.map(\.name)) }
         }
         .padding(18)
@@ -91,20 +91,20 @@ struct FilesCard: View {
                 }
             if t.state == .active {
                 Button { model.onCancel?() } label: {
-                    Text("Annuler").font(.system(size: 12, weight: .medium))
+                    Text(tr("Annuler")).font(.system(size: 12, weight: .medium))
                         .padding(.horizontal, 14).frame(height: 24)
                         .background(Capsule().fill(.white.opacity(0.14)))
                 }.buttonStyle(.plain)
             } else if t.state == .failed {
                 Button { model.onCancel?() } label: {
-                    Text("Fermer").font(.system(size: 12, weight: .medium))
+                    Text(tr("Fermer")).font(.system(size: 12, weight: .medium))
                         .padding(.horizontal, 14).frame(height: 24)
                         .background(Capsule().fill(.white.opacity(0.14)))
                 }.buttonStyle(.plain)
             }
             if done, t.direction == .incoming, let url = t.url {
                 Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: {
-                    Text("Afficher dans le Finder").font(.system(size: 12, weight: .medium))
+                    Text(tr("Afficher dans le Finder")).font(.system(size: 12, weight: .medium))
                         .padding(.horizontal, 12).frame(height: 24)
                         .background(Capsule().fill(.white.opacity(0.14)))
                 }.buttonStyle(.plain)
@@ -114,12 +114,12 @@ struct FilesCard: View {
 
     private func status(_ t: Transfer) -> String {
         switch (t.state, t.direction) {
-        case (.done, .out): return "Envoyé à \(t.phone)"
-        case (.done, .incoming): return "Reçu de \(t.phone)"
-        case (.failed, _): return "N'est pas arrivé"
-        case (.active, .out) where t.preparing: return "Préparation du dossier…"
-        case (.active, .out): return "Vers \(t.phone) · \(Int(t.fraction * 100)) %"
-        case (.active, .incoming): return "De \(t.phone) · \(Int(t.fraction * 100)) %"
+        case (.done, .out): return tr("Envoyé à ") + t.phone
+        case (.done, .incoming): return tr("Reçu de ") + t.phone
+        case (.failed, _): return tr("N'est pas arrivé")
+        case (.active, .out) where t.preparing: return tr("Préparation du dossier…")
+        case (.active, .out): return tr("Vers ") + "\(t.phone) · \(Int(t.fraction * 100)) %"
+        case (.active, .incoming): return tr("De ") + "\(t.phone) · \(Int(t.fraction * 100)) %"
         }
     }
 

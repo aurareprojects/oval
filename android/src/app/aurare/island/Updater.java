@@ -45,12 +45,12 @@ final class Updater {
                     activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, "Installation de la version " + latest + "…", android.widget.Toast.LENGTH_LONG).show());
                     install(activity, base + "/island.apk", pin);
                 } else if (loud) {
-                    activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, "Déjà à jour (" + mine + ")", android.widget.Toast.LENGTH_SHORT).show());
+                    activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, Tr.t("Déjà à jour (") + mine + ")", android.widget.Toast.LENGTH_SHORT).show());
                 }
             } catch (Exception e) {
                 // Mac éteint ou pas de paquet : on réessaiera à la prochaine ouverture (et on le dit dans les réglages).
                 note(activity, "Échec de la vérification : " + e);
-                if (loud) activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, "Mise à jour impossible : " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show());
+                if (loud) activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, Tr.t("Mise à jour impossible : ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show());
             } finally {
                 busy = false;
                 loud = false;

@@ -67,6 +67,7 @@ final class Island {
 
     Island(Context context, Context window) {
         ctx = context;
+        Tr.init(context);
         handoff = new Handoff(ctx, handoffHost());
         windowContext = window == null ? context : window;
         wm = windowContext.getSystemService(WindowManager.class);
@@ -123,7 +124,7 @@ final class Island {
             calibration = new Now();
             calibration.mac = false;
             calibration.title = "Mirror";
-            calibration.artist = "Réglage de la position";
+            calibration.artist = Tr.t("Réglage de la position");
             calibration.playing = true;
             calibration.tint = 0xFFB4B1C2;
         }
@@ -262,7 +263,7 @@ final class Island {
     void fileDone(String name, boolean ok, String text, android.net.Uri uri, String mime) {
         long total = fileNow == null ? 0 : fileNow.duration;
         fileState(name, ok ? total : 0, total, text);
-        fileNow.artist = ok ? text : "N'est pas arrivé";
+        fileNow.artist = ok ? text : Tr.t("N'est pas arrivé");
         if (!ok) fileNow.position = 0;
         main.removeCallbacks(fileStall);
         fileCancel = null;
@@ -280,7 +281,7 @@ final class Island {
                     .setDataAndType(fileUri, fileMime == null || fileMime.isEmpty() ? "*/*" : fileMime)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION));
         } catch (RuntimeException e) {
-            toast("Aucune appli pour ouvrir ce fichier");
+            toast(Tr.t("Aucune appli pour ouvrir ce fichier"));
         }
     }
 
@@ -628,7 +629,7 @@ final class Island {
         chip2.setColor(0xE6FFFFFF);
         chip2.setCornerRadius(dp(99));
         handoffB.setBackground(chip2);
-        handoffB.setText("Reprendre ici");
+        handoffB.setText(Tr.t("Reprendre ici"));
         handoffB.setOnClickListener(v -> { if (last != null && last.file) { if (fileUri != null) openFile(); else if (fileCancel != null) fileCancel.run(); else fileClose(); } else handoff.start(last); });
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hl.leftMargin = dp(6);
@@ -809,7 +810,7 @@ final class Island {
         bars.run(now.playing && expanded);
         title.setText(now.title);
         artist.setText(now.artist);
-        tag.setText(now.mac ? "Sur le Mac" : "Sur le téléphone");
+        tag.setText(Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone"));
         handoffB.setVisibility(now.mac && now.playing && handoff.idle() ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
         title.setEllipsize(now.file ? android.text.TextUtils.TruncateAt.MIDDLE : android.text.TextUtils.TruncateAt.END);
@@ -817,9 +818,9 @@ final class Island {
             art.setImageResource(R.drawable.file_glyph);
             pillArt.setImageResource(R.drawable.file_glyph);
             art.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            tag.setText("Fichier");
+            tag.setText(Tr.t("Fichier"));
             boolean running = fileCancel != null;
-            handoffB.setText(fileUri != null ? "Ouvrir" : running ? "Annuler" : "Fermer");
+            handoffB.setText(Tr.t(fileUri != null ? "Ouvrir" : running ? "Annuler" : "Fermer"));
             handoffB.setVisibility(View.VISIBLE);
             controls.setVisibility(View.INVISIBLE);
             star.setVisibility(View.GONE);
@@ -829,7 +830,7 @@ final class Island {
             return;
         }
         controls.setVisibility(View.VISIBLE);
-        handoffB.setText("Reprendre ici");
+        handoffB.setText(Tr.t("Reprendre ici"));
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         feedQueue(now);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);

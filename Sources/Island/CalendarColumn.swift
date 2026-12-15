@@ -67,7 +67,7 @@ struct CalendarColumn: View {
             }
             .frame(width: 70, alignment: .leading)
             if events.isEmpty {
-                Text("Rien de prévu aujourd'hui").font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
+                Text(tr("Rien de prévu aujourd'hui")).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 // Toute la journée défile ; on arrive sur le prochain évènement.

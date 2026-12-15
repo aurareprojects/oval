@@ -47,7 +47,7 @@ struct Card<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
+                Text(tr(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
                     .padding(.leading, 8).padding(.top, 8)
             }
             VStack(spacing: 0) { content }
@@ -103,7 +103,7 @@ struct SwitchRow: View {
                 Image(systemName: symbol).foregroundStyle(Look.accent).font(.system(size: 14, weight: .semibold)).frame(width: 18)
             }
             if let icon { PageIcon(symbol: icon.0, color: icon.1, size: 20) }
-            Text(title)
+            Text(tr(title))
             if let play {
                 Button(action: play) { Image(systemName: "play.circle.fill").foregroundStyle(.white.opacity(0.5)) }
                     .buttonStyle(.plain)
@@ -133,7 +133,7 @@ struct SliderRow: View {
         if !first { Separator() }
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title)
+                Text(tr(title))
                 Spacer()
                 Text("\(step < 1 ? String(format: "%.1f", value) : String(Int(value))) \(unit)")
                     .font(.system(size: 13, weight: .medium, design: .monospaced))
@@ -215,7 +215,7 @@ struct TileRow: View {
                     .frame(height: 40)
                     .padding(3)
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(on ? Look.accent : .clear, lineWidth: 2))
-                    Text(tile.title)
+                    Text(tr(tile.title))
                         .font(.system(size: 12, weight: on ? .bold : .medium))
                         .foregroundStyle(on ? .white : .white.opacity(0.55))
                         .lineLimit(1)
@@ -243,7 +243,7 @@ struct TileRow: View {
 struct Note: View {
     let text: String
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+        Text(tr(text)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)

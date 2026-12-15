@@ -1018,3 +1018,60 @@ document.addEventListener("visibilitychange", () => {
 });
 connect();
 
+
+// --- Langue : Automatique (celle du téléphone), Français ou English ----------------------------
+// Les textes de la page sont écrits en français ; en anglais, chaque texte connu est remplacé (et remis si on revient au français).
+const EN = {
+  "Réglages": "Settings", "Connecté à": "Connected to", "Ordinateur": "Computer", "Oublier cet ordinateur": "Forget this computer",
+  "Toucher encore pour confirmer": "Tap again to confirm", "Mises à jour": "Updates", "Rechercher une mise à jour": "Check for updates",
+  "Appli Android": "Android app", "Mirror sur l'ordinateur": "Mirror on the computer", "Lecteur du téléphone": "Phone player",
+  "Voir ce que permet l'app qui joue": "See what the playing app allows", "Diagnostic ›": "Diagnostics ›",
+  "Îlot du système": "System island", "Notifications en direct": "Live notifications", "Écran de verrouillage": "Lock screen",
+  "Ouvrir ›": "Open ›", "Position de l'îlot": "Island position", "Monter / descendre": "Up / down", "Gauche / droite": "Left / right",
+  "Largeur de la pilule": "Pill width", "Remettre par défaut": "Reset to default", "Autorisations": "Permissions",
+  "Îlot au-dessus de la barre d'état": "Island above the status bar", "Îlot par-dessus les applis": "Island over apps",
+  "Lire ce que joue le téléphone": "Read what the phone plays", "Notifications": "Notifications", "Réseau local": "Local network",
+  "Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.": "A test pill shows at the top while this screen is open: line it up with the camera.",
+  "Connexion…": "Connecting…", "Connecter": "Connect", "Code affiché sur l'ordinateur": "Code shown on the computer",
+  "● En ligne": "● Online", "Hors ligne": "Offline", "Rien en lecture": "Nothing playing", "À suivre": "Up Next",
+  "Chercher un titre ou un artiste": "Search for a song or an artist", "Ordinateur injoignable, nouvel essai…": "Computer unreachable, retrying…",
+  "Sur le Mac : Préférences → Téléphone": "On the Mac: Preferences → Phone", "Langue": "Language",
+};
+const LANGS = ["auto", "fr", "en"], LANG_NAMES = { auto: ["Automatique", "Automatic"], fr: ["Français", "Français"], en: ["English", "English"] };
+const langChoice = () => window.OvalApp ? OvalApp.languageChoice() : (localStorage.getItem("lang") || "auto");
+const langCode = () => window.OvalApp ? OvalApp.language() : (langChoice() === "auto" ? ((navigator.language || "fr").startsWith("fr") ? "fr" : "en") : langChoice());
+const original = new WeakMap();      // le texte français d'origine de chaque nœud traduit
+let translating = false;
+function translatePage() {
+  if (translating) return;
+  translating = true;
+  const en = langCode() === "en";
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walker.nextNode());) {
+    const fr = original.get(node) ?? node.nodeValue.trim();
+    if (!fr) continue;
+    const shown = en ? (EN[fr] ?? (fr.startsWith("Version ") ? fr : fr)) : fr;
+    if (EN[fr]) { original.set(node, fr); node.nodeValue = node.nodeValue.replace(node.nodeValue.trim(), shown); }
+  }
+  for (const element of document.querySelectorAll("[placeholder],[aria-label]")) {
+    for (const attribute of ["placeholder", "aria-label"]) {
+      if (!element.hasAttribute(attribute)) continue;
+      const key = "fr" + attribute;
+      element.dataset[key] ??= element.getAttribute(attribute);
+      const fr = element.dataset[key];
+      element.setAttribute(attribute, en ? (EN[fr] ?? fr) : fr);
+    }
+  }
+  document.documentElement.lang = langCode();
+  $("langState").textContent = LANG_NAMES[langChoice()][langCode() === "en" ? 1 : 0];
+  translating = false;
+}
+let translateTimer;
+new MutationObserver(() => { clearTimeout(translateTimer); translateTimer = setTimeout(translatePage, 30); })
+  .observe(document.body, { childList: true, subtree: true, characterData: true });
+$("langRow").onclick = () => {
+  const next = LANGS[(LANGS.indexOf(langChoice()) + 1) % LANGS.length];
+  if (window.OvalApp) OvalApp.setLanguage(next); else localStorage.setItem("lang", next);
+  translatePage();
+};
+translatePage();

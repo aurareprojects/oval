@@ -131,15 +131,15 @@ public class RemoteService extends Service {
     private void receiveFile(JSONObject offer) {
         final String id = offer.optString("id"), name = offer.optString("name", "fichier"), mime = offer.optString("mime");
         final long size = offer.optLong("size");
-        main.post(() -> { island.fileCancel = () -> { FileReceiver.cancel(id); island.fileClose(); }; island.fileState(name, 0, size, "Reçu du Mac"); });
+        main.post(() -> { island.fileCancel = () -> { FileReceiver.cancel(id); island.fileClose(); }; island.fileState(name, 0, size, Tr.t("Reçu du Mac")); });
         transfers.execute(() -> FileReceiver.receive(this, id, name, size, mime, new FileReceiver.Listener() {
             @Override public void progress(String i, String n, long bytes, long total) {
-                main.post(() -> island.fileState(n, bytes, total, "Reçu du Mac"));
+                main.post(() -> island.fileState(n, bytes, total, Tr.t("Reçu du Mac")));
                 try { send("file_status", new JSONObject().put("id", i).put("state", "receiving").put("bytes", bytes)); } catch (org.json.JSONException ignored) { }
             }
             @Override public void finished(String i, String n, boolean ok, android.net.Uri uri, String m) {
                 boolean stopped = !ok && FileReceiver.wasCancelled(i);
-                if (!stopped) main.post(() -> island.fileDone(n, ok, "Enregistré dans Téléchargements", uri, m));
+                if (!stopped) main.post(() -> island.fileDone(n, ok, Tr.t("Enregistré dans Téléchargements"), uri, m));
                 try { send("file_status", new JSONObject().put("id", i).put("state", ok ? "done" : stopped ? "cancelled" : "failed")); } catch (org.json.JSONException ignored) { }
             }
         }));
@@ -155,10 +155,10 @@ public class RemoteService extends Service {
         for (android.net.Uri uri : uris) {
             service.transfers.execute(() -> FileSender.send(service, uri, new FileSender.Listener() {
                 @Override public void progress(String n, long bytes, long total) {
-                    service.main.post(() -> service.island.fileState(n, bytes, total, "Envoi au Mac"));
+                    service.main.post(() -> service.island.fileState(n, bytes, total, Tr.t("Envoi au Mac")));
                 }
                 @Override public void finished(String n, boolean ok) {
-                    service.main.post(() -> service.island.fileDone(n, ok, "Envoyé au Mac", null, null));
+                    service.main.post(() -> service.island.fileDone(n, ok, Tr.t("Envoyé au Mac"), null, null));
                 }
             }));
         }

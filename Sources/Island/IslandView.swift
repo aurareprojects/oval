@@ -53,7 +53,7 @@ struct IslandView: View {
                         if model.track != nil {
                             ExpandedContent(model: model, side: screen.sidePad)
                         } else {
-                            Text("Rien en lecture").font(.system(size: 13)).foregroundStyle(.secondary)
+                            Text(tr("Rien en lecture")).font(.system(size: 13)).foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, minHeight: 100)
                         }
                     }
@@ -158,6 +158,7 @@ struct IslandView: View {
         .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
+        .id(settings.language)
     }
 
     private func expand() {

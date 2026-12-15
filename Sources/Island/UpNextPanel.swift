@@ -25,7 +25,7 @@ struct UpNextPanel: View {
         let atTop = scroll < 2
         let atBottom = count <= Self.visibleRows || scroll > content - Self.row * CGFloat(shown) - 2
         VStack(alignment: .leading, spacing: 0) {
-            Text(searching ? Tokens.searchTitle : Tokens.queueTitle).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+            Text(tr(searching ? Tokens.searchTitle : Tokens.queueTitle)).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
                 .frame(height: Tokens.sectionHeight, alignment: .center)
             QueueSearchField(model: model)
                 .frame(height: Self.field)
@@ -34,7 +34,7 @@ struct UpNextPanel: View {
             ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
                 if rows.isEmpty && hits.isEmpty {
-                    Text(searching ? Tokens.searchEmpty : Tokens.queueEmpty).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                    Text(tr(searching ? Tokens.searchEmpty : Tokens.queueEmpty)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                         .frame(maxWidth: .infinity, minHeight: Self.row)
                 }
                 ForEach(hits, id: \.key) { hit in
@@ -136,8 +136,8 @@ private struct UpNextRow: View {
         ZStack(alignment: .leading) {
             // Derrière la ligne : les deux choix, découverts par le balayage.
             HStack(spacing: Tokens.actionGap) {
-                action(next: true, help: Tokens.first) { model.queueMoveFirst(item); model.queueCloseReveal() }
-                action(next: false, help: Tokens.last) { model.queueMoveLast(item); model.queueCloseReveal() }
+                action(next: true, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
+                action(next: false, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
             }
             .padding(.leading, 0)   // alignés sur la pochette : c'est la ligne qui glisse assez loin pour les laisser libres
             .opacity(min(x / 40, 1))
@@ -237,7 +237,7 @@ private struct QueueSearchField: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.4))
-            TextField(Tokens.searchPlaceholder, text: $model.searchText)
+            TextField(tr(Tokens.searchPlaceholder), text: $model.searchText)
                 .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                 .onExitCommand { model.searchReset(); NSApp.keyWindow?.makeFirstResponder(nil) }
             if model.searching {
@@ -274,11 +274,11 @@ private struct SearchRow: View {
             }
             Spacer(minLength: 4)
             if added {
-                Text(Tokens.added).font(.system(size: Tokens.subtitle, weight: .semibold)).foregroundStyle(tint)
+                Text(tr(Tokens.added)).font(.system(size: Tokens.subtitle, weight: .semibold)).foregroundStyle(tint)
             } else {
                 HStack(spacing: 6) {
-                    QueueAction(next: true, help: Tokens.first) { model.searchAdd(hit, last: false) }
-                    QueueAction(next: false, help: Tokens.last) { model.searchAdd(hit, last: true) }
+                    QueueAction(next: true, help: tr(Tokens.first)) { model.searchAdd(hit, last: false) }
+                    QueueAction(next: false, help: tr(Tokens.last)) { model.searchAdd(hit, last: true) }
                 }
             }
         }

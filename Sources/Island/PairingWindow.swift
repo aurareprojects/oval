@@ -43,11 +43,11 @@ struct PairingView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(address).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
                 Text(pin).font(.system(size: 30, weight: .semibold, design: .monospaced))
-                Text("Valable 10 minutes, une seule fois.").font(.caption).foregroundStyle(.secondary)
+                Text(tr("Valable 10 minutes, une seule fois.")).font(.caption).foregroundStyle(.secondary)
             } else if RemoteServer.address == nil {
-                Text("Le Mac n'est connecté à aucun réseau.")
+                Text(tr("Le Mac n'est connecté à aucun réseau."))
             } else {
-                Text("Téléphone connecté ✓").font(.title3)
+                Text(tr("Téléphone connecté ✓")).font(.title3)
                 Button("Connecter un autre téléphone") { server.startPairing() }
             }
         }

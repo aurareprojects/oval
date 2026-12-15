@@ -85,11 +85,11 @@ final class UpNext {
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setTextColor(0x99FFFFFF);
-        title.setText(Tokens.QUEUE_TITLE);
+        title.setText(Tr.t(Tokens.QUEUE_TITLE));
         view.addView(title, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
 
         field = new EditText(ctx);
-        field.setHint(Tokens.SEARCH_PLACEHOLDER);
+        field.setHint(Tr.t(Tokens.SEARCH_PLACEHOLDER));
         field.setHintTextColor(0x66FFFFFF);
         field.setTextColor(Color.WHITE);
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.TITLE);
@@ -302,9 +302,9 @@ final class UpNext {
             if (h != lastHeight) { lastHeight = h; host.resized(); }
         });
         List<Song> list = searching() ? found : queue;
-        title.setText(searching() ? Tokens.SEARCH_TITLE : Tokens.QUEUE_TITLE);
+        title.setText(searching() ? Tr.t(Tokens.SEARCH_TITLE) : Tr.t(Tokens.QUEUE_TITLE));
         if (list.isEmpty()) {
-            empty.setText(searching() ? Tokens.SEARCH_EMPTY : Tokens.QUEUE_EMPTY);
+            empty.setText(searching() ? Tr.t(Tokens.SEARCH_EMPTY) : Tr.t(Tokens.QUEUE_EMPTY));
             if (empty.getParent() != null) ((ViewGroup) empty.getParent()).removeView(empty);
             rows.addView(empty, new LinearLayout.LayoutParams(-1, dp(ROW)));
             return;
@@ -345,7 +345,7 @@ final class UpNext {
 
         if (result) {
             boolean done = added.contains(s.title);
-            TextView plus = text(done ? Tokens.SUBTITLE : 22, done ? colors[0] : Color.WHITE, done ? Tokens.ADDED : "+");
+            TextView plus = text(done ? Tokens.SUBTITLE : 22, done ? colors[0] : Color.WHITE, done ? Tr.t(Tokens.ADDED) : "+");
             plus.setGravity(Gravity.CENTER);
             row.addView(plus, new LinearLayout.LayoutParams(dp(56), -1));
             row.setOnClickListener(v -> add(s, false));

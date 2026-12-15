@@ -1,5 +1,7 @@
 import AppKit
 
+Tr.install()      // la langue de l'interface (voir Tr.swift)
+
 // « --check » : la mise à jour vérifie qu'une nouvelle version sait démarrer (voir Updates).
 if CommandLine.arguments.contains("--check") { exit(0) }
 

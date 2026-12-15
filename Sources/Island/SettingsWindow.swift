@@ -83,6 +83,7 @@ struct SettingsView: View {
             detail.frame(maxWidth: .infinity)
         }
         .background(Look.background)
+        .id(settings.language)          // la langue change : tout se redessine
         .font(.system(size: 13, weight: .medium))
         .foregroundStyle(.white.opacity(0.92))
         .ignoresSafeArea()
@@ -93,16 +94,16 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 1) {
                 ForEach(groups, id: \.0) { title, pages in
                     if !title.isEmpty {
-                        Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+                        Text(tr(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
                             .padding(.leading, 8).padding(.top, 17).padding(.bottom, 6)
                     }
                     ForEach(pages) { page in
                         HStack(spacing: 9) {
                             PageIcon(symbol: page.symbol, color: page.color)
-                            Text(page.title).font(.system(size: 13.5, weight: .medium))
+                            Text(tr(page.title)).font(.system(size: 13.5, weight: .medium))
                             Spacer()
                             if page.soon {
-                                Text("Bientôt").font(.system(size: 10, weight: .semibold))
+                                Text(tr("Bientôt")).font(.system(size: 10, weight: .semibold))
                                     .padding(.horizontal, 7).frame(height: 18)
                                     .overlay(Capsule().stroke(Look.line, lineWidth: 1))
                             }
@@ -127,7 +128,7 @@ struct SettingsView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 10) {
                 PageIcon(symbol: page.symbol, color: page.color)
-                Text(page.title).font(.system(size: 16, weight: .bold))
+                Text(tr(page.title)).font(.system(size: 16, weight: .bold))
                 Spacer()
             }
             .padding(.horizontal, 17)
@@ -163,7 +164,9 @@ private struct GeneralPage: View {
 
     var body: some View {
         Card {
-            SwitchRow("Ouvrir au démarrage", isOn: $settings.launchAtLogin, first: true)
+            MenuRow(title: "Langue", choice: $settings.language,
+                    options: [("auto", "Automatique"), ("fr", "Français"), ("en", "English")])
+            SwitchRow("Ouvrir au démarrage", isOn: $settings.launchAtLogin)
             SwitchRow("Afficher dans le Dock", isOn: $settings.showInDock)
             SwitchRow("Cacher en plein écran", isOn: $settings.hideInFullscreen)
             SwitchRow("Cacher dans Mission Control", isOn: $settings.hideInMissionControl)
@@ -212,10 +215,10 @@ private struct MenuRow: View {
     var body: some View {
         Separator()
         HStack {
-            Text(title)
+            Text(tr(title))
             Spacer()
             Picker("", selection: $choice) {
-                ForEach(options, id: \.0) { Text($0.1).tag($0.0) }
+                ForEach(options, id: \.0) { Text(tr($0.1)).tag($0.0) }
             }
             .labelsHidden().fixedSize()
         }
@@ -353,12 +356,12 @@ private struct QualityPage: View {
                 .padding(12)
             }
             Card {
-                info("Sortie", r.device + (r.transport.isEmpty ? "" : " · " + r.transport), first: true)
-                info("Format de sortie", r.sampleRate > 0 ? AudioReport.khz(r.sampleRate) + (r.bits > 0 ? " · \(r.bits) bits" : "") : "—")
-                info("Morceau", [model.track?.sourceRate.map(AudioReport.khz), model.track?.badge.map { $0 == "hires" ? "Hi-Res Lossless" : $0 == "lossless" ? "Lossless" : "Dolby Atmos" }]
-                        .compactMap { $0 }.joined(separator: " · ").nilIfEmpty ?? "Rien d'indiqué par l'app")
-                info("Volume du Mac", r.muted ? "Muet" : r.volume.map { "\(Int(($0 * 100).rounded())) %" } ?? "Réglé sur la sortie (molette)")
-                info("Mirror dans le chemin du son", r.mirrorTouches ? "Oui" : "Non")
+                info(tr("Sortie"), r.device + (r.transport.isEmpty ? "" : " · " + r.transport), first: true)
+                info(tr("Format de sortie"), r.sampleRate > 0 ? AudioReport.khz(r.sampleRate) + (r.bits > 0 ? " · \(r.bits) bits" : "") : "—")
+                info(tr("Morceau"), [model.track?.sourceRate.map(AudioReport.khz), model.track?.badge.map { $0 == "hires" ? "Hi-Res Lossless" : $0 == "lossless" ? "Lossless" : "Dolby Atmos" }]
+                        .compactMap { $0 }.joined(separator: " · ").nilIfEmpty ?? tr("Rien d'indiqué par l'app"))
+                info(tr("Volume du Mac"), r.muted ? tr("Muet") : r.volume.map { "\(Int(($0 * 100).rounded())) %" } ?? tr("Réglé sur la sortie (molette)"))
+                info(tr("Mirror dans le chemin du son"), r.mirrorTouches ? tr("Oui") : tr("Non"))
             }
             Card {
                 SwitchRow("Mode audiophile", isOn: $settings.audiophile, symbol: "waveform", first: true)
@@ -370,7 +373,7 @@ private struct QualityPage: View {
 
     private func info(_ title: String, _ value: String, first: Bool = false) -> some View {
         HStack {
-            Text(title)
+            Text(tr(title))
             Spacer()
             Text(value).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.trailing)
         }
@@ -499,7 +502,7 @@ private struct PhonePage: View {
         let count = UserDefaults.standard.stringArray(forKey: "phones")?.count ?? 0
         Card {
             HStack {
-                Text("Téléphones connectés")
+                Text(tr("Téléphones connectés"))
                 Spacer()
                 Text("\(count)").foregroundStyle(.white.opacity(0.55))
             }
@@ -525,7 +528,7 @@ private struct PhonePage: View {
     private func action(_ title: String, _ symbol: String, _ color: Color, run: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).foregroundStyle(color).frame(width: 18)
-            Text(title)
+            Text(tr(title))
             Spacer()
         }
         .frame(height: 42).padding(.horizontal, 12)
@@ -538,7 +541,7 @@ private struct AboutPage: View {
     var body: some View {
         Card {
             HStack {
-                Text("Mirror")
+                Text(tr("Mirror"))
                 Spacer()
                 Text(Updates.current).foregroundStyle(.white.opacity(0.55))
             }

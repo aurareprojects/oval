@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Tr.init(this);
         prefs = getSharedPreferences("island", MODE_PRIVATE);
         Updater.watchCrashes(this);
         // Développement : un faux titre pour voir l'îlot sans Mac (voir RemoteService.demo).
@@ -95,16 +96,16 @@ public class MainActivity extends Activity {
         name.setImageResource(R.drawable.wordmark);
         name.setContentDescription("Mirror");
         add(box, name, dp(177), dp(58), 34);
-        add(box, label("La télécommande de ton Mac", 16, 0xFFB4B1C2), -1, -2, 14);
+        add(box, label(Tr.t("La télécommande de ton Mac"), 16, 0xFFB4B1C2), -1, -2, 14);
 
-        host = field("Adresse du Mac (192.168.…)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        host = field(Tr.t("Adresse du Mac (192.168....)"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         host.setText(linkHost != null ? linkHost : prefs.getString("host", ""));
         add(box, host, -1, dp(56), 72);
-        pin = field("Code à 6 chiffres", InputType.TYPE_CLASS_NUMBER);
+        pin = field(Tr.t("Code à 6 chiffres"), InputType.TYPE_CLASS_NUMBER);
         if (linkPin != null) pin.setText(linkPin);
         add(box, pin, -1, dp(56), 14);
         Button connect = new Button(this);
-        connect.setText("Connecter");
+        connect.setText(Tr.t("Connecter"));
         connect.setAllCaps(false);
         connect.setTextSize(17);
         connect.setTextColor(Color.WHITE);
@@ -112,7 +113,7 @@ public class MainActivity extends Activity {
         connect.setBackground(rounded(0xFF8B5CF6, 18));
         connect.setOnClickListener(v -> pair(connect));
         add(box, connect, -1, dp(56), 14);
-        add(box, label("Sur le Mac : Préférences → Téléphone", 14, 0xFF8A8793), -1, -2, 24);
+        add(box, label(Tr.t("Sur le Mac : Préférences → Téléphone"), 14, 0xFF8A8793), -1, -2, 24);
 
         // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
         FrameLayout frame = new FrameLayout(this);
@@ -181,12 +182,12 @@ public class MainActivity extends Activity {
                     prefs.edit().putString("host", address).putString("token", answer.getString("token"))
                             .putString("usedPin", code).putString("key", trust.seen).apply();
                 } else {
-                    failure = "Code refusé : rouvre la fenêtre sur le Mac.";
+                    failure = Tr.t("Code refusé : rouvre la fenêtre sur le Mac.");
                 }
             } catch (javax.net.ssl.SSLException e) {
-                failure = "Ce n'est pas le Mac du QR code : scanne-le à nouveau.";
+                failure = Tr.t("Ce n'est pas le Mac du QR code : scanne-le à nouveau.");
             } catch (Exception e) {
-                failure = "Mac injoignable : vérifie l'adresse et le Wi-Fi.";
+                failure = Tr.t("Mac injoignable : vérifie l'adresse et le Wi-Fi.");
             }
             String message = failure;
             runOnUiThread(() -> {
@@ -256,7 +257,7 @@ public class MainActivity extends Activity {
         try {
             Tunnel.start(address, prefs.getString("key", ""));
         } catch (java.io.IOException e) {
-            Toast.makeText(this, "Impossible d'ouvrir le relais : redémarre l'appli.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Tr.t("Impossible d'ouvrir le relais : redémarre l'appli."), Toast.LENGTH_LONG).show();
             return;
         }
         // Développement : une page de test à la place du Mac (--es url http://10.0.2.2:8799/test2.html).
@@ -291,6 +292,10 @@ public class MainActivity extends Activity {
                 return "null";
             }
         }
+
+        @JavascriptInterface public String language() { return Tr.code(); }
+        @JavascriptInterface public String languageChoice() { return Tr.choice(); }
+        @JavascriptInterface public void setLanguage(String choice) { Tr.setChoice(choice); }
 
         @JavascriptInterface public void openSettings() {
             runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -366,7 +371,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void update() {
             runOnUiThread(() -> {
-                Toast.makeText(MainActivity.this, "Téléchargement de la mise à jour…", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, Tr.t("Téléchargement de la mise à jour…"), Toast.LENGTH_SHORT).show();
                 Updater.force(MainActivity.this, prefs.getString("host", ""), prefs.getString("key", ""));
             });
         }

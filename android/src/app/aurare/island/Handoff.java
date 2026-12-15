@@ -33,58 +33,94 @@ final class Handoff {
         if (from == null || !from.mac || state != 0) return;
         state = 1;
         host.busy();
-        host.toast("Apple Music : recherche de « " + from.title + " »…");
+        host.toast(Tr.t("Apple Music : recherche de « ") + from.title + (Tr.code().equals("en") ? "”…" : " »…"));
         final String query = (from.title + " " + from.artist).trim();
-        android.os.Bundle extras = new android.os.Bundle();
+        final android.os.Bundle extras = new android.os.Bundle();
         extras.putString(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/audio");
         extras.putString(android.provider.MediaStore.EXTRA_MEDIA_TITLE, from.title);
         extras.putString(android.provider.MediaStore.EXTRA_MEDIA_ARTIST, from.artist);
-        MediaController apple = PhoneWatch.controllerFor(APPLE_MUSIC);
+        // 1) La demande vocale d'Android (« joue … sur Apple Music ») : c'est ce que l'appli sait le mieux faire.
+        final StringBuilder tried = new StringBuilder("recherche");
         try {
-            if (apple != null) {
-                apple.getTransportControls().playFromSearch(query, extras);   // Apple Music déjà ouvert : sans changer d'écran
-            } else {
-                android.content.Intent i = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
-                i.setPackage(APPLE_MUSIC);
-                i.putExtras(extras);
-                i.putExtra(android.app.SearchManager.QUERY, query);
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
-            }
+            android.content.Intent i = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+            i.setPackage(APPLE_MUSIC);
+            i.putExtras(extras);
+            i.putExtra(android.app.SearchManager.QUERY, query);
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
         } catch (RuntimeException e) {
-            state = 0;
-            host.toast("Apple Music n'a pas pu être lancé (est-il installé ?)");
-            host.done(false);
-            return;
+            tried.append(" refusée (").append(e.getClass().getSimpleName()).append(")");
         }
         final long started = SystemClock.elapsedRealtime();
+        final boolean[] step = new boolean[3];      // 0 : « play » envoyé, 1 : recherche par la session, 2 : lien du catalogue
         final Runnable[] poll = new Runnable[1];
         poll[0] = () -> {
+            long elapsed = SystemClock.elapsedRealtime() - started;
             MediaController c = PhoneWatch.controllerFor(APPLE_MUSIC);
             android.media.MediaMetadata m = c == null ? null : c.getMetadata();
             android.media.session.PlaybackState st = c == null ? null : c.getPlaybackState();
             String t = m == null ? "" : String.valueOf(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE));
             boolean playing = st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING;
-            if (playing && sameTitle(t, from.title)) {
+            boolean right = sameTitle(t, from.title);
+            if (playing && right) {
                 // C'est le bon titre : même seconde que le Mac (+ le temps passé), puis le Mac se tait.
                 c.getTransportControls().seekTo(from.now());
                 RemoteService.macCommand("pause", null);
                 state = 0;
                 host.done(true);
-            } else if (SystemClock.elapsedRealtime() - started > 15000) {
+                return;
+            }
+            // 2) Le bon titre est chargé mais en pause : on appuie sur lecture.
+            if (right && !playing && !step[0] && elapsed > 1500) { step[0] = true; c.getTransportControls().play(); tried.append(", lecture"); }
+            // 3) Rien après 5 s : la recherche par la session d'Apple Music, si elle l'accepte.
+            if (!right && c != null && !step[1] && elapsed > 5000) { step[1] = true; c.getTransportControls().playFromSearch(query, extras); tried.append(", session"); }
+            // 4) Rien après 9 s : on cherche le titre dans le catalogue d'Apple et on ouvre son lien dans Apple Music.
+            if (!right && !step[2] && elapsed > 9000) { step[2] = true; tried.append(", lien"); openCatalog(from); }
+            if (elapsed > 24000) {
                 state = 0;
                 // On garde de quoi comprendre ce qui s'est passé (visible dans les réglages, sous « Mises à jour »).
                 String seen = c == null ? "aucune session Apple Music sur le téléphone"
                         : "Apple Music " + (playing ? "joue" : "ne joue pas") + " « " + t + " »";
                 ctx.getSharedPreferences("island", Context.MODE_PRIVATE).edit()
-                        .putString("crash.note", "Reprendre ici : cherché « " + query + " » ; " + seen).apply();
+                        .putString("crash.note", "Reprendre ici : cherché « " + query + " » (" + tried + ") ; " + seen).apply();
                 host.toast("Apple Music n'a pas lancé ce titre (" + seen + ") : le Mac continue.");
                 host.done(false);
-            } else {
-                main.postDelayed(poll[0], 400);
+                return;
             }
+            main.postDelayed(poll[0], 400);
         };
         main.postDelayed(poll[0], 800);
+    }
+
+    /** Cherche le titre dans le catalogue d'Apple (iTunes Search) puis ouvre son lien dans Apple Music. */
+    private void openCatalog(Now from) {
+        new Thread(() -> {
+            try {
+                String term = java.net.URLEncoder.encode((from.title + " " + from.artist).trim(), "UTF-8");
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(
+                        "https://itunes.apple.com/search?media=music&entity=song&limit=1&term=" + term).openConnection();
+                c.setConnectTimeout(4000);
+                c.setReadTimeout(4000);
+                StringBuilder body = new StringBuilder();
+                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = r.readLine()) != null) body.append(line);
+                }
+                org.json.JSONArray results = new org.json.JSONObject(body.toString()).optJSONArray("results");
+                if (results == null || results.length() == 0) return;
+                String link = results.getJSONObject(0).optString("trackViewUrl");
+                if (link.isEmpty()) return;
+                main.post(() -> {
+                    try {
+                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link));
+                        i.setPackage(APPLE_MUSIC);
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                        ctx.startActivity(i);
+                    } catch (RuntimeException ignored) { }
+                });
+            } catch (Exception ignored) {
+            }
+        }).start();
     }
 
     /** Même titre malgré les « (feat. …) », « - Single », accents et majuscules. */

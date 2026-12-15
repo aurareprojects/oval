@@ -25,7 +25,7 @@ public class ShareActivity extends Activity {
             if (many != null) uris.addAll(many);
         }
         if (uris.isEmpty() || !RemoteService.linked()) {
-            Toast.makeText(this, uris.isEmpty() ? "Rien à envoyer" : "Mirror n'est pas relié au Mac", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Tr.t(uris.isEmpty() ? "Rien à envoyer" : "Mirror n'est pas relié au Mac"), Toast.LENGTH_SHORT).show();
         } else {
             RemoteService.upload(uris);
         }
