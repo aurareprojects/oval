@@ -259,7 +259,8 @@ final class IslandModel: ObservableObject {
             // Le premier est le titre en cours.
             queueCurrentKey = state.items.first?.key
             let next = Array(state.items.dropFirst())
-            queueMarked.formIntersection(next.map(\.key))          // un titre joué ou retiré perd sa pastille
+            // Un titre joué ou retiré perd sa pastille (mais une liste vide, pas encore lue, ne doit rien effacer).
+            if !next.isEmpty { queueMarked.formIntersection(next.map(\.key)) }
             if next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
         }
     }
@@ -271,7 +272,10 @@ final class IslandModel: ObservableObject {
     }
 
     // Titres que nous avons déplacés ici : une pastille les signale (comme sur le téléphone).
-    @Published private(set) var queueMarked: Set<String> = []
+    // Gardées d'un lancement à l'autre : la pastille ne disparaît pas quand on relance l'app.
+    @Published private(set) var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {
+        didSet { UserDefaults.standard.set(Array(queueMarked), forKey: "queueMarked") }
+    }
     func isMarked(_ item: NowQueue.Item) -> Bool { item.manual || queueMarked.contains(item.key) }
 
     /// Place `item` à l'indice `to` de la liste affichée (0 : juste après le titre en cours).

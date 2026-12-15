@@ -37,11 +37,10 @@ struct UpNextPanel: View {
             }
             .frame(height: content, alignment: .topLeading)
             .id("top")
-            .background(GeometryReader { Color.clear.preference(key: ScrollOffsetKey.self, value: -$0.frame(in: .named("upnext")).minY) })
-            }
+            .background(ScrollSpy { model.queueScroll = $0 })
+                        }
             .coordinateSpace(name: "upnext")
             .onChange(of: model.queueScrollTop) { _ in withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) } }
-            .onPreferenceChange(ScrollOffsetKey.self) { model.queueScroll = $0 }
             .frame(height: Self.row * CGFloat(shown))
             // Dégradés noirs sur les bords : ils apparaissent et disparaissent en fondu selon le défilement.
             .overlay(alignment: .top) {
@@ -85,9 +84,31 @@ struct UpNextPanel: View {
     }
 }
 
-private struct ScrollOffsetKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+/// Lit le défilement réel de la liste (la vue AppKit qui défile) : sûr, contrairement aux préférences.
+private struct ScrollSpy: NSViewRepresentable {
+    let changed: (CGFloat) -> Void
+
+    func makeNSView(context: Context) -> NSView { Spy(changed) }
+    func updateNSView(_ view: NSView, context: Context) { (view as? Spy)?.changed = changed }
+
+    final class Spy: NSView {
+        var changed: (CGFloat) -> Void
+        private var observer: NSObjectProtocol?
+        init(_ changed: @escaping (CGFloat) -> Void) { self.changed = changed; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let scroll = enclosingScrollView else { return }
+            scroll.contentView.postsBoundsChangedNotifications = true
+            observer = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
+                                                              object: scroll.contentView, queue: .main) { [weak self, weak scroll] _ in
+                guard let scroll else { return }
+                self?.changed(scroll.contentView.bounds.origin.y)
+            }
+        }
+        deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+    }
 }
 
 private struct UpNextRow: View {
