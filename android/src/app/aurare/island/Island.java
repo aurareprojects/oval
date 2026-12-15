@@ -162,11 +162,26 @@ final class Island {
     /** Une app du téléphone a changé. */
     void phoneChanged() {
         Now next = PhoneWatch.phoneNow();
+        tellMac(next);
         holdSeek(next);
         transition(false, phone, next);
         phone = next;
         if (last != null && !last.mac && upNext != null) feedPhoneQueue(false);
         refresh();
+    }
+
+    /** Dit au Mac ce que joue le téléphone (seulement quand le titre ou lecture/pause change). */
+    private String phoneKey = "";
+    void forgetPhoneKey() { phoneKey = ""; }
+    void tellMac(Now now) {
+        String key = now == null ? "" : now.title + "|" + now.playing;
+        if (key.equals(phoneKey)) return;
+        phoneKey = key;
+        try {
+            RemoteService.sendMac("phone_state", new JSONObject().put("playing", now != null && now.playing)
+                    .put("title", now == null ? "" : now.title).put("artist", now == null ? "" : now.artist)
+                    .put("position", now == null ? 0 : now.now() / 1000.0));
+        } catch (Exception ignored) { }
     }
 
     void lookChanged(JSONObject look) {

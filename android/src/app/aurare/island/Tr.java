@@ -37,6 +37,7 @@ final class Tr {
         add("Impossible d'ouvrir le relais : redémarre l'appli.", "Couldn't open the relay: restart the app.");
         add("Téléchargement de la mise à jour…", "Downloading the update…");
         add("Déjà à jour (", "Already up to date ("); add("Mise à jour impossible : ", "Update failed: ");
+        add("Playlist ouverte dans Apple Music : appuie sur lecture", "Playlist opened in Apple Music: press play");
         add("Apple Music : recherche de « ", "Apple Music: looking for “");
     }
 

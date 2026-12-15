@@ -207,6 +207,11 @@ final class IslandModel: ObservableObject {
 
     /// Les autres sources en pause, à reprendre d'un clic (voir Sources.swift).
     @Published var others: [OtherSource] = []
+    /// Ce que joue un téléphone branché (envoyé par lui) ; `nil` s'il ne joue rien.
+    struct PhoneNow: Equatable { var phone: String; var title: String; var artist: String; var position: Double }
+    @Published var phoneNow: PhoneNow?
+    /// Posé par le serveur : reprendre ce titre sur le Mac.
+    var takeFromPhone: ((PhoneNow) -> Void)?
 
     /// Où sort le son du Mac (« Quantum 2626 », « AirPods »…), relu toutes les 5 s : on change de sortie sans prévenir.
     /// Les lecteurs entre lesquels on glisse (celui qui joue et ceux qu'on peut reprendre), dans un ordre fixe.

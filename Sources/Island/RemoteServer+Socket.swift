@@ -33,6 +33,7 @@ extension RemoteServer {
             case .failed, .cancelled:
                 done()
                 self?.clients[id] = nil
+                if let name = self?.names[id], self?.model.phoneNow?.phone == name { self?.model.phoneNow = nil }
                 self?.names[id] = nil
                 self?.connected = self?.clients.count ?? 0
                 self?.phonesChanged()
@@ -127,6 +128,12 @@ extension RemoteServer {
         case "source_play":
             guard let bundle = message["bundle"] as? String, model.others.contains(where: { $0.bundle == bundle }) else { return }
             model.players.play(bundle)
+        case "phone_state":
+            let title = String((message["title"] as? String ?? "").prefix(200))
+            if message["playing"] as? Bool == true, !title.isEmpty {
+                model.phoneNow = .init(phone: names[id] ?? tr("Téléphone"), title: title,
+                                       artist: String((message["artist"] as? String ?? "").prefix(200)), position: message["position"] as? Double ?? 0)
+            } else if model.phoneNow?.phone == (names[id] ?? tr("Téléphone")) { model.phoneNow = nil }
         case "handoff_to_mac":
             guard let title = message["title"] as? String, !title.isEmpty else { return }
             handoffToMac(title: String(title.prefix(200)), artist: String((message["artist"] as? String ?? "").prefix(200)),

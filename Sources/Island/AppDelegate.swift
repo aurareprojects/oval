@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "capsule.fill", accessibilityDescription: "Oval")
         let server = RemoteServer(model: island!.model)
+        island!.model.takeFromPhone = { [weak server] phone in server?.handoffToMac(title: phone.title, artist: phone.artist, position: phone.position) }
         self.server = server
         pairing = PairingWindow(server: server)
 

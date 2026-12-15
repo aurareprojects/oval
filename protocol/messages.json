@@ -34,6 +34,12 @@
       "android": "send"
     },
     {
+      "type": "phone_state",
+      "fields": "playing, title, artist, position",
+      "role": "ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre)",
+      "android": "send"
+    },
+    {
       "type": "handoff_to_mac",
       "fields": "title, artist, position",
       "role": "Reprendre sur le Mac : le titre du téléphone continue sur le Mac, à la même seconde",

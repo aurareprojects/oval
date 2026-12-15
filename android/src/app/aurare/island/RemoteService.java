@@ -257,6 +257,7 @@ public class RemoteService extends Service {
             String host = prefs.getString("host", null), token = prefs.getString("token", null);
             if (host == null || token == null) break;
             Pin trust = new Pin(prefs.getString("key", ""));
+            final boolean[] announced = new boolean[1];
             try (Link l = new Link(host, trust)) {
                 link = l;
                 // Appairé avant les empreintes : on retient celle de ce Mac.
@@ -269,6 +270,7 @@ public class RemoteService extends Service {
                         running = false;
                     }
                     delay = 1000;
+                    if (!announced[0] && "state".equals(message.optString("type"))) { announced[0] = true; main.post(() -> { island.forgetPhoneKey(); island.phoneChanged(); }); }   // à la connexion : dire au Mac ce que joue le téléphone
                     main.post(() -> receive(message));
                 }
             } catch (Exception e) {

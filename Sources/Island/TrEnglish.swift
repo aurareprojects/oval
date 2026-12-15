@@ -8,7 +8,7 @@ extension Tr {
         "Général": "General", "Batterie": "Battery", "Connectivité": "Connectivity", "Concentration": "Focus",
         "Écran": "Display", "Son": "Sound", "Lecture en cours": "Now Playing", "Calendrier": "Calendar",
         "Fichiers": "Files", "Écran verrouillé": "Lock Screen", "Téléphone": "Phone", "À propos": "About",
-        "Qualité audio": "Audio quality", "Notifications": "Notifications", "Activités en direct": "Live Activities",
+        "Qualité audio": "Audio quality", "Notifications": "Notifications", "Reprendre ce titre sur le Mac": "Continue this track on the Mac", "Téléphone": "Phone", "Activités en direct": "Live Activities",
         "Audio": "Audio", "Bientôt": "Soon", "Langue": "Language", "Automatique": "Automatic", "Français": "Français",
         // Général
         "Ouvrir au démarrage": "Open at login", "Afficher dans le Dock": "Show in Dock",
