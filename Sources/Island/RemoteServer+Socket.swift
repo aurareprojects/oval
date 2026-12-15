@@ -10,9 +10,9 @@ extension RemoteServer {
 
     /// La liste des téléphones a changé : le modèle la garde (pour « envoyer à… »), chaque télécommande la reçoit.
     func phonesChanged() {
-        let list = clients.keys.compactMap { names[$0] }.sorted()
-        model.phones = list.map { Phone(name: $0) }
-        let message: [String: Any] = ["type": "phones", "phones": list.map { ["name": $0] }]
+        let phones = clients.keys.compactMap { key in names[key].map { Phone(id: key.hashValue, name: $0) } }.sorted { $0.name < $1.name }
+        model.phones = phones
+        let message: [String: Any] = ["type": "phones", "phones": phones.map { ["name": $0.name] }]
         clients.values.forEach { send(message, to: $0) }
     }
 

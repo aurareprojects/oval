@@ -9,28 +9,76 @@ extension RemoteServer {
 
     // MARK: - Mac → téléphone
 
-    /// Des fichiers lâchés sur la pilule : on les propose à tous les téléphones branchés.
-    func sendFiles(_ urls: [URL]) {
-        guard !clients.isEmpty else { model.fileNote = "Aucun téléphone branché"; clearNote(); return }
-        var sent = 0
-        for url in urls where url.isFileURL {
-            let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentTypeKey])
-            guard values?.isRegularFile == true, let size = values?.fileSize else { continue }   // pas de dossiers
-            guard Int64(size) <= Self.maxFileSize else { model.fileNote = "« \(url.lastPathComponent) » dépasse 1 Go"; clearNote(); continue }
-            let id = UUID().uuidString
-            offered[id] = url
-            offeredSize[id] = Int64(size)
-            offerOrder.append(id)
-            if offerOrder.count > 5 { let old = offerOrder.removeFirst(); offered[old] = nil; offeredSize[old] = nil }
-            let message: [String: Any] = ["type": "file_offer", "id": id, "name": url.lastPathComponent, "size": size,
-                                          "mime": values?.contentType?.preferredMIMEType ?? "application/octet-stream"]
-            clients.values.forEach { send(message, to: $0) }
-            model.fileNote = nil
-            model.transfer = Transfer(name: url.lastPathComponent, phone: model.phones.map(\.name).joined(separator: ", "),
-                                      direction: .out, url: url)
-            sent += 1
+    /// Des fichiers (ou dossiers) lâchés sur la pilule. Un seul téléphone branché : c'est lui. Plusieurs : celui
+    /// qui était sous le fichier (`phoneIndex`, voir la carte « déposer »). Un dossier part en .zip.
+    func sendFiles(_ urls: [URL], phoneIndex: Int?) {
+        let phones = model.phones
+        guard !phones.isEmpty else { model.fileNote = "Aucun téléphone branché"; clearNote(); return }
+        var targets = phones
+        if phones.count > 1 {
+            guard let i = phoneIndex, phones.indices.contains(i) else { model.fileNote = "Dépose sur un téléphone"; clearNote(); return }
+            targets = [phones[i]]
         }
-        if sent > 0 { model.mode = .files }
+        let ids = Set(targets.map(\.id))
+        let label = targets.map(\.name).joined(separator: ", ")
+        for url in urls where url.isFileURL {
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
+            if values?.isDirectory == true {
+                zip(folder: url, label: label) { [weak self] zipped in self?.offer(zipped, to: ids, label: label, temporary: true) }
+            } else if values?.isRegularFile == true {
+                offer(url, to: ids, label: label, temporary: false)
+            }
+        }
+    }
+
+    /// Un dossier devient un .zip temporaire (la carte montre « Préparation » pendant ce temps).
+    private func zip(folder: URL, label: String, done: @escaping (URL) -> Void) {
+        let name = folder.lastPathComponent + ".zip"
+        model.fileNote = nil
+        model.mode = .files
+        model.transfer = Transfer(name: name, phone: label, direction: .out, preparing: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("MirrorSend", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let target = Self.unique(dir.appendingPathComponent(name))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            process.arguments = ["-c", "-k", "--keepParent", "--norsrc", "--noextattr", "--noqtn", folder.path, target.path]
+            try? process.run()
+            process.waitUntilExit()
+            DispatchQueue.main.async {
+                if process.terminationStatus == 0 { done(target) }
+                else { self.model.transfer = nil; self.model.fileNote = "Impossible de compresser « \(folder.lastPathComponent) »"; self.clearNote() }
+            }
+        }
+    }
+
+    /// Propose un fichier aux téléphones choisis (leurs identifiants).
+    private func offer(_ url: URL, to ids: Set<Int>, label: String, temporary: Bool) {
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
+        guard let size = values?.fileSize else { return }
+        guard Int64(size) <= Self.maxFileSize else {
+            model.transfer = nil
+            model.fileNote = "« \(url.lastPathComponent) » dépasse 1 Go"
+            clearNote()
+            return
+        }
+        let id = UUID().uuidString
+        offered[id] = url
+        offeredSize[id] = Int64(size)
+        offerOrder.append(id)
+        if offerOrder.count > 5 {
+            let old = offerOrder.removeFirst()
+            if let u = offered[old], u.path.hasPrefix(FileManager.default.temporaryDirectory.path) { try? FileManager.default.removeItem(at: u) }
+            offered[old] = nil
+            offeredSize[old] = nil
+        }
+        let message: [String: Any] = ["type": "file_offer", "id": id, "name": url.lastPathComponent, "size": size,
+                                      "mime": values?.contentType?.preferredMIMEType ?? "application/octet-stream"]
+        for (key, client) in clients where ids.contains(key.hashValue) { send(message, to: client) }
+        model.fileNote = nil
+        model.mode = .files
+        model.transfer = Transfer(name: url.lastPathComponent, phone: label, direction: .out, url: url)
     }
 
     /// Un téléphone dit où il en est.

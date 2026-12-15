@@ -37,7 +37,8 @@ enum Snapshot {
                               open: true)
         }
         if state == "search" { model.searchText = "justice" }
-        if state == "files" { model.phones = [Phone(name: "Galaxy S25")]; model.dropActive = true }
+        if state == "files" { model.phones = [Phone(id: 1, name: "Galaxy S25")]; model.dropActive = true }
+        if state == "multi" { model.phones = [Phone(id: 1, name: "Galaxy S25"), Phone(id: 2, name: "Pixel 9")]; model.dropActive = true; model.dropIndex = 1 }
         if state == "sending" || state == "received" {
             let done = state == "received"
             model.transfer = Transfer(name: "IMG_20261216_182244_très_long_nom_de_fichier.jpg", phone: "Galaxy S25",

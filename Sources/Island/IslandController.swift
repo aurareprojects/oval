@@ -25,15 +25,27 @@ final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
         model?.dropActive = true
         return .copy
     }
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
-    override func draggingExited(_ sender: NSDraggingInfo?) { model?.dropActive = false }
-    override func draggingEnded(_ sender: NSDraggingInfo) { model?.dropActive = false }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        model?.dropIndex = phoneIndex(sender)
+        return .copy
+    }
+    override func draggingExited(_ sender: NSDraggingInfo?) { model?.dropActive = false; model?.dropIndex = nil }
+    override func draggingEnded(_ sender: NSDraggingInfo) { model?.dropActive = false; model?.dropIndex = nil }
+
+    /// Plusieurs téléphones : la carte les montre en colonnes égales ; celle sous le curseur reçoit le fichier.
+    private func phoneIndex(_ sender: NSDraggingInfo) -> Int? {
+        guard let count = model?.phones.count, count > 1 else { return nil }
+        let x = convert(sender.draggingLocation, from: nil).x - (bounds.midX - Theme.expandedWidth / 2)
+        return min(max(Int(x / (Theme.expandedWidth / CGFloat(count))), 0), count - 1)
+    }
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let index = phoneIndex(sender)
         model?.dropActive = false
+        model?.dropIndex = nil
         let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: fileOptions) as? [URL] ?? []
         guard !urls.isEmpty else { return false }
-        model?.onDrop?(urls)
+        model?.onDrop?(urls, index)
         return true
     }
 }

@@ -116,7 +116,7 @@ final class RemoteServer: ObservableObject {
         }
         others = model.$others.sink { [weak self] _ in DispatchQueue.main.async { self?.broadcast() } }
         // Une pastille posée sur le Mac doit aussi apparaître sur le téléphone : on renvoie la file.
-        model.onDrop = { [weak self] urls in self?.sendFiles(urls) }
+        model.onDrop = { [weak self] urls, index in self?.sendFiles(urls, phoneIndex: index) }
         modeWatch = model.$mode.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.sendMode() }
         }

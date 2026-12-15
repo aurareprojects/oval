@@ -9,6 +9,7 @@ enum IslandMode: String {
 
 /// Un téléphone branché en ce moment.
 struct Phone: Equatable {
+    let id: Int            // identifie la connexion (deux téléphones peuvent porter le même nom)
     let name: String
 }
 
@@ -21,5 +22,6 @@ struct Transfer: Equatable {
     var direction: Direction
     var fraction: Double = 0
     var state: State = .active
+    var preparing = false       // un dossier qu'on compresse avant de l'envoyer
     var url: URL?               // le fichier (pour son icône et « Afficher »)
 }

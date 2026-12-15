@@ -18,7 +18,35 @@ struct FilesCard: View {
 
     // MARK: Déposer
 
-    private var drop: some View {
+    @ViewBuilder private var drop: some View {
+        if model.phones.count > 1 { chooser } else { single }
+    }
+
+    /// Plusieurs téléphones : une colonne chacun, celle sous le fichier s'allume (le Mac décide d'après la position).
+    private var chooser: some View {
+        VStack(spacing: 10) {
+            Text("Déposer sur un téléphone").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ForEach(Array(model.phones.enumerated()), id: \.element.id) { index, phone in
+                    let on = model.dropIndex == index
+                    VStack(spacing: 8) {
+                        Image(systemName: on ? "arrow.down.doc.fill" : "iphone").font(.system(size: 24))
+                            .symbolRenderingMode(.hierarchical)
+                        Text(phone.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(on ? 0.22 : 0.07)))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(.white.opacity(on ? 0.9 : 0.25), style: StrokeStyle(lineWidth: 1.5, dash: on ? [] : [6, 5])))
+                    .animation(.easeOut(duration: 0.12), value: on)
+                }
+            }
+        }
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var single: some View {
         let none = model.phones.isEmpty
         return VStack(spacing: 10) {
             ZStack {
@@ -76,6 +104,7 @@ struct FilesCard: View {
         case (.done, .out): return "Envoyé à \(t.phone)"
         case (.done, .incoming): return "Reçu de \(t.phone)"
         case (.failed, _): return "N'est pas arrivé"
+        case (.active, .out) where t.preparing: return "Préparation du dossier…"
         case (.active, .out): return "Vers \(t.phone) · \(Int(t.fraction * 100)) %"
         case (.active, .incoming): return "De \(t.phone) · \(Int(t.fraction * 100)) %"
         }
