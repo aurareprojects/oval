@@ -41,9 +41,10 @@ final class UpNext {
         void art(String path, java.util.function.Consumer<Bitmap> done);
         /** Le clavier a besoin d'une fenêtre qui prend le focus. */
         void typing(boolean on);
+        void resized();                 // la liste a changé de hauteur
     }
 
-    static final float HEIGHT = 330;                 // dp, avec le champ de recherche
+    static final int MAX_ROWS = 5;                    // lignes visibles d'un coup, au-delà on défile
     private static final float ROW = 54;             // dp
 
     private static final class Song {
@@ -221,8 +222,23 @@ final class UpNext {
 
     private boolean searching() { return !query().isEmpty(); }
 
+    /** Hauteur de la liste : celle de ses lignes (jusqu'à 5), plus le titre et le champ de recherche. */
+    int heightPx() {
+        List<Song> list = searching() ? found : queue;
+        int shown = list.isEmpty() ? 0 : Math.min(list.size(), MAX_ROWS);
+        int body = shown == 0 ? 90 : shown * (int) ROW;
+        if (searching() && shown < 3) body = Math.max(body, 3 * (int) ROW);
+        return dp(30 + (canAdd ? 36 + 6 : 0) + body);
+    }
+
+    private int lastHeight;
+
     private void draw() {
         rows.removeAllViews();
+        main.post(() -> {
+            int h = heightPx();
+            if (h != lastHeight) { lastHeight = h; host.resized(); }
+        });
         List<Song> list = searching() ? found : queue;
         title.setText(searching() ? "Résultats" : "À suivre");
         if (list.isEmpty()) {

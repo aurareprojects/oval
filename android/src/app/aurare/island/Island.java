@@ -390,9 +390,10 @@ final class Island {
             @Override public void send(String type, JSONObject message) { RemoteService.sendMac(type, message); }
             @Override public void art(String path, java.util.function.Consumer<Bitmap> done) { RemoteService.fetchArt(path, done); }
             @Override public void typing(boolean on) { setTyping(on); }
+            @Override public void resized() { queueResized(); }
         });
         queueBox = new LinearLayout(ctx);
-        queueBox.addView(upNext.view, new LinearLayout.LayoutParams(-1, dp(UpNext.HEIGHT)));
+        queueBox.addView(upNext.view, new LinearLayout.LayoutParams(-1, upNext.heightPx()));
         queueBox.setAlpha(0);
         queueBox.setVisibility(View.INVISIBLE);
         island.addView(queueBox, new FrameLayout.LayoutParams(openW(), ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -723,7 +724,7 @@ final class Island {
         int shift = Math.abs(pillShift());
         params.width = full ? openW() + 2 * edge
                 : Math.min(pillW() + 2 * shift + 2 * edge, screenW());
-        params.height = full ? boxHeight() + dp(UpNext.HEIGHT) + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        params.height = full ? collapsedTop() + boxHeight() + upNext.heightPx() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
         try {
             wm.updateViewLayout(host, params);
         } catch (RuntimeException ignored) {
@@ -742,7 +743,22 @@ final class Island {
         return Math.max(-room, Math.min(room, Math.round(holeDx + dp(nudgeX))));
     }
 
-    private int topPad() { return Math.max(cutoutBottom, dp(PILL_H)) + dp(10); }
+    /** Où commence la pilule (et l'îlot ouvert) : centrée sur la caméra, plus le réglage. */
+    private int collapsedTop() {
+        return Math.max(Math.round((cutoutTop + cutoutBottom) / 2f - pillH() / 2f + dp(nudgeY)), 0);
+    }
+
+    /** La liste a changé de hauteur : on la redimensionne et on replace l'îlot. */
+    private void queueResized() {
+        if (upNext == null || queueBox == null) return;
+        ViewGroup.LayoutParams lp = upNext.view.getLayoutParams();
+        lp.height = upNext.heightPx();
+        upNext.view.setLayoutParams(lp);
+        if (expanded) fixWindow(true);
+        setOpen(open);
+    }
+
+    private int topPad() { return Math.max(cutoutBottom - collapsedTop(), dp(PILL_H)) + dp(10); }
 
     private int boxHeight() {
         box.setPadding(dp(SIDE), topPad(), dp(SIDE), dp(16));
@@ -755,7 +771,7 @@ final class Island {
     private void setOpen(float t) {
         open = t;
         float tc = Math.min(Math.max(t, 0), 1);
-        int boxH = boxHeight(), queueH = dp(UpNext.HEIGHT) + dp(14);
+        int boxH = boxHeight(), queueH = upNext.heightPx() + dp(14);
         float q = Math.min(Math.max(pageT, 0), 1.05f);
         float content = boxH + queueH * q;
         int pillW = pillW(), openW = openW();
@@ -763,11 +779,11 @@ final class Island {
         float h = pillH() + (content - pillH()) * Math.max(t, 0);
         float radius = pillH() / 2f + (dp(30) - pillH() / 2f) * tc;
         // Replié : à la hauteur de la caméra ; déplié : en haut de l'écran.
-        int collapsedTop = Math.max(Math.round((cutoutTop + cutoutBottom) / 2f - pillH() / 2f + dp(nudgeY)), 0);
+        int collapsedTop = collapsedTop();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) island.getLayoutParams();
         lp.width = Math.round(w);
         lp.height = Math.round(h);
-        lp.topMargin = Math.round(collapsedTop * (1 - tc));
+        lp.topMargin = collapsedTop;   // le haut ne bouge pas : l'îlot grandit vers le bas, comme sur le Mac
         island.setLayoutParams(lp);
         // Replié : décalé vers le trou de la caméra (et le calibrage) ; déplié : au milieu de l'écran.
         int shift = Math.round(pillShift() * (1 - tc));

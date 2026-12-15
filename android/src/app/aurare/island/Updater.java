@@ -80,6 +80,10 @@ final class Updater {
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(activity.getPackageName());
         if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        // Les sessions d'installation jamais terminées s'accumulent (Android en refuse plus de ~50 : « Too many active sessions ») : on les ferme.
+        for (PackageInstaller.SessionInfo old : installer.getMySessions()) {
+            try { installer.abandonSession(old.getSessionId()); } catch (RuntimeException ignored) { }
+        }
         int id = installer.createSession(params);
         try (PackageInstaller.Session session = installer.openSession(id)) {
             try (InputStream in = open(url, pin); OutputStream out = session.openWrite("island", 0, -1)) {
