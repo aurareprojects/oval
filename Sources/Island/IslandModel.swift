@@ -292,7 +292,21 @@ final class IslandModel: ObservableObject {
     }
 
     /// La file existe seulement pour Music (seule app dont on lit la suite).
-    var canShowQueue: Bool { track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music" }
+    var canShowQueue: Bool { designMode || (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
+
+    /// « --snapshot » : l'îlot est dessiné avec de fausses données, sans lecteur ni réseau (voir Snapshot.swift).
+    var designMode = false
+
+    /// Pour les photos de design seulement : montre les deux boutons d'une ligne balayée.
+    func designSwipe(key: String) { queueRevealed = key }
+
+    /// Pour les photos de design seulement : pose une file, ouverte ou non.
+    func designQueue(_ items: [NowQueue.Item], open: Bool, canMove: Bool = true) {
+        queue = items
+        queueCanMove = canMove
+        queueCanPlay = true
+        queueOpen = open
+    }
 
     func setQueue(open value: Bool) {
         guard value != queueOpen, !value || canShowQueue else { return }

@@ -32,6 +32,7 @@ final class IslandWindow {
     private var startedOnArtwork = false
     private var startedOnQueue = false
     private var scrolling = false
+    private var lastWheelStep = Date.distantPast
     private var settings: Settings { .shared }
 
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
@@ -212,7 +213,22 @@ final class IslandWindow {
 
     /// Gestes à deux doigts sur l'îlot.
     func scrolled(_ event: NSEvent) {
-        guard event.hasPreciseScrollingDeltas, event.momentumPhase == [] else { return }
+        // Molette de souris : Maj + molette = le geste de côté (page suivante / précédente, ou titre sur la pochette).
+        if !event.hasPreciseScrollingDeltas {
+            guard event.modifierFlags.contains(.shift), state.expanded else { return }
+            // macOS range le défilement Maj + molette tantôt en X, tantôt en Y selon la souris.
+            let step = event.scrollingDeltaX != 0 ? event.scrollingDeltaX : event.scrollingDeltaY
+            guard step != 0, Date().timeIntervalSince(lastWheelStep) > 0.3 else { return }   // un cran = un changement
+            lastWheelStep = Date()
+            let forward = step < 0
+            if model.hasPages && !overArtwork(event.locationInWindow) {
+                model.show(page: model.page + (forward ? 1 : -1))
+            } else if settings.swipeToSkip {
+                if forward { model.next() } else { model.previous() }
+            }
+            return
+        }
+        guard event.momentumPhase == [] else { return }
         if event.phase == .began { swipe = .zero; swiped = false }
         // Ramené au mouvement des doigts, quel que soit le réglage de défilement du Mac.
         var sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
