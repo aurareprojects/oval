@@ -301,6 +301,8 @@ final class IslandWindow {
             }
             return
         }
+        // Sur la liste « À suivre » : les doigts qui montent ou descendent la font défiler, rien d'autre (sinon l'îlot se refermait).
+        if state.expanded, model.queueOpen, overQueue(event.locationInWindow) { swipe = .zero; return }
         guard event.momentumPhase == [] else { return }
         if event.phase == .began { swipe = .zero; swiped = false }
         // Ramené au mouvement des doigts, quel que soit le réglage de défilement du Mac.

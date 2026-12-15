@@ -837,6 +837,14 @@ final class Island {
         handoffB.setText(Tr.t(toMac ? "Reprendre sur le Mac" : "Reprendre ici"));
         handoffB.setVisibility((now.mac && now.playing && handoff.idle()) || toMac ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
+        // Qualité connue : la vague Apple Lossless remplace l'icône de l'app, à gauche du texte (comme sur le Mac).
+        if (!grade.isEmpty()) {
+            Drawable wave = ctx.getDrawable(R.drawable.lossless_wave);
+            wave.setBounds(0, 0, dp(15), dp(9));
+            tag.setCompoundDrawablesRelative(wave, null, null, null);
+            tag.setCompoundDrawablePadding(dp(5));
+            tag.setPadding(dp(8), dp(1), dp(8), dp(2));
+        }
         title.setEllipsize(now.file ? android.text.TextUtils.TruncateAt.MIDDLE : android.text.TextUtils.TruncateAt.END);
         if (now.file) {          // un fichier : ni commandes, ni liste ; son icône ; « Ouvrir » s'il est arrivé
             art.setImageResource(R.drawable.file_glyph);
