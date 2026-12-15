@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 
 // D'où vient le morceau : macOS désigne la source active (SystemSource).
 // Si c'est Apple Music ou Spotify, on les interroge en plus par AppleScript
@@ -121,6 +122,26 @@ final class MediaPlayers {
                                                           object: nil, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.rewire() }
         }
+        // Même chose quand la sortie change (carte son branchée ou débranchée, casque) : les
+        // branchements gardent l'horloge de l'ancienne sortie et le son saccade. On attend que la
+        // sortie soit stable (un branchement fait plusieurs annonces), puis on refait tout.
+        for selector in [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices] {
+            var address = AudioOutputs.address(selector)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
+                self?.outputMoved?.cancel()
+                let work = DispatchWorkItem { [weak self] in
+                    let now = AppVolume.defaultOutput()
+                    // Rien à refaire si la sortie qui sert est la même qu'avant.
+                    guard now != self?.lastOutput else { return }
+                    self?.lastOutput = now
+                    OneAtATime.log("sortie changée : branchements son refaits")
+                    self?.rewire()
+                }
+                self?.outputMoved = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+            }
+        }
+        lastOutput = AppVolume.defaultOutput()
         // Un premier événement calme : Island vient de démarrer, rien n'est à couper.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             self?.watched.update()
@@ -133,6 +154,9 @@ final class MediaPlayers {
         system.start()
         refresh()
     }
+
+    private var outputMoved: DispatchWorkItem?
+    private var lastOutput = AudioDeviceID(0)
 
     private func rewire() {
         OneAtATime.log("réveil : branchements son refaits")

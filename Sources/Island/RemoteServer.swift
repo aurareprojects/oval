@@ -448,11 +448,15 @@ final class RemoteServer: ObservableObject {
             }
             return reply(true, "")
         }
-        model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok, why in
-            reply(ok, why)
-            // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
-            guard ok, position > 3 else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { _ = self?.perform("seek", position) }
+        // Une demi-seconde de calme : Deezer affiche « quelqu'un écoute en même temps » sur le
+        // téléphone si le Mac démarre avant qu'il ait fini de s'arrêter.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            self?.model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok, why in
+                reply(ok, why)
+                // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
+                guard ok, position > 3 else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { _ = self?.perform("seek", position) }
+            }
         }
     }
 
