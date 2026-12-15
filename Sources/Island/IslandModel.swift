@@ -286,6 +286,8 @@ final class IslandModel: ObservableObject {
     @Published var queueOpen = false
     var queueCanPlay = false, queueCanMove = false
     var queueLoading = false
+    /// Deezer ne prévient pas quand sa file change : tant que la liste est ouverte, on la relit toutes les 1,5 s.
+    var queuePoll: Timer?
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
     @Published var searchHits: [Search.Hit] = []
     @Published var searchAdded: Set<String> = []

@@ -53,6 +53,7 @@ final class RemoteServer: ObservableObject {
     var movedKeys = Set<String>()     // titres déplacés depuis le téléphone
     private(set) var fingerprint: String?          // voir Certificate.fingerprint
     var checkingQueue = false
+    var queuePoll: Timer?
     var hits: [String: Search.Hit] = [:]     // résultats envoyés, les seuls qu'on accepte d'ajouter
     var lastTitle = ""
     /// Le titre en cours et ceux d'avant : macOS ne donne que la suite de la file.
@@ -140,6 +141,11 @@ final class RemoteServer: ObservableObject {
                 guard let self, !self.clients.isEmpty else { return }
                 self.clients.values.forEach { self.send(self.queueMessage(), to: $0) }
             }
+        }
+        // Deezer ne prévient pas quand sa file change (un titre ajouté dans son app) : les téléphones branchés la relisent toutes les 1,5 s.
+        queuePoll = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            guard let self, !clients.isEmpty, piloted else { return }
+            checkQueue()
         }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }

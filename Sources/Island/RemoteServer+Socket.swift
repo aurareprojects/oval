@@ -156,7 +156,7 @@ extension RemoteServer {
                     guard let after = message["after"] as? String, keys.contains(after) else { return }
                     model.players.deezer.move(key, after: after) { [weak self] in self?.readQueue() }
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.readQueue() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.readQueue() }
             } else if type == "queue_play" {
                 NowQueue.run("play", item: key) { [weak self] in self?.show($0) }
             } else {

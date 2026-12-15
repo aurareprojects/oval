@@ -83,6 +83,14 @@ extension IslandModel {
         guard value != queueOpen, !value || canShowQueue else { return }
         if value { loadQueue() }
         withAnimation(value ? Theme.open : Theme.close) { queueOpen = value }
+        queuePoll?.invalidate()
+        queuePoll = nil
+        if value {
+            queuePoll = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+                guard let self, self.queueOpen, self.piloted, self.queueDrag == nil else { return }
+                self.loadQueue()
+            }
+        }
     }
 
     func loadQueue() {
@@ -108,7 +116,7 @@ extension IslandModel {
     func queuePlay(_ item: NowQueue.Item) {
         if piloted {
             players.deezer.play(item.key)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.loadQueue() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.loadQueue() }
             return
         }
         NowQueue.run("play", item: item.key) { [weak self] _ in
