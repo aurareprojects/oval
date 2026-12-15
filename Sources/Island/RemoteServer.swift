@@ -434,14 +434,18 @@ final class RemoteServer: ObservableObject {
         // devient celui du Mac (pause si ça joue, lecture sinon).
         if let t = model.track, t.bundleID == DeezerPilot.bundle,
            t.title.caseInsensitiveCompare(title) == .orderedSame {
-            _ = perform(t.isPlaying ? "pause" : "play", nil)
+            // Deezer n'accepte qu'un appareil à la fois : le démarrage du téléphone coupe le Mac une
+            // seconde. Un arrêt de moins de 3 s compte donc comme « ça jouait » : on met en pause.
+            let wasOn = t.isPlaying || Date().timeIntervalSince(stoppedAt) < 3
+            _ = perform(wasOn ? "pause" : "play", nil)
+            if wasOn { stoppedAt = .distantPast }
             return reply(true)
         }
         model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok in
             reply(ok)
             // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
             guard ok, position > 3 else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { _ = self?.perform("seek", position) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { _ = self?.perform("seek", position) }
         }
     }
 
@@ -578,7 +582,14 @@ final class RemoteServer: ObservableObject {
 
     // MARK: - État et commandes
 
+    private var wasPlaying = false
+    private var stoppedAt = Date.distantPast
+
     private func broadcast() {
+        // Quand la lecture du Mac s'arrête, on retient quand (voir `phonePlay`).
+        let playing = model.track?.isPlaying == true
+        if wasPlaying && !playing { stoppedAt = Date() }
+        wasPlaying = playing
         guard !clients.isEmpty else { return }
         let message = state()
         clients.values.forEach { send(message, to: $0) }

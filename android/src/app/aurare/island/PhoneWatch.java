@@ -109,7 +109,7 @@ public class PhoneWatch extends NotificationListenerService {
                 .putInt("savedVolume", audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)).apply();
         audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
         controller.getTransportControls().pause();
-        main.postDelayed(() -> handOver(controller), 350);
+        main.postDelayed(() -> handOver(controller), 200);
         main.postDelayed(this::restoreVolume, 900);
     }
 

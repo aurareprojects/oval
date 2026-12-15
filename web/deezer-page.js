@@ -37,7 +37,12 @@
       { method: "POST", body: JSON.stringify(body), credentials: "include" });
     return (await answer.json()).results;
   }
-  const token = async () => (await gateway("deezer.getUserData", {}, "null")).checkForm;
+  // Gardé dix minutes : une requête de moins avant chaque appel.
+  let known = null;
+  const token = async () => {
+    if (!known || Date.now() - known.at > 600000) known = { at: Date.now(), value: (await gateway("deezer.getUserData", {}, "null")).checkForm };
+    return known.value;
+  };
   let liked = null;
   const songs = new Map();       // détails des titres likés, lus une fois
 
@@ -134,12 +139,11 @@
       const bare = String(title).replace(/[(\[].*?[)\]]/g, " ").replace(/\s+/g, " ").trim() || title;
       const guests = ((String(title).match(/[(\[](?:feat\.?|ft\.?|with|avec)\s+([^)\]]*)/i) || [])[1] || "").trim();
       const queries = [...new Set([`${title}`, `${artist} ${bare}`, `${bare}`, guests && `${bare} ${guests}`].filter(Boolean))];
-      const tracks = [];
-      for (const query of queries) {
-        const found = await gateway("deezer.pageSearch",
-          { query, start: 0, nb: 25, suggest: false, artist_suggest: false, top_tracks: false }, await token());
-        tracks.push(...((found && found.TRACK && found.TRACK.data) || []));
-      }
+      // Toutes les formulations en même temps.
+      const key = await token();
+      const tracks = (await Promise.all(queries.map(query => gateway("deezer.pageSearch",
+        { query, start: 0, nb: 25, suggest: false, artist_suggest: false, top_tracks: false }, key)
+        .then(found => (found && found.TRACK && found.TRACK.data) || []).catch(() => [])))).flat();
       let best = null, bestScore = 0;
       for (const t of tracks) {
         const name = plain(t.SNG_TITLE), full = plain(t.SNG_TITLE + " " + (t.VERSION || ""));
@@ -155,10 +159,10 @@
       if (!best || bestScore < 6) return false;
       const song = id(best);
       if (list()[at()] && id(list()[at()]) === song) { player.control.play(); return true; }
-      const data = await gateway("song.getListData", { sng_ids: [song] }, await token());
+      const data = await gateway("song.getListData", { sng_ids: [song] }, key);
       if (!data || !data.data || !data.data.length) return false;
       player.addNextTracks(data.data, player.getContextTrack() || {});
-      await new Promise(done => setTimeout(done, 300));
+      await new Promise(done => setTimeout(done, 120));
       const index = list().findIndex((t, i) => i > at() && id(t) === song);
       if (index < 0) return false;
       await player.playTrackAtIndex(index);
