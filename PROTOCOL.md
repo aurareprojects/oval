@@ -160,7 +160,7 @@ L'îlot est un utilitaire : le **lecteur** est le premier de ses « modes » (en
 Du Mac vers le téléphone, sans nuage : on glisse un fichier sur la pilule du Mac.
 1. Le Mac garde le fichier (liste fermée en mémoire) et envoie `file_offer` `{ id, name, size, mime }` aux téléphones branchés ; `mode` passe à `files` le temps du transfert.
 2. Le téléphone télécharge `GET https://<mac>:8766/file/<id>?k=<jeton>` (même empreinte épinglée et même jeton que les pochettes) et l'enregistre dans Téléchargements.
-3. Il répond `file_status` `{ id, state: "receiving" | "done" | "failed", bytes? }` ; le Mac l'affiche dans la pilule.
+3. Il répond `file_status` `{ id, state: "receiving" | "done" | "failed" | "cancelled", bytes? }` (le Mac peut annuler avec `file_cancel` `{ id }`, le téléphone avec `cancelled`) ; le Mac l'affiche dans la pilule.
 Limites : 1 Go par fichier, 5 offres gardées. Un dossier déposé sur la pilule est compressé en .zip par le Mac, puis envoyé comme un fichier. Avec plusieurs téléphones branchés, la carte les montre en colonnes : le fichier ne part qu'à celui sous lequel on le dépose (l'offre n'est envoyée qu'à lui).
 
 **Téléphone → Mac** (menu « Partager » d'Android → Mirror) : `POST https://<mac>:8766/upload?k=<jeton>`, en-tête `X-Name` (nom du fichier, encodé en %), corps = les octets, `Content-Length` obligatoire. Le Mac l'écrit dans Téléchargements (nom rendu unique), répond `200 ok` (ou 401, 413, 400), et montre l'arrivée dans la pilule (notification repliée, carte « Reçu » avec « Afficher »). Aucun message JSON : tout passe par ce POST.

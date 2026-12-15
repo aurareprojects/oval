@@ -229,6 +229,8 @@ final class Island {
         }
         fileUri = null;
         main.removeCallbacks(fileEnd);
+        main.removeCallbacks(fileStall);
+        main.postDelayed(fileStall, 25000);       // plus rien n'avance : on le dit, la carte ne reste jamais coincée
         fileNow.title = name;
         fileNow.duration = total;
         fileNow.position = bytes;
@@ -240,6 +242,20 @@ final class Island {
     }
 
     private android.net.Uri fileUri;
+
+    /** Ce que fait « Annuler » (posé par RemoteService pour le transfert en cours). */
+    Runnable fileCancel;
+    private final Runnable fileStall = () -> { if (fileNow != null && fileUri == null) fileDone(fileNow.title, false, "", null, null); };
+
+    /** Annulé : la carte disparaît tout de suite. */
+    void fileClose() {
+        main.removeCallbacks(fileStall);
+        main.removeCallbacks(fileEnd);
+        fileNow = null;
+        fileCancel = null;
+        refresh();
+    }
+
     private String fileMime;
 
     /** Fini (ou raté) : on le dit (avec « Ouvrir » pour un fichier reçu), puis la pilule retrouve la musique. */
@@ -248,6 +264,8 @@ final class Island {
         fileState(name, ok ? total : 0, total, text);
         fileNow.artist = ok ? text : "N'est pas arrivé";
         if (!ok) fileNow.position = 0;
+        main.removeCallbacks(fileStall);
+        fileCancel = null;
         fileUri = ok ? uri : null;
         fileMime = mime;
         draw(fileNow);
@@ -611,7 +629,7 @@ final class Island {
         chip2.setCornerRadius(dp(99));
         handoffB.setBackground(chip2);
         handoffB.setText("Reprendre ici");
-        handoffB.setOnClickListener(v -> { if (last != null && last.file) openFile(); else handoff.start(last); });
+        handoffB.setOnClickListener(v -> { if (last != null && last.file) { if (fileUri != null) openFile(); else if (fileCancel != null) fileCancel.run(); else fileClose(); } else handoff.start(last); });
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hl.leftMargin = dp(6);
         tagRow.addView(handoffB, hl);
@@ -800,8 +818,9 @@ final class Island {
             pillArt.setImageResource(R.drawable.file_glyph);
             art.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             tag.setText("Fichier");
-            handoffB.setText("Ouvrir");
-            handoffB.setVisibility(fileUri != null ? View.VISIBLE : View.GONE);
+            boolean running = fileCancel != null;
+            handoffB.setText(fileUri != null ? "Ouvrir" : running ? "Annuler" : "Fermer");
+            handoffB.setVisibility(View.VISIBLE);
             controls.setVisibility(View.INVISIBLE);
             star.setVisibility(View.GONE);
             copyB.setVisibility(View.GONE);

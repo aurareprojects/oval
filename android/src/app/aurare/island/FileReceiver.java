@@ -20,6 +20,12 @@ final class FileReceiver {
         void finished(String id, String name, boolean ok, Uri uri, String mime);
     }
 
+    private static final java.util.Set<String> cancelled = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+    /** Annuler un téléchargement en cours (le Mac ou la personne). */
+    static void cancel(String id) { cancelled.add(id); }
+    static boolean wasCancelled(String id) { return cancelled.remove(id); }
+
     static void receive(Context ctx, String id, String name, long size, String mime, Listener listener) {
         SharedPreferences prefs = ctx.getSharedPreferences("island", Context.MODE_PRIVATE);
         String host = prefs.getString("host", null), token = prefs.getString("token", null);
@@ -46,6 +52,7 @@ final class FileReceiver {
                 byte[] buffer = new byte[64 * 1024];
                 int n;
                 while ((n = in.read(buffer)) > 0) {
+                    if (cancelled.contains(id)) throw new java.io.IOException("annulé");
                     out.write(buffer, 0, n);
                     done += n;
                     long now = android.os.SystemClock.elapsedRealtime();

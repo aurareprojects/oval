@@ -90,7 +90,7 @@
     {
       "type": "file_status",
       "fields": "id, state, bytes?",
-      "role": "où en est la réception d'un fichier : receiving, done, failed",
+      "role": "où en est la réception d'un fichier : receiving, done, failed, cancelled",
       "android": "send"
     }
   ],
@@ -171,6 +171,12 @@
       "type": "file_offer",
       "fields": "id, name, size, mime",
       "role": "un fichier à télécharger (GET /file/<id>?k=<jeton>)",
+      "android": "handle"
+    },
+    {
+      "type": "file_cancel",
+      "fields": "id",
+      "role": "l'hôte annule l'envoi d'un fichier",
       "android": "handle"
     }
   ],

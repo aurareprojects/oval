@@ -121,18 +121,26 @@ public class RemoteService extends Service {
     }
 
     /** Le Mac propose un fichier : on le télécharge en arrière-plan, la pilule montre l'avancement. */
+    /** Le nom que la personne a donné à son téléphone (« Galaxy S25 d'Andy »), sinon le modèle. */
+    static String deviceName(Context c) {
+        String n = null;
+        try { n = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name"); } catch (RuntimeException ignored) { }
+        return n == null || n.trim().isEmpty() ? android.os.Build.MODEL : n.trim();
+    }
+
     private void receiveFile(JSONObject offer) {
         final String id = offer.optString("id"), name = offer.optString("name", "fichier"), mime = offer.optString("mime");
         final long size = offer.optLong("size");
-        main.post(() -> island.fileState(name, 0, size, "Reçu du Mac"));
+        main.post(() -> { island.fileCancel = () -> { FileReceiver.cancel(id); island.fileClose(); }; island.fileState(name, 0, size, "Reçu du Mac"); });
         transfers.execute(() -> FileReceiver.receive(this, id, name, size, mime, new FileReceiver.Listener() {
             @Override public void progress(String i, String n, long bytes, long total) {
                 main.post(() -> island.fileState(n, bytes, total, "Reçu du Mac"));
                 try { send("file_status", new JSONObject().put("id", i).put("state", "receiving").put("bytes", bytes)); } catch (org.json.JSONException ignored) { }
             }
             @Override public void finished(String i, String n, boolean ok, android.net.Uri uri, String m) {
-                main.post(() -> island.fileDone(n, ok, "Enregistré dans Téléchargements", uri, m));
-                try { send("file_status", new JSONObject().put("id", i).put("state", ok ? "done" : "failed")); } catch (org.json.JSONException ignored) { }
+                boolean stopped = !ok && FileReceiver.wasCancelled(i);
+                if (!stopped) main.post(() -> island.fileDone(n, ok, "Enregistré dans Téléchargements", uri, m));
+                try { send("file_status", new JSONObject().put("id", i).put("state", ok ? "done" : stopped ? "cancelled" : "failed")); } catch (org.json.JSONException ignored) { }
             }
         }));
     }
@@ -143,6 +151,7 @@ public class RemoteService extends Service {
     static void upload(java.util.List<android.net.Uri> uris) {
         RemoteService service = instance;
         if (service == null) return;
+        service.main.post(() -> service.island.fileCancel = () -> { FileSender.cancel(); service.island.fileClose(); });
         for (android.net.Uri uri : uris) {
             service.transfers.execute(() -> FileSender.send(service, uri, new FileSender.Listener() {
                 @Override public void progress(String n, long bytes, long total) {
@@ -252,7 +261,7 @@ public class RemoteService extends Service {
                 link = l;
                 // Appairé avant les empreintes : on retient celle de ce Mac.
                 if (!prefs.contains("key")) prefs.edit().putString("key", trust.seen).apply();
-                l.send(new JSONObject().put("type", "auth").put("token", token).put("name", android.os.Build.MODEL));
+                l.send(new JSONObject().put("type", "auth").put("token", token).put("name", deviceName(this)));
                 while (running) {
                     JSONObject message = l.read();
                     if ("error".equals(message.optString("type")) && "unauthorized".equals(message.optString("code"))) {
@@ -356,6 +365,7 @@ public class RemoteService extends Service {
                 break;
             }
             case "file_offer": receiveFile(message); break;
+            case "file_cancel": FileReceiver.cancel(message.optString("id")); break;
             case "queue": island.queueMessage(message); break;
             case "search": island.searchMessage(message); break;
             case "added": island.addedMessage(message); break;

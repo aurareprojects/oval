@@ -167,6 +167,7 @@ final class IslandWindow {
 
     /// « À suivre » : la souris en bas du lecteur ouvre la liste, la remonter (ou sortir) la ferme.
     private func updateQueue(inside: Bool) {
+        if model.filesShown { queueWork?.cancel(); return }
         if model.searchActive || model.searching { queueWork?.cancel(); return }   // on tape : la liste reste ouverte
         guard state.expanded, inside, model.page == 0, model.canShowQueue else {
             queueWork?.cancel()
@@ -210,6 +211,7 @@ final class IslandWindow {
     /// Clic et glisser à la souris : même geste de côté qu'au trackpad (les pages suivent le doigt,
     /// ou le titre change sur la pochette).
     func dragged(_ event: NSEvent) {
+        guard !model.filesShown else { return }
         switch event.type {
         case .leftMouseDown:
             swipe = .zero; swiped = false; dragSwiped = false; dragLive = false
@@ -249,6 +251,7 @@ final class IslandWindow {
 
     /// Gestes à deux doigts sur l'îlot.
     func scrolled(_ event: NSEvent) {
+        guard !model.filesShown else { return }       // la carte « fichiers » est là : rien ne bouge dessous
         // Molette de souris : Maj + molette = le geste de côté (page suivante / précédente, ou titre sur la pochette).
         if !event.hasPreciseScrollingDeltas {
             guard event.modifierFlags.contains(.shift), state.expanded else { return }
@@ -417,6 +420,10 @@ final class IslandController {
         monitors += [
             NSEvent.addGlobalMonitorForEvents(matching: moves) { _ in moved() },
             NSEvent.addLocalMonitorForEvents(matching: moves) { event in moved(); return event },
+            NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+                // Un glisser de fichier qui finit ailleurs ne doit jamais laisser la carte « Déposer » coincée.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.model.dropActive = false; self?.model.dropIndex = nil }
+            },
             NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
                 self?.windows.values.forEach { $0.setExpanded(false) }
             },

@@ -263,6 +263,9 @@ final class IslandModel: ObservableObject {
     @Published var dropActive = false
     @Published var fileNote: String?
     @Published var transfer: Transfer?
+    /// La carte « fichiers » est à l'écran : le reste de la pilule se tait (pas de page, de liste ni de défilement dessous).
+    var filesShown: Bool { dropActive || transfer != nil || fileNote != nil }
+    var onCancel: (() -> Void)?
     @Published var dropIndex: Int?            // quel téléphone est sous le fichier glissé (s'il y en a plusieurs)
     var onDrop: (([URL], Int?) -> Void)?
     lazy var players = MediaPlayers(model: self)

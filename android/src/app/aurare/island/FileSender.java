@@ -18,6 +18,9 @@ final class FileSender {
         void finished(String name, boolean ok);
     }
 
+    private static volatile boolean cancelled;
+    static void cancel() { cancelled = true; }
+
     static void send(Context ctx, Uri uri, Listener listener) {
         String name = "fichier";
         long size = -1;
@@ -30,6 +33,7 @@ final class FileSender {
         } catch (RuntimeException ignored) {
         }
         boolean ok = false;
+        cancelled = false;
         try {
             SharedPreferences prefs = ctx.getSharedPreferences("island", Context.MODE_PRIVATE);
             String host = prefs.getString("host", null), token = prefs.getString("token", null);
@@ -50,6 +54,7 @@ final class FileSender {
                 byte[] buffer = new byte[64 * 1024];
                 int n;
                 while (in != null && (n = in.read(buffer)) > 0) {
+                    if (cancelled) throw new java.io.IOException("annulé");
                     out.write(buffer, 0, n);
                     done += n;
                     long now = android.os.SystemClock.elapsedRealtime();

@@ -79,6 +79,7 @@ extension RemoteServer {
         model.fileNote = nil
         model.mode = .files
         model.transfer = Transfer(name: url.lastPathComponent, phone: label, direction: .out, url: url)
+        watchStall(url.lastPathComponent)
     }
 
     /// Un téléphone dit où il en est.
@@ -88,12 +89,41 @@ extension RemoteServer {
         switch message["state"] as? String {
         case "done": t.state = .done; t.fraction = 1; finishTransfer()
         case "failed": t.state = .failed; finishTransfer()
+        case "cancelled": model.transfer = nil; model.mode = .player; return
         default:
             let size = Double(offeredSize[id] ?? 0), bytes = message["bytes"] as? Double ?? 0
             t.fraction = size > 0 ? min(bytes / size, 1) : 0
         }
         model.transfer = t
         showProgress(t)
+    }
+
+    /// « Annuler » sur la carte : on retire l'offre, on prévient les téléphones, la pilule redevient un lecteur.
+    func cancelTransfer() {
+        guard let t = model.transfer else { model.fileNote = nil; return }
+        if t.direction == .out {
+            for (id, url) in offered where url == t.url { offered[id] = nil; clients.values.forEach { send(["type": "file_cancel", "id": id], to: $0) } }
+        } else {
+            uploadCancel?()
+        }
+        model.transfer = nil
+        model.fileNote = nil
+        model.mode = .player
+    }
+
+    /// Plus rien n'avance depuis 25 s (téléphone parti, Wi-Fi coupé) : le transfert est déclaré raté, jamais coincé.
+    func watchStall(_ name: String, last: Double = -1) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
+            guard let self, var t = self.model.transfer, t.name == name, t.state == .active, !t.preparing else { return }
+            if t.fraction == last {
+                t.state = .failed
+                self.model.transfer = t
+                self.showProgress(t)
+                self.finishTransfer()
+            } else {
+                self.watchStall(name, last: t.fraction)
+            }
+        }
     }
 
     /// Après un moment, la pilule redevient un lecteur.
@@ -148,7 +178,7 @@ extension RemoteServer {
         guard query.count == 2, let token = query[1].removingPercentEncoding, tokens.contains(digest(token)) else { return reply("401 Unauthorized") }
         guard let length = Int64(headers["content-length"] ?? ""), length > 0 else { return reply("400 Bad Request") }
         guard length <= Self.maxFileSize else { return reply("413 Payload Too Large") }
-        let phone = owners.first { $0.value == digest(token) }.flatMap { names[$0.key] } ?? "Téléphone"
+        let phone = owners.filter { $0.value == digest(token) }.compactMap { names[$0.key] }.first ?? "Téléphone"
         let rawName = (headers["x-name"]?.removingPercentEncoding ?? "fichier")
         let name = Self.safeName(rawName)
         let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
@@ -163,6 +193,12 @@ extension RemoteServer {
         var transfer = Transfer(name: dest.lastPathComponent, phone: phone, direction: .incoming, url: dest)
         model.transfer = transfer
         var received: Int64 = 0
+        uploadCancel = {
+            try? handle.close()
+            try? FileManager.default.removeItem(at: dest)
+            connection.cancel()
+        }
+        watchStall(dest.lastPathComponent)
         var lastShown = Date.distantPast
         func fail() {
             try? handle.close()

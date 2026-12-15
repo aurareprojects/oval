@@ -73,7 +73,7 @@ struct IslandView: View {
                                           identity: Appear(progress: 1, blur: settings.progressiveBlur)))
             }
 
-            if open, model.hasPages {
+            if open, model.hasPages, !model.filesShown {
                 // Discrets : petits, serrés, presque transparents (la souris sur les bords change aussi de page).
                 HStack(spacing: 2) {
                     ForEach(0..<2, id: \.self) { number in
@@ -89,7 +89,7 @@ struct IslandView: View {
                 .transition(.opacity)
             }
 
-            if open, model.queueHeight > 0 {
+            if open, model.queueHeight > 0, !model.filesShown {
                 UpNextPanel(model: model, side: screen.sidePad)
                     .frame(width: Theme.expandedWidth, alignment: .topLeading)
                     .offset(y: size.height - model.queueHeight)
@@ -97,7 +97,7 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if open, let track = model.track, let from = track.from {
+            if open, !model.filesShown, let track = model.track, let from = track.from {
                 HStack(spacing: 3) {
                     Text("Lecture depuis \(from.kind)").foregroundStyle(.secondary)
                     Text(from.name).fontWeight(.semibold).foregroundStyle(.white.opacity(0.9))

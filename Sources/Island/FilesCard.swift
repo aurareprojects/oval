@@ -89,6 +89,19 @@ struct FilesCard: View {
                             .animation(.smooth(duration: 0.25), value: t.fraction)
                     }
                 }
+            if t.state == .active {
+                Button { model.onCancel?() } label: {
+                    Text("Annuler").font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 14).frame(height: 24)
+                        .background(Capsule().fill(.white.opacity(0.14)))
+                }.buttonStyle(.plain)
+            } else if t.state == .failed {
+                Button { model.onCancel?() } label: {
+                    Text("Fermer").font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 14).frame(height: 24)
+                        .background(Capsule().fill(.white.opacity(0.14)))
+                }.buttonStyle(.plain)
+            }
             if done, t.direction == .incoming, let url = t.url {
                 Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: {
                     Text("Afficher dans le Finder").font(.system(size: 12, weight: .medium))

@@ -175,7 +175,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String failure = null;
             try (Link link = new Link(address, trust)) {
-                link.send(new JSONObject().put("type", "pair").put("pin", code).put("name", Build.MODEL));
+                link.send(new JSONObject().put("type", "pair").put("pin", code).put("name", RemoteService.deviceName(this)));
                 JSONObject answer = link.read();
                 if ("welcome".equals(answer.optString("type"))) {
                     prefs.edit().putString("host", address).putString("token", answer.getString("token"))

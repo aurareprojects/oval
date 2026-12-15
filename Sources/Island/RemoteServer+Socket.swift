@@ -84,7 +84,8 @@ extension RemoteServer {
             done()
             clients[id] = connection
             owners[id] = owner
-            names[id] = String((message["name"] as? String ?? "Téléphone").prefix(40))
+            // Seule la connexion qui donne un nom est un téléphone à qui envoyer (la page de réglages, dans l'appli, se branche aussi, sans nom).
+            if let name = message["name"] as? String, !name.isEmpty { names[id] = String(name.prefix(40)) }
             connected = clients.count
             phonesChanged()
             var welcome: [String: Any] = ["type": "welcome", "version": Updates.current,
