@@ -737,8 +737,7 @@ final class Island {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
                     if (!vertical && Math.abs(dx) > dp(56)) {                  // glisser de côté
-                        if (page == 1) showAgenda(!agendaShown);               // sous le lecteur : liste ↔ agenda
-                        else switchSource();                                   // sinon : l'autre lecteur
+                        if (page == 1) showAgenda(!agendaShown);               // sous le lecteur : liste ↔ agenda (changer de source : toucher l'étiquette)
                         return true;
                     }
                     if (vertical && dy > dp(36) && pagesOn() && page == 0) setPage(1);         // vers le bas : « À suivre »

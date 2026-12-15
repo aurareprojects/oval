@@ -250,13 +250,7 @@ final class IslandWindow {
             guard !swiped, !model.scrubbing, !startedOnQueue else { return }
             swipe.width += event.deltaX
             swipe.height += event.deltaY
-            let pages = state.expanded && model.hasPages && model.sourceBundles.count < 2   // plusieurs lecteurs : le glisser les change
-            if state.expanded, !startedOnArtwork, model.sourceBundles.count > 1 {
-                guard abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height) else { return }
-                swiped = true; dragSwiped = true
-                model.switchPlayer(forward: swipe.width < 0)
-                return
-            }
+            let pages = state.expanded && model.hasPages
             if pages && !startedOnArtwork {
                 guard dragLive || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) else { return }
                 dragLive = true
@@ -293,9 +287,7 @@ final class IslandWindow {
             guard step != 0, Date().timeIntervalSince(lastWheelStep) > 0.3 else { return }   // un cran = un changement
             lastWheelStep = Date()
             let forward = step < 0
-            if model.sourceBundles.count > 1 && !overArtwork(event.locationInWindow) {
-                model.switchPlayer(forward: forward)
-            } else if model.hasPages && !overArtwork(event.locationInWindow) {
+            if model.hasPages && !overArtwork(event.locationInWindow) {
                 model.show(page: model.page + (forward ? 1 : -1))
             } else if settings.swipeToSkip {
                 if forward { model.next() } else { model.previous() }
@@ -312,7 +304,7 @@ final class IslandWindow {
         swipe.width += event.scrollingDeltaX * sign
         swipe.height += event.scrollingDeltaY * sign
         // Sur l'agenda, les doigts qui montent ou descendent font défiler sa liste, rien d'autre.
-        let pages = state.expanded && model.hasPages && model.sourceBundles.count < 2
+        let pages = state.expanded && model.hasPages
         if pages, model.page == 1, abs(swipe.height) >= abs(swipe.width),
            event.locationInWindow.x > panel.frame.width / 2 - Theme.expandedWidth / 2 + 90 { return }
         // Les pages suivent les doigts en direct ; au lâcher, elles s'aimantent.
@@ -332,11 +324,8 @@ final class IslandWindow {
             swiped = true
             setExpanded(swipe.height > 0)
         } else if abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height) {
-            // Ouvert, avec plusieurs lecteurs : on change de lecteur ; avec des pages : de page ; sur la pochette, de morceau.
-            if state.expanded && model.sourceBundles.count > 1 && !overArtwork(event.locationInWindow) {
-                swiped = true
-                model.switchPlayer(forward: swipe.width < 0)
-            } else if pages && !overArtwork(event.locationInWindow) {
+            // Avec des pages : de page ; sur la pochette, de morceau (changer de lecteur ne se fait plus en glissant).
+            if pages && !overArtwork(event.locationInWindow) {
                 swiped = true
                 model.show(page: model.page + (swipe.width < 0 ? 1 : -1))
             } else if settings.swipeToSkip {
