@@ -94,8 +94,19 @@ final class Island {
     /** Les réglages s'ouvrent ou se ferment : l'îlot de calibrage apparaît ou part. */
     void calibrationChanged() { refresh(); }
 
+    /** Largeur réelle de l'écran, telle que la voit le gestionnaire de fenêtres (et non les ressources de l'appli). */
+    private int screenW() {
+        try {
+            int w = wm.getMaximumWindowMetrics().getBounds().width();
+            int h = wm.getMaximumWindowMetrics().getBounds().height();
+            if (w > 0) return Math.min(w, h > 0 ? Math.max(Math.min(w, h), 1) : w);   // portrait : la petite dimension
+        } catch (RuntimeException ignored) {
+        }
+        return ctx.getResources().getDisplayMetrics().widthPixels;
+    }
+
     private int openW() {
-        int screen = ctx.getResources().getDisplayMetrics().widthPixels;
+        int screen = screenW();
         return Math.min(dp(OPEN_W), screen - dp(44));
     }
 
@@ -296,7 +307,7 @@ final class Island {
     /** Le trou le plus proche du haut et du milieu de l'écran. */
     private Rect nearestHole(DisplayCutout cut) {
         if (cut == null || cut.getBoundingRects().isEmpty()) return null;
-        int screen = ctx.getResources().getDisplayMetrics().widthPixels;
+        int screen = screenW();
         Rect best = null;
         for (Rect r : cut.getBoundingRects())
             if (r.top <= dp(12) && (best == null || Math.abs(r.centerX() - screen / 2) < Math.abs(best.centerX() - screen / 2))) best = new Rect(r);
@@ -304,7 +315,7 @@ final class Island {
     }
 
     private void useHole(Rect hole, int statusBar) {
-        int screen = ctx.getResources().getDisplayMetrics().widthPixels;
+        int screen = screenW();
         if (hole != null) {
             cutoutTop = hole.top;
             cutoutBottom = hole.bottom;
@@ -708,7 +719,7 @@ final class Island {
         // Fenêtre toujours centrée sur l'écran ; fermée, juste assez large pour la pilule décalée vers la caméra.
         int shift = Math.abs(pillShift());
         params.width = full ? openW() + 2 * edge
-                : Math.min(pillW() + 2 * shift + 2 * edge, ctx.getResources().getDisplayMetrics().widthPixels);
+                : Math.min(pillW() + 2 * shift + 2 * edge, screenW());
         params.height = full ? boxHeight() + dp(UpNext.HEIGHT) + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
         try {
             wm.updateViewLayout(host, params);
@@ -723,7 +734,7 @@ final class Island {
 
     /** Décalage horizontal de la pilule repliée vers la caméra, sans sortir de l'écran. */
     private int pillShift() {
-        int screen = ctx.getResources().getDisplayMetrics().widthPixels;
+        int screen = screenW();
         int room = Math.max((screen - pillW()) / 2, 0);
         return Math.max(-room, Math.min(room, Math.round(holeDx + dp(nudgeX))));
     }
