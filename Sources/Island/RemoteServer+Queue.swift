@@ -88,10 +88,10 @@ extension RemoteServer {
     /// Le premier élément est le titre en cours : la suite est ce qui vient après.
     func queueMessage() -> [String: Any] {
         queueArt = [:]
-        let mine = model.track.map { $0.bundleID == model.players.elected } ?? false
+        let mine = model.piloted || (model.track.map { $0.bundleID == model.players.elected } ?? false)
         let items: [[String: Any]] = (mine ? NowQueue.upcoming(upNext.items, current: model.track?.title) : []).map { item in
-            var art = item.artURL
-            if let data = item.art {
+            var art = ""
+            if let data = item.art ?? ArtFetch.data(item.artURL) {
                 art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
                 queueArt[art] = data
             }

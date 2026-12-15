@@ -493,6 +493,7 @@ final class UpNext {
     }
 
     private void picture(Song s, ImageView cover) {
+        cover.setImageResource(R.drawable.cover_note);      // la note de musique tant que la pochette n'est pas là (comme sur le Mac)
         if (s.art == null || s.art.isEmpty()) return;
         Bitmap known = pictures.get(s.art);
         if (known != null) { cover.setImageBitmap(known); return; }

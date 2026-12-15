@@ -48,6 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let server = RemoteServer(model: island!.model)
         island!.model.takeFromPhone = { [weak server] phone in server?.handoffToMac(title: phone.title, artist: phone.artist, position: phone.position) }
         self.server = server
+        // Une pochette de Deezer arrive : l'îlot se redessine, les téléphones reçoivent la liste avec ses pochettes.
+        ArtFetch.onLoad = { [weak server, weak model = island!.model] in
+            model?.objectWillChange.send()
+            if let server { server.show(server.upNext) }
+        }
         pairing = PairingWindow(server: server)
 
         let menu = NSMenu()
