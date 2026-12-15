@@ -411,6 +411,8 @@ final class RemoteServer: ObservableObject {
 
     // MARK: - Mode ordinateur
 
+    private var wantPlaying = true
+    private var phoneAction = Date.distantPast
     private var lastHandoff = ""
     private var lastHandoffAt = Date.distantPast
 
@@ -428,31 +430,37 @@ final class RemoteServer: ObservableObject {
         guard !title.isEmpty else { return reply(false, "titre vide") }
         // Le même titre redemandé tout de suite (deux alertes d'un seul démarrage) : déjà en route.
         let key = title + "|" + artist
-        if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 4 { return reply(true, "") }
+        if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 0.5 { return reply(true, "") }
         lastHandoff = key
         lastHandoffAt = Date()
         // Le titre est déjà celui du Mac : le bouton lecture / pause de Deezer sur le téléphone
-        // devient celui du Mac (pause si ça joue, lecture sinon).
+        // devient celui du Mac. Deezer coupe et relance le Mac de lui-même quand le téléphone
+        // démarre : lire son état au moment de l'appui se tromperait. On tient donc le compte
+        // nous-mêmes (chaque appui alterne), sauf si plus de 3 s ont passé : on lit alors le Mac.
         if let t = model.track, t.bundleID == DeezerPilot.bundle,
            t.title.caseInsensitiveCompare(title) == .orderedSame {
-            // Deezer n'accepte qu'un appareil à la fois : le démarrage du téléphone coupe le Mac une
-            // seconde. Un arrêt de moins de 3 s compte donc comme « ça jouait » : on met en pause.
-            let wasOn = t.isPlaying || Date().timeIntervalSince(stoppedAt) < 3
-            // Relancer passe par la page de Deezer : les touches média n'y suffisent pas quand
-            // le téléphone vient de lui prendre la lecture.
-            if wasOn { _ = perform("pause", nil); model.players.deezer.pause(); stoppedAt = .distantPast }
-            else {
-                // Deezer coupe le Mac un instant après le départ du téléphone : relancer tout de
-                // suite se fait recouvrir. On attend, puis on réessaie une fois si ça ne joue pas.
+            let now = Date()
+            let current = now.timeIntervalSince(phoneAction) > 3 ? t.isPlaying : wantPlaying
+            wantPlaying = !current
+            phoneAction = now
+            if wantPlaying {
+                // On laisse Deezer finir de couper le Mac, puis on relance (un second essai au besoin).
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-                    self?.model.players.deezer.resume()
+                    guard let self, wantPlaying else { return }
+                    model.players.deezer.resume()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        if self?.model.track?.isPlaying != true { self?.model.players.deezer.resume() }
+                        if self.wantPlaying, self.model.track?.isPlaying != true { self.model.players.deezer.resume() }
                     }
                 }
+            } else {
+                _ = perform("pause", nil)
+                model.players.deezer.pause()
             }
             return reply(true, "")
         }
+        // Un nouveau titre : il joue.
+        wantPlaying = true
+        phoneAction = Date()
         model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok, why in
             reply(ok, why)
             // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
@@ -594,14 +602,7 @@ final class RemoteServer: ObservableObject {
 
     // MARK: - État et commandes
 
-    private var wasPlaying = false
-    private var stoppedAt = Date.distantPast
-
     private func broadcast() {
-        // Quand la lecture du Mac s'arrête, on retient quand (voir `phonePlay`).
-        let playing = model.track?.isPlaying == true
-        if wasPlaying && !playing { stoppedAt = Date() }
-        wasPlaying = playing
         guard !clients.isEmpty else { return }
         let message = state()
         clients.values.forEach { send(message, to: $0) }
