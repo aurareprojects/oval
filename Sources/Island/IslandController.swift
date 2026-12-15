@@ -95,7 +95,13 @@ final class IslandWindow {
         container.addSubview(backdrop)
         container.addSubview(content)
         panel.contentView = container
-        keyWatch = model.$queueOpen.sink { [weak self] open in self?.panel.allowKey = open }
+        keyWatch = model.$queueOpen.sink { [weak self] open in
+            guard let self else { return }
+            panel.allowKey = open
+            // Pas de flou du bureau sous la liste : ses lignes bougent (balayage, glissé) et l'effet système laissait des carrés.
+            let show = state.expanded && settings.backdropBlur && !open
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.2; self.backdrop.animator().alphaValue = show ? 1 : 0 }
+        }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
             self?.model.searchActive = true
         }
@@ -231,7 +237,7 @@ final class IslandWindow {
         guard state.expanded != value else { return }
         model.islandOpened(value)
         withAnimation(value ? Theme.open : Theme.close) { state.expanded = value }
-        NSAnimationContext.runAnimationGroup { $0.duration = value ? 0.35 : 0.2; backdrop.animator().alphaValue = value && settings.backdropBlur ? 1 : 0 }
+        NSAnimationContext.runAnimationGroup { $0.duration = value ? 0.35 : 0.2; backdrop.animator().alphaValue = value && settings.backdropBlur && !model.queueOpen ? 1 : 0 }
     }
 
     /// Clic et glisser à la souris : même geste de côté qu'au trackpad (les pages suivent le doigt,

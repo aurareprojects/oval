@@ -153,6 +153,8 @@ extension IslandModel {
     }
 
     func queueSwipeChanged(_ item: NowQueue.Item, x: CGFloat) {
+        // Une seule ligne découverte à la fois : en balayer une autre referme la première.
+        if let open = queueRevealed, open != item.key { withAnimation(Theme.close) { queueRevealed = nil } }
         queueSwipe = (item.key, min(max(x, 0), Self.swipeWidth + 16))
     }
 
