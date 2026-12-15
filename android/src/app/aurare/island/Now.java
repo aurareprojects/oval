@@ -14,6 +14,7 @@ final class Now {
     long at = SystemClock.elapsedRealtime();
     boolean playing;
     String fromKind = "", fromName = "";   // d'où ça joue (« la playlist », « A-List Pop »), si le Mac le dit
+    int macTint = 0;                       // la couleur calculée par le Mac (0 : pas reçue)
     String badge = "", output = "";      // « lossless » / « hires » / « atmos », et le nom de la sortie du son
     boolean file;                        // vrai : ce n'est pas de la musique mais un fichier reçu du Mac
     Bitmap art;

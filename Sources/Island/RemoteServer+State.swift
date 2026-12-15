@@ -38,6 +38,10 @@ extension RemoteServer {
             ]
             media["quality"] = t.quality
             media["badge"] = t.badge
+            // La couleur du morceau telle que le Mac la calcule : le téléphone la reprend (même teinte des deux côtés).
+            if let c = t.tint?.usingColorSpace(.sRGB) {
+                media["tint"] = String(format: "#%02X%02X%02X", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
+            }
             if let from = t.from { media["from"] = ["kind": from.kind, "name": from.name] }
             media["output"] = model.outputName
             media["shuffle"] = t.shuffle

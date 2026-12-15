@@ -839,7 +839,7 @@ final class Island {
         title.setText(now.title);
         artist.setText(now.artist);
         // Qualité et sortie du son (Lossless · MacBook Pro) ; sans l'info, on dit seulement où ça joue.
-        String where = now.mac ? now.output : Output.name(ctx);
+        String where = "";      // la sortie du son n'est plus montrée (comme sur le Mac)
         String grade = now.badge.equals("hires") ? "Hi-Res Lossless" : now.badge.equals("lossless") ? "Lossless" : now.badge.equals("atmos") ? "Dolby Atmos" : "";
         String line = !grade.isEmpty() ? grade : where;      // comme sur le Mac : la qualité seule ; sinon, où ça sort
         tag.setText(line.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone") : line);

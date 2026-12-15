@@ -76,6 +76,10 @@ public class RemoteService extends Service {
     }
 
     /** L'îlot demande une action au Mac (lecture, suivant, position…). */
+    private static int parseTint(String hex) {
+        try { return hex.length() == 7 ? 0xFF000000 | Integer.parseInt(hex.substring(1), 16) : 0; } catch (NumberFormatException e) { return 0; }
+    }
+
     static void macCommand(String action, Double value) {
         RemoteService service = instance;
         if (service != null) service.main.post(() -> service.command(action, value));
@@ -378,7 +382,7 @@ public class RemoteService extends Service {
                     artwork = BitmapFactory.decodeByteArray(data, 0, data.length);
                     if (macNow != null) {
                         macNow.art = artwork;
-                        macNow.tint = Now.tintOf(artwork);
+                        macNow.tint = macNow.macTint != 0 ? macNow.macTint : Now.tintOf(artwork);
                         island.macChanged(macNow);
                     }
                     publish();
@@ -465,6 +469,8 @@ public class RemoteService extends Service {
             now.art = macNow.art;
             now.tint = macNow.tint;
         }
+        now.macTint = parseTint(media.optString("tint"));
+        if (now.macTint != 0) now.tint = now.macTint;       // la couleur du Mac prime sur celle qu'on recalcule
         macNow = now;
         island.macChanged(now);
     }
