@@ -6,7 +6,7 @@ import CryptoKit
 /// il reste les boutons de son lecteur (`DeezerButtons`).
 final class DeezerPilot {
     static let bundle = "com.deezer.deezer-desktop"
-    struct State: Equatable { var shuffle = false, repeatMode = 0, favorite = false, title = "", picture = "", hifi = false
+    struct State: Equatable { var shuffle = false, repeatMode = 0, favorite = false, title = "", picture = "", hifi = false, quality = ""
         /// D'où vient la lecture (playlist, album, artiste).
         var from: NowPlaying.Origin?
         /// Les pages du titre en cours : « album/123 », « artist/456 ».
@@ -171,7 +171,7 @@ final class DeezerPilot {
             guard let self, let value = value as? [String: Any] else { return }
             var new = State(shuffle: value["shuffle"] as? Bool ?? false, repeatMode: value["repeat"] as? Int ?? 0,
                             favorite: value["favorite"] as? Bool ?? false, title: value["title"] as? String ?? "",
-                            picture: value["picture"] as? String ?? "", hifi: value["hifi"] as? Bool ?? false)
+                            picture: value["picture"] as? String ?? "", hifi: value["hifi"] as? Bool ?? false, quality: value["quality"] as? String ?? "")
             if let from = value["from"] as? [String: Any], let kind = from["kind"] as? String,
                let name = from["name"] as? String, !name.isEmpty {
                 new.from = .init(kind: kind, name: name, path: from["path"] as? String ?? "")

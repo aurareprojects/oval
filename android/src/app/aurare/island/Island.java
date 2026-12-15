@@ -843,7 +843,7 @@ final class Island {
         artist.setText(now.artist);
         // Qualité et sortie du son (Lossless · MacBook Pro) ; sans l'info, on dit seulement où ça joue.
         String where = "";      // la sortie du son n'est plus montrée (comme sur le Mac)
-        String grade = now.badge.equals("hires") ? "Hi-Res Lossless" : now.badge.equals("lossless") ? "Lossless" : now.badge.equals("atmos") ? "Dolby Atmos" : now.badge.equals("hifi") ? "HiFi" : "";
+        String grade = now.badge.equals("hires") ? "Hi-Res Lossless" : now.badge.equals("lossless") ? "Lossless" : now.badge.equals("atmos") ? "Dolby Atmos" : now.badge.equals("hifi") ? "HiFi" : now.badge.startsWith("kbps:") ? now.badge.substring(5) : "";
         String line = !grade.isEmpty() ? grade : where;      // comme sur le Mac : la qualité seule ; sinon, où ça sort
         tag.setText(line.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone") : line);
         // Sur le Mac qui joue : « Reprendre ici » ; sur le téléphone, avec un Mac relié : « Reprendre sur le Mac ».
@@ -852,7 +852,7 @@ final class Island {
         handoffB.setVisibility((now.mac && now.playing && handoff.idle()) || toMac ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
         // Qualité connue : la vague Apple Lossless remplace l'icône de l'app, à gauche du texte (comme sur le Mac).
-        if (!grade.isEmpty()) {
+        if (!grade.isEmpty() && !now.badge.equals("hifi") && !now.badge.startsWith("kbps:")) {
             Drawable wave = ctx.getDrawable(R.drawable.lossless_wave);
             wave.setBounds(0, 0, dp(15), dp(9));
             tag.setCompoundDrawablesRelative(wave, null, null, null);

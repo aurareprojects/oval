@@ -234,7 +234,9 @@ final class MediaPlayers {
                 complete?.shuffle = extras.shuffle
                 complete?.repeatMode = [1: .all, 2: .one][extras.repeatMode] ?? .off
                 complete?.favorite = extras.favorite
-                if extras.hifi { complete?.badge = "hifi" }          // Deezer : « HiFi » quand la page l'annonce
+                // Deezer : « HiFi », ou le débit du mode choisi (320 / 128 kbit/s).
+                if extras.hifi || extras.quality == "hifi" { complete?.badge = "hifi" }
+                else if !extras.quality.isEmpty { complete?.badge = "kbps:" + extras.quality + " kbit/s" }
                 complete?.from = extras.from
                 if let title = complete?.title, title.hasPrefix(extras.title) {
                     complete?.albumPath = extras.album

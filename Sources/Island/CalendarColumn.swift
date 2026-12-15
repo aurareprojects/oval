@@ -144,6 +144,8 @@ struct QualityBadge: View {
                     context.fill(right, with: .foreground)
                 }
                 .frame(width: 14, height: 10)
+            } else if kind.hasPrefix("kbps:") {
+                Text(String(kind.dropFirst(5))).font(.system(size: 10, weight: .semibold))
             } else if kind == "hifi" {
                 // Deezer : « HiFi » dans un petit cadre, comme dans son lecteur.
                 Text("HiFi").font(.system(size: 8, weight: .heavy))

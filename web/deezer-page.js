@@ -98,6 +98,10 @@
         favorite: !!document.querySelector('[data-testid="add_to_favorite_button_on"]'),
         title: track.SNG_TITLE || "", picture: track.ALB_PICTURE || "",
         // « HiFi » : la page l'indique dans la barre du lecteur quand le titre est en qualité sans perte (selon l'abonnement).
+        // Les trois modes de Deezer : le format réellement diffusé est celui dont la taille est celle du fichier du titre.
+        quality: (() => { const size = Number(track.FILESIZE) || 0;
+          return !size ? "" : size === Number(track.FILESIZE_FLAC) || size === Number(track.FILESIZE_FLAC_24) ? "hifi"
+            : size === Number(track.FILESIZE_MP3_320) ? "320" : size === Number(track.FILESIZE_MP3_128) ? "128" : ""; })(),
         hifi: [...document.querySelectorAll('[data-testid*="hifi" i],[data-testid*="quality" i],[aria-label*="hifi" i],[title*="hifi" i],[aria-label*="flac" i]')]
           .some(e => /hi-?fi|flac/i.test((e.textContent || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("data-testid") || ""))) };
     },

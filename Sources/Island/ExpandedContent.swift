@@ -138,7 +138,7 @@ struct SourceRow: View {
                 if let badge = track.badge {
                     HStack(spacing: 4) {
                         QualityBadge(kind: badge)
-                        if badge != "hifi" {      // Deezer : le cadre « HiFi » suffit
+                        if badge != "hifi" && !badge.hasPrefix("kbps:") {      // Deezer : le cadre « HiFi » suffit
                         Text(badge == "hires" ? "Hi-Res Lossless" : badge == "atmos" ? "Dolby Atmos" : "Lossless")
                             .font(.system(size: 10, weight: .semibold)).lineLimit(1).help(model.outputFormat)
                         }
