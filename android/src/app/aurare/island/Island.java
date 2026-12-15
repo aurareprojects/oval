@@ -137,13 +137,16 @@ final class Island {
 
     /** Le Mac annonce son état (`null` : rien en lecture, ou plus relié). */
     void macChanged(Now now) {
+        if (now != null && now.playing && (mac == null || !mac.playing)) started(true);
         mac = now;
         refresh();
     }
 
     /** Une app du téléphone a changé. */
     void phoneChanged() {
-        phone = PhoneWatch.phoneNow();
+        Now next = PhoneWatch.phoneNow();
+        if (next != null && next.playing && (phone == null || !phone.playing)) started(false);
+        phone = next;
         refresh();
     }
 
@@ -161,10 +164,37 @@ final class Island {
         refresh();
     }
 
-    /** Ce qu'on montre : le Mac s'il joue, sinon le téléphone, sinon ce qui est en pause depuis peu. */
+    // Quand les deux jouent : celui qui a démarré en dernier passe devant, sauf si la personne a touché
+    // l'étiquette (« Sur le Mac » / « Sur le téléphone ») pour choisir l'autre.
+    private long macStart, phoneStart;
+    private Boolean pinMac;   // null = pas de choix à la main
+
+    /** Une source se met à jouer : elle passe devant, et le choix à la main est oublié. */
+    private void started(boolean onMac) {
+        if (onMac) macStart = SystemClock.elapsedRealtime();
+        else phoneStart = SystemClock.elapsedRealtime();
+        pinMac = null;
+    }
+
+    /** Toucher l'étiquette : montrer l'autre source, si elle joue aussi. */
+    private void switchSource() {
+        Now now = last;
+        if (now == null) return;
+        boolean otherPlays = now.mac ? (phone != null && phone.playing) : (mac != null && mac.playing);
+        if (!otherPlays) return;
+        pinMac = !now.mac;
+        refresh();
+    }
+
+    /** Ce qu'on montre : ce qui joue (le dernier démarré si les deux), sinon ce qui est en pause depuis peu. */
     private Now current() {
-        if (mac != null && mac.playing) return mac;
-        if (phone != null && phone.playing) return phone;
+        boolean macPlays = mac != null && mac.playing, phonePlays = phone != null && phone.playing;
+        if (macPlays && phonePlays) {
+            if (pinMac != null) return pinMac ? mac : phone;
+            return phoneStart > macStart ? phone : mac;
+        }
+        if (macPlays) return mac;
+        if (phonePlays) return phone;
         if (calibrating && mac == null && phone == null) return calibrationNow();
         Now paused = mac != null ? mac : phone;
         if (paused == null) return calibrating ? calibrationNow() : null;
@@ -437,6 +467,7 @@ final class Island {
         chip.setColor(0x1AFFFFFF);
         chip.setCornerRadius(dp(99));
         tag.setBackground(chip);
+        tag.setOnClickListener(v -> switchSource());
         text.addView(title);
         text.addView(artist);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
