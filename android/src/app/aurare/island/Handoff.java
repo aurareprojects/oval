@@ -95,6 +95,15 @@ final class Handoff {
                     }
                 }
             }
+            // La playlist est ouverte mais Apple Music ne la lance pas toute seule : on appuie sur lecture (session, puis touche média).
+            if (fromPlaylist && !playing && !step[0] && elapsed > 2500) {
+                step[0] = true;
+                if (c != null) c.getTransportControls().play();
+                android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY));
+                am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY));
+                tried.append(", lecture forcée");
+            }
             if (playing && right) {
                 // C'est le bon titre : même seconde que le Mac (+ le temps passé), puis le Mac se tait.
                 c.getTransportControls().seekTo(resumeAt);
@@ -107,7 +116,7 @@ final class Handoff {
             // 3) Rien après 5 s : la recherche par la session d'Apple Music, si elle l'accepte.
             if (!right && c != null && !step[1] && elapsed > (fromPlaylist ? 12000 : 5000)) { step[1] = true; c.getTransportControls().playFromSearch(query, extras); tried.append(", session"); }
             // 4) Rien après 9 s : on cherche le titre dans le catalogue d'Apple et on ouvre son lien dans Apple Music.
-            if (!right && !step[2] && elapsed > 9000) { step[2] = true; tried.append(", lien"); openCatalog(from); }
+            if (!right && !step[2] && !fromPlaylist && elapsed > 9000) { step[2] = true; tried.append(", lien"); openCatalog(from); }
             if (elapsed > 24000) {
                 state = 0;
                 if (from.playing) RemoteService.macCommand("play", null);      // ça n'a pas marché : le Mac reprend

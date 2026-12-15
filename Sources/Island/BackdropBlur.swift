@@ -34,6 +34,12 @@ enum BackdropBlur {
         maskLayer.contents = mask(size: size).cgImage(forProposedRect: nil, context: nil, hints: nil)
         maskLayer.contentsGravity = .resize
         effect.layer?.mask = maskLayer
+        // Un voile sombre sous le flou (masqué avec lui) : le flou reste neutre, pas une lueur grise.
+        let tint = CALayer()
+        tint.frame = effect.bounds
+        tint.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
+        tint.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        effect.layer?.addSublayer(tint)
         effect.autoresizingMask = [.width, .height]
         return effect
     }
@@ -42,11 +48,11 @@ enum BackdropBlur {
     private static func mask(size: CGSize) -> NSImage {
         let w = Int(size.width), h = Int(size.height)
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        let reach: CGFloat = 520          // jusqu'où (depuis le haut) le flou descend
-        let core: CGFloat = 230           // demi-largeur pleine, au centre (l'îlot en fait 186)
+        let reach: CGFloat = 330          // jusqu'où (depuis le haut) le flou descend
+        let core: CGFloat = 170           // demi-largeur pleine, au centre (l'îlot en fait 186)
         func smooth(_ t: CGFloat) -> CGFloat { let c = min(max(t, 0), 1); return c * c * (3 - 2 * c) }
         for row in 0..<h {                // row 0 = haut de l'image
-            let vertical = 1 - smooth((CGFloat(row) - 150) / (reach - 150))     // plein sur les 150 premiers points, puis il s'estompe
+            let vertical = 1 - smooth((CGFloat(row) - 90) / (reach - 90))     // plein sur les 90 premiers points, puis il s'estompe
             for column in 0..<w {
                 let dx = abs(CGFloat(column) - CGFloat(w) / 2)
                 let horizontal = 1 - smooth((dx - core) / (CGFloat(w) / 2 - core))
