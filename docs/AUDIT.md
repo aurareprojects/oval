@@ -1,0 +1,91 @@
+# Audit de Mirror (Mac + Android + télécommande web) — 16/12/2026
+
+But : un seul produit, deux (trois) habillages qui se ressemblent au pixel près, du code rangé par fonctionnalité,
+zéro doublon, et une base prête pour de nouveaux modes (AirDrop, agenda, notifications). Ce document dit où on en est ;
+rien n'a été modifié pour le produire.
+
+## 1. État des lieux
+
+| | Fichiers | Lignes | Plus gros fichiers |
+|---|---|---|---|
+| Mac (Swift/SwiftUI) | 37 | 6 863 | RemoteServer 644, MediaPlayers 580, IslandModel 537, SettingsWindow 501, AppVolume 454 |
+| Android (Java, sans Gradle) | 11 | 3 845 | **Island 1 333**, UpNext 643, RemoteService 469, MainActivity 429, PhoneWatch 333 |
+| Télécommande web (PWA) | 3 | 1 351 | remote.js 1 020 |
+| Tests automatiques | — | **0** | — |
+
+Trois clients montrent le même lecteur (Mac, Android, web). Le web est une troisième copie de l'interface (lecteur, file,
+recherche, réglages) avec ses propres SVG et son propre CSS.
+
+## 2. Écarts visibles Mac ↔ Android (relevés dans le code)
+
+| Élément | Mac | Android | À faire |
+|---|---|---|---|
+| Barre de recherche | loupe + croix d'effacement, 36 pt, coins 12 | **pas de loupe, pas de croix**, 44 dp, coins 12 | reprendre le dessin du Mac (loupe, croix), même hauteur |
+| Ligne de la liste | 40 pt, pochette 30, coins 7 | 54 dp, pochette 40, coins 8 | une échelle commune (rapport téléphone/Mac fixé une fois) |
+| Titre de section | 11 pt semi-gras, 50 % | 13 sp medium, 60 % | même style |
+| Texte « liste vide » | « Rien de prévu » | « Rien à suivre, ou X ne donne pas sa liste. » | un seul texte |
+| Boutons de balayage | 30 pt, largeur de glissé 80 | 34 dp, glissé 86 | mêmes proportions |
+| Bouton « revenir en haut » | 26 pt, blanc 22 % | 32 dp, gris #383838 | même dessin |
+| Dégradés | 22 haut / 26 bas | 26 / 26, opacité à 20 dp | mêmes valeurs |
+| Effet de clic | ressort (0,3 s, amorti 0,65), échelle 0,82 | interpolateur à dépassement, échelle 0,74 | un seul ressort (vrai ressort Android) |
+| Heures | 11 pt medium, chiffres fixes, 34/38 | 12 sp mono 600, 40/44 | mêmes |
+| Poignée, chevron, glyphes | SF Symbols + `QueueGlyph` | `GlyphDrawable` dessiné à la main | un seul tracé (SVG) généré pour les deux |
+| Source | boutons d'icônes des autres apps | pastille « Sur le Mac » + « Reprendre ici » | décider d'un seul modèle de source |
+| Absent d'Android | « Lecture depuis… », alertes (batterie, volume), agenda, pages | | à prévoir dans le cadre « modes » |
+| Absent du Mac | bascule vers le téléphone (« Reprendre ici »), source téléphone | | à prévoir (protocole) |
+
+## 3. Doublons et logique copiée trois fois
+
+1. **Constantes de dessin** : `Theme.swift` (31 lignes), constantes éparses dans `Island.java` / `UpNext.java`, variables dans `remote.css`. Aucune source commune.
+2. **Règles de la file** (« en dernier = après le bloc marqué », pastille, ordre) : `IslandModel.queueMoveLast`, `UpNext.lastIndexFor`, `remote.js`. Trois implémentations.
+3. **Couleur de pochette** (`tint`) : Swift, `Now.tintOf` (Java), JS.
+4. **Glyphes** (en premier, en dernier, poignée, formes de lecture) : Swift `Path`, Java `Path`, SVG du web.
+5. **Format de l'heure, textes français** : recopiés dans chaque client.
+6. **Messages du protocole** : `PROTOCOL.md` à la main, un `switch` dans `RemoteServer.swift`, un dans `RemoteService.java`, un dans `remote.js`. Rien ne vérifie qu'ils restent d'accord (c'est ainsi que les pastilles du téléphone ont été oubliées côté Mac).
+7. **Recherche** : Deezer en plus de la recherche Apple dans `Search.swift` (décision en attente depuis le 15/12).
+8. **Canal de diagnostic** : `crash.note` sert à la fois aux plantages, aux commandes refusées et à « Reprendre ici ».
+
+## 4. Fichiers trop gros / responsabilités mélangées
+
+- **`Island.java` (1 333 lignes)** fait seul : fenêtre et géométrie, animations (ressorts), lecteur, boutons, sources, icônes, ombre du volet, volume, gestes, « Reprendre ici », calibrage. À éclater en 6 à 7 classes.
+- **`RemoteServer.swift` (644)** : HTTP, WebSocket, appairage, état, file, recherche, commandes.
+- **`IslandModel.swift` (537)** : lecteur, file, recherche, agenda, alertes, pages dans un seul objet.
+- `UpNext.java` (643) mélange liste, ligne, recherche, glisser, dégradés, dessins.
+- Le moteur d'animation Android (`Spring`) reproduit à la main les ressorts SwiftUI : valable, mais à isoler pour être testable.
+
+## 5. Risques
+
+- **Aucun test** : la moindre refonte peut casser sans qu'on le voie. Il faut d'abord un filet (voir phase 0).
+- Android : détours fragiles (réflexion pour `NO_MOVE_ANIMATION`, détection du volet par fenêtres d'accessibilité) à isoler et documenter.
+- Android : démo (`--es demo`) et crochets de développement dans `MainActivity` / `RemoteService` à ranger dans une classe `Dev`.
+- Le Mac ne peut pas être photographié automatiquement tant qu'il n'a pas d'options de lancement pour les états de design (`--queue`, `--search`…).
+
+## 6. Structure cible
+
+```
+protocol/        messages.json (source unique) → PROTOCOL.md, vérifié par les 3 clients
+design/          tokens.json (tailles, couleurs, ressorts, textes) → Theme.swift, Tokens.java, tokens.css
+                 glyphs/*.svg → Path Swift, Drawable Java, <symbol> web
+Mac/Sources/     Core/ (réseau, protocole)  Modes/{Player,Queue,Search,Calendar,Notices,Files}/  Shell/ (fenêtre, ressorts)
+Android/src/     core/ (liaison, protocole)  modes/{player,queue,search,files}/  shell/ (fenêtre, géométrie, ressorts)  dev/
+```
+Un **mode** = une vue + un modèle + les messages qu'il parle. Le lecteur est le premier mode, l'AirDrop (fichiers) le suivant :
+la pilule choisit son mode (lecteur, « déposer ici », réception de fichier) au lieu de supposer toujours un lecteur.
+
+## 7. Plan en phases (un résultat visible à la fin de chaque phase)
+
+0. **Filet** : tag git ; options de lancement du Mac pour les états de design ; script qui photographie les mêmes états sur Mac et sur l'émulateur Android et fabrique une **planche comparative** (lecteur, liste, recherche, balayage, volet, pause). *Visible : la planche « avant ».*
+1. **Jetons de design communs** + correction des écarts du §2. *Visible : la planche « après », Mac et Android alignés.*
+2. **Contrat de protocole** : `protocol/messages.json`, vérification automatique des trois clients, réparation des oublis trouvés. *Visible : un rapport « tous les messages sont gérés partout ».*
+3. **Android rangé** : `Island.java` éclaté, logique de choix de source et de file dans des classes pures testées sur le poste, crochets de dev isolés. *Visible : mêmes images, mêmes comportements (planche identique), fichiers < 400 lignes.*
+4. **Mac rangé** : `RemoteServer` et `IslandModel` éclatés par mode, tests Swift sur les règles de la file. *Visible : planche identique.*
+5. **Cadre des modes** : sélection du mode par le protocole, liste des téléphones reliés. *Visible : la pilule affiche « Déposer ici » avec les téléphones.*
+6. **AirDrop** (fichiers en Wi-Fi local, sans cloud) : glisser-déposer sur la pilule Mac, réception en mode fichier sur Android.
+7. **Web** : décider du sort de la télécommande web (voir question ci-dessous), puis la ranger ou la retirer.
+
+## 8. Règles à garder ensuite
+
+- Toute modification d'un écran touche **les deux** clients dans le même commit ; la planche de parité sert de preuve.
+- Une constante de dessin vit dans `design/tokens.json`, jamais en dur.
+- Un message de protocole se déclare d'abord dans `protocol/messages.json`.
+- Aucun fichier > 400 lignes sans raison écrite en tête.
