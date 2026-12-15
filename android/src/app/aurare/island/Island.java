@@ -219,31 +219,51 @@ final class Island {
     private Now fileNow;
     private final Runnable fileEnd = () -> { fileNow = null; refresh(); };
 
-    /** Un fichier arrive : nom, octets reçus sur total (la barre de progression). */
-    void fileState(String name, long bytes, long total, boolean done) {
+    /** Un fichier circule : nom, octets passés sur total (la barre), et ce qu'on en dit (« Reçu du Mac »…). */
+    void fileState(String name, long bytes, long total, String status) {
         if (fileNow == null) {
             fileNow = new Now();
             fileNow.file = true;
             fileNow.mac = true;
             fileNow.tint = 0xFFB4B1C2;
         }
+        fileUri = null;
         main.removeCallbacks(fileEnd);
         fileNow.title = name;
         fileNow.duration = total;
         fileNow.position = bytes;
         fileNow.at = SystemClock.elapsedRealtime();
-        fileNow.artist = done ? "Enregistré dans Téléchargements" : "Reçu du Mac…";
+        fileNow.artist = total > 0 ? status + " · " + (int) (100f * bytes / total) + " %" : status;
         fileNow.playing = false;
         refresh();
         if (!expanded) main.postDelayed(() -> { if (fileNow != null && !expanded) setExpanded(true); }, 600);
     }
 
-    /** Fini (ou raté) : on le dit, puis la pilule retrouve la musique. */
-    void fileDone(String name, boolean ok) {
-        fileState(name, ok && fileNow != null ? fileNow.duration : 0, fileNow == null ? 0 : fileNow.duration, ok);
-        if (!ok) fileNow.artist = "N'est pas arrivé";
+    private android.net.Uri fileUri;
+    private String fileMime;
+
+    /** Fini (ou raté) : on le dit (avec « Ouvrir » pour un fichier reçu), puis la pilule retrouve la musique. */
+    void fileDone(String name, boolean ok, String text, android.net.Uri uri, String mime) {
+        long total = fileNow == null ? 0 : fileNow.duration;
+        fileState(name, ok ? total : 0, total, text);
+        fileNow.artist = ok ? text : "N'est pas arrivé";
+        if (!ok) fileNow.position = 0;
+        fileUri = ok ? uri : null;
+        fileMime = mime;
         draw(fileNow);
-        main.postDelayed(fileEnd, 5000);
+        main.postDelayed(fileEnd, uri != null ? 12000 : 5000);
+    }
+
+    /** « Ouvrir » : le fichier reçu s'ouvre dans l'appli du téléphone qui sait le lire. */
+    private void openFile() {
+        if (fileUri == null) return;
+        try {
+            ctx.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW)
+                    .setDataAndType(fileUri, fileMime == null || fileMime.isEmpty() ? "*/*" : fileMime)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        } catch (RuntimeException e) {
+            toast("Aucune appli pour ouvrir ce fichier");
+        }
     }
 
     private void refresh() {
@@ -591,7 +611,7 @@ final class Island {
         chip2.setCornerRadius(dp(99));
         handoffB.setBackground(chip2);
         handoffB.setText("Reprendre ici");
-        handoffB.setOnClickListener(v -> handoff.start(last));
+        handoffB.setOnClickListener(v -> { if (last != null && last.file) openFile(); else handoff.start(last); });
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hl.leftMargin = dp(6);
         tagRow.addView(handoffB, hl);
@@ -774,9 +794,14 @@ final class Island {
         tag.setText(now.mac ? "Sur le Mac" : "Sur le téléphone");
         handoffB.setVisibility(now.mac && now.playing && handoff.idle() ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
-        if (now.file) {          // un fichier : ni commandes, ni étiquette, ni liste
+        title.setEllipsize(now.file ? android.text.TextUtils.TruncateAt.MIDDLE : android.text.TextUtils.TruncateAt.END);
+        if (now.file) {          // un fichier : ni commandes, ni liste ; son icône ; « Ouvrir » s'il est arrivé
+            art.setImageResource(R.drawable.file_glyph);
+            pillArt.setImageResource(R.drawable.file_glyph);
+            art.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             tag.setText("Fichier");
-            handoffB.setVisibility(View.GONE);
+            handoffB.setText("Ouvrir");
+            handoffB.setVisibility(fileUri != null ? View.VISIBLE : View.GONE);
             controls.setVisibility(View.INVISIBLE);
             star.setVisibility(View.GONE);
             copyB.setVisibility(View.GONE);
@@ -785,6 +810,8 @@ final class Island {
             return;
         }
         controls.setVisibility(View.VISIBLE);
+        handoffB.setText("Reprendre ici");
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         feedQueue(now);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);
         if (now.favorite != null) {

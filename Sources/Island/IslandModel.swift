@@ -262,6 +262,7 @@ final class IslandModel: ObservableObject {
     /// Fichiers : un glisser est au-dessus de la pilule ; ce que la pilule en dit ; qui les envoie (RemoteServer).
     @Published var dropActive = false
     @Published var fileNote: String?
+    @Published var transfer: Transfer?
     var onDrop: (([URL]) -> Void)?
     lazy var players = MediaPlayers(model: self)
     // MARK: - Commandes

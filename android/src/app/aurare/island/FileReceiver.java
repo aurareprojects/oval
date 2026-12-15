@@ -17,7 +17,7 @@ final class FileReceiver {
     /** Ce que le récepteur raconte (rappelé sur le fil principal par l'appelant). */
     interface Listener {
         void progress(String id, String name, long bytes, long total);
-        void finished(String id, String name, boolean ok);
+        void finished(String id, String name, boolean ok, Uri uri, String mime);
     }
 
     static void receive(Context ctx, String id, String name, long size, String mime, Listener listener) {
@@ -62,7 +62,7 @@ final class FileReceiver {
             ctx.getSharedPreferences("island", Context.MODE_PRIVATE).edit()
                     .putString("crash.note", "Fichier « " + name + " » : " + e).apply();
         }
-        listener.finished(id, name, ok);
+        listener.finished(id, name, ok, ok ? target : null, mime);
     }
 
     /** Un nom sans chemin ni caractère gênant. */

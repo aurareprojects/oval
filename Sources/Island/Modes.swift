@@ -11,3 +11,15 @@ enum IslandMode: String {
 struct Phone: Equatable {
     let name: String
 }
+
+/// Un transfert de fichier en cours (ou fini), dans un sens ou dans l'autre : ce que la carte « fichiers » montre.
+struct Transfer: Equatable {
+    enum Direction { case out, incoming }
+    enum State { case active, done, failed }
+    var name: String
+    var phone: String
+    var direction: Direction
+    var fraction: Double = 0
+    var state: State = .active
+    var url: URL?               // le fichier (pour son icône et « Afficher »)
+}

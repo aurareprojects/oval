@@ -141,7 +141,7 @@ struct IslandView: View {
                 }
             }
 
-            if open, model.dropActive || model.fileNote != nil {
+            if open, model.dropActive || model.transfer != nil || model.fileNote != nil {
                 FilesCard(model: model)
                     .frame(width: size.width, height: size.height - screen.topInset - 14)
                     .background(shape.fill(.black))

@@ -124,17 +124,35 @@ public class RemoteService extends Service {
     private void receiveFile(JSONObject offer) {
         final String id = offer.optString("id"), name = offer.optString("name", "fichier"), mime = offer.optString("mime");
         final long size = offer.optLong("size");
-        main.post(() -> island.fileState(name, 0, size, false));
-        sender.execute(() -> FileReceiver.receive(this, id, name, size, mime, new FileReceiver.Listener() {
+        main.post(() -> island.fileState(name, 0, size, "Reçu du Mac"));
+        transfers.execute(() -> FileReceiver.receive(this, id, name, size, mime, new FileReceiver.Listener() {
             @Override public void progress(String i, String n, long bytes, long total) {
-                main.post(() -> island.fileState(n, bytes, total, false));
+                main.post(() -> island.fileState(n, bytes, total, "Reçu du Mac"));
                 try { send("file_status", new JSONObject().put("id", i).put("state", "receiving").put("bytes", bytes)); } catch (org.json.JSONException ignored) { }
             }
-            @Override public void finished(String i, String n, boolean ok) {
-                main.post(() -> island.fileDone(n, ok));
+            @Override public void finished(String i, String n, boolean ok, android.net.Uri uri, String m) {
+                main.post(() -> island.fileDone(n, ok, "Enregistré dans Téléchargements", uri, m));
                 try { send("file_status", new JSONObject().put("id", i).put("state", ok ? "done" : "failed")); } catch (org.json.JSONException ignored) { }
             }
         }));
+    }
+
+    private final java.util.concurrent.ExecutorService transfers = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** « Partager » → Mirror : des fichiers pour le Mac (voir ShareActivity). */
+    static void upload(java.util.List<android.net.Uri> uris) {
+        RemoteService service = instance;
+        if (service == null) return;
+        for (android.net.Uri uri : uris) {
+            service.transfers.execute(() -> FileSender.send(service, uri, new FileSender.Listener() {
+                @Override public void progress(String n, long bytes, long total) {
+                    service.main.post(() -> service.island.fileState(n, bytes, total, "Envoi au Mac"));
+                }
+                @Override public void finished(String n, boolean ok) {
+                    service.main.post(() -> service.island.fileDone(n, ok, "Envoyé au Mac", null, null));
+                }
+            }));
+        }
     }
 
     /** Une app du téléphone a changé : l'îlot relit. */
@@ -366,7 +384,7 @@ public class RemoteService extends Service {
         // `--es filedemo <nom>` (donné à MainActivity avec le demo) : montre un fichier à moitié reçu.
         if (intent.getStringExtra("filedemo") != null) {
             final String f = intent.getStringExtra("filedemo");
-            main.postDelayed(() -> island.fileState(f, 3_400_000, 8_000_000, false), 2500);
+            main.postDelayed(() -> island.fileState(f, 3_400_000, 8_000_000, "Reçu du Mac"), 2500);
         }
         Now now = new Now();
         now.mac = "mac".equals(intent.getStringExtra("demo"));

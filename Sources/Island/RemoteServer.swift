@@ -26,6 +26,7 @@ final class RemoteServer: ObservableObject {
     var modeWatch: AnyCancellable?
     var offered: [String: URL] = [:]                      // fichiers proposés aux téléphones (id → fichier)
     var offerOrder: [String] = []
+    var offeredSize: [String: Int64] = [:]
     var owners: [ObjectIdentifier: String] = [:]          // empreinte du jeton de chacun
     var pending = 0
     var pinExpires = Date.distantPast
@@ -195,7 +196,10 @@ final class RemoteServer: ObservableObject {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, _, error in
             idle.cancel()
             guard let self, error == nil, let data, !data.isEmpty else { return connection.cancel() }
-            let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
+            let words = String(decoding: data.prefix(300), as: UTF8.self).split(separator: " ", maxSplits: 2)
+            if secure, words.count > 1, words[0] == "POST", words[1].hasPrefix("/upload?") {
+                return receiveUpload(connection, first: data, path: String(words[1]))
+            }
             let path = words.count > 1 && words[0] == "GET" ? String(words[1]) : ""
             route(path, secure: secure) { body, type, cache in
                 let status = body == nil ? "404 Not Found" : "200 OK"

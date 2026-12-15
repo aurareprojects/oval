@@ -38,6 +38,12 @@ enum Snapshot {
         }
         if state == "search" { model.searchText = "justice" }
         if state == "files" { model.phones = [Phone(name: "Galaxy S25")]; model.dropActive = true }
+        if state == "sending" || state == "received" {
+            let done = state == "received"
+            model.transfer = Transfer(name: "IMG_20261216_182244_très_long_nom_de_fichier.jpg", phone: "Galaxy S25",
+                                      direction: done ? .incoming : .out, fraction: done ? 1 : 0.42, state: done ? .done : .active,
+                                      url: URL(fileURLWithPath: "/System/Library/Desktop Pictures/Solid Colors/Black.png"))
+        }
         if state == "swipe" { model.designSwipe(key: "k2") }
 
         let size = NSSize(width: 780, height: 520)
