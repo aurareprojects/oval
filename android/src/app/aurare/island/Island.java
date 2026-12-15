@@ -197,6 +197,7 @@ final class Island {
         params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         params.setTitle("Mirror");
+        noMoveAnimation(params);
         place();
         try {
             wm.addView(host, params);
@@ -215,6 +216,15 @@ final class Island {
                 .setInterpolator(new android.view.animation.OvershootInterpolator(1.3f)).start();
         // Le vrai trou de la caméra n'est connu qu'une fois la fenêtre posée.
         host.post(this::measureHole);
+    }
+
+    /** Certaines versions d'Android font glisser une fenêtre qui change de taille : on le leur interdit (si possible). */
+    private static void noMoveAnimation(WindowManager.LayoutParams p) {
+        try {
+            java.lang.reflect.Field flags = WindowManager.LayoutParams.class.getField("privateFlags");
+            flags.setInt(p, flags.getInt(p) | 0x00000040);   // PRIVATE_FLAG_NO_MOVE_ANIMATION
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
     }
 
     private void hide() {
@@ -260,20 +270,37 @@ final class Island {
     /** Une fois la fenêtre posée : les marges de la fenêtre disent mieux où est la caméra (ou la barre d'état). */
     private void measureHole() {
         if (!shown) return;
-        WindowInsets insets = host.getRootWindowInsets();
-        if (insets == null) return;
         Rect hole = null;
-        DisplayCutout cut = insets.getDisplayCutout();
-        if (cut != null && !cut.getBoundingRects().isEmpty()) {
-            // Le trou le plus proche du haut et du milieu.
-            int screen = ctx.getResources().getDisplayMetrics().widthPixels;
-            for (Rect r : cut.getBoundingRects())
-                if (r.top <= dp(12) && (hole == null || Math.abs(r.centerX() - screen / 2) < Math.abs(hole.centerX() - screen / 2))) hole = r;
+        // Les coordonnées de l'écran (pas celles de la fenêtre, qui est plus étroite et décalée).
+        try {
+            DisplayCutout cut = ctx.getSystemService(android.hardware.display.DisplayManager.class)
+                    .getDisplay(Display.DEFAULT_DISPLAY).getCutout();
+            hole = nearestHole(cut);
+        } catch (RuntimeException ignored) {
         }
-        int bar = insets.getInsets(WindowInsets.Type.statusBars()).top;
+        WindowInsets insets = host.getRootWindowInsets();
+        int bar = insets == null ? 0 : insets.getInsets(WindowInsets.Type.statusBars()).top;
+        if (hole == null && insets != null) {
+            hole = nearestHole(insets.getDisplayCutout());
+            if (hole != null) {
+                int[] at = new int[2];
+                host.getLocationOnScreen(at);
+                hole.offset(at[0], at[1]);   // ces marges-là sont relatives à la fenêtre
+            }
+        }
         useHole(hole, bar);
         if (!expanded) fixWindow(false);
         setOpen(open);
+    }
+
+    /** Le trou le plus proche du haut et du milieu de l'écran. */
+    private Rect nearestHole(DisplayCutout cut) {
+        if (cut == null || cut.getBoundingRects().isEmpty()) return null;
+        int screen = ctx.getResources().getDisplayMetrics().widthPixels;
+        Rect best = null;
+        for (Rect r : cut.getBoundingRects())
+            if (r.top <= dp(12) && (best == null || Math.abs(r.centerX() - screen / 2) < Math.abs(best.centerX() - screen / 2))) best = new Rect(r);
+        return best;
     }
 
     private void useHole(Rect hole, int statusBar) {

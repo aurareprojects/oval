@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
         // Android peut représenter un ancien lien (après une mise à jour) : un code
         // déjà utilisé ne doit pas redemander l'appairage.
         boolean newPin = linkPin != null && !linkPin.equals(prefs.getString("usedPin", null));
+        if (getIntent().hasExtra("url") && token == null) token = "dev";   // développement : page de test
         if (token == null || newPin) form(linkHost, linkPin);
         else remote(token);
     }
@@ -190,7 +191,7 @@ public class MainActivity extends Activity {
 
     private void remote(String token) {
         String address = prefs.getString("host", "");
-        startForegroundService(new Intent(this, RemoteService.class));
+        if (!getIntent().hasExtra("url")) startForegroundService(new Intent(this, RemoteService.class));
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true);
@@ -239,12 +240,15 @@ public class MainActivity extends Activity {
             return WindowInsets.CONSUMED;
         });
         // La page arrive par le relais local ; le jeton passe après « # », jamais envoyé.
+        if (getIntent() != null && getIntent().hasExtra("url")) { web.loadUrl(getIntent().getStringExtra("url")); return; }
         try {
             Tunnel.start(address, prefs.getString("key", ""));
         } catch (java.io.IOException e) {
             Toast.makeText(this, "Impossible d'ouvrir le relais : redémarre l'appli.", Toast.LENGTH_LONG).show();
             return;
         }
+        // Développement : une page de test à la place du Mac (--es url http://10.0.2.2:8799/test2.html).
+        if (getIntent() != null && getIntent().hasExtra("url")) { web.loadUrl(getIntent().getStringExtra("url")); return; }
         web.loadUrl("http://127.0.0.1:" + Link.PAGE_PORT + "/#token=" + Uri.encode(token));
     }
 
