@@ -219,7 +219,7 @@ final class IslandModel: ObservableObject {
 
     private var openIslands = 0
     func islandOpened(_ open: Bool) {
-        if !open { queueOpen = false }
+        if !open { queueOpen = false; searchReset() }
         if open && !demoCalendar { events = agenda?.today() ?? [] }
         openIslands = max(0, openIslands + (open ? 1 : -1))
         if openIslands == 0 { show(page: 0) }           // on rouvre toujours sur la musique
@@ -233,10 +233,62 @@ final class IslandModel: ObservableObject {
     private(set) var queueCanPlay = false, queueCanMove = false
     private var queueLoading = false
 
-    /// Hauteur ajoutée à l'îlot ouvert par la liste (0 fermée).
+    /// Hauteur ajoutée à l'îlot ouvert par la liste (0 fermée) : titre, barre de recherche, lignes.
     var queueHeight: CGFloat {
         guard queueOpen, page == 0 else { return 0 }
-        return 22 + CGFloat(max(1, min(queue.count, 5))) * UpNextPanel.row + 10
+        let rows = searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
+        return 22 + UpNextPanel.field + 6 + CGFloat(rows) * UpNextPanel.row + 10
+    }
+
+    // MARK: - Recherche (comme sur le téléphone : on tape, on ajoute en premier ou en dernier)
+
+    @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
+    @Published private(set) var searchHits: [Search.Hit] = []
+    @Published private(set) var searchAdded: Set<String> = []
+    /// La barre de recherche a le clavier : l'îlot reste ouvert tant qu'on tape.
+    @Published var searchActive = false
+    private var searchWork: DispatchWorkItem?
+
+    var searching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private func searchChanged() {
+        searchWork?.cancel()
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { withAnimation(Theme.open) { searchHits = [] }; return }
+        let work = DispatchWorkItem { [weak self] in
+            Search.run(query) { hits in
+                DispatchQueue.main.async {
+                    guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
+                    withAnimation(Theme.open) { self.searchHits = hits }
+                }
+            }
+        }
+        searchWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    func searchReset() {
+        searchWork?.cancel()
+        searchText = ""
+        searchHits = []
+        searchAdded = []
+    }
+
+    /// Ajoute un résultat à la file : juste après le titre en cours, ou (`last`) après ceux ajoutés à la main.
+    func searchAdd(_ hit: Search.Hit, last: Bool) {
+        let insert = { [weak self] (id: String) in
+            let before = Set(self?.queue.map(\.key) ?? []) .union(self?.queueCurrentKey.map { [$0] } ?? [])
+            NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    state.items.filter { !before.contains($0.key) }.forEach { self.mark($0.key) }
+                    self.searchAdded.insert(hit.key)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.loadQueue() }
+                }
+            }
+        }
+        if !hit.storeID.isEmpty { return insert(hit.storeID) }
+        Search.storeID(of: hit) { id in if let id { insert(id) } }
     }
 
     /// La file existe seulement pour Music (seule app dont on lit la suite).

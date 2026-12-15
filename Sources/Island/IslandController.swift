@@ -4,7 +4,10 @@ import SwiftUI
 
 /// Fenêtre sans bordure, posée par-dessus la barre des menus.
 final class IslandPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
+    /// Faux sauf quand la liste « À suivre » est ouverte : sa barre de recherche a besoin du clavier
+    /// (la fenêtre ne rend pas l'app active, Music garde le focus).
+    var allowKey = false
+    override var canBecomeKey: Bool { allowKey }
     // Sans ça, macOS peut repousser la fenêtre sous la barre des menus.
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 }
@@ -47,7 +50,23 @@ final class IslandWindow {
         panel.isReleasedWhenClosed = false
         panel.ignoresMouseEvents = true
         panel.contentView = FirstClickHostingView(rootView: IslandView(model: model, screen: state))
+        keyWatch = model.$queueOpen.sink { [weak self] open in self?.panel.allowKey = open }
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            self?.model.searchActive = true
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            model.searchActive = false
+            // Le clavier est rendu : si la souris n'est plus sur l'îlot, il se referme comme d'habitude.
+            if !model.searching && state.expanded && !islandRect.contains(NSEvent.mouseLocation) {
+                closeWork?.cancel()
+                let work = DispatchWorkItem { [weak self] in self?.setExpanded(false) }
+                closeWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
+            }
+        }
     }
+    private var keyWatch: AnyCancellable?
 
     /// Réglages et place en haut de `screen`.
     func apply(to screen: NSScreen) {
@@ -101,8 +120,8 @@ final class IslandWindow {
                 openWork = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
             }
-        } else if state.expanded {
-            // Se referme un instant après que la souris est partie.
+        } else if state.expanded && !model.searchActive && !model.searching {
+            // Se referme un instant après que la souris est partie (pas pendant qu'on cherche un titre).
             let work = DispatchWorkItem { [weak self] in self?.setExpanded(false) }
             closeWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
@@ -111,6 +130,7 @@ final class IslandWindow {
 
     /// « À suivre » : la souris en bas du lecteur ouvre la liste, la remonter (ou sortir) la ferme.
     private func updateQueue(inside: Bool) {
+        if model.searchActive || model.searching { queueWork?.cancel(); return }   // on tape : la liste reste ouverte
         guard state.expanded, inside, model.page == 0, model.canShowQueue else {
             queueWork?.cancel()
             if model.queueOpen && !(state.expanded && inside) { model.setQueue(open: false) }

@@ -8,26 +8,38 @@ struct UpNextPanel: View {
     let side: CGFloat
 
     static let row: CGFloat = 40
+    /// Hauteur de la barre de recherche (plus haute que la ligne d'une liste, comme sur le téléphone).
+    static let field: CGFloat = 36
     /// Lignes visibles d'un coup ; la liste défile au-delà.
     static let visibleRows = 5
     static let maxRows = 100
 
     var body: some View {
-        let rows = Array(model.queue.prefix(Self.maxRows))
-        let shown = min(max(rows.count, 1), Self.visibleRows)
-        let content = Self.row * CGFloat(max(rows.count, 1))
+        let searching = model.searching
+        let rows = searching ? [] : Array(model.queue.prefix(Self.maxRows))
+        let hits = searching ? Array(model.searchHits.prefix(Self.maxRows)) : []
+        let count = searching ? hits.count : rows.count
+        let shown = searching ? max(3, min(count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
+        let content = Self.row * CGFloat(max(count, 1))
         let scroll = model.queueScroll
         let atTop = scroll < 2
-        let atBottom = rows.count <= Self.visibleRows || scroll > content - Self.row * CGFloat(shown) - 2
+        let atBottom = count <= Self.visibleRows || scroll > content - Self.row * CGFloat(shown) - 2
         VStack(alignment: .leading, spacing: 0) {
-            Text("À suivre").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+            Text(searching ? "Résultats" : "À suivre").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
                 .frame(height: 22, alignment: .center)
+            QueueSearchField(model: model)
+                .frame(height: Self.field)
+                .padding(.bottom, 6)
             ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
-                if rows.isEmpty {
-                    Text("Rien de prévu").font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                if rows.isEmpty && hits.isEmpty {
+                    Text(searching ? "Rien trouvé" : "Rien de prévu").font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                         .frame(maxWidth: .infinity, minHeight: Self.row)
+                }
+                ForEach(hits, id: \.key) { hit in
+                    SearchRow(model: model, hit: hit)
+                        .offset(y: CGFloat(hits.firstIndex { $0.key == hit.key } ?? 0) * Self.row)
                 }
                 ForEach(Array(rows.enumerated()), id: \.element.key) { index, item in
                     UpNextRow(model: model, item: item)
@@ -175,9 +187,17 @@ private struct UpNextRow: View {
         .animation(dragging ? nil : Theme.open, value: model.queueTarget)
     }
 
-    /// Rond avec le dessin de la télécommande : des lignes et une flèche (vers le haut : en premier ; vers le bas : en dernier).
     private func action(next: Bool, help: String, _ run: @escaping () -> Void) -> some View {
-        // Le premier (« En premier ») est blanc, le second (« En dernier ») gris : on les distingue d'un coup d'œil.
+        QueueAction(next: next, help: help, run: run)
+    }
+}
+
+/// Rond avec le dessin de la télécommande : des lignes et une flèche (vers le haut : en premier ; vers le bas : en dernier).
+/// Le premier (« En premier ») est blanc, le second (« En dernier ») gris : on les distingue d'un coup d'œil.
+private struct QueueAction: View {
+    let next: Bool, help: String, run: () -> Void
+
+    var body: some View {
         QueueGlyph(next: next)
             .stroke(next ? Color.black : Color.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             .frame(width: 24, height: 24)
@@ -206,5 +226,62 @@ private struct QueueGlyph: Shape {
             line(17.5, 6, 17.5, 17); path.move(to: point(14.5, 14)); path.addLine(to: point(17.5, 17.5)); path.addLine(to: point(20.5, 14))
         }
         return path
+    }
+}
+
+/// La barre de recherche : on tape, les résultats remplacent la liste. Même dessin que sur le téléphone
+/// (coins peu arrondis, plus haute qu'une ligne).
+private struct QueueSearchField: View {
+    @ObservedObject var model: IslandModel
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+            TextField("Rechercher un titre", text: $model.searchText)
+                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
+                .onExitCommand { model.searchReset(); NSApp.keyWindow?.makeFirstResponder(nil) }
+            if model.searching {
+                Button { model.searchReset() } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                }.buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(maxHeight: .infinity)
+        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Un résultat : « En premier » (blanc) ou « En dernier » (gris), comme les boutons découverts en balayant une ligne.
+private struct SearchRow: View {
+    @ObservedObject var model: IslandModel
+    let hit: Search.Hit
+
+    var body: some View {
+        let added = model.searchAdded.contains(hit.key)
+        let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
+        HStack(spacing: 10) {
+            AsyncImage(url: URL(string: hit.art)) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                Color.white.opacity(0.12)
+            }
+            .frame(width: 30, height: 30)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(hit.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                Text(hit.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if added {
+                Text("Ajouté").font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
+            } else {
+                HStack(spacing: 6) {
+                    QueueAction(next: true, help: "En premier") { model.searchAdd(hit, last: false) }
+                    QueueAction(next: false, help: "En dernier") { model.searchAdd(hit, last: true) }
+                }
+            }
+        }
+        .frame(height: UpNextPanel.row)
     }
 }
