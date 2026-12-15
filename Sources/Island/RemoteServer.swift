@@ -430,6 +430,13 @@ final class RemoteServer: ObservableObject {
         if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 4 { return reply(true) }
         lastHandoff = key
         lastHandoffAt = Date()
+        // Le titre est déjà celui du Mac : le bouton lecture / pause de Deezer sur le téléphone
+        // devient celui du Mac (pause si ça joue, lecture sinon).
+        if let t = model.track, t.bundleID == DeezerPilot.bundle,
+           t.title.caseInsensitiveCompare(title) == .orderedSame {
+            _ = perform(t.isPlaying ? "pause" : "play", nil)
+            return reply(true)
+        }
         model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok in
             reply(ok)
             // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
