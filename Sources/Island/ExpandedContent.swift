@@ -71,7 +71,6 @@ struct TitleLine: View {
         HStack(spacing: 6) {
             Text(title).font(.system(size: size, weight: .semibold)).lineLimit(1)
                 .onTapGesture { OpenSource.open(track, .track) }
-            if Settings.shared.badge == "format", let badge = track.badge { QualityBadge(kind: badge) }
         }
     }
 }
@@ -87,6 +86,8 @@ private func cleanTitle(_ title: String) -> String {
 
 /// Les icônes des sources : celle qu'on entend en couleur, les autres en gris (un clic
 /// les reprend). Un réglage de volume ou de luminosité prend leur place un instant.
+private let showsOutputMenu = false
+
 struct SourceRow: View {
     @ObservedObject var model: IslandModel
     let track: NowPlaying
@@ -118,7 +119,8 @@ struct SourceRow: View {
                     .foregroundStyle(.white.opacity(0.6))
                 }
                 Spacer(minLength: 4)
-                OutputMenu(model: model)
+                // Le sélecteur de sortie du son (OutputMenu) est gardé plus bas, caché : à remettre ici si besoin.
+                if showsOutputMenu { OutputMenu(model: model) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).frame(height: 18)

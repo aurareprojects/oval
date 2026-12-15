@@ -145,20 +145,24 @@ struct QualityBadge: View {
                 }
                 .frame(width: 14, height: 10)
             } else {
+                // La vague « Sans perte » d'Apple Music : trois rubans qui s'entrelacent, de plus en plus hauts
+                // vers le milieu, puis qui retombent.
                 Canvas { context, size in
-                    // Trois boucles qui se suivent, comme une onde.
-                    var wave = Path()
-                    let mid = size.height / 2, step = size.width / 6
-                    wave.move(to: CGPoint(x: 0, y: mid))
-                    for i in 0..<6 {
-                        let x = CGFloat(i) * step
-                        let up: CGFloat = i % 2 == 0 ? -1 : 1
-                        let tall = mid * (i == 2 || i == 3 ? 1.9 : 1.2)
-                        wave.addQuadCurve(to: CGPoint(x: x + step, y: mid), control: CGPoint(x: x + step / 2, y: mid + up * tall))
+                    let mid = size.height / 2
+                    for k in 0..<3 {
+                        var ribbon = Path()
+                        for step in 0...40 {
+                            let u = Double(step) / 40
+                            let x = (u * 0.58 + Double(k) * 0.21) * size.width
+                            let amplitude = 0.55 + 0.45 * sin(Double.pi * u)
+                            let y = mid - CGFloat(sin(u * Double.pi * 2) * amplitude) * (mid - 0.8)
+                            let point = CGPoint(x: x, y: y)
+                            if step == 0 { ribbon.move(to: point) } else { ribbon.addLine(to: point) }
+                        }
+                        context.stroke(ribbon, with: .foreground, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
                     }
-                    context.stroke(wave, with: .foreground, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
                 }
-                .frame(width: 18, height: 11)
+                .frame(width: 24, height: 14)
             }
         }
         .foregroundStyle(.white.opacity(0.55))

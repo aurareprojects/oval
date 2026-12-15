@@ -27,6 +27,7 @@ enum Snapshot {
             return true
         }
         track.artwork = cover
+        track.badge = ProcessInfo.processInfo.environment["ISLAND_BADGE"]   // test : montrer la ligne qualité
         track.tint = NSColor(red: 0.95, green: 0.45, blue: 0.5, alpha: 1)
         model.track = track
 
