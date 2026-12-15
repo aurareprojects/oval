@@ -102,25 +102,30 @@ public class PhoneWatch extends NotificationListenerService {
      * s'entende pas), puis on lit le titre et on le passe au Mac. Le son revient ensuite.
      */
     private void check(MediaController controller) {
-        if (pending || System.currentTimeMillis() < ignoreUntil || !enabled(this) || !RemoteService.linked()) {
-            RemoteService.debug("ignoré : pending=" + pending + " reprise=" + (System.currentTimeMillis() < ignoreUntil));
-            return;
+        if (System.currentTimeMillis() < ignoreUntil || !enabled(this) || !RemoteService.linked()) return;
+        // Un nouveau départ pendant un transfert (skip rapide) : on repart pour un tour, sans quoi
+        // le téléphone resterait à jouer.
+        main.removeCallbacks(handOverTask);
+        main.removeCallbacks(restoreTask);
+        audio = getSystemService(android.media.AudioManager.class);
+        if (!pending) {
+            // Retenu sur le disque : si l'appli s'arrête avant, `onListenerConnected` le rend.
+            getSharedPreferences("island", MODE_PRIVATE).edit()
+                    .putInt("savedVolume", audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)).apply();
         }
         pending = true;
-        audio = getSystemService(android.media.AudioManager.class);
-        // Retenu sur le disque : si l'appli s'arrête avant, `onListenerConnected` le rend.
-        getSharedPreferences("island", MODE_PRIVATE).edit()
-                .putInt("savedVolume", audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)).apply();
         audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
         controller.getTransportControls().pause();
-        main.postDelayed(() -> handOver(controller), 200);
-        main.postDelayed(this::restoreVolume, 900);
-        // Deezer n'accepte qu'un appareil à la fois : des appuis rapprochés le font s'emmêler
-        // (« quelqu'un écoute en même temps »). On en laisse passer un toutes les 2,5 s.
-        main.postDelayed(() -> pending = false, 2500);
+        handOverTask = () -> handOver(controller);
+        main.postDelayed(handOverTask, 200);
+        main.postDelayed(restoreTask, 900);
     }
 
+    private Runnable handOverTask = () -> {};
+    private final Runnable restoreTask = this::restoreVolume;
+
     private void restoreVolume() {
+        pending = false;
         android.content.SharedPreferences prefs = getSharedPreferences("island", MODE_PRIVATE);
         int saved = prefs.getInt("savedVolume", -1);
         if (saved < 0) return;
