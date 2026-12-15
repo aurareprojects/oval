@@ -42,6 +42,12 @@ public class RemoteService extends Service {
     private boolean playing;
     private int commandId;
 
+    /** Relié au Mac ? */
+    static boolean linked() {
+        RemoteService service = instance;
+        return service != null && service.link != null;
+    }
+
     /** « Mode ordinateur » : dit au Mac quel titre jouer. Faux : pas relié, le téléphone garde la lecture. */
     static boolean phonePlay(JSONObject message) {
         RemoteService service = instance;

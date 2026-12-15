@@ -27,8 +27,6 @@ public class PhoneWatch extends NotificationListenerService {
     private final Map<String, MediaController> controllers = new HashMap<>();
     private MediaSessionManager manager;
     private MediaController last;           // celui qu'on a mis en pause
-    private String lastKey = "";
-    private long lastAt;
 
     /** Le mode est-il demandé dans les réglages de l'appli ? */
     static boolean enabled(android.content.Context context) {
@@ -40,12 +38,15 @@ public class PhoneWatch extends NotificationListenerService {
         PhoneWatch watch = instance;
         if (watch == null) return;
         watch.main.post(() -> {
-            if (watch.last != null) watch.last.getTransportControls().play();
+            if (watch.last == null) return;
+            watch.ignoreUntil = System.currentTimeMillis() + 4000;
+            watch.last.getTransportControls().play();
         });
     }
 
     @Override public void onListenerConnected() {
         instance = this;
+        restoreVolume();                    // un son resté coupé par un arrêt brutal
         manager = getSystemService(MediaSessionManager.class);
         ComponentName me = new ComponentName(this, PhoneWatch.class);
         manager.addOnActiveSessionsChangedListener(this::follow, me, main);
@@ -91,23 +92,43 @@ public class PhoneWatch extends NotificationListenerService {
         }
     }
 
-    /** Deezer joue : on laisse un instant aux informations du titre d'arriver. */
+    private long ignoreUntil;               // le téléphone reprend : ce démarrage-là ne repart pas au Mac
+    private boolean pending;                // un transfert est en cours
+    private android.media.AudioManager audio;
+
+    /**
+     * Deezer joue : on coupe le son et on met en pause tout de suite (pour que le téléphone ne
+     * s'entende pas), puis on lit le titre et on le passe au Mac. Le son revient ensuite.
+     */
     private void check(MediaController controller) {
-        if (!enabled(this)) return;
+        if (pending || System.currentTimeMillis() < ignoreUntil || !enabled(this) || !RemoteService.linked()) return;
+        pending = true;
+        audio = getSystemService(android.media.AudioManager.class);
+        // Retenu sur le disque : si l'appli s'arrête avant, `onListenerConnected` le rend.
+        getSharedPreferences("island", MODE_PRIVATE).edit()
+                .putInt("savedVolume", audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)).apply();
+        audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
+        controller.getTransportControls().pause();
         main.postDelayed(() -> handOver(controller), 350);
+        main.postDelayed(this::restoreVolume, 900);
+    }
+
+    private void restoreVolume() {
+        pending = false;
+        android.content.SharedPreferences prefs = getSharedPreferences("island", MODE_PRIVATE);
+        int saved = prefs.getInt("savedVolume", -1);
+        if (saved < 0) return;
+        if (audio == null) audio = getSystemService(android.media.AudioManager.class);
+        audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, saved, 0);
+        prefs.edit().remove("savedVolume").apply();
     }
 
     private void handOver(MediaController controller) {
         PlaybackState state = controller.getPlaybackState();
         MediaMetadata metadata = controller.getMetadata();
-        if (state == null || metadata == null || state.getState() != PlaybackState.STATE_PLAYING) return;
-        String title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
-        String artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST);
-        if (title == null || title.isEmpty()) return;
-        // Les deux alertes (état + titre) d'un même démarrage ne comptent qu'une fois.
-        String key = title + "|" + artist;
-        long now = System.currentTimeMillis();
-        if (key.equals(lastKey) && now - lastAt < 3000) return;
+        String title = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
+        String artist = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_ARTIST);
+        if (state == null || title == null || title.isEmpty()) { giveBack(controller); return; }
         // La position donnée par Android date de sa dernière mise à jour : on ajoute le temps écoulé.
         double position = (state.getPosition() + state.getPlaybackSpeed()
                 * (android.os.SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime())) / 1000.0;
@@ -115,14 +136,17 @@ public class PhoneWatch extends NotificationListenerService {
             JSONObject message = new JSONObject().put("title", title).put("artist", artist == null ? "" : artist)
                     .put("duration", Math.max(metadata.getLong(MediaMetadata.METADATA_KEY_DURATION), 0) / 1000.0)
                     .put("position", position);
-            // Seulement si la liaison avec le Mac est là : sinon le téléphone continue de jouer.
-            if (!RemoteService.phonePlay(message)) return;
+            if (!RemoteService.phonePlay(message)) { giveBack(controller); return; }
         } catch (Exception e) {
-            return;
+            { giveBack(controller); return; }
         }
-        lastKey = key;
-        lastAt = now;
         last = controller;
-        controller.getTransportControls().pause();
+    }
+
+    /** Le Mac ne peut pas le jouer : le téléphone reprend (le son revient à 900 ms). */
+    private void giveBack(MediaController controller) {
+        last = controller;
+        ignoreUntil = System.currentTimeMillis() + 4000;
+        controller.getTransportControls().play();
     }
 }
