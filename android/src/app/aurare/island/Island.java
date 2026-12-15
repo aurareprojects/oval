@@ -28,7 +28,7 @@ interface Seek { void to(float fraction, boolean done); }
 final class Island {
     // Tailles, en dp (l'allure du Mac, remise à l'échelle du téléphone).
     private static final float PILL_W = 196, PILL_H = 30, OPEN_W = 340, SIDE = 22;   // SIDE : la même marge à gauche, à droite et en haut
-    private static final long IDLE_MS = 10000;
+    private static final long IDLE_MS = SourceChooser.IDLE_MS;
 
     private final Context ctx;
     private final Context windowContext;      // le service d'accessibilité s'il est là (au-dessus de la barre d'état)
@@ -67,6 +67,7 @@ final class Island {
 
     Island(Context context, Context window) {
         ctx = context;
+        handoff = new Handoff(ctx, handoffHost());
         windowContext = window == null ? context : window;
         wm = windowContext.getSystemService(WindowManager.class);
         density = context.getResources().getDisplayMetrics().density;
@@ -184,14 +185,11 @@ final class Island {
     // Source montrée : celle qui a démarré en dernier. Elle reste là même en pause (la personne ne veut pas
     // que l'îlot saute tout seul vers l'autre) ; seule une autre source qui DÉMARRE, ou un tap sur l'étiquette,
     // la change. Si la source choisie reste en pause plus de IDLE_MS, l'îlot passe à l'autre qui joue.
-    private Boolean focusMac;          // null : pas encore de choix
-    private long focusPausedAt;
+    private final SourceChooser source = new SourceChooser();
 
     /** Une source se met à jour : on note si elle vient de démarrer ou de se mettre en pause. */
     private void transition(boolean onMac, Now before, Now after) {
-        boolean was = before != null && before.playing, is = after != null && after.playing;
-        if (is && !was) focusMac = onMac;
-        if (was && !is && focusMac != null && focusMac == onMac) focusPausedAt = SystemClock.elapsedRealtime();
+        source.transition(onMac, before != null && before.playing, after != null && after.playing, SystemClock.elapsedRealtime());
     }
 
     /** Toucher l'étiquette : montrer l'autre source (si elle existe). */
@@ -199,31 +197,17 @@ final class Island {
         Now now = last;
         if (now == null) return;
         if ((now.mac ? phone : mac) == null) return;
-        focusMac = !now.mac;
-        focusPausedAt = SystemClock.elapsedRealtime();
+        source.focus(!now.mac, SystemClock.elapsedRealtime());
         refresh();
     }
 
-    /** Ce qu'on montre. */
+    /** Ce qu'on montre (les règles sont dans SourceChooser ; ici seulement le mode calibrage). */
     private Now current() {
-        Now mine = focusMac == null ? null : focusMac ? mac : phone;
-        Now other = focusMac == null ? null : focusMac ? phone : mac;
-        if (mine != null) {
-            if (mine.playing) return mine;
-            if (other != null && other.playing
-                    && !(expanded || SystemClock.elapsedRealtime() - focusPausedAt < IDLE_MS)) return other;
-            if (other == null || !other.playing) {
-                if (expanded || SystemClock.elapsedRealtime() - pausedSince < IDLE_MS) return mine;
-                return null;
-            }
-            return mine;
-        }
-        if (mac != null && mac.playing) return mac;
-        if (phone != null && phone.playing) return phone;
-        if (calibrating && mac == null && phone == null) return calibrationNow();
-        Now paused = mac != null ? mac : phone;
-        if (paused == null) return calibrating ? calibrationNow() : null;
-        return expanded || SystemClock.elapsedRealtime() - pausedSince < IDLE_MS ? paused : null;
+        SourceChooser.Pick p = source.pick(mac != null, mac != null && mac.playing, phone != null, phone != null && phone.playing,
+                expanded, pausedSince, SystemClock.elapsedRealtime());
+        if (p == SourceChooser.Pick.MAC) return mac;
+        if (p == SourceChooser.Pick.PHONE) return phone;
+        return calibrating && mac == null && phone == null ? calibrationNow() : null;
     }
 
     private Now last;
@@ -573,7 +557,7 @@ final class Island {
         chip2.setCornerRadius(dp(99));
         handoffB.setBackground(chip2);
         handoffB.setText("Reprendre ici");
-        handoffB.setOnClickListener(v -> handoff());
+        handoffB.setOnClickListener(v -> handoff.start(last));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hl.leftMargin = dp(6);
         tagRow.addView(handoffB, hl);
@@ -754,7 +738,7 @@ final class Island {
         title.setText(now.title);
         artist.setText(now.artist);
         tag.setText(now.mac ? "Sur le Mac" : "Sur le téléphone");
-        handoffB.setVisibility(now.mac && now.playing && handoffState == 0 ? View.VISIBLE : View.GONE);
+        handoffB.setVisibility(now.mac && now.playing && handoff.idle() ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
         feedQueue(now);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);
@@ -1053,85 +1037,15 @@ final class Island {
 
     // --- Reprendre ici : la musique du Mac continue dans Apple Music du téléphone ----------------------
 
-    private static final String APPLE_MUSIC = "com.apple.android.music";
-    private int handoffState;   // 0 : rien en cours, 1 : on attend qu'Apple Music joue
-
-    /**
-     * Demande à Apple Music (téléphone) de jouer le même titre, se cale sur la même seconde, puis met le Mac
-     * en pause. Le Mac continue de jouer tant qu'Apple Music n'a pas démarré : pas de silence si ça échoue.
-     */
-    private void handoff() {
-        final Now from = last;
-        if (from == null || !from.mac || handoffState != 0) return;
-        handoffState = 1;
-        handoffB.setVisibility(View.GONE);
-        toast("Apple Music : recherche de « " + from.title + " »…");
-        final String query = (from.title + " " + from.artist).trim();
-        android.os.Bundle extras = new android.os.Bundle();
-        extras.putString(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/audio");
-        extras.putString(android.provider.MediaStore.EXTRA_MEDIA_TITLE, from.title);
-        extras.putString(android.provider.MediaStore.EXTRA_MEDIA_ARTIST, from.artist);
-        MediaController apple = PhoneWatch.controllerFor(APPLE_MUSIC);
-        try {
-            if (apple != null) {
-                apple.getTransportControls().playFromSearch(query, extras);   // Apple Music déjà ouvert : sans changer d'écran
-            } else {
-                android.content.Intent i = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
-                i.setPackage(APPLE_MUSIC);
-                i.putExtras(extras);
-                i.putExtra(android.app.SearchManager.QUERY, query);
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
-            }
-        } catch (RuntimeException e) {
-            handoffState = 0;
-            toast("Apple Music n'a pas pu être lancé (est-il installé ?)");
+    private final Handoff handoff;
+    private Handoff.Host handoffHost() { return new Handoff.Host() {
+        @Override public void toast(String text) { Island.this.toast(text); }
+        @Override public void busy() { handoffB.setVisibility(View.GONE); }
+        @Override public void done(boolean moved) {
+            if (moved) source.focus(false, SystemClock.elapsedRealtime());
             refresh();
-            return;
         }
-        final long started = SystemClock.elapsedRealtime();
-        final Runnable[] poll = new Runnable[1];
-        poll[0] = () -> {
-            MediaController c = PhoneWatch.controllerFor(APPLE_MUSIC);
-            android.media.MediaMetadata m = c == null ? null : c.getMetadata();
-            android.media.session.PlaybackState st = c == null ? null : c.getPlaybackState();
-            String t = m == null ? "" : String.valueOf(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE));
-            boolean playing = st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING;
-            if (playing && sameTitle(t, from.title)) {
-                // C'est le bon titre : même seconde que le Mac (+ le temps passé), puis le Mac se tait.
-                c.getTransportControls().seekTo(from.now());
-                RemoteService.macCommand("pause", null);
-                focusMac = false;
-                focusPausedAt = SystemClock.elapsedRealtime();
-                handoffState = 0;
-                refresh();
-            } else if (SystemClock.elapsedRealtime() - started > 15000) {
-                handoffState = 0;
-                // On garde de quoi comprendre ce qui s'est passé (visible dans les réglages, sous « Mises à jour »).
-                String seen = c == null ? "aucune session Apple Music sur le téléphone"
-                        : "Apple Music " + (playing ? "joue" : "ne joue pas") + " « " + t + " »";
-                ctx.getSharedPreferences("island", Context.MODE_PRIVATE).edit()
-                        .putString("crash.note", "Reprendre ici : cherché « " + query + " » ; " + seen).apply();
-                toast("Apple Music n'a pas lancé ce titre : le Mac continue.");
-                refresh();
-            } else {
-                main.postDelayed(poll[0], 400);
-            }
-        };
-        main.postDelayed(poll[0], 800);
-    }
-
-    /** Même titre malgré les « (feat. …) », « - Single », accents et majuscules. */
-    private static String plain(String t) {
-        String x = java.text.Normalizer.normalize(t == null ? "" : t, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
-        x = x.replaceAll("\\(.*?\\)|\\[.*?\\]", " ").replaceAll("\\s+-\\s+.*$", " ");
-        return x.replaceAll("[^a-z0-9]+", " ").trim();
-    }
-
-    private static boolean sameTitle(String a, String b) {
-        String x = plain(a), y = plain(b);
-        return !x.isEmpty() && !y.isEmpty() && (x.contains(y) || y.contains(x));
-    }
+    }; }
 
     private void toast(String text) {
         android.widget.Toast.makeText(ctx, text, android.widget.Toast.LENGTH_SHORT).show();
