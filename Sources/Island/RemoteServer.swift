@@ -489,7 +489,7 @@ final class RemoteServer: ObservableObject {
             return reply(false, "Music n'est pas ouvert")
         }
         Search.match(title: title, artist: artist, duration: duration) { [weak self] id in
-            guard let self, let id else { return reply(false, "titre introuvable chez Apple") }
+            guard let self, let id else { return reply(false, "titre introuvable chez Apple (cherché « \(title) » de « \(artist) », \(Int(duration)) s)") }
             // La file n'est pilotable que sur l'app que macOS tient pour « en cours » : on met Music
             // en tête (son coupé le temps de l'opération) s'il ne l'est pas.
             let proceed = { [weak self] in
