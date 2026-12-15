@@ -352,6 +352,8 @@ final class RemoteServer: ObservableObject {
         case "command":
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
+        case "phone_debug" where !Self.handoffEnabled, "phone_play" where !Self.handoffEnabled:
+            break                                            // mode ordinateur mis de côté
         case "phone_debug": OneAtATime.log("Téléphone : " + String((message["text"] as? String ?? "").prefix(200)))
         case "phone_play":
             if message["app"] as? String == "apple" { musicPlay(message, for: connection) }
@@ -413,6 +415,9 @@ final class RemoteServer: ObservableObject {
 
     // MARK: - Mode ordinateur
 
+    /// Le « mode ordinateur » (le Mac joue ce que le téléphone lance dans Deezer ou Apple Music) est
+    /// mis de côté depuis le 15/12 : ces apps n'aiment pas être pilotées par-derrière. Le code reste.
+    static let handoffEnabled = false
     private var lastHandoff = ""
     private var lastHandoffAt = Date.distantPast
 

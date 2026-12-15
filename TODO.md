@@ -13,8 +13,9 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - [ ] Installation chez son ami.
 
 ## À faire
+000. **Îlot flottant sur Android à la place de la télécommande** (idée d'Andy 15/12) : l'appli ne montre plus que les réglages ; un îlot comme celui du Mac, par-dessus tout, qui se déplie en télécommande flottante. Voir la discussion : plan en phases à valider.
 00. **Télécommande : jouer un album ou une playlist** (demande d'Andy 15/12) : la recherche ne sait que chercher des titres et les mettre à la suite ; il veut aussi chercher / lancer un album ou une playlist entière (et ne pas devoir retaper l'album en cours). À étudier : Deezer (`deezer.pageSearch` renvoie aussi albums et playlists) et Apple Music (recherche iTunes `entity=album`) ; lancer = remplacer la file.
-0. **Mode ordinateur pour Apple Music** (15/12, installé, pas encore essayé ; appli Android build 26) : même principe que Deezer ; à essayer, la raison d'un échec est dans `~/Library/Logs/Island.log` (« Mode ordinateur (Apple Music) »). À retirer plus tard : lignes de débogage « Téléphone : … ».
+0. **MIS DE CÔTÉ le 15/12 (décision d'Andy)** : tout le mode ordinateur (Deezer et Apple Music, `PhoneWatch.AVAILABLE`, `RemoteServer.handoffEnabled`, ligne des réglages en commentaire dans `web/remote.html`) : ces apps n'aiment pas être pilotées par-derrière (risque pour le compte, tweaks). Code gardé. Ancien texte : **Mode ordinateur pour Apple Music** (15/12, installé, pas encore essayé ; appli Android build 26) : même principe que Deezer ; à essayer, la raison d'un échec est dans `~/Library/Logs/Island.log` (« Mode ordinateur (Apple Music) »). À retirer plus tard : lignes de débogage « Téléphone : … ».
 1. **Deezer du téléphone → l'ordi** : fait en essai (mode ordinateur, ci-dessus). Pas de Deezer Connect pour le Mac. Si ça marche : couper le volume du téléphone pendant le mode pour cacher le bruit, puis d'autres sources (Spotify, Apple Music).
 2. Panneau de notifications au glissement (macOS ne donne pas les notifications des autres apps : à étudier).
 3. Réglage de langue.

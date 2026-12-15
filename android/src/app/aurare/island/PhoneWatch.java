@@ -28,9 +28,16 @@ public class PhoneWatch extends NotificationListenerService {
     private MediaSessionManager manager;
     private MediaController last;           // celui qu'on a mis en pause
 
+    /**
+     * Mis de côté le 15/12 (Deezer et Apple Music n'aiment pas qu'on les pilote par-derrière,
+     * et un compte pourrait être sanctionné). Le code reste ; remettre à `true` pour le réactiver
+     * (et la ligne des réglages dans web/remote.html, et `handoffEnabled` côté Mac).
+     */
+    static final boolean AVAILABLE = false;
+
     /** Le mode est-il demandé dans les réglages de l'appli ? */
     static boolean enabled(android.content.Context context) {
-        return context.getSharedPreferences("island", MODE_PRIVATE).getBoolean("pcMode", false);
+        return AVAILABLE && context.getSharedPreferences("island", MODE_PRIVATE).getBoolean("pcMode", false);
     }
 
     /** Le Mac n'a pas pu jouer le titre : le téléphone le reprend. */
