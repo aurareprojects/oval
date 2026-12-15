@@ -2,18 +2,17 @@ import AppKit
 import CoreAudio
 
 // D'où vient le morceau : macOS désigne la source active (SystemSource).
-// Si c'est Apple Music ou Spotify, on les interroge en plus par AppleScript
+// Si c'est Apple Music, on l'interroge en plus par AppleScript
 // (favori, shuffle, qualité, pochette). macOS demande une fois l'autorisation
-// « Automatisation » pour chacun.
+// « Automatisation ».
 
 enum Player: String, CaseIterable {
     case music = "com.apple.Music"
-    case spotify = "com.spotify.client"
 
-    var name: String { self == .music ? "Music" : "Spotify" }
+    var name: String { "Music" }
     /// Message envoyé par l'app à chaque changement (morceau, pause…).
     var notification: String {
-        self == .music ? "com.apple.Music.playerInfo" : "com.spotify.client.PlaybackStateChanged"
+        "com.apple.Music.playerInfo"
     }
     // Important : parler à une app fermée l'ouvrirait. On vérifie avant.
     var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: rawValue).isEmpty }
@@ -23,7 +22,6 @@ final class MediaPlayers {
     let model: IslandModel
     // Un seul script à la fois, hors du fil de l'interface.
     private let queue = DispatchQueue(label: "island.players")
-    private let likes = SpotifyLikes()                      // lu sur `queue` seulement
     private var timer: Timer?
     private var artworkKey = ""
     private var artwork: (image: NSImage, tint: NSColor)?
@@ -40,9 +38,8 @@ final class MediaPlayers {
     private var artworks: [String: NSImage] = [:]      // « app|titre » → pochette déjà vue
 
     let system = SystemSource()
-    let deezer = DeezerPilot()
     private(set) lazy var oneAtATime: OneAtATime = {
-        let one = OneAtATime(outputs: outputs) { [deezer] in deezer.pause() }
+        let one = OneAtATime(outputs: outputs)
         one.resume = { [weak self] in self?.play($0) }
         one.pauseFront = { [weak self] bundle in
             guard let self, isFront(bundle) else { return false }
@@ -146,8 +143,6 @@ final class MediaPlayers {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             self?.watched.update()
         }
-        deezer.onChange = { [weak self] in self?.refresh() }
-        deezer.start()
         system.onChange = { [weak self] in
             self?.refresh()
         }
@@ -186,10 +181,6 @@ final class MediaPlayers {
     /// À appeler sur le fil principal.
     func refresh() {
         let info = system.info
-        let piloted = sourceID(info) == DeezerPilot.bundle
-        if piloted { deezer.refresh() }
-        let extras = piloted ? deezer.state : nil
-        let cover = piloted ? deezer.cover : nil
         let previous = model.track?.player
         queue.async { [self] in
             let track: NowPlaying?
@@ -200,30 +191,11 @@ final class MediaPlayers {
                     track = systemTrack(info, source)
                 }
             } else {
-                // Le système ne dit rien : Music ou Spotify, celui qui joue d'abord.
+                // Le système ne dit rien : Music, s'il tourne.
                 let found = Player.allCases.filter(\.isRunning).compactMap(read)
                 track = found.first(where: \.isPlaying) ?? found.first { $0.player == previous } ?? found.first
             }
-            var complete = track
-            if let extras {
-                complete?.shuffle = extras.shuffle
-                complete?.repeatMode = [1: .all, 2: .one][extras.repeatMode] ?? .off
-                complete?.favorite = extras.favorite
-                complete?.from = extras.from
-                if let title = complete?.title, title.hasPrefix(extras.title) {
-                    complete?.albumPath = extras.album
-                    complete?.artistPath = extras.artist
-                }
-                if let title = complete?.title, !extras.title.isEmpty {
-                    if title.hasPrefix(extras.title), let cover, cover.picture == extras.picture {
-                        complete?.artwork = cover.image
-                        complete?.tint = cover.image.tint
-                        complete?.placeholder = false
-                    } else {
-                        complete?.placeholder = true    // la grande pochette arrive
-                    }
-                }
-            }
+            let complete = track
             DispatchQueue.main.async { self.arbitrate(complete) }
         }
     }
@@ -321,7 +293,7 @@ final class MediaPlayers {
            Date() < wanted.until, track?.favorite != nil {
             track?.favorite = wanted.on
         }
-        // Music ou Spotify n'a pas répondu à temps : les infos de macOS ne disent presque
+        // Music n'a pas répondu à temps : les infos de macOS ne disent presque
         // rien. On garde l'app, et ce qu'on savait de ce titre (sinon les boutons sautent).
         if let t = track, !t.detached, t.player == nil, let player = Player(rawValue: t.bundleID) {
             track?.player = player
@@ -332,19 +304,6 @@ final class MediaPlayers {
                 track?.quality = old.quality
                 track?.badge = old.badge
                 track?.from = old.from
-            }
-        }
-        // Spotify : le like se lit un instant après le titre. Même titre : on garde la
-        // réponse d'avant ; nouveau titre : le bouton reste, grisé, et on relit bientôt.
-        if let t = track, t.bundleID == Player.spotify.rawValue, t.favorite == nil, AXIsProcessTrusted() {
-            if let old = model.track, old.bundleID == t.bundleID, old.title == t.title, old.favorite != nil {
-                track?.favorite = old.favorite
-            } else {
-                track?.favoritePending = true
-                if retried != t.title {
-                    retried = t.title
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.refresh() }
-                }
             }
         }
         // Retenu pour le relancer après qu'Apple Music a été quitté (voir Sources.playMusic).
@@ -399,7 +358,7 @@ final class MediaPlayers {
         return track
     }
 
-    /// Exécute un script (« playpause »…) pour Music et Spotify, puis relit l'état.
+    /// Exécute un script (« playpause »…) pour Music, puis relit l'état.
     func send(_ script: String, to player: Player) {
         queue.async { [self] in
             if player.isRunning { _ = run("tell application id \"\(player.rawValue)\" to \(script)") }
@@ -443,10 +402,8 @@ final class MediaPlayers {
             systemArtwork = (key, image)
         }
         let large = YouTubeCover.image(title: title, channel: track.artist, duration: track.duration, small: systemArtwork.image) { [weak self] in self?.refresh() }
-        let deezerArt = source == DeezerPilot.bundle && !deezer.connected
-            ? DeezerCover.image(title: title, artist: track.artist) { [weak self] in self?.refresh() } : nil
-        track.artwork = large ?? deezerArt ?? systemArtwork.image
-        track.placeholder = large == nil && deezerArt == nil && data.isEmpty
+        track.artwork = large ?? systemArtwork.image
+        track.placeholder = large == nil && data.isEmpty
         track.tint = track.artwork?.tint
         return track
     }
@@ -487,11 +444,7 @@ final class MediaPlayers {
               player position, shuffle enabled, song repeat as text, fav, br, sr, database ID of t, kd, pn, pc}
             """
         } else {
-            fields = """
-            set t to current track
-            set out to {player state as text, name of t, artist of t, album of t, (duration of t) / 1000, ¬
-              player position, shuffling, repeating, spotify url of t, "", "", artwork url of t, "", "", ""}
-            """
+            return nil
         }
         let script = """
         tell application id "\(player.rawValue)"
@@ -515,12 +468,6 @@ final class MediaPlayers {
         track.shuffle = f[6] == "true"
         track.repeatMode = ["all": .all, "true": .all, "one": .one][f[7]] ?? .off
         track.favorite = f[8].isEmpty ? nil : f[8] == "true"
-        // Spotify ne dit pas si le titre est liké : on le lit dans sa base. Sans
-        // l'Accessibilité, on ne pourrait pas presser son raccourci : pas de cœur.
-        if player == .spotify {
-            track.favorite = AXIsProcessTrusted() ? likes.isLiked(f[8]) : nil
-            track.from = likes.origin(of: track)
-        }
         // La playlist en cours ; la bibliothèque entière n'en est pas une.
         if !f[13].isEmpty {
             track.from = f[14].contains("library") ? .init(kind: "ta", name: "bibliothèque") : .init(kind: "la playlist", name: f[13])
@@ -555,11 +502,6 @@ final class MediaPlayers {
     }
 
     private func loadArtwork(_ player: Player, url: String) -> NSImage? {
-        if player == .spotify {
-            guard let url = URL(string: url), url.scheme == "https",
-                  let data = try? Data(contentsOf: url) else { return nil }
-            return NSImage(data: data)
-        }
         // Music ne donne pas d'adresse : on lui fait écrire l'image dans un fichier.
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("island-artwork")
         try? FileManager.default.removeItem(at: file)

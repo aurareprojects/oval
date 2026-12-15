@@ -352,12 +352,6 @@ final class RemoteServer: ObservableObject {
         case "command":
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
-        case "phone_debug" where !Self.handoffEnabled, "phone_play" where !Self.handoffEnabled:
-            break                                            // mode ordinateur mis de côté
-        case "phone_debug": OneAtATime.log("Téléphone : " + String((message["text"] as? String ?? "").prefix(200)))
-        case "phone_play":
-            if message["app"] as? String == "apple" { musicPlay(message, for: connection) }
-            else { phonePlay(message, for: connection) }
         case "queue_get": readQueue()
         case "update_check":
             Updates.check { [weak self] answer in self?.send(["type": "update", "message": answer], to: connection) }
@@ -380,15 +374,7 @@ final class RemoteServer: ObservableObject {
             // On n'accepte que des repères de la file qu'on vient d'envoyer.
             let keys = Set(upNext.items.map(\.key))
             guard let key = message["key"] as? String, keys.contains(key) else { return }
-            if piloted {
-                if type == "queue_play" {
-                    model.players.deezer.play(key)
-                } else {
-                    guard let after = message["after"] as? String, keys.contains(after) else { return }
-                    model.players.deezer.move(key, after: after) { [weak self] in self?.readQueue() }
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.readQueue() }
-            } else if type == "queue_play" {
+            if type == "queue_play" {
                 NowQueue.run("play", item: key) { [weak self] in self?.show($0) }
             } else {
                 guard let after = message["after"] as? String, keys.contains(after) else { return }
@@ -413,133 +399,14 @@ final class RemoteServer: ObservableObject {
                         completion: .contentProcessed { _ in then() })
     }
 
-    // MARK: - Mode ordinateur
-
-    /// Le « mode ordinateur » (le Mac joue ce que le téléphone lance dans Deezer ou Apple Music) est
-    /// mis de côté depuis le 15/12 : ces apps n'aiment pas être pilotées par-derrière. Le code reste.
-    static let handoffEnabled = false
-    private var lastHandoff = ""
-    private var lastHandoffAt = Date.distantPast
-
-    /// Le téléphone a lancé un titre Deezer : on le joue ici, à la même seconde. La réponse dit si
-    /// ça a marché ; sinon le téléphone reprend la lecture.
-    private func phonePlay(_ message: [String: Any], for connection: NWConnection) {
-        let title = String((message["title"] as? String ?? "").prefix(200))
-        let artist = String((message["artist"] as? String ?? "").prefix(200))
-        let duration = min(max(message["duration"] as? Double ?? 0, 0), 36000)
-        let position = min(max(message["position"] as? Double ?? 0, 0), 36000)
-        let reply = { [weak self] (ok: Bool, why: String) in
-            self?.send(["type": "phone_play_result", "ok": ok], to: connection)
-            OneAtATime.log("Mode ordinateur : \(title) → \(ok ? "joué" : "échec : " + why)")
-        }
-        guard !title.isEmpty else { return reply(false, "titre vide") }
-        // Le même titre redemandé tout de suite (deux alertes d'un seul démarrage) : déjà en route.
-        let key = title + "|" + artist
-        if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 0.5 { return reply(true, "") }
-        lastHandoff = key
-        lastHandoffAt = Date()
-        // Le titre est déjà celui du Mac : un appui sur « lecture » dans Deezer sur le téléphone
-        // remet le Mac en lecture. La pause depuis le téléphone n'existe pas : Deezer n'accepte
-        // qu'un appareil à la fois et relance le Mac de lui-même (essayé le 15/12). La pause se
-        // fait depuis la télécommande d'Oval ou le Mac.
-        if let t = model.track, t.bundleID == DeezerPilot.bundle,
-           t.title.caseInsensitiveCompare(title) == .orderedSame {
-            // On laisse Deezer finir de couper le Mac, puis on relance (un second essai au besoin).
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-                self?.model.players.deezer.resume()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    if self?.model.track?.isPlaying != true { self?.model.players.deezer.resume() }
-                }
-            }
-            return reply(true, "")
-        }
-        // Une demi-seconde de calme : Deezer affiche « quelqu'un écoute en même temps » sur le
-        // téléphone si le Mac démarre avant qu'il ait fini de s'arrêter.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            self?.model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok, why in
-                reply(ok, why)
-                // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
-                guard ok, position > 3 else { return }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { _ = self?.perform("seek", position) }
-            }
-        }
-    }
-
-    /// Pareil pour Apple Music : le téléphone annonce un titre, on le met dans la file de Music,
-    /// juste après le titre en cours, et on le joue.
-    private func musicPlay(_ message: [String: Any], for connection: NWConnection) {
-        let title = String((message["title"] as? String ?? "").prefix(200))
-        let artist = String((message["artist"] as? String ?? "").prefix(200))
-        let duration = min(max(message["duration"] as? Double ?? 0, 0), 36000)
-        let position = min(max(message["position"] as? Double ?? 0, 0), 36000)
-        let reply = { [weak self] (ok: Bool, why: String) in
-            self?.send(["type": "phone_play_result", "ok": ok], to: connection)
-            OneAtATime.log("Mode ordinateur (Apple Music) : \(title) → \(ok ? "joué" : "échec : " + why)")
-        }
-        guard !title.isEmpty else { return reply(false, "titre vide") }
-        let key = "apple|" + title + "|" + artist
-        if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 0.5 { return reply(true, "") }
-        lastHandoff = key
-        lastHandoffAt = Date()
-        let music = Player.music.rawValue
-        // Le même titre est déjà dans Music : un appui sur lecture le relance.
-        if let t = model.track, t.bundleID == music, t.title.caseInsensitiveCompare(title) == .orderedSame {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
-                AppleScript.run("tell application id \"com.apple.Music\" to play")
-                _ = self
-            }
-            return reply(true, "")
-        }
-        guard !NSRunningApplication.runningApplications(withBundleIdentifier: music).isEmpty else {
-            return reply(false, "Music n'est pas ouvert")
-        }
-        Search.match(title: title, artist: artist, duration: duration) { [weak self] id in
-            guard let self, let id else { return reply(false, "titre introuvable chez Apple (cherché « \(title) » de « \(artist) », \(Int(duration)) s)") }
-            // La file n'est pilotable que sur l'app que macOS tient pour « en cours » : on met Music
-            // en tête (son coupé le temps de l'opération) s'il ne l'est pas.
-            let proceed = { [weak self] in
-                NowQueue.run("list", pictures: false) { before in
-                    let known = Set(before.items.map(\.key))
-                    NowQueue.run("add", item: id, after: "0", pictures: false) { after in
-                        guard let added = after.items.first(where: { !known.contains($0.key) && $0.manual }) else {
-                            return reply(false, "ajout dans la file de Music impossible")
-                        }
-                        NowQueue.run("play", item: added.key, pictures: false) { _ in
-                            AppleScript.run("tell application id \"com.apple.Music\" to play") { _ in
-                                reply(true, "")
-                                guard position > 3 else { return }
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { _ = self?.perform("seek", position) }
-                            }
-                        }
-                    }
-                }
-            }
-            // On laisse une seconde à Apple pour comprendre que le téléphone s'est arrêté : sinon
-            // il affiche son message « compte utilisé sur deux appareils ».
-            let ready = { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { proceed() } }
-            if self.model.players.elected == music { return ready() }
-            AppleScript.run("""
-            tell application id "com.apple.Music"
-              set v to sound volume
-              set sound volume to 0
-              play
-              delay 0.6
-              pause
-              set sound volume to v
-            end tell
-            """) { _ in ready() }
-        }
-    }
-
     // MARK: - File d'attente
 
     // MARK: - Recherche
 
     /// Seul Music sait recevoir un titre.
-    private var spotifyShown: Bool { model.track?.bundleID == Player.spotify.rawValue }
 
     private var canAdd: Bool {
-        piloted || (model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music")
+        model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music"
     }
 
     private func search(_ query: String, for connection: NWConnection) {
@@ -551,18 +418,12 @@ final class RemoteServer: ObservableObject {
                 ["key": $0.key, "title": $0.title, "artist": $0.artist, "art": $0.art, "liked": $0.liked]
             }], to: connection)
         }
-        if piloted { model.players.deezer.search(query, then: answer) } else { Search.run(query, then: answer) }
+        Search.run(query, then: answer)
     }
 
     private func add(_ hit: Search.Hit, last: Bool, for connection: NWConnection) {
         let answer = { [weak self] (ok: Bool) in
             self?.send(["type": "added", "title": hit.title, "last": last, "ok": ok], to: connection)
-        }
-        if piloted {
-            return model.players.deezer.add(hit.storeID, last: last) { [weak self] ok in
-                answer(ok)
-                self?.readQueue()
-            }
         }
         let insert = { [weak self] (id: String) in
             let before = Set(self?.upNext.items.map(\.key) ?? [])
@@ -577,14 +438,9 @@ final class RemoteServer: ObservableObject {
         }
     }
 
-    /// Deezer a sa propre file, lue et rangée par son pilote.
-    private var piloted: Bool { model.track?.bundleID == DeezerPilot.bundle && model.players.deezer.connected }
 
     private func readQueue() {
         guard !clients.isEmpty else { return }
-        if piloted { return model.players.deezer.queue { [weak self] in self?.show($0) } }
-        // Spotify ne donne pas la suite : liste vide (la télécommande la cache).
-        if spotifyShown { return show(NowQueue.State()) }
         NowQueue.run("list") { [weak self] in self?.show($0) }
     }
 
@@ -592,12 +448,6 @@ final class RemoteServer: ObservableObject {
     /// téléphone regarde, on relit sans les pochettes et on ne renvoie que si ça a bougé.
     private func checkQueue() {
         guard !clients.isEmpty, !checkingQueue else { return }
-        if piloted {
-            return model.players.deezer.queue { [weak self] state in
-                if state.items.map(\.key) != self?.upNext.items.map(\.key) { self?.show(state) }
-            }
-        }
-        if spotifyShown { return }
         checkingQueue = true
         NowQueue.run("list", pictures: false) { [weak self] state in
             guard let self else { return }
@@ -689,7 +539,7 @@ final class RemoteServer: ObservableObject {
             if t.favoritePending { media["favoritePending"] = true }
             media["artworkId"] = artworkID(t.artwork)
             message["media"] = media
-            if !t.detached || t.bundleID == DeezerPilot.bundle { can += ["toggle", "next", "previous", "seek"] }
+            if !t.detached { can += ["toggle", "next", "previous", "seek"] }
             if t.shuffle != nil { can.append("shuffle") }
             if t.repeatMode != nil { can.append("repeat") }
             if t.favorite != nil { can.append("favorite") }

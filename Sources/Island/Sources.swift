@@ -22,7 +22,6 @@ extension MediaPlayers {
 
     private func canResume(_ bundle: String) -> Bool {
         if let player = Player(rawValue: bundle) { return player.isRunning }
-        if bundle == DeezerPilot.bundle { return deezer.connected || AXIsProcessTrusted() }
         return PagePause.browsers.contains(bundle) && AXIsProcessTrusted()
     }
 
@@ -54,8 +53,6 @@ extension MediaPlayers {
             if let player = Player(rawValue: bundle) {
                 if player == .music { Self.playMusic(title: title, artist: artist) }
                 else { AppleScript.run("tell application id \"\(player.rawValue)\" to play") }
-            } else if bundle == DeezerPilot.bundle {
-                deezer.resume()
             } else {
                 Self.playPage(bundle, title: title, artist: artist)
             }

@@ -119,14 +119,6 @@ public class RemoteService extends Service {
         return demoOn || (service != null && service.link != null);
     }
 
-    /** « Mode ordinateur » : dit au Mac quel titre jouer. Faux : pas relié, le téléphone garde la lecture. */
-    static boolean phonePlay(JSONObject message) {
-        RemoteService service = instance;
-        if (service == null || service.link == null) return false;
-        service.send("phone_play", message);
-        return true;
-    }
-
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
@@ -313,10 +305,6 @@ public class RemoteService extends Service {
             case "queue": island.queueMessage(message); break;
             case "search": island.searchMessage(message); break;
             case "added": island.addedMessage(message); break;
-            case "phone_play_result":
-                // Le Mac n'a pas su jouer ce titre : le téléphone reprend.
-                if (!message.optBoolean("ok")) PhoneWatch.retake();
-                break;
             case "artwork":
                 if (artworkId.equals(message.optString("artworkId"))) {
                     byte[] data = Base64.decode(message.optString("data"), Base64.DEFAULT);

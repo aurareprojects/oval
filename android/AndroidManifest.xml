@@ -44,7 +44,7 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/island_access" />
         </service>
-        <!-- « Mode ordinateur » : lit les lecteurs ouverts (Deezer) pour les passer au Mac. -->
+        <!-- « Mode ordinateur » : lit les lecteurs ouverts du téléphone pour l’îlot. -->
         <service android:name=".PhoneWatch" android:exported="true"
             android:label="Mirror"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

@@ -254,7 +254,6 @@ public class MainActivity extends Activity {
                         .put("notifications", getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())
                         .put("overlay", IslandService.instance != null || android.provider.Settings.canDrawOverlays(MainActivity.this))
                         .put("access", IslandService.instance != null)
-                        .put("pcMode", prefs.getBoolean("pcMode", false))
                         .put("listener", android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners") != null
                                 && android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners")
                                         .contains(getPackageName()));
@@ -283,12 +282,7 @@ public class MainActivity extends Activity {
                     Uri.fromParts("package", getPackageName(), null))));
         }
 
-        /** Active ou coupe le « mode ordinateur » (Deezer du téléphone joué par le Mac). */
-        @JavascriptInterface public void setPcMode(boolean on) {
-            prefs.edit().putBoolean("pcMode", on).apply();
-        }
-
-        /** L'accès aux notifications d'Android, qui laisse lire Deezer. */
+        /** L'accès aux notifications d'Android, qui laisse lire ce que joue le téléphone. */
         @JavascriptInterface public void openListenerSettings() {
             runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         }

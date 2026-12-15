@@ -1,4 +1,6 @@
-# Oval
+# Mirror (ex-Oval)
+
+L'app s'appelle **Mirror** depuis le 15/12/2026 (elle reflète le Mac sur le téléphone, et inversement). Le nom des fichiers, de l'exécutable (`Oval`) et de l'identifiant (`app.aurare.island`) n'a pas changé, pour garder les autorisations macOS et Android.
 
 Un îlot façon Dynamic Oval pour Mac (puis Windows), avec télécommande sur téléphone.
 
@@ -30,7 +32,7 @@ Quitter Alcove pendant les essais : il passe par-dessus.
 | `IslandView.swift` | l'îlot : forme, pochette, barres audio |
 | `ExpandedContent.swift` | titre, progression, boutons |
 | `IslandModel.swift` | ce qui joue et les commandes |
-| `MediaPlayers.swift` | choix de la source ; Apple Music et Spotify (AppleScript) |
+| `MediaPlayers.swift` | choix de la source ; Apple Music (AppleScript) |
 | `RemoteServer.swift`, `PairingWindow.swift`, `web/remote.html` | télécommande téléphone |
 | `SystemSource.swift` | la source active du système (`vendor/mediaremote-adapter`, BSD-3) |
 | `Settings.swift`, `SettingsWindow.swift` | préférences |
@@ -91,7 +93,7 @@ La version d'avant (bibliothèque, recherche, playlists, partage) : étiquette g
 La dernière lancée gagne (`Sources/Island/OneAtATime.swift`, réglage dans Préférences → Général).
 Journal : `~/Library/Logs/Island.log`.
 
-Music, Spotify et Deezer sont mis en pause directement. Pour le reste (YouTube dans
+Music est mis en pause directement. Pour le reste (YouTube dans
 le navigateur, un fichier en aperçu…), macOS ne permet pas de viser l'app : Oval
 coupe son son aussitôt (`AppVolume.swift`), puis, dans un navigateur, appuie sur le
 bouton « Pause » de la page (`PagePause.swift`, accès Accessibilité, onglet affiché
@@ -128,19 +130,6 @@ sortir de son sur le Mac. Oval ne l'affiche pas : il garde ce qui joue vraiment 
 dès que le son sort du Mac. La règle vaut pour toutes les apps (`LocalSources.swift`). Les boutons de
 volume du téléphone restent au téléphone quand le Mac n'a rien. Spotify ne donne pas sa file à
 macOS : « À suivre » ne marche qu'avec Apple Music.
-
-## Deezer
-
-Oval ne ferme ni ne relance Deezer. Il se branche sur l'app ouverte (`DeezerLink.swift`) :
-il ouvre son inspecteur (signal SIGUSR1), y pose `web/deezer-bridge.js`, puis le referme,
-le tout en moins d'une seconde. Il reste une prise locale
-(`~/Library/Application Support/Island/deezer.sock`, réservée à ton compte) qui n'accepte
-que les appels de `web/deezer-page.js` : file, ajout, aléatoire, répétition, favori.
-
-Si une mise à jour de Deezer ferme l'inspecteur, ou si le réglage « Deezer : file d'attente
-et ajout » est coupé, Oval lit et presse seulement les boutons du lecteur par
-l'Accessibilité (`DeezerButtons.swift`). La grande pochette vient alors de la recherche
-publique de Deezer (`DeezerCover.swift`).
 
 ## Spotify : « Lecture depuis »
 

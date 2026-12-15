@@ -777,7 +777,6 @@ function drawSettings() {
   $("overlayState").textContent = app.overlay ? "Autorisé ›" : "Refusé ›";
   $("listenerState").textContent = app.listener ? "Autorisé ›" : "Refusé ›";
   $("notifState").textContent = app.notifications ? "Autorisées ›" : "Refusées ›";
-  if ($("pcState")) $("pcState").textContent = app.pcMode ? (app.listener ? "Activé ›" : "Accès requis ›") : "Désactivé ›";
   $("networkRow").hidden = app.localNetwork === null;
   $("networkState").textContent = app.localNetwork ? "Autorisé ›" : "Refusé ›";
 }
@@ -805,15 +804,7 @@ $("checkUpdate").onclick = () => {
   if (window.OvalApp) latest();
 };
 $("appRow").onclick = () => { const app = appInfo(); if (app && latestApp > app.build) OvalApp.update(); };
-// Mode ordinateur : il faut l'accès aux notifications d'Android pour voir ce que Deezer joue.
-if ($("pcRow")) $("pcRow").onclick = () => {
-  const app = appInfo();
-  if (!app) return;
-  if (app.pcMode && !app.listener) return OvalApp.openListenerSettings();
-  OvalApp.setPcMode(!app.pcMode);
-  if (!app.pcMode && !app.listener) OvalApp.openListenerSettings();
-  drawSettings();
-};
+// Autorisations d'Android (ouvrent chacune le bon écran de réglages).
 $("accessRow").onclick = () => window.OvalApp?.openAccessSettings();
 $("overlayRow").onclick = () => window.OvalApp?.openOverlaySettings();
 $("listenerRow").onclick = () => window.OvalApp?.openListenerSettings();

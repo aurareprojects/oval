@@ -28,16 +28,9 @@ struct ExpandedContent: View {
                     }
                     if settings.showFavorite, track.favorite != nil || track.favoritePending {
                         let favorite = track.favorite == true
-                        // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer),
-                        // « + » puis coche verte dans un rond (Spotify).
-                        let spotify = track.bundleID == Player.spotify.rawValue
-                        let tint: Color? = track.bundleID == DeezerPilot.bundle ? Color(red: 162 / 255, green: 56 / 255, blue: 1)
-                            : spotify ? Color(red: 30 / 255, green: 215 / 255, blue: 96 / 255) : nil
-                        ControlButton(symbol: spotify ? (favorite ? "checkmark.circle.fill" : "plus.circle")
-                                          : (tint == nil ? "star" : "heart") + (favorite ? ".fill" : ""),
-                                      size: spotify ? 15 : 14, action: model.toggleFavorite)
+                        ControlButton(symbol: "star" + (favorite ? ".fill" : ""), size: 14, action: model.toggleFavorite)
                             .frame(height: 20)
-                            .foregroundStyle(favorite ? tint ?? .white : .white)
+                            .foregroundStyle(.white)
                             .opacity(track.favoritePending ? 0.35 : 1)
                     }
                 }

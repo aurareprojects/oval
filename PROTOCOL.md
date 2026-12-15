@@ -148,17 +148,10 @@ celui-ci, retenu par l'hôte (macOS ne donne que la suite). La télécommande s'
   `{ build, notifications, localNetwork }`), `openSettings()`, `update()`, `forget()`.
   Absent (navigateur, ancienne appli) : ces rubriques sont cachées.
 
-## Mode ordinateur (15/12/2026, à l'essai)
+## Mode ordinateur (abandonné le 15/12/2026)
 
-Le téléphone (appli Android, accès aux notifications) voit Deezer se mettre à jouer, le met en
-pause et envoie `phone_play` `{ title, artist, duration, position }` (secondes). L'hôte cherche le titre
-dans Deezer (nom, artiste, durée à quelques secondes près), le lance dans son Deezer, se place à
-`position`, et répond `phone_play_result` `{ ok }`. `ok: false` (Deezer fermé, titre introuvable) :
-le téléphone reprend sa lecture. Sans liaison avec le Mac, rien n'est mis en pause.
-
-`phone_play` porte aussi `app` : `deezer` (par défaut) ou `apple` (Apple Music). Pour `apple`, l'hôte
-cherche le titre chez Apple (nom, artiste, durée), l'ajoute juste après le titre en cours de Music
-(son pont de file) et le joue. Pas de pause depuis le téléphone (un seul appareil à la fois).
+Le téléphone qui passait ses titres Deezer / Apple Music au Mac (`phone_play`, `phone_debug`) a été
+retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquette `before-apple-only`).
 
 ## Apparence (15/12/2026)
 
