@@ -108,26 +108,32 @@ struct SourceRow: View {
                 Text(notice.detail).font(.system(size: 10, weight: .medium)).monospacedDigit()
                     .foregroundStyle(notice.tint)
             } else {
-                ForEach(bundles, id: \.self) { bundle in
-                    SourceButton(bundle: bundle, playing: bundle == track.bundleID,
-                                 name: model.others.first { $0.bundle == bundle }?.name ?? track.sourceName) {
-                        if bundle != track.bundleID { model.players.play(bundle) }
+                // Les icônes ne servent qu'à passer d'une source à l'autre : seule, la source se voit déjà à la pochette.
+                if bundles.count > 1 {
+                    ForEach(bundles, id: \.self) { bundle in
+                        SourceButton(bundle: bundle, playing: bundle == track.bundleID,
+                                     name: model.others.first { $0.bundle == bundle }?.name ?? track.sourceName) {
+                            if bundle != track.bundleID { model.players.play(bundle) }
+                        }
                     }
                 }
-                // Qualité (le logo officiel d'Apple Music) et sortie du son, qu'on change d'un clic.
-                Spacer(minLength: 4)
+                // Qualité (le logo officiel d'Apple Music) à gauche, sortie du son à droite, qu'on change d'un clic.
                 if let badge = track.badge {
                     HStack(spacing: 4) {
                         QualityBadge(kind: badge)
                         Text(badge == "hires" ? "Hi-Res Lossless" : badge == "atmos" ? "Dolby Atmos" : "Lossless")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 10, weight: .semibold)).lineLimit(1)
                     }
                     .foregroundStyle(.white.opacity(0.6))
+                } else if !model.outputFormat.isEmpty {
+                    Text(model.outputFormat).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+                        .foregroundStyle(.white.opacity(0.45))
                 }
+                Spacer(minLength: 4)
                 OutputMenu(model: model)
             }
         }
-        .frame(height: 18)
+        .frame(maxWidth: .infinity, alignment: .leading).frame(height: 18)
     }
 }
 
@@ -255,7 +261,7 @@ struct OutputMenu: View {
             .foregroundStyle(.white.opacity(0.6))
             .contentShape(Rectangle())
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).frame(maxWidth: 120, alignment: .trailing)
         .help(tr("Changer la sortie du son"))
     }
 }

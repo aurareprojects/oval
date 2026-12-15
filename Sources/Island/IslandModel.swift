@@ -210,12 +210,17 @@ final class IslandModel: ObservableObject {
 
     /// Où sort le son du Mac (« Quantum 2626 », « AirPods »…), relu toutes les 5 s : on change de sortie sans prévenir.
     @Published var outputName = ""
+    /// Le format réel de la sortie (« 24 bits · 44,1 kHz ») : montré quand Music ne dit pas la qualité du titre.
+    @Published var outputFormat = ""
     private var outputTimer: Timer?
     func watchOutput() {
         guard outputTimer == nil else { return }
         func read() {
-            let name = AudioReport.read().device
+            let report = AudioReport.read()
+            let name = report.device
             if name != "—", name != outputName { outputName = name }
+            let format = report.sampleRate > 0 ? [report.bits > 0 ? "\(report.bits) bits" : nil, AudioReport.khz(report.sampleRate)].compactMap { $0 }.joined(separator: " · ") : ""
+            if format != outputFormat { outputFormat = format }
         }
         read()
         outputTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in read() }
