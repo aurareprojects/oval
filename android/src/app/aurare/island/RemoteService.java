@@ -162,6 +162,7 @@ public class RemoteService extends Service {
         volume = new VolumeProvider(VolumeProvider.VOLUME_CONTROL_ABSOLUTE, STEPS, STEPS / 2) {
             @Override public void onSetVolumeTo(int value) { setVolume(value); }
             @Override public void onAdjustVolume(int direction) {
+                if (island != null) main.post(() -> island.aside(2500));   // le panneau de volume s'affiche : l'îlot lui laisse la place
                 if (direction != 0) setVolume(getCurrentVolume() + Integer.signum(direction));
             }
         };

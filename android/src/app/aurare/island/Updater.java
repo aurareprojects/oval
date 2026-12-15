@@ -18,6 +18,8 @@ import javax.net.ssl.HttpsURLConnection;
 final class Updater {
     static final String RESULT = "app.aurare.island.INSTALL";
     private static volatile boolean busy, loud;
+    private static volatile long installAt;      // quand la dernière installation a été proposée
+    private static int confirmedSession = -1;
 
     /** Le bouton des réglages : on repart de zéro même si une vérification précédente s'est bloquée. */
     static void force(Activity activity, String host, String key) {
@@ -28,6 +30,9 @@ final class Updater {
 
     static void check(Activity activity, String host, String key) {
         if (busy || host.isEmpty()) return;
+        // Une installation attend la réponse de la personne : relancer une vérification refermerait sa fenêtre
+        // (on abandonne les sessions en cours) et en rouvrirait une autre, d'où le clignotement. On attend 3 minutes.
+        if (!loud && System.currentTimeMillis() - installAt < 3 * 60_000) return;
         busy = true;
         Pin pin = new Pin(key);
         new Thread(() -> {
@@ -109,6 +114,7 @@ final class Updater {
             try { installer.abandonSession(old.getSessionId()); } catch (RuntimeException ignored) { }
         }
         int id = installer.createSession(params);
+        installAt = System.currentTimeMillis();
         try (PackageInstaller.Session session = installer.openSession(id)) {
             try (InputStream in = open(url, pin); OutputStream out = session.openWrite("island", 0, -1)) {
                 byte[] buffer = new byte[65536];
@@ -128,7 +134,13 @@ final class Updater {
         note(activity, "Installation : état " + status + " " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
         if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (confirm != null) activity.startActivity(confirm);
+            int session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
+            // Une seule fenêtre par session, même si Android renvoie plusieurs fois la même demande.
+            if (confirm != null && session != confirmedSession) {
+                confirmedSession = session;
+                installAt = System.currentTimeMillis();
+                activity.startActivity(confirm);
+            }
         }
         return true;
     }

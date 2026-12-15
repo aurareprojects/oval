@@ -279,6 +279,23 @@ final class Island {
 
     /** Volet des notifications ouvert : l'îlot s'efface (et ne reçoit plus les touchers) puis revient. */
     void setCovered(boolean covered) {
+        shadeCovered = covered;
+        applyCovered();
+    }
+
+    /** Le panneau de volume du système s'affiche (derrière l'îlot) : on s'efface un instant pour qu'on le voie. */
+    void aside(long ms) {
+        asideCovered = true;
+        applyCovered();
+        main.removeCallbacks(asideEnd);
+        main.postDelayed(asideEnd, ms);
+    }
+
+    private final Runnable asideEnd = () -> { asideCovered = false; applyCovered(); };
+    private boolean shadeCovered, asideCovered;
+
+    private void applyCovered() {
+        boolean covered = shadeCovered || asideCovered;
         if (!shown || host == null || params == null) return;
         if (covered) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -296,6 +313,9 @@ final class Island {
         if (!shown) return;
         shown = false;
         expanded = false;
+        tight = false;
+        winY = 0;
+        main.removeCallbacks(tightenRun);
         openSpring.stop();
         queueSpring.stop();
         // Disparition : la pilule rentre dans la caméra avant que la fenêtre ne soit retirée.
@@ -556,6 +576,14 @@ final class Island {
         // Un toucher à côté referme ; un glissé vers le haut aussi.
         host.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_OUTSIDE && expanded && !typing) setExpanded(false);
+            // Un toucher dans la fenêtre mais à côté de l'îlot referme aussi (pas seulement le glissé vers le haut).
+            if (e.getAction() == MotionEvent.ACTION_DOWN && expanded) {
+                int[] at = new int[2];
+                island.getLocationOnScreen(at);
+                boolean inside = e.getRawX() >= at[0] && e.getRawX() <= at[0] + island.getWidth()
+                        && e.getRawY() >= at[1] && e.getRawY() <= at[1] + island.getHeight();
+                if (!inside) { if (typing) upNext.hideKeyboard(); else setExpanded(false); }
+            }
             return false;
         });
         island.setOnTouchListener(new View.OnTouchListener() {
@@ -761,6 +789,7 @@ final class Island {
 
     private void setExpanded(boolean value) {
         if (expanded == value || !shown) return;
+        loosen();
         expanded = value;
         // Déplié, l'écran reste allumé (sinon il s'éteint au bout de quelques secondes, même sur l'écran verrouillé).
         host.setKeepScreenOn(value);
@@ -784,6 +813,8 @@ final class Island {
             if (!expanded) {
                 box.setVisibility(View.INVISIBLE);
                 fixWindow(false);
+            } else {
+                settle();
             }
             Now n = current();
             if (n != null) draw(n);
@@ -791,15 +822,53 @@ final class Island {
         });
     }
 
+    // Fenêtre « serrée » : une fois l'îlot posé, la fenêtre ne couvre plus que lui. Sinon elle avale les touchers
+    // autour (barre d'état, côtés, dessous) : on ne pourrait plus tirer le volet des notifications ni faire défiler
+    // ce qu'il y a derrière. Pendant une animation, on la rend large (loosen) puis on la resserre (settle).
+    private int winY;        // px : haut de la fenêtre quand elle est serrée
+    private boolean tight;
+    private final Runnable tightenRun = this::tighten;
+
+    private void loosen() {
+        main.removeCallbacks(tightenRun);
+        if (!tight) return;
+        tight = false;
+        winY = 0;
+        fixWindow(true);
+        setOpen(open);
+    }
+
+    /** À appeler après un changement : resserre la fenêtre quand tout s'est calmé. */
+    private void settle() {
+        main.removeCallbacks(tightenRun);
+        main.postDelayed(tightenRun, 500);
+    }
+
+    private void tighten() {
+        if (!expanded || tight || params == null || !shown) return;
+        tight = true;
+        winY = Math.max(expandedTop() - dp(6), 0);
+        fixWindow(true);
+        setOpen(open);
+    }
+
     /** Pleine taille (ouvert ou en cours d'ouverture) ou juste la pilule. */
     private void fixWindow(boolean full) {
         if (params == null || !shown) return;
+        if (!full) { tight = false; winY = 0; }
+        params.y = winY;
         int edge = dp(14);
         // Fenêtre toujours centrée sur l'écran ; fermée, juste assez large pour la pilule décalée vers la caméra.
         int shift = Math.abs(pillShift());
         params.width = full ? openW() + 2 * edge
                 : Math.min(pillW() + 2 * shift + 2 * edge, screenW());
-        params.height = full ? expandedTop() + boxHeight() + upNext.heightPx() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        if (full && tight) {
+            // Serrée : de juste au-dessus de l'îlot à juste sous lui (la liste seulement si elle est sortie).
+            int content = boxHeight() + (page == 1 ? upNext.heightPx() + dp(14) : 0);
+            params.height = (expandedTop() - winY) + content + dp(10);
+        } else {
+            params.height = full ? expandedTop() + boxHeight() + upNext.heightPx() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        }
         try {
             wm.updateViewLayout(host, params);
         } catch (RuntimeException ignored) {
@@ -829,7 +898,7 @@ final class Island {
         ViewGroup.LayoutParams lp = upNext.view.getLayoutParams();
         lp.height = upNext.heightPx();
         upNext.view.setLayoutParams(lp);
-        if (expanded) fixWindow(true);
+        if (expanded) { loosen(); fixWindow(true); settle(); }
         setOpen(open);
     }
 
@@ -863,7 +932,7 @@ final class Island {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) island.getLayoutParams();
         lp.width = Math.round(w);
         lp.height = Math.round(h);
-        lp.topMargin = Math.round(collapsedTop + (expandedTop() - collapsedTop) * Math.min(Math.max(tc, 0), 1));   // déplié : juste sous la caméra
+        lp.topMargin = Math.max(Math.round(collapsedTop + (expandedTop() - collapsedTop) * Math.min(Math.max(tc, 0), 1)) - winY, 0);   // déplié : juste sous la caméra
         island.setLayoutParams(lp);
         // Replié : décalé vers le trou de la caméra (et le calibrage) ; déplié : au milieu de l'écran.
         int shift = Math.round(pillShift() * (1 - tc));
@@ -898,9 +967,10 @@ final class Island {
     /** 1 : la liste sort sous le lecteur ; 0 : elle rentre. */
     private void setPage(int value) {
         if (value == page || !expanded) return;
+        loosen();
         page = value;
         if (value == 0) upNext.hideKeyboard();
-        queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, null);
+        queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, this::settle);
         if (value == 1) RemoteService.sendMac("queue_get", new JSONObject());
     }
 
