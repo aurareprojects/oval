@@ -807,8 +807,20 @@ $("checkUpdate").onclick = () => {
 };
 $("appRow").onclick = () => { const app = appInfo(); if (app && latestApp > app.build) OvalApp.update(); };
 // Autorisations d'Android (ouvrent chacune le bon écran de réglages).
-for (const button of document.querySelectorAll("[data-nudge]"))
-  button.onclick = () => { window.OvalApp?.nudge(button.dataset.nudge, Number(button.dataset.delta)); drawSettings(); };
+// Un appui = un cran (1 dp) ; en maintenant, ça répète de plus en plus vite.
+for (const button of document.querySelectorAll("[data-nudge]")) {
+  let timer = 0;
+  const step = () => { window.OvalApp?.nudge(button.dataset.nudge, Number(button.dataset.delta)); drawSettings(); };
+  const stop = () => { clearTimeout(timer); timer = 0; };
+  button.onpointerdown = e => {
+    e.preventDefault();
+    step();
+    let wait = 380;
+    const again = () => { step(); wait = Math.max(wait * 0.82, 60); timer = setTimeout(again, wait); };
+    timer = setTimeout(again, wait);
+  };
+  for (const end of ["onpointerup", "onpointerleave", "onpointercancel"]) button[end] = stop;
+}
 $("nudgeReset").onclick = () => { window.OvalApp?.nudge("reset", 0); drawSettings(); };
 $("accessRow").onclick = () => window.OvalApp?.openAccessSettings();
 $("overlayRow").onclick = () => window.OvalApp?.openOverlaySettings();

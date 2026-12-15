@@ -407,7 +407,7 @@ final class Island {
         head.addView(art, new LinearLayout.LayoutParams(dp(60), dp(60)));
         LinearLayout text = new LinearLayout(ctx);
         text.setOrientation(LinearLayout.VERTICAL);
-        title = label(15, Typeface.create("sans-serif-medium", Typeface.NORMAL), Color.WHITE);
+        title = label(15, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 600, false), Color.WHITE);   // semi-gras, comme le Mac
         artist = label(13, Typeface.DEFAULT, 0x99FFFFFF);
         tag = label(11, Typeface.DEFAULT_BOLD, 0xB0FFFFFF);
         tag.setPadding(dp(8), dp(1), dp(8), dp(2));
@@ -423,23 +423,21 @@ final class Island {
         LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         textLp.leftMargin = dp(12);
         head.addView(text, textLp);
+        // Comme sur le Mac : l'étoile et les barres sur la même ligne, en haut à droite, à hauteur du titre.
         LinearLayout side = new LinearLayout(ctx);
-        side.setOrientation(LinearLayout.VERTICAL);
-        side.setGravity(Gravity.END);
-        bars = new BarsView(ctx);
-        side.addView(bars, new LinearLayout.LayoutParams(dp(22), dp(14)));
-        LinearLayout actions = new LinearLayout(ctx);
-        actions.setGravity(Gravity.CENTER_VERTICAL);
+        side.setOrientation(LinearLayout.HORIZONTAL);
+        side.setGravity(Gravity.CENTER_VERTICAL);
         copyB = button("sym_doc_on_doc", 13, v -> copy());
         star = button("sym_star", 14, v -> command("favorite"));
-        actions.addView(copyB, new LinearLayout.LayoutParams(dp(34), dp(30)));
-        actions.addView(star, new LinearLayout.LayoutParams(dp(34), dp(30)));
-        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));
-        al.topMargin = dp(6);
-        al.rightMargin = -dp(6);
-        side.addView(actions, al);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sl.leftMargin = dp(8);
+        side.addView(copyB, new LinearLayout.LayoutParams(dp(34), dp(28)));
+        side.addView(star, new LinearLayout.LayoutParams(dp(34), dp(28)));
+        bars = new BarsView(ctx);
+        LinearLayout.LayoutParams barsLp = new LinearLayout.LayoutParams(dp(22), dp(14));
+        barsLp.leftMargin = dp(2);
+        side.addView(bars, barsLp);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28));
+        sl.leftMargin = dp(4);
+        sl.topMargin = -dp(2);
         head.addView(side, sl);
         box.addView(head);
 
@@ -724,7 +722,7 @@ final class Island {
         int shift = Math.abs(pillShift());
         params.width = full ? openW() + 2 * edge
                 : Math.min(pillW() + 2 * shift + 2 * edge, screenW());
-        params.height = full ? collapsedTop() + boxHeight() + upNext.heightPx() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        params.height = full ? expandedTop() + boxHeight() + upNext.heightPx() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
         try {
             wm.updateViewLayout(host, params);
         } catch (RuntimeException ignored) {
@@ -758,7 +756,12 @@ final class Island {
         setOpen(open);
     }
 
-    private int topPad() { return Math.max(cutoutBottom - collapsedTop(), dp(PILL_H)) + dp(10); }
+    /** Où commence l'îlot ouvert : juste sous la caméra, pour ne pas laisser un grand vide au-dessus du titre. */
+    private int expandedTop() {
+        return Math.max(collapsedTop(), cutoutBottom + dp(6));
+    }
+
+    private int topPad() { return dp(12); }
 
     private int boxHeight() {
         box.setPadding(dp(SIDE), topPad(), dp(SIDE), dp(16));
@@ -783,7 +786,7 @@ final class Island {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) island.getLayoutParams();
         lp.width = Math.round(w);
         lp.height = Math.round(h);
-        lp.topMargin = collapsedTop;   // le haut ne bouge pas : l'îlot grandit vers le bas, comme sur le Mac
+        lp.topMargin = Math.round(collapsedTop + (expandedTop() - collapsedTop) * Math.min(Math.max(tc, 0), 1));   // déplié : juste sous la caméra
         island.setLayoutParams(lp);
         // Replié : décalé vers le trou de la caméra (et le calibrage) ; déplié : au milieu de l'écran.
         int shift = Math.round(pillShift() * (1 - tc));
