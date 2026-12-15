@@ -772,6 +772,16 @@ function drawSettings() {
   $("macState").textContent = macAnswer || mac.version;
   for (const element of document.querySelectorAll("#settings [data-app]")) element.hidden = !app;
   if (!app) return;
+  {
+    const maker = app.maker || "";
+    const samsung = maker.includes("samsung");
+    $("sysLock").hidden = !samsung;
+    $("sysHint").textContent = samsung
+      ? "Samsung affiche sa propre pilule (Now Bar / Now Brief) en plus de celle de Mirror. Pour ne garder que celle de Mirror : désactive les « Notifications en direct » (ou celle du lecteur multimédia), puis le Now Bar dans « Écran de verrouillage ». Les noms varient selon la version de One UI."
+      : /xiaomi|redmi|poco|oppo|oneplus|realme|vivo|honor|huawei/.test(maker)
+        ? "Ton téléphone peut afficher son propre îlot ou ses notifications en direct. Dans les réglages des notifications, désactive celui du lecteur multimédia pour ne garder que celui de Mirror."
+        : "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.";
+  }
   $("appNote").textContent = [app.updateNote, app.crashNote].filter(Boolean).join("\n");
   $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour" : "";
   for (const axis of ["X", "Y", "W"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
@@ -822,6 +832,8 @@ for (const button of document.querySelectorAll("[data-nudge]")) {
   for (const end of ["onpointerup", "onpointerleave", "onpointercancel"]) button[end] = stop;
 }
 $("nudgeReset").onclick = () => { window.OvalApp?.nudge("reset", 0); drawSettings(); };
+$("sysNotif").onclick = () => window.OvalApp?.openSystemIsland("notifications");
+$("sysLock").onclick = () => window.OvalApp?.openSystemIsland("lock");
 $("accessRow").onclick = () => window.OvalApp?.openAccessSettings();
 $("overlayRow").onclick = () => window.OvalApp?.openOverlaySettings();
 $("listenerRow").onclick = () => window.OvalApp?.openListenerSettings();

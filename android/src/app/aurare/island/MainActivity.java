@@ -268,6 +268,7 @@ public class MainActivity extends Activity {
                         .put("nudgeW", prefs.getFloat("nudge.w", 0))
                         .put("updateNote", prefs.getString("update.note", ""))
                         .put("crashNote", prefs.getString("crash.note", ""))
+                        .put("maker", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT))
                         .put("listener", android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners") != null
                                 && android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners")
                                         .contains(getPackageName()));
@@ -295,6 +296,36 @@ public class MainActivity extends Activity {
             }
             edit.apply();
             RemoteService.recalibrate();
+        }
+
+        /**
+         * L'îlot ou le lecteur du système (Now Bar / notifications en direct de Samsung, etc.) double le nôtre :
+         * on ne peut pas le couper à la place de la personne, mais on l'amène au bon réglage.
+         * `which` : « notifications » (liste des notifications) ou « lock » (écran de verrouillage).
+         */
+        @JavascriptInterface public void openSystemIsland(String which) {
+            runOnUiThread(() -> {
+                String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+                java.util.List<Intent> tries = new java.util.ArrayList<>();
+                if ("lock".equals(which)) {
+                    if (maker.contains("samsung")) {
+                        tries.add(new Intent().setClassName("com.android.settings", "com.samsung.android.settings.lockscreen.LockScreenSettings"));
+                        tries.add(new Intent().setClassName("com.android.settings", "com.android.settings.Settings$LockScreenSettingsActivity"));
+                    }
+                    tries.add(new Intent("android.settings.LOCK_SCREEN_SETTINGS"));
+                    tries.add(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS));
+                } else {
+                    tries.add(new Intent("android.settings.NOTIFICATION_SETTINGS"));
+                }
+                tries.add(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                for (Intent intent : tries) {
+                    try {
+                        startActivity(intent);
+                        return;
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+            });
         }
 
         /** Le service d'accessibilité qui pose l'îlot au-dessus de la barre d'état. */
