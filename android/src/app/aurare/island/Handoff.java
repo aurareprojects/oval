@@ -85,6 +85,7 @@ final class Handoff {
             // Une playlist joue, mais pas encore le bon titre : on saute au titre dans sa file.
             if (fromPlaylist && playing && !right && c != null && !skipped[0] && elapsed > 2500) {
                 java.util.List<android.media.session.MediaSession.QueueItem> queue = c.getQueue();
+                tried.append(queue == null ? ", file illisible" : ", file de " + queue.size());
                 if (queue != null) for (android.media.session.MediaSession.QueueItem item : queue) {
                     CharSequence name = item.getDescription() == null ? null : item.getDescription().getTitle();
                     if (name != null && sameTitle(name.toString(), from.title)) {
@@ -114,11 +115,12 @@ final class Handoff {
             // 2) Le bon titre est chargé mais en pause : on appuie sur lecture.
             if (right && !playing && !step[0] && elapsed > 1500) { step[0] = true; c.getTransportControls().play(); tried.append(", lecture"); }
             // 3) Rien après 5 s : la recherche par la session d'Apple Music, si elle l'accepte.
-            if (!right && c != null && !step[1] && elapsed > (fromPlaylist ? 12000 : 5000)) { step[1] = true; c.getTransportControls().playFromSearch(query, extras); tried.append(", session"); }
+            if (!right && c != null && !step[1] && elapsed > (fromPlaylist ? (playing ? 5000 : 12000) : 5000)) { step[1] = true; c.getTransportControls().playFromSearch(query, extras); tried.append(", session"); }
             // 4) Rien après 9 s : on cherche le titre dans le catalogue d'Apple et on ouvre son lien dans Apple Music.
             if (!right && !step[2] && !fromPlaylist && elapsed > 9000) { step[2] = true; tried.append(", lien"); openCatalog(from); }
             if (elapsed > 24000) {
                 state = 0;
+                if (fromPlaylist && playing && c != null) c.getTransportControls().pause();   // pas le bon titre : on ne laisse pas deux musiques
                 if (from.playing) RemoteService.macCommand("play", null);      // ça n'a pas marché : le Mac reprend
                 // On garde de quoi comprendre ce qui s'est passé (visible dans les réglages, sous « Mises à jour »).
                 String seen = c == null ? "aucune session Apple Music sur le téléphone"
