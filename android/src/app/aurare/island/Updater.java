@@ -1,6 +1,7 @@
 package app.aurare.island;
 
 import android.app.Activity;
+import android.content.Context;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
@@ -27,13 +28,20 @@ final class Updater {
                 String base = "https://" + host + ":" + Link.PAGE_PORT;
                 long latest = Long.parseLong(text(base + "/android.version", pin).trim());
                 long mine = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).getLongVersionCode();
+                note(activity, "Mac : " + latest + ", téléphone : " + mine);
                 if (latest > mine) install(activity, base + "/island.apk", pin);
-            } catch (Exception ignored) {
-                // Mac éteint ou pas de paquet : on réessaiera à la prochaine ouverture.
+            } catch (Exception e) {
+                // Mac éteint ou pas de paquet : on réessaiera à la prochaine ouverture (et on le dit dans les réglages).
+                note(activity, "Échec de la vérification : " + e);
             } finally {
                 busy = false;
             }
         }).start();
+    }
+
+    /** Garde la dernière nouvelle, affichée dans les réglages : sans elle, un échec est invisible. */
+    static void note(Context context, String text) {
+        context.getSharedPreferences("island", Context.MODE_PRIVATE).edit().putString("update.note", text).apply();
     }
 
     private static InputStream open(String url, Pin pin) throws IOException {
@@ -74,6 +82,8 @@ final class Updater {
     /** Android demande une confirmation : on l'affiche. */
     static boolean handle(Activity activity, Intent intent) {
         if (!RESULT.equals(intent.getAction())) return false;
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1);
+        note(activity, "Installation : état " + status + " " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
         if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) activity.startActivity(confirm);

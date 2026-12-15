@@ -265,6 +265,7 @@ public class MainActivity extends Activity {
                         .put("access", IslandService.instance != null)
                         .put("nudgeX", prefs.getFloat("nudge.x", 0)).put("nudgeY", prefs.getFloat("nudge.y", 0))
                         .put("nudgeW", prefs.getFloat("nudge.w", 0))
+                        .put("updateNote", prefs.getString("update.note", ""))
                         .put("listener", android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners") != null
                                 && android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners")
                                         .contains(getPackageName()));
