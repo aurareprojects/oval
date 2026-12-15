@@ -313,6 +313,9 @@ public class MainActivity extends Activity {
          * on ne peut pas le couper à la place de la personne, mais on l'amène au bon réglage.
          * `which` : « notifications » (liste des notifications) ou « lock » (écran de verrouillage).
          */
+        /** Ce qu'Android sait du lecteur du téléphone (pour comprendre ce que l'app permet). */
+        @JavascriptInterface public String phoneDiag() { return PhoneWatch.diagnose(); }
+
         @JavascriptInterface public void openSystemIsland(String which) {
             runOnUiThread(() -> {
                 String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);

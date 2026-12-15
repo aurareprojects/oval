@@ -3,6 +3,7 @@ package app.aurare.island;
 import android.content.ComponentName;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Handler;
@@ -59,6 +60,7 @@ public class PhoneWatch extends NotificationListenerService {
                 MediaController.Callback callback = new MediaController.Callback() {
                     @Override public void onPlaybackStateChanged(PlaybackState state) { changed(); }
                     @Override public void onMetadataChanged(MediaMetadata metadata) { changed(); }
+                    @Override public void onQueueChanged(List<MediaSession.QueueItem> queue) { changed(); }
                 };
                 controller.registerCallback(callback, main);
                 controllers.put(controller.getPackageName(), controller);
@@ -124,6 +126,7 @@ public class PhoneWatch extends NotificationListenerService {
                     if (declared) { if (playing) t.pause(); else t.play(); }
                     break;
                 default:
+                    extra(ctx, action);
                     return;
             }
             if (!declared) {
@@ -165,6 +168,128 @@ public class PhoneWatch extends NotificationListenerService {
         }
     }
 
+    private static final java.util.regex.Pattern SHUFFLE = java.util.regex.Pattern.compile("shuffle|m[eé]lang|al[eé]atoire", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern REPEAT = java.util.regex.Pattern.compile("repeat|r[eé]p[eé]t|boucle|loop", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final Map<String, Integer> guess = new HashMap<>();   // état supposé du mélange / de la répétition
+
+    private static PlaybackState.CustomAction customAction(PlaybackState st, java.util.regex.Pattern p) {
+        if (st == null || st.getCustomActions() == null) return null;
+        for (PlaybackState.CustomAction a : st.getCustomActions())
+            if (p.matcher(String.valueOf(a.getName())).find() || p.matcher(String.valueOf(a.getAction())).find()) return a;
+        return null;
+    }
+
+    /** Favori, mélange, répétition : ce que l'app sait faire (sinon rien ne se passe, et on le dit dans les réglages). */
+    static void extra(android.content.Context ctx, String action) {
+        MediaController c = phoneController();
+        if (c == null) return;
+        String pkg = c.getPackageName();
+        try {
+            MediaController.TransportControls t = c.getTransportControls();
+            switch (action) {
+                case "favorite": {
+                    MediaMetadata m = c.getMetadata();
+                    android.media.Rating r = m == null ? null : m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);
+                    t.setRating(android.media.Rating.newHeartRating(r == null || !r.hasHeart()));
+                    break;
+                }
+                case "shuffle": {
+                    PlaybackState.CustomAction a = customAction(c.getPlaybackState(), SHUFFLE);
+                    if (a != null) { t.sendCustomAction(a, null); guess.put(pkg + "#shuffle", 1 - guess.getOrDefault(pkg + "#shuffle", 0)); }
+                    break;
+                }
+                case "repeat": {
+                    PlaybackState.CustomAction a = customAction(c.getPlaybackState(), REPEAT);
+                    if (a != null) { t.sendCustomAction(a, null); guess.put(pkg + "#repeat", (guess.getOrDefault(pkg + "#repeat", 0) + 1) % 3); }
+                    break;
+                }
+                default: break;
+            }
+        } catch (RuntimeException e) {
+            ctx.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).edit()
+                    .putString("crash.note", action + " refusé par " + pkg + " : " + e).apply();
+        }
+    }
+
+    // --- La file de l'app du téléphone (même forme que celle du Mac, pour la même liste) -----------
+
+    private static final Map<String, android.graphics.Bitmap> queueArt = new HashMap<>();
+
+    static android.graphics.Bitmap queueArt(String key) { return queueArt.get(key); }
+
+    static void playQueueItem(String key) {
+        MediaController c = phoneController();
+        if (c == null) return;
+        try {
+            c.getTransportControls().skipToQueueItem(Long.parseLong(key));
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /** « À suivre » du téléphone : les titres après celui qui joue. */
+    static org.json.JSONObject queueJson() {
+        MediaController c = phoneController();
+        org.json.JSONObject out = new org.json.JSONObject();
+        try {
+            org.json.JSONArray items = new org.json.JSONArray();
+            List<MediaSession.QueueItem> queue = c == null ? null : c.getQueue();
+            PlaybackState st = c == null ? null : c.getPlaybackState();
+            long active = st == null ? -1 : st.getActiveQueueItemId();
+            boolean after = active < 0;   // on ne sait pas lequel joue : on montre tout
+            queueArt.clear();
+            if (queue != null) for (MediaSession.QueueItem item : queue) {
+                if (!after) { if (item.getQueueId() == active) after = true; continue; }
+                android.media.MediaDescription d = item.getDescription();
+                String key = String.valueOf(item.getQueueId());
+                if (d.getIconBitmap() != null) queueArt.put(key, d.getIconBitmap());
+                items.put(new org.json.JSONObject().put("key", key).put("title", String.valueOf(d.getTitle()))
+                        .put("artist", d.getSubtitle() == null ? "" : String.valueOf(d.getSubtitle()))
+                        .put("art", d.getIconBitmap() != null ? "pq:" + key : "").put("manual", false));
+            }
+            long actions = st == null ? 0 : st.getActions();
+            out.put("app", c == null ? "" : String.valueOf(c.getPackageName())).put("current", "").put("canAdd", false)
+                    .put("canMove", false).put("canPlay", (actions & PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM) != 0).put("items", items);
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    /** Tout ce qu'Android sait du lecteur : à lire pour comprendre ce que l'app permet (réglages de Mirror). */
+    static String diagnose() {
+        MediaController c = phoneController();
+        if (c == null) return "Aucun lecteur détecté sur le téléphone.";
+        StringBuilder b = new StringBuilder("App : " + c.getPackageName() + "\n");
+        PlaybackState st = c.getPlaybackState();
+        if (st != null) {
+            b.append("État : ").append(st.getState()).append(", position ").append(st.getPosition()).append(" ms, vitesse ").append(st.getPlaybackSpeed()).append("\n");
+            long a = st.getActions();
+            String[] names = {"stop", "pause", "play", "retour rapide", "précédent", "suivant", "avance rapide", "lire", "seek", "note", "lire par recherche"};
+            long[] bits = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 2048};
+            b.append("Actions :");
+            for (int i = 0; i < bits.length; i++) if ((a & bits[i]) != 0) b.append(' ').append(names[i]).append(',');
+            if ((a & (1L << 12)) != 0) b.append(" file,");
+            if ((a & (1L << 18)) != 0) b.append(" mode répétition,");
+            if ((a & (1L << 21)) != 0) b.append(" mode mélange,");
+            b.append(" (brut ").append(a).append(")\n");
+            b.append("Boutons spéciaux :");
+            if (st.getCustomActions() != null) for (PlaybackState.CustomAction ca : st.getCustomActions()) b.append(" « ").append(ca.getName()).append(" » (").append(ca.getAction()).append("),");
+            b.append("\n");
+        }
+        MediaMetadata m = c.getMetadata();
+        if (m != null) {
+            b.append("Durée : ").append(m.getLong(MediaMetadata.METADATA_KEY_DURATION)).append(" ms\n");
+            b.append("Note : ");
+            android.media.Rating r = m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);
+            b.append(r == null ? "aucune" : "style " + r.getRatingStyle() + (r.getRatingStyle() == android.media.Rating.RATING_HEART ? (r.hasHeart() ? " (cœur)" : " (pas de cœur)") : "")).append("\n");
+            b.append("Clés :");
+            for (String k : m.keySet()) b.append(' ').append(k.replace("android.media.metadata.", "")).append(',');
+            b.append("\n");
+        }
+        List<MediaSession.QueueItem> q = c.getQueue();
+        b.append("File : ").append(q == null ? "non fournie" : q.size() + " titres").append("\n");
+        return b.toString();
+    }
+
     /** Les boutons spéciaux que l'app déclare (mélange, répétition…) : utile pour savoir ce qu'on peut commander. */
     private static String customNames(PlaybackState st) {
         if (st == null || st.getCustomActions() == null || st.getCustomActions().isEmpty()) return "";
@@ -192,6 +317,12 @@ public class PhoneWatch extends NotificationListenerService {
             now.position = state.getPosition();
             now.at = state.getLastPositionUpdateTime();
         }
+        // Coeur (favori) : seulement si l'app le déclare comme une note « cœur ».
+        android.media.Rating rating = m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);
+        if (rating != null && rating.getRatingStyle() == android.media.Rating.RATING_HEART) now.favorite = rating.hasHeart();
+        // Mélange et répétition : des boutons spéciaux de l'app, dont Android ne dit pas l'état (on le suit à la main).
+        if (customAction(state, SHUFFLE) != null) now.shuffle = guess.getOrDefault(c.getPackageName() + "#shuffle", 0) == 1;
+        if (customAction(state, REPEAT) != null) now.repeat = guess.getOrDefault(c.getPackageName() + "#repeat", 0);
         android.graphics.Bitmap art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);

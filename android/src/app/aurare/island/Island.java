@@ -163,6 +163,7 @@ final class Island {
         holdSeek(next);
         transition(false, phone, next);
         phone = next;
+        if (last != null && !last.mac && upNext != null) feedPhoneQueue(false);
         refresh();
     }
 
@@ -518,8 +519,18 @@ final class Island {
         island.addView(box, bl);
 
         upNext = new UpNext(ctx, new UpNext.Host() {
-            @Override public void send(String type, JSONObject message) { RemoteService.sendMac(type, message); }
-            @Override public void art(String path, java.util.function.Consumer<Bitmap> done) { RemoteService.fetchArt(path, done); }
+            @Override public void send(String type, JSONObject message) {
+                // Même liste des deux côtés : quand c'est le téléphone qui joue, elle parle à son lecteur, pas au Mac.
+                if (last != null && !last.mac) {
+                    if (type.equals("queue_play")) PhoneWatch.playQueueItem(message.optString("key"));
+                    return;
+                }
+                RemoteService.sendMac(type, message);
+            }
+            @Override public void art(String path, java.util.function.Consumer<Bitmap> done) {
+                if (path.startsWith("pq:")) done.accept(PhoneWatch.queueArt(path.substring(3)));
+                else RemoteService.fetchArt(path, done);
+            }
             @Override public void typing(boolean on) { setTyping(on); }
             @Override public void resized() { queueResized(); }
         });
@@ -693,7 +704,7 @@ final class Island {
             if (e.getAction() == MotionEvent.ACTION_DOWN)
                 view.animate().cancel();
             if (e.getAction() == MotionEvent.ACTION_DOWN)
-                view.animate().scaleX(0.82f).scaleY(0.82f).setDuration(90).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                view.animate().scaleX(0.74f).scaleY(0.74f).setDuration(90).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)
                 view.animate().scaleX(1).scaleY(1).setDuration(320).setInterpolator(new android.view.animation.OvershootInterpolator(3.2f)).start();
             return false;
@@ -745,6 +756,7 @@ final class Island {
         tag.setText(now.mac ? "Sur le Mac" : "Sur le téléphone");
         handoffB.setVisibility(now.mac && now.playing && handoffState == 0 ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
+        feedQueue(now);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);
         if (now.favorite != null) {
             setIcon(star, now.favorite ? "sym_star_fill" : "sym_star", 14);
@@ -854,7 +866,7 @@ final class Island {
             upNext.reset();
             setTyping(false);
             queueSpring.to(0, .36f, .9f, null);
-        } else {
+        } else if (last != null && last.mac) {
             RemoteService.sendMac("queue_get", new JSONObject());
         }
         Now now = current();
@@ -1017,7 +1029,7 @@ final class Island {
 
     /** La liste « À suivre » n'existe que pour le Mac. */
     private boolean pagesOn() {
-        return last != null && last.mac && RemoteService.linked();
+        return last != null && (!last.mac || RemoteService.linked());
     }
 
     /** 1 : la liste sort sous le lecteur ; 0 : elle rentre. */
@@ -1027,7 +1039,7 @@ final class Island {
         page = value;
         if (value == 0) upNext.hideKeyboard();
         queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, this::settle);
-        if (value == 1) RemoteService.sendMac("queue_get", new JSONObject());
+        if (value == 1 && last != null && last.mac) RemoteService.sendMac("queue_get", new JSONObject());
     }
 
     /** Le clavier : la fenêtre prend le focus le temps de taper, puis le rend. */
@@ -1045,7 +1057,29 @@ final class Island {
     // Ces messages arrivent dès la connexion, avant que l'îlot ait été construit (pas d'autorisation, ou
     // rien en lecture) : on les retient et on les donne à la page une fois construite.
     private JSONObject lastQueue;
-    void queueMessage(JSONObject m) { lastQueue = m; if (upNext != null) upNext.queue(m); }
+    void queueMessage(JSONObject m) { lastQueue = m; if (upNext != null && (last == null || last.mac)) upNext.queue(m); }
+
+    private Boolean queueFeed;   // de quelle source vient la liste affichée (Mac : vrai)
+
+    /** La liste suit la source montrée : celle du Mac, ou la file du lecteur du téléphone. */
+    private void feedQueue(Now now) {
+        if (upNext == null) return;
+        boolean changed = queueFeed == null || queueFeed != now.mac;
+        queueFeed = now.mac;
+        if (now.mac) { if (changed && lastQueue != null) upNext.queue(lastQueue); }   // Mac : c'est lui qui envoie
+        else feedPhoneQueue(changed);
+    }
+
+    private String phoneSig = "";
+
+    /** La file du téléphone : on ne refait la liste que si elle a vraiment changé (sinon un balayage en cours se perdrait). */
+    private void feedPhoneQueue(boolean force) {
+        JSONObject q = PhoneWatch.queueJson();
+        String sig = q.toString();
+        if (!force && sig.equals(phoneSig)) return;
+        phoneSig = sig;
+        upNext.queue(q);
+    }
     void searchMessage(JSONObject m) { if (upNext != null) upNext.found(m); }
     void addedMessage(JSONObject m) { if (upNext != null) upNext.added(m); }
 
@@ -1066,7 +1100,9 @@ final class Island {
             RemoteService.macCommand(action, null);
             return;
         }
+        if (action.equals("favorite") && now.favorite != null) { now.favorite = !now.favorite; draw(now); }
         PhoneWatch.control(ctx, action, wasPlaying);
+        if (action.equals("shuffle") || action.equals("repeat")) phoneChanged();   // l'état supposé a changé
     }
 
     // --- Reprendre ici : la musique du Mac continue dans Apple Music du téléphone ----------------------

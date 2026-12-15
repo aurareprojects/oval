@@ -832,6 +832,7 @@ for (const button of document.querySelectorAll("[data-nudge]")) {
   for (const end of ["onpointerup", "onpointerleave", "onpointercancel"]) button[end] = stop;
 }
 $("nudgeReset").onclick = () => { window.OvalApp?.nudge("reset", 0); drawSettings(); };
+$("diagBtn").onclick = () => { $("diag").textContent = window.OvalApp?.phoneDiag() || ""; };
 $("sysNotif").onclick = () => window.OvalApp?.openSystemIsland("notifications");
 $("sysLock").onclick = () => window.OvalApp?.openSystemIsland("lock");
 $("accessRow").onclick = () => window.OvalApp?.openAccessSettings();
