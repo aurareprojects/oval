@@ -411,8 +411,6 @@ final class RemoteServer: ObservableObject {
 
     // MARK: - Mode ordinateur
 
-    private var wantPlaying = true
-    private var phoneAction = Date.distantPast
     private var lastHandoff = ""
     private var lastHandoffAt = Date.distantPast
 
@@ -433,43 +431,21 @@ final class RemoteServer: ObservableObject {
         if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 0.5 { return reply(true, "") }
         lastHandoff = key
         lastHandoffAt = Date()
-        // Le titre est déjà celui du Mac : le bouton lecture / pause de Deezer sur le téléphone
-        // devient celui du Mac. Deezer coupe et relance le Mac de lui-même quand le téléphone
-        // démarre : lire son état au moment de l'appui se tromperait. On tient donc le compte
-        // nous-mêmes (chaque appui alterne), sauf si plus de 3 s ont passé : on lit alors le Mac.
+        // Le titre est déjà celui du Mac : un appui sur « lecture » dans Deezer sur le téléphone
+        // remet le Mac en lecture. La pause depuis le téléphone n'existe pas : Deezer n'accepte
+        // qu'un appareil à la fois et relance le Mac de lui-même (essayé le 15/12). La pause se
+        // fait depuis la télécommande d'Oval ou le Mac.
         if let t = model.track, t.bundleID == DeezerPilot.bundle,
            t.title.caseInsensitiveCompare(title) == .orderedSame {
-            let now = Date()
-            let current = now.timeIntervalSince(phoneAction) > 3 ? t.isPlaying : wantPlaying
-            wantPlaying = !current
-            phoneAction = now
-            if wantPlaying {
-                // On laisse Deezer finir de couper le Mac, puis on relance (un second essai au besoin).
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-                    guard let self, wantPlaying else { return }
-                    model.players.deezer.resume()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        if self.wantPlaying, self.model.track?.isPlaying != true { self.model.players.deezer.resume() }
-                    }
-                }
-            } else {
-                // Seulement la commande « pause » de la page : la touche média bascule, et relancerait
-                // un Mac que Deezer vient déjà de couper.
-                model.players.deezer.pause()
-                // Deezer relance parfois le Mac de lui-même quand le téléphone s'arrête : on répète la
-                // pause tant que la demande tient (4 secondes au plus).
-                for delay in [0.8, 1.6, 2.6, 4.0] {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                        guard let self, !wantPlaying else { return }
-                        if model.track?.isPlaying == true { model.players.deezer.pause() }
-                    }
+            // On laisse Deezer finir de couper le Mac, puis on relance (un second essai au besoin).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                self?.model.players.deezer.resume()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    if self?.model.track?.isPlaying != true { self?.model.players.deezer.resume() }
                 }
             }
             return reply(true, "")
         }
-        // Un nouveau titre : il joue.
-        wantPlaying = true
-        phoneAction = Date()
         model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok, why in
             reply(ok, why)
             // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
