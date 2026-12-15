@@ -10,8 +10,11 @@ KEYS="$HOME/Library/Application Support/Island"
 rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$KEYS"
 # Aucun certificat dans l'appli : la même sert à tout le monde.
 cp -R res "$OUT/res"
+# La page des réglages voyage dans l'appli : elle s'ouvre aussi quand le Mac est injoignable (4G, Mac éteint).
+mkdir -p "$OUT/assets"
+for f in remote.html remote.css remote.js wordmark.png halo.png icon-192.png manifest.webmanifest; do cp "../web/$f" "$OUT/assets/$f"; done
 "$TOOLS/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
-"$TOOLS/aapt2" link -o "$OUT/base.apk" -I "$JAR" --manifest AndroidManifest.xml "$OUT/res.zip" \
+"$TOOLS/aapt2" link -o "$OUT/base.apk" -I "$JAR" -A "$OUT/assets" --manifest AndroidManifest.xml "$OUT/res.zip" \
   --java "$OUT/gen" --version-code "$(cat VERSION)" --version-name "0.$(cat VERSION)" --replace-version --min-sdk-version 30 --target-sdk-version 36
 javac -nowarn -source 11 -target 11 -classpath "$JAR" -d "$OUT/classes" \
   src/app/aurare/island/*.java "$OUT/gen/app/aurare/island/R.java"

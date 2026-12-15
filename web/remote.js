@@ -98,6 +98,8 @@ function connect() {
   };
   ws.onmessage = event => receive(JSON.parse(event.data));
   ws.onclose = () => {
+    // Appli Android : sans le Mac, les réglages restent là (ils s'enregistrent sur le téléphone).
+    if (window.OvalApp && $("settings").hidden) { document.body.classList.add("app"); $("player").hidden = true; openSettings(); }
     drawSettings();
     status("Ordinateur injoignable, nouvel essai…");
     retry = setTimeout(connect, delay);

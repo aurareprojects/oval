@@ -214,6 +214,22 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !"127.0.0.1".equals(request.getUrl().getHost());
             }
+            /** La page des réglages vient de l'appli elle-même, pas du Mac : elle s'ouvre même sans lui. */
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if (!"127.0.0.1".equals(u.getHost()) || u.getPort() != Link.PAGE_PORT) return null;
+                String name = u.getPath() == null || u.getPath().equals("/") ? "remote.html" : u.getPath().substring(1);
+                String type = name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css"
+                        : name.endsWith(".js") ? "text/javascript" : name.endsWith(".png") ? "image/png"
+                        : name.endsWith(".webmanifest") ? "application/manifest+json" : null;
+                if (type == null) return null;
+                try {
+                    return new android.webkit.WebResourceResponse(type, "utf-8", getAssets().open(name));
+                } catch (java.io.IOException e) {
+                    return null;                       // pas dans l'appli : on laisse le relais demander au Mac
+                }
+            }
+
             @Override public void onPageFinished(WebView view, String url) {
                 sendBars();
             }
