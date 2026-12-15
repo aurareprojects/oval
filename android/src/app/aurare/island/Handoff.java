@@ -42,9 +42,25 @@ final class Handoff {
         extras.putString(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/audio");
         extras.putString(android.provider.MediaStore.EXTRA_MEDIA_TITLE, from.title);
         extras.putString(android.provider.MediaStore.EXTRA_MEDIA_ARTIST, from.artist);
-        // 1) La demande vocale d'Android (« joue … sur Apple Music ») : c'est ce que l'appli sait le mieux faire.
+        // 0) Ça jouait depuis une playlist : on demande cette playlist (pas seulement le titre), puis on saute au titre.
         final StringBuilder tried = new StringBuilder("recherche");
-        try {
+        final boolean fromPlaylist = from.fromKind.contains("playlist") && !from.fromName.isEmpty();
+        if (fromPlaylist) {
+            try {
+                android.content.Intent p = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+                p.setPackage(APPLE_MUSIC);
+                p.putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, android.provider.MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE);
+                p.putExtra("android.intent.extra.playlist", from.fromName);
+                p.putExtra(android.app.SearchManager.QUERY, from.fromName);
+                p.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(p);
+                host.toast(Tr.t("Apple Music : playlist « ") + from.fromName + (Tr.code().equals("en") ? "”…" : " »…"));
+            } catch (RuntimeException e) {
+                tried.append(" playlist refusée");
+            }
+        }
+        // 1) La demande vocale d'Android (« joue … sur Apple Music ») : c'est ce que l'appli sait le mieux faire.
+        if (!fromPlaylist) try {
             android.content.Intent i = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
             i.setPackage(APPLE_MUSIC);
             i.putExtras(extras);
@@ -55,6 +71,7 @@ final class Handoff {
             tried.append(" refusée (").append(e.getClass().getSimpleName()).append(")");
         }
         final long started = SystemClock.elapsedRealtime();
+        final boolean[] skipped = new boolean[1];   // saut dans la playlist fait
         final boolean[] step = new boolean[3];      // 0 : « play » envoyé, 1 : recherche par la session, 2 : lien du catalogue
         final Runnable[] poll = new Runnable[1];
         poll[0] = () -> {
@@ -65,6 +82,19 @@ final class Handoff {
             String t = m == null ? "" : String.valueOf(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE));
             boolean playing = st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING;
             boolean right = sameTitle(t, from.title);
+            // Une playlist joue, mais pas encore le bon titre : on saute au titre dans sa file.
+            if (fromPlaylist && playing && !right && c != null && !skipped[0] && elapsed > 2500) {
+                java.util.List<android.media.session.MediaSession.QueueItem> queue = c.getQueue();
+                if (queue != null) for (android.media.session.MediaSession.QueueItem item : queue) {
+                    CharSequence name = item.getDescription() == null ? null : item.getDescription().getTitle();
+                    if (name != null && sameTitle(name.toString(), from.title)) {
+                        skipped[0] = true;
+                        c.getTransportControls().skipToQueueItem(item.getQueueId());
+                        tried.append(", saut dans la playlist");
+                        break;
+                    }
+                }
+            }
             if (playing && right) {
                 // C'est le bon titre : même seconde que le Mac (+ le temps passé), puis le Mac se tait.
                 c.getTransportControls().seekTo(resumeAt);
@@ -75,7 +105,7 @@ final class Handoff {
             // 2) Le bon titre est chargé mais en pause : on appuie sur lecture.
             if (right && !playing && !step[0] && elapsed > 1500) { step[0] = true; c.getTransportControls().play(); tried.append(", lecture"); }
             // 3) Rien après 5 s : la recherche par la session d'Apple Music, si elle l'accepte.
-            if (!right && c != null && !step[1] && elapsed > 5000) { step[1] = true; c.getTransportControls().playFromSearch(query, extras); tried.append(", session"); }
+            if (!right && c != null && !step[1] && elapsed > (fromPlaylist ? 12000 : 5000)) { step[1] = true; c.getTransportControls().playFromSearch(query, extras); tried.append(", session"); }
             // 4) Rien après 9 s : on cherche le titre dans le catalogue d'Apple et on ouvre son lien dans Apple Music.
             if (!right && !step[2] && elapsed > 9000) { step[2] = true; tried.append(", lien"); openCatalog(from); }
             if (elapsed > 24000) {

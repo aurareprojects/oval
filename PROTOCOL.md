@@ -114,6 +114,7 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 - `GET https://<mac>:8766/art/<art>?k=<jeton>` : pochette JPEG (300 px) d'un titre de la file, 404 sinon.
 - `handoff_to_mac` (téléphone → Mac) : `title`, `artist`, `position` (s). Le Mac cherche le titre chez Apple, le joue juste après le titre en cours et se cale.
 - `agenda` (Mac → téléphone) : `events` = liste de `{title, time, color (#RRGGBB), past}`, envoyée à la connexion et à chaque changement.
+- `state.media.from` : `{kind, name}` d'où ça joue quand l'app le dit (« la playlist », « A-List Pop »). Le téléphone s'en sert pour « Reprendre ici ».
 - `state.media.output` : le nom de la sortie du son du Mac (« Quantum 2626 »), relu toutes les 5 s.
 - `state.media.badge` : `lossless`, `hires` ou `atmos`, seulement si Music le dit.
 

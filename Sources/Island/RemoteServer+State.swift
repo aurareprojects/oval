@@ -38,6 +38,7 @@ extension RemoteServer {
             ]
             media["quality"] = t.quality
             media["badge"] = t.badge
+            if let from = t.from { media["from"] = ["kind": from.kind, "name": from.name] }
             media["output"] = model.outputName
             media["shuffle"] = t.shuffle
             media["repeat"] = t.repeatMode?.rawValue
