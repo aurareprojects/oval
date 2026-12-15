@@ -44,6 +44,19 @@ public class RemoteService extends Service {
     private boolean playing;
     private int commandId;
 
+    /** Réglages : le calibrage de l'îlot a changé. */
+    static void recalibrate() {
+        RemoteService service = instance;
+        if (service != null) service.main.post(() -> service.island.recalibrate());
+    }
+
+    /** Réglages ouverts ou fermés : l'îlot de calibrage apparaît ou part. */
+    static void calibrating(boolean on) {
+        Island.calibrating = on;
+        RemoteService service = instance;
+        if (service != null) service.main.post(() -> service.island.calibrationChanged());
+    }
+
     /** Le service d'accessibilité vient ou part : l'îlot est refait avec la bonne fenêtre. */
     static void islandContextChanged() {
         RemoteService service = instance;

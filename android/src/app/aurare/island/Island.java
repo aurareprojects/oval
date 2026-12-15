@@ -13,7 +13,7 @@ import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.*;
-import android.view.animation.DecelerateInterpolator;
+import android.view.Choreographer;
 import android.widget.*;
 import org.json.JSONObject;
 
@@ -27,7 +27,7 @@ interface Seek { void to(float fraction, boolean done); }
 
 final class Island {
     // Tailles, en dp (l'allure du Mac, remise à l'échelle du téléphone).
-    private static final float PILL_W = 196, PILL_H = 30, OPEN_W = 336, SIDE = 18, SHADOW = 26;
+    private static final float PILL_W = 196, PILL_H = 30, OPEN_W = 336, SIDE = 18;
     private static final long IDLE_MS = 10000;
 
     private final Context ctx;
@@ -51,17 +51,19 @@ final class Island {
     private ProgressView progress;
     private ImageView shuffleB, prevB, playB, nextB, repeatB, copyB;
     private WindowManager.LayoutParams params;
-    private ValueAnimator animator;
     private float open;                 // 0 replié, 1 déplié (pendant l'animation, entre les deux)
-    private int cutoutTop, cutoutBottom;
+    private int cutoutTop, cutoutBottom;     // px : le trou de la caméra (ou la barre d'état, faute de trou)
+    private int holeW, holeDx;               // px : sa largeur et son écart au milieu de l'écran
+    private float nudgeX, nudgeY, nudgeW;    // dp : calibrage réglé par Andy dans les réglages
+    /** Réglages ouverts : l'îlot se montre avec un faux titre, pour qu'on puisse le caler sur la caméra. */
+    static boolean calibrating;
     // Page 2 (« À suivre », Mac seulement).
     private UpNext upNext;
-    private LinearLayout queueBox, dots;
+    private LinearLayout queueBox;
     private int page;                   // 0 lecteur, 1 « À suivre »
     private float pageT;                // 0..1, pendant le glissement entre les deux
-    private ValueAnimator pager;
     private boolean typing;
-    private float downX, downY;
+    private float downX, downY, downLocalY;
 
     Island(Context context, Context window) {
         ctx = context;
@@ -75,6 +77,45 @@ final class Island {
         showRepeat = prefs.getBoolean("look.repeat", true);
         showCopy = prefs.getBoolean("look.copy", false);
         wave = prefs.getBoolean("look.wave", true);
+        nudgeX = prefs.getFloat("nudge.x", 0);
+        nudgeY = prefs.getFloat("nudge.y", 0);
+        nudgeW = prefs.getFloat("nudge.w", 0);
+    }
+
+    /** Le calibrage a changé (réglages) : on relit et on replace. */
+    void recalibrate() {
+        android.content.SharedPreferences prefs = ctx.getSharedPreferences("island", Context.MODE_PRIVATE);
+        nudgeX = prefs.getFloat("nudge.x", 0);
+        nudgeY = prefs.getFloat("nudge.y", 0);
+        nudgeW = prefs.getFloat("nudge.w", 0);
+        if (shown) setOpen(open);
+    }
+
+    /** Les réglages s'ouvrent ou se ferment : l'îlot de calibrage apparaît ou part. */
+    void calibrationChanged() { refresh(); }
+
+    private int openW() {
+        int screen = ctx.getResources().getDisplayMetrics().widthPixels;
+        return Math.min(dp(OPEN_W), screen - dp(44));
+    }
+
+    /** Largeur de la pilule repliée : le trou, plus une aile de chaque côté. */
+    private int pillW() {
+        float base = holeW > 0 ? Math.max(holeW + dp(2 * 46), dp(150)) : dp(PILL_W);
+        return Math.round(base + dp(nudgeW));
+    }
+
+    private Now calibration;
+    private Now calibrationNow() {
+        if (calibration == null) {
+            calibration = new Now();
+            calibration.mac = false;
+            calibration.title = "Mirror";
+            calibration.artist = "Réglage de la position";
+            calibration.playing = true;
+            calibration.tint = 0xFFB4B1C2;
+        }
+        return calibration;
     }
 
     static boolean allowed(Context context) {
@@ -113,8 +154,9 @@ final class Island {
     private Now current() {
         if (mac != null && mac.playing) return mac;
         if (phone != null && phone.playing) return phone;
+        if (calibrating && mac == null && phone == null) return calibrationNow();
         Now paused = mac != null ? mac : phone;
-        if (paused == null) return null;
+        if (paused == null) return calibrating ? calibrationNow() : null;
         return expanded || SystemClock.elapsedRealtime() - pausedSince < IDLE_MS ? paused : null;
     }
 
@@ -154,21 +196,26 @@ final class Island {
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        params.setTitle("Oval");
+        params.setTitle("Mirror");
         place();
         try {
             wm.addView(host, params);
             shown = true;
         } catch (RuntimeException e) {
             shown = false;
+            return;
         }
+        setOpen(0);
+        // Le vrai trou de la caméra n'est connu qu'une fois la fenêtre posée.
+        host.post(this::measureHole);
     }
 
     private void hide() {
         if (!shown) return;
         shown = false;
         expanded = false;
-        if (animator != null) animator.cancel();
+        openSpring.stop();
+        queueSpring.stop();
         try {
             wm.removeView(host);
         } catch (RuntimeException ignored) {
@@ -183,7 +230,7 @@ final class Island {
         hide();
     }
 
-    /** Autour de la caméra : la pilule est centrée sur son trou, à la hauteur du trou. */
+    /** Premier essai avant que la fenêtre existe : l'écran sait où est le trou (sinon, on devine). */
     private void place() {
         Rect hole = null;
         try {
@@ -192,17 +239,42 @@ final class Island {
             if (cut != null && !cut.getBoundingRects().isEmpty()) hole = cut.getBoundingRects().get(0);
         } catch (RuntimeException ignored) {
         }
+        useHole(hole, 0);
+    }
+
+    /** Une fois la fenêtre posée : les marges de la fenêtre disent mieux où est la caméra (ou la barre d'état). */
+    private void measureHole() {
+        if (!shown) return;
+        WindowInsets insets = host.getRootWindowInsets();
+        if (insets == null) return;
+        Rect hole = null;
+        DisplayCutout cut = insets.getDisplayCutout();
+        if (cut != null && !cut.getBoundingRects().isEmpty()) {
+            // Le trou le plus proche du haut et du milieu.
+            int screen = ctx.getResources().getDisplayMetrics().widthPixels;
+            for (Rect r : cut.getBoundingRects())
+                if (r.top <= dp(12) && (hole == null || Math.abs(r.centerX() - screen / 2) < Math.abs(hole.centerX() - screen / 2))) hole = r;
+        }
+        int bar = insets.getInsets(WindowInsets.Type.statusBars()).top;
+        useHole(hole, bar);
+        setOpen(open);
+    }
+
+    private void useHole(Rect hole, int statusBar) {
+        int screen = ctx.getResources().getDisplayMetrics().widthPixels;
         if (hole != null) {
             cutoutTop = hole.top;
             cutoutBottom = hole.bottom;
+            holeW = hole.width();
+            holeDx = hole.centerX() - screen / 2;
         } else {
-            cutoutTop = (int) (8 * density);
-            cutoutBottom = (int) (8 * density + 14 * density);
+            // Pas de trou connu : au milieu de la barre d'état.
+            int bar = statusBar > 0 ? statusBar : dp(24);
+            cutoutTop = bar / 4;
+            cutoutBottom = bar - bar / 4;
+            holeW = 0;
+            holeDx = 0;
         }
-        int center = (cutoutTop + cutoutBottom) / 2;
-        // Replié : centrée sur le trou. Déplié : calée en haut, juste sous les bords de l'écran.
-        params.y = (int) (center - PILL_H * density / 2 - SHADOW * density);
-        if (params.y < 0) params.y = 0;
     }
 
     // --- Construction -------------------------------------------------------------------
@@ -213,16 +285,17 @@ final class Island {
 
     private void build() {
         host = new FrameLayout(ctx);
-        host.setPadding(dp(SHADOW), dp(SHADOW), dp(SHADOW), dp(SHADOW));
         host.setClipChildren(false);
         host.setClipToPadding(false);
         island = new FrameLayout(ctx) {
-            // Un glissé surtout horizontal change de page (sans voler les boutons ni la barre).
+            // Un glissé surtout vertical (bas : « À suivre », haut : refermer) ne vole ni les boutons ni la barre.
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); }
-                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && expanded && pagesOn()) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); downLocalY = e.getY(); }
+                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && expanded) {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                    return Math.abs(dx) > dp(14) && Math.abs(dx) > Math.abs(dy) * 1.5f;
+                    // Dans la liste ouverte, c'est elle qui défile et qui balaie ses lignes.
+                    if (pageT > 0.5f && downLocalY > box.getMeasuredHeight()) return false;
+                    return Math.abs(dy) > dp(14) && Math.abs(dy) > Math.abs(dx) * 1.5f;
                 }
                 return false;
             }
@@ -230,7 +303,7 @@ final class Island {
         island.setBackground(black(PILL_H / 2));
         island.setClipToOutline(true);
         island.setClipChildren(true);
-        host.addView(island, new FrameLayout.LayoutParams(dp(PILL_W), dp(PILL_H)));
+        host.addView(island, new FrameLayout.LayoutParams(dp(PILL_W), dp(PILL_H), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         // Replié : pochette à gauche, barres à droite, de part et d'autre de la caméra.
         pill = new FrameLayout(ctx);
@@ -244,7 +317,7 @@ final class Island {
         FrameLayout.LayoutParams b = new FrameLayout.LayoutParams(dp(22), dp(14), Gravity.CENTER_VERTICAL | Gravity.END);
         b.rightMargin = dp(10);
         pill.addView(pillBars, b);
-        island.addView(pill, new FrameLayout.LayoutParams(dp(PILL_W), dp(PILL_H), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        island.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(PILL_H), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         pill.setOnClickListener(v -> setExpanded(true));
 
         // Déplié : le lecteur.
@@ -252,7 +325,7 @@ final class Island {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setAlpha(0);
         box.setVisibility(View.INVISIBLE);
-        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(dp(OPEN_W), ViewGroup.LayoutParams.WRAP_CONTENT,
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(openW(), ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         island.addView(box, bl);
 
@@ -265,26 +338,8 @@ final class Island {
         queueBox.addView(upNext.view, new LinearLayout.LayoutParams(-1, dp(UpNext.HEIGHT)));
         queueBox.setAlpha(0);
         queueBox.setVisibility(View.INVISIBLE);
-        island.addView(queueBox, new FrameLayout.LayoutParams(dp(OPEN_W), ViewGroup.LayoutParams.WRAP_CONTENT,
+        island.addView(queueBox, new FrameLayout.LayoutParams(openW(), ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-
-        // Deux points : la page où l'on est.
-        dots = new LinearLayout(ctx);
-        for (int i = 0; i < 2; i++) {
-            View dot = new View(ctx);
-            GradientDrawable d = new GradientDrawable();
-            d.setShape(GradientDrawable.OVAL);
-            d.setColor(Color.WHITE);
-            dot.setBackground(d);
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(5), dp(5));
-            dl.leftMargin = dl.rightMargin = dp(3);
-            dots.addView(dot, dl);
-        }
-        dots.setVisibility(View.GONE);
-        FrameLayout.LayoutParams dotsLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        dotsLp.bottomMargin = dp(7);
-        island.addView(dots, dotsLp);
 
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -377,8 +432,9 @@ final class Island {
                 if (e.getAction() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); }
                 if (e.getAction() == MotionEvent.ACTION_UP) {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                    if (pagesOn() && Math.abs(dx) > dp(50) && Math.abs(dx) > Math.abs(dy)) setPage(dx < 0 ? 1 : 0);
-                    else if (-dy > dp(40) && Math.abs(dy) > Math.abs(dx)) setExpanded(false);
+                    boolean vertical = Math.abs(dy) > Math.abs(dx);
+                    if (vertical && dy > dp(36) && pagesOn() && page == 0) setPage(1);         // vers le bas : « À suivre »
+                    else if (vertical && -dy > dp(36)) { if (page == 1) setPage(0); else setExpanded(false); }
                 }
                 return true;
             }
@@ -486,10 +542,6 @@ final class Island {
         setIcon(playB, now.playing ? "sym_pause_fill" : "sym_play_fill", 26);
         progress.setLook(colors);
         updateTimes(now);
-        // La lueur de la pochette autour de l'îlot déplié.
-        island.setElevation(expanded ? dp(20) : 0);
-        island.setOutlineAmbientShadowColor(now.tint);
-        island.setOutlineSpotShadowColor(now.tint);
         main.removeCallbacks(tick);
         if (expanded && now.playing) main.postDelayed(tick, 250);
     }
@@ -516,111 +568,171 @@ final class Island {
 
     // --- Dépliage -----------------------------------------------------------------------
 
+    /**
+     * Le ressort du Mac (`Theme.open` : réponse 0,42 s, amortissement 0,76 ; `Theme.close` : 0,36 s, 0,9),
+     * joué à la main à chaque image : léger rebond à l'ouverture, arrêt net à la fermeture.
+     */
+    private final class Spring implements Choreographer.FrameCallback {
+        float x, v, target;
+        private float response = .42f, damping = .76f;
+        private long lastNanos;
+        private boolean running;
+        private final java.util.function.Consumer<Float> frame;
+        Runnable done = () -> { };
+
+        Spring(java.util.function.Consumer<Float> frame) { this.frame = frame; }
+
+        void to(float value, float response, float damping, Runnable end) {
+            target = value;
+            this.response = response;
+            this.damping = damping;
+            done = end == null ? () -> { } : end;
+            if (running) return;
+            running = true;
+            lastNanos = 0;
+            Choreographer.getInstance().postFrameCallback(this);
+        }
+
+        void stop() {
+            running = false;
+            Choreographer.getInstance().removeFrameCallback(this);
+        }
+
+        @Override public void doFrame(long nanos) {
+            if (!running) return;
+            if (lastNanos == 0) lastNanos = nanos;
+            float dt = Math.min((nanos - lastNanos) / 1e9f, 0.032f);
+            lastNanos = nanos;
+            float k = (float) Math.pow(2 * Math.PI / response, 2), c = 2 * damping * (float) Math.sqrt(k);
+            int steps = 4;
+            for (int i = 0; i < steps; i++) {
+                float h = dt / steps;
+                v += (-k * (x - target) - c * v) * h;
+                x += v * h;
+            }
+            if (Math.abs(x - target) < 0.0015f && Math.abs(v) < 0.02f) {
+                x = target;
+                v = 0;
+                running = false;
+                frame.accept(x);
+                done.run();
+                return;
+            }
+            frame.accept(x);
+            Choreographer.getInstance().postFrameCallback(this);
+        }
+    }
+
+    private final Spring openSpring = new Spring(t -> setOpen(t));
+    private final Spring queueSpring = new Spring(t -> { pageT = t; setOpen(open); });
+
     private void setExpanded(boolean value) {
         if (expanded == value || !shown) return;
         expanded = value;
+        // Déplié, l'écran reste allumé (sinon il s'éteint au bout de quelques secondes, même sur l'écran verrouillé).
+        host.setKeepScreenOn(value);
         if (!value) {
             page = 0;
-            pageT = 0;
             upNext.reset();
             setTyping(false);
+            queueSpring.to(0, .36f, .9f, null);
         } else {
             RemoteService.sendMac("queue_get", new JSONObject());
         }
+        Now now = current();
         if (value) {
             box.setVisibility(View.VISIBLE);
-            Now now = current();
-            if (now != null) draw(now);
+            // La fenêtre prend sa taille pleine UNE fois, avant l'animation : redimensionner une fenêtre
+            // à chaque image est ce qui rendait l'ouverture saccadée.
+            fixWindow(true);
         }
-        if (animator != null) animator.cancel();
-        float from = open, to = value ? 1 : 0;
-        animator = ValueAnimator.ofFloat(from, to);
-        animator.setDuration(260);
-        animator.setInterpolator(new DecelerateInterpolator(1.6f));
-        animator.addUpdateListener(a -> setOpen((float) a.getAnimatedValue()));
-        animator.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator animation) {
-                if (!expanded) box.setVisibility(View.INVISIBLE);
-                Now now = current();
-                if (now != null) draw(now);
-                refresh();
-            }
-        });
-        animator.start();
-        // Fenêtre touchable en dehors seulement quand elle est dépliée.
-        Now now = current();
         if (now != null) draw(now);
+        openSpring.to(value ? 1 : 0, value ? .42f : .36f, value ? .76f : .9f, () -> {
+            if (!expanded) {
+                box.setVisibility(View.INVISIBLE);
+                fixWindow(false);
+            }
+            Now n = current();
+            if (n != null) draw(n);
+            refresh();
+        });
     }
 
-    /** Une image de l'animation : taille, coins et fondu entre les deux contenus. */
+    /** Pleine taille (ouvert ou en cours d'ouverture) ou juste la pilule. */
+    private void fixWindow(boolean full) {
+        if (params == null || !shown) return;
+        int edge = dp(14);
+        params.width = full ? openW() + 2 * edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        params.height = full ? boxHeight() + dp(UpNext.HEIGHT) + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        try {
+            wm.updateViewLayout(host, params);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private int topPad() { return Math.max(cutoutBottom, dp(PILL_H)) + dp(10); }
+
+    private int boxHeight() {
+        box.setPadding(dp(SIDE), topPad(), dp(SIDE), dp(16));
+        box.measure(View.MeasureSpec.makeMeasureSpec(openW(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return box.getMeasuredHeight();
+    }
+
+    /** Une image de l'animation : taille, coins, fondu. `t` dépasse 1 un instant (le rebond du ressort). */
     private void setOpen(float t) {
         open = t;
-        box.measure(View.MeasureSpec.makeMeasureSpec(dp(OPEN_W), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        // Sous la caméra : le contenu déplié commence sous le trou.
-        int topPad = Math.max(cutoutBottom - (params != null ? params.y + dp(SHADOW) : 0), dp(PILL_H)) + dp(8);
-        box.setPadding(dp(SIDE), topPad, dp(SIDE), dp(24));
-        box.measure(View.MeasureSpec.makeMeasureSpec(dp(OPEN_W), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        queueBox.setPadding(dp(SIDE), topPad, dp(SIDE), dp(24));
-        queueBox.measure(View.MeasureSpec.makeMeasureSpec(dp(OPEN_W), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        float content = box.getMeasuredHeight() + (queueBox.getMeasuredHeight() - box.getMeasuredHeight()) * pageT;
-        float w = dp(PILL_W) + (dp(OPEN_W) - dp(PILL_W)) * t;
-        float h = dp(PILL_H) + (content - dp(PILL_H)) * t;
-        float radius = dp(PILL_H / 2) + (dp(30) - dp(PILL_H / 2)) * t;
-        ViewGroup.LayoutParams lp = island.getLayoutParams();
+        float tc = Math.min(Math.max(t, 0), 1);
+        int boxH = boxHeight(), queueH = dp(UpNext.HEIGHT) + dp(14);
+        float q = Math.min(Math.max(pageT, 0), 1.05f);
+        float content = boxH + queueH * q;
+        int pillW = pillW(), openW = openW();
+        float w = pillW + (openW - pillW) * Math.max(t, 0);
+        float h = dp(PILL_H) + (content - dp(PILL_H)) * Math.max(t, 0);
+        float radius = dp(PILL_H / 2) + (dp(30) - dp(PILL_H / 2)) * tc;
+        // Replié : à la hauteur de la caméra ; déplié : en haut de l'écran.
+        int collapsedTop = Math.max(Math.round((cutoutTop + cutoutBottom) / 2f - dp(PILL_H) / 2f + dp(nudgeY)), 0);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) island.getLayoutParams();
         lp.width = Math.round(w);
         lp.height = Math.round(h);
+        lp.topMargin = Math.round(collapsedTop * (1 - tc));
         island.setLayoutParams(lp);
-        GradientDrawable d = (GradientDrawable) island.getBackground();
-        d.setCornerRadius(radius);
+        // Replié : décalé vers le trou de la caméra (et le calibrage) ; déplié : au milieu de l'écran.
+        int shift = Math.round((holeDx + dp(nudgeX)) * (1 - tc));
+        int edge = dp(14);
+        host.setPadding(edge + Math.max(2 * shift, 0), 0, edge + Math.max(-2 * shift, 0), 0);
+        ((GradientDrawable) island.getBackground()).setCornerRadius(radius);
         island.invalidateOutline();
-        pill.setAlpha(1 - Math.min(t * 2.2f, 1));
-        pill.setVisibility(t > 0.45f ? View.INVISIBLE : View.VISIBLE);
-        float shownAlpha = Math.max((t - 0.35f) / 0.65f, 0);
-        box.setAlpha(shownAlpha * (1 - pageT));
-        box.setTranslationX(-pageT * dp(OPEN_W) * 0.35f);
-        queueBox.setAlpha(shownAlpha * pageT);
-        queueBox.setTranslationX((1 - pageT) * dp(OPEN_W) * 0.35f);
-        queueBox.setVisibility(pageT > 0 && t > 0.45f ? View.VISIBLE : View.INVISIBLE);
-        box.setVisibility(pageT >= 1 || t <= 0.1f ? View.INVISIBLE : View.VISIBLE);
-        dots.setAlpha(shownAlpha);
-        dots.setVisibility(t > 0.45f && pagesOn() ? View.VISIBLE : View.GONE);
-        dots.getChildAt(0).setAlpha(0.35f + 0.65f * (1 - pageT));
-        dots.getChildAt(1).setAlpha(0.35f + 0.65f * pageT);
-        if (params != null && shown) {
-            // Replié, la pilule est autour du trou ; déplié, elle part du haut de l'écran.
-            int collapsedY = (int) ((cutoutTop + cutoutBottom) / 2f - dp(PILL_H) / 2f - dp(SHADOW));
-            params.y = Math.max(Math.round(collapsedY * (1 - t)), 0);
-            params.flags = expanded || t > 0 ? params.flags : params.flags;
-            try {
-                wm.updateViewLayout(host, params);
-            } catch (RuntimeException ignored) {
-            }
-        }
+        pill.setAlpha(1 - Math.min(tc * 2.2f, 1));
+        pill.setVisibility(tc > 0.45f ? View.INVISIBLE : View.VISIBLE);
+        // Le contenu arrive en grandissant un peu, comme sur le Mac.
+        float shownAlpha = Math.max((tc - 0.3f) / 0.7f, 0);
+        box.setAlpha(shownAlpha);
+        box.setPivotX(openW / 2f);
+        box.setPivotY(0);
+        float grow = 0.92f + 0.08f * tc;
+        box.setScaleX(grow);
+        box.setScaleY(grow);
+        FrameLayout.LayoutParams ql = (FrameLayout.LayoutParams) queueBox.getLayoutParams();
+        if (ql.topMargin != boxH) { ql.topMargin = boxH; queueBox.setLayoutParams(ql); }
+        queueBox.setPadding(dp(SIDE), 0, dp(SIDE), dp(14));
+        queueBox.setAlpha(shownAlpha * Math.min(q, 1));
+        queueBox.setVisibility(q > 0.02f && tc > 0.4f ? View.VISIBLE : View.INVISIBLE);
     }
 
-    // --- Pages --------------------------------------------------------------------------
+    // --- « À suivre » : un glissé vers le bas sous le lecteur -------------------------------------
 
-    /** La page « À suivre » n'existe que pour le Mac. */
+    /** La liste « À suivre » n'existe que pour le Mac. */
     private boolean pagesOn() {
         return last != null && last.mac && RemoteService.linked();
     }
 
+    /** 1 : la liste sort sous le lecteur ; 0 : elle rentre. */
     private void setPage(int value) {
         if (value == page || !expanded) return;
         page = value;
         if (value == 0) upNext.hideKeyboard();
-        if (pager != null) pager.cancel();
-        pager = ValueAnimator.ofFloat(pageT, value);
-        pager.setDuration(240);
-        pager.setInterpolator(new DecelerateInterpolator(1.6f));
-        pager.addUpdateListener(a -> {
-            pageT = (float) a.getAnimatedValue();
-            setOpen(open);
-        });
-        pager.start();
+        queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, null);
         if (value == 1) RemoteService.sendMac("queue_get", new JSONObject());
     }
 
@@ -688,46 +800,58 @@ final class Island {
 
     // --- Les petites vues ---------------------------------------------------------------
 
-    /** Les barres qui dansent (décoratif) : 5 barres de 2,5 dp, comme sur le Mac, 30 images par seconde. */
-    private final class BarsView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private int[] colors = {Color.WHITE};
+    /**
+     * Les barres qui dansent (décoratif) : 5 barres de 2,5 dp, comme sur le Mac. Chaque barre est une vue
+     * dont l'échelle est animée par le système (sur le processeur graphique, sans que l'appli ne redessine
+     * rien) : c'est le « Core Animation » d'Android, et ça reste fluide.
+     */
+    private final class BarsView extends FrameLayout {
+        private final View[] bars = new View[5];
+        private final android.animation.ObjectAnimator[] waves = new android.animation.ObjectAnimator[5];
         private boolean running;
-        private final Runnable step = new Runnable() {
-            @Override public void run() {
-                invalidate();
-                if (running && isAttachedToWindow()) postDelayed(this, 33);
+
+        BarsView(Context c) {
+            super(c);
+            setClipChildren(false);
+            for (int i = 0; i < 5; i++) {
+                View b = new View(c);
+                GradientDrawable d = new GradientDrawable();
+                d.setCornerRadius(dp(1.25f));
+                d.setColor(Color.WHITE);
+                b.setBackground(d);
+                b.setPivotY(dp(7));
+                b.setScaleY(0.2f);
+                b.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(2.5f), dp(14));
+                lp.leftMargin = Math.round(dp(1.25f) + i * dp(4.5f));
+                addView(b, lp);
+                bars[i] = b;
             }
-        };
+        }
 
-        BarsView(Context c) { super(c); }
-
-        void setLook(int[] c) { colors = c; invalidate(); }
+        void setLook(int[] colors) {
+            for (int i = 0; i < 5; i++)
+                ((GradientDrawable) bars[i].getBackground()).setColor(mix(colors[0], colors[colors.length - 1], i / 4f));
+        }
 
         void run(boolean on) {
-            if (on == running) { invalidate(); return; }
+            if (on == running) return;
             running = on;
-            if (on) post(step); else invalidate();
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            float t = SystemClock.uptimeMillis() / 1000f;
             for (int i = 0; i < 5; i++) {
-                float scale;
-                if (running) {
-                    // Triangle entre 0,25 et 1, période propre à chaque barre.
-                    float period = 0.32f + ((i * 3) % 5) * 0.07f;
-                    float x = (t / period + i * 0.17f) % 2f;
-                    scale = 0.25f + 0.75f * (x < 1 ? x : 2 - x);
-                } else scale = 0.2f;
-                float h = dp(14) * scale, cx = dp(1.25f) + i * dp(4.5f) + dp(1.25f);
-                paint.setColor(mix(colors[0], colors[colors.length - 1], i / 4f));
-                canvas.drawRoundRect(cx - dp(1.25f), (getHeight() - h) / 2, cx + dp(1.25f), (getHeight() + h) / 2,
-                        dp(1.25f), dp(1.25f), paint);
+                if (waves[i] != null) { waves[i].cancel(); waves[i] = null; }
+                if (!on) { bars[i].setScaleY(0.2f); continue; }
+                android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(bars[i], View.SCALE_Y, 0.25f, 1f);
+                a.setDuration(320 + ((i * 3) % 5) * 70);
+                a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                a.setCurrentPlayTime((i * 90) % 320);
+                a.start();
+                waves[i] = a;
             }
         }
 
-        @Override protected void onDetachedFromWindow() { running = false; super.onDetachedFromWindow(); }
+        @Override protected void onDetachedFromWindow() { run(false); super.onDetachedFromWindow(); }
     }
 
     private static int mix(int a, int b, float f) {

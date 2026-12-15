@@ -773,6 +773,7 @@ function drawSettings() {
   for (const element of document.querySelectorAll("#settings [data-app]")) element.hidden = !app;
   if (!app) return;
   $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour" : "";
+  for (const axis of ["X", "Y", "W"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
   $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";
   $("overlayState").textContent = app.overlay ? "Autorisé ›" : "Refusé ›";
   $("listenerState").textContent = app.listener ? "Autorisé ›" : "Refusé ›";
@@ -805,6 +806,9 @@ $("checkUpdate").onclick = () => {
 };
 $("appRow").onclick = () => { const app = appInfo(); if (app && latestApp > app.build) OvalApp.update(); };
 // Autorisations d'Android (ouvrent chacune le bon écran de réglages).
+for (const button of document.querySelectorAll("[data-nudge]"))
+  button.onclick = () => { window.OvalApp?.nudge(button.dataset.nudge, Number(button.dataset.delta)); drawSettings(); };
+$("nudgeReset").onclick = () => { window.OvalApp?.nudge("reset", 0); drawSettings(); };
 $("accessRow").onclick = () => window.OvalApp?.openAccessSettings();
 $("overlayRow").onclick = () => window.OvalApp?.openOverlaySettings();
 $("listenerRow").onclick = () => window.OvalApp?.openListenerSettings();

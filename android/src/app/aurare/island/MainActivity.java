@@ -254,6 +254,8 @@ public class MainActivity extends Activity {
                         .put("notifications", getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())
                         .put("overlay", IslandService.instance != null || android.provider.Settings.canDrawOverlays(MainActivity.this))
                         .put("access", IslandService.instance != null)
+                        .put("nudgeX", prefs.getFloat("nudge.x", 0)).put("nudgeY", prefs.getFloat("nudge.y", 0))
+                        .put("nudgeW", prefs.getFloat("nudge.w", 0))
                         .put("listener", android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners") != null
                                 && android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners")
                                         .contains(getPackageName()));
@@ -269,6 +271,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openSettings() {
             runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.fromParts("package", getPackageName(), null))));
+        }
+
+        /** Cale l'îlot sur la caméra : `axis` x, y ou w (dp), `delta` en dp ; « reset » remet tout à zéro. */
+        @JavascriptInterface public void nudge(String axis, float delta) {
+            android.content.SharedPreferences.Editor edit = prefs.edit();
+            if ("reset".equals(axis)) edit.remove("nudge.x").remove("nudge.y").remove("nudge.w");
+            else if ("x".equals(axis) || "y".equals(axis) || "w".equals(axis)) {
+                String key = "nudge." + axis;
+                edit.putFloat(key, Math.max(-80, Math.min(80, prefs.getFloat(key, 0) + delta)));
+            }
+            edit.apply();
+            RemoteService.recalibrate();
         }
 
         /** Le service d'accessibilité qui pose l'îlot au-dessus de la barre d'état. */
@@ -328,9 +342,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        RemoteService.calibrating(true);
         // Jeton refusé ou oublié par le Mac : retour à l'appairage.
         if (web != null && prefs.getString("token", null) == null) show();
         Updater.check(this, prefs.getString("host", ""), prefs.getString("key", ""));
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        RemoteService.calibrating(false);
     }
 
     @Override public void onBackPressed() {

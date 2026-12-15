@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -149,6 +150,7 @@ final class UpNext {
         queue.clear();
         JSONArray items = m.optJSONArray("items");
         for (int i = 0; items != null && i < items.length(); i++) queue.add(song(items.optJSONObject(i)));
+        marks.retainAll(keysOf(queue));
         field.setVisibility(canAdd ? View.VISIBLE : View.GONE);
         if (!canAdd && query().length() > 0) field.setText("");
         if (!dragging) draw();
@@ -168,6 +170,12 @@ final class UpNext {
             added.add(m.optString("title"));
             draw();
         }
+    }
+
+    private java.util.Set<String> keysOf(List<Song> list) {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (Song s : list) keys.add(s.key);
+        return keys;
     }
 
     private Song song(JSONObject o) {
@@ -226,10 +234,18 @@ final class UpNext {
         for (Song s : list) rows.addView(row(s, searching()), new LinearLayout.LayoutParams(-1, dp(ROW)));
     }
 
+    private static final float ACTIONS = 76;       // dp : place des deux boutons découverts par le balayage
+    private View revealed;                         // la ligne dont les boutons sont sortis
+
+    private boolean marked(Song s) { return s.manual || marks.contains(s.key); }
+    private final java.util.Set<String> marks = new java.util.HashSet<>();
+
     private View row(Song s, boolean result) {
+        FrameLayout holder = new FrameLayout(ctx);
+        holder.setTag(s.key);
         LinearLayout row = new LinearLayout(ctx);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setTag(s.key);
+        row.setBackgroundColor(Color.BLACK);
         ImageView cover = new ImageView(ctx);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         cover.setBackgroundColor(0x1FFFFFFF);
@@ -241,43 +257,146 @@ final class UpNext {
         picture(s, cover);
         LinearLayout names = new LinearLayout(ctx);
         names.setOrientation(LinearLayout.VERTICAL);
-        TextView t = text(14, Color.WHITE, s.title), a = text(12, 0x99FFFFFF, s.artist);
-        names.addView(t);
-        names.addView(a);
+        names.addView(text(14, Color.WHITE, s.title));
+        names.addView(text(12, 0x99FFFFFF, s.artist));
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
         nl.leftMargin = dp(10);
         row.addView(names, nl);
 
         if (result) {
-            TextView plus = text(13, added.contains(s.title) ? colors[0] : Color.WHITE, added.contains(s.title) ? "Ajouté" : "+");
-            plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, added.contains(s.title) ? 12 : 22);
+            boolean done = added.contains(s.title);
+            TextView plus = text(done ? 12 : 22, done ? colors[0] : Color.WHITE, done ? "Ajouté" : "+");
             plus.setGravity(Gravity.CENTER);
             row.addView(plus, new LinearLayout.LayoutParams(dp(56), -1));
             row.setOnClickListener(v -> add(s, false));
             row.setOnLongClickListener(v -> { add(s, true); return true; });
-        } else {
-            if (s.manual) {
-                View dot = new View(ctx);
-                GradientDrawable d = new GradientDrawable();
-                d.setShape(GradientDrawable.OVAL);
-                d.setColor(colors[0]);
-                dot.setBackground(d);
-                row.addView(dot, new LinearLayout.LayoutParams(dp(6), dp(6)));
-            }
-            if (canPlay) row.setOnClickListener(v -> {
-                try {
-                    host.send("queue_play", new JSONObject().put("key", s.key));
-                } catch (Exception ignored) {
-                }
-            });
-            if (canMove) {
-                TextView grip = text(18, 0x66FFFFFF, "≡");
-                grip.setGravity(Gravity.CENTER);
-                grip.setOnTouchListener((v, e) -> drag(row, e));
-                row.addView(grip, new LinearLayout.LayoutParams(dp(44), -1));
-            }
+            holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
+            return holder;
         }
-        return row;
+
+        if (marked(s)) {
+            View dot = new View(ctx);
+            GradientDrawable d = new GradientDrawable();
+            d.setShape(GradientDrawable.OVAL);
+            d.setColor(colors[0]);
+            dot.setBackground(d);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(6), dp(6));
+            dl.rightMargin = dp(4);
+            row.addView(dot, dl);
+        }
+        if (canMove) {
+            ImageView grip = new ImageView(ctx);
+            grip.setImageDrawable(new GlyphDrawable(GlyphDrawable.GRIP, 0x66FFFFFF, density));
+            grip.setScaleType(ImageView.ScaleType.CENTER);
+            grip.setOnTouchListener((v, e) -> drag(holder, e));
+            row.addView(grip, new LinearLayout.LayoutParams(dp(40), -1));
+        }
+
+        if (canMove) {
+            // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
+            LinearLayout actions = new LinearLayout(ctx);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
+            actions.addView(glyphButton(true, v -> { place(s, 0); closeRow(); }), new LinearLayout.LayoutParams(dp(34), dp(34)));
+            LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(34), dp(34));
+            second.leftMargin = dp(6);
+            actions.addView(glyphButton(false, v -> { place(s, lastIndexFor(s)); closeRow(); }), second);
+            FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL);
+            al.leftMargin = dp(2);
+            holder.addView(actions, al);
+        }
+        holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        row.setOnTouchListener(new View.OnTouchListener() {
+            float sx, sy, base;
+            boolean swiping;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        sx = e.getRawX(); sy = e.getRawY(); base = row.getTranslationX(); swiping = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
+                        if (!swiping && canMove && Math.abs(dx) > dp(10) && Math.abs(dx) > Math.abs(dy)) {
+                            swiping = true;
+                            if (revealed != null && revealed != row) slide(revealed, 0);
+                            v.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        if (swiping) row.setTranslationX(Math.max(0, Math.min(base + dx, dp(ACTIONS) + dp(14))));
+                        return true;
+                    }
+                    case MotionEvent.ACTION_UP: {
+                        if (swiping) {
+                            boolean open = row.getTranslationX() > dp(ACTIONS) * 0.4f;
+                            slide(row, open ? dp(ACTIONS) : 0);
+                            revealed = open ? row : null;
+                        } else if (Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
+                            if (revealed != null) closeRow();
+                            else if (canPlay) {
+                                try {
+                                    host.send("queue_play", new JSONObject().put("key", s.key));
+                                } catch (Exception ignored) {
+                                }
+                            }
+                        }
+                        return true;
+                    }
+                    default:
+                        return true;
+                }
+            }
+        });
+        return holder;
+    }
+
+    private void slide(View row, float x) {
+        row.animate().translationX(x).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+
+    private void closeRow() {
+        if (revealed != null) slide(revealed, 0);
+        revealed = null;
+    }
+
+    /** Un rond avec le dessin de la télécommande : lignes et flèche (haut : en premier ; bas : en dernier). */
+    private View glyphButton(boolean first, View.OnClickListener click) {
+        ImageView v = new ImageView(ctx);
+        v.setImageDrawable(new GlyphDrawable(first ? GlyphDrawable.FIRST : GlyphDrawable.LAST, Color.WHITE, density));
+        v.setScaleType(ImageView.ScaleType.CENTER);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(0x29FFFFFF);
+        v.setBackground(bg);
+        v.setOnClickListener(click);
+        return v;
+    }
+
+    /** « En dernier » : après les titres déjà remontés à la main, avant le reste de la file. */
+    private int lastIndexFor(Song s) {
+        int n = 0;
+        for (Song other : queue) {
+            if (other == s) continue;
+            if (!marked(other)) break;
+            n++;
+        }
+        return n;
+    }
+
+    /** Place le titre à cet indice, même s'il y est déjà (il est alors épinglé : pastille et ordre renvoyé à Music). */
+    private void place(Song s, int to) {
+        int from = queue.indexOf(s);
+        if (from < 0) return;
+        List<Song> list = new ArrayList<>(queue);
+        list.remove(from);
+        to = Math.max(0, Math.min(to, list.size()));
+        String after = to == 0 ? current : list.get(to - 1).key;
+        list.add(to, s);
+        queue.clear();
+        queue.addAll(list);
+        marks.add(s.key);
+        try {
+            host.send("queue_move", new JSONObject().put("key", s.key).put("after", after));
+        } catch (Exception ignored) {
+        }
+        main.post(this::draw);
     }
 
     private TextView text(float sp, int color, String value) {
@@ -354,6 +473,7 @@ final class UpNext {
                 if (e.getActionMasked() == MotionEvent.ACTION_UP && to != src) {
                     Song moved = queue.remove(src);
                     queue.add(to, moved);
+                    marks.add(moved.key);
                     String after = to == 0 ? current : queue.get(to - 1).key;
                     try {
                         host.send("queue_move", new JSONObject().put("key", moved.key).put("after", after));
@@ -374,4 +494,53 @@ final class UpNext {
     }
 
     private int dp(float v) { return Math.round(v * density); }
+
+    /** Dessins faits à la main : les deux de la télécommande (grille de 24) et la poignée à trois traits. */
+    static final class GlyphDrawable extends android.graphics.drawable.Drawable {
+        static final int FIRST = 0, LAST = 1, GRIP = 2;
+        private final int kind;
+        private final float density;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        GlyphDrawable(int kind, int color, float density) {
+            this.kind = kind;
+            this.density = density;
+            paint.setColor(color);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+
+        @Override public int getIntrinsicWidth() { return Math.round(16 * density); }
+        @Override public int getIntrinsicHeight() { return Math.round(16 * density); }
+
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float size = 16 * density, k = size / 24f;
+            float ox = b.exactCenterX() - size / 2, oy = b.exactCenterY() - size / 2;
+            android.graphics.Path p = new android.graphics.Path();
+            paint.setStrokeWidth(kind == GRIP ? 2 * density : 2.2f * k);
+            if (kind == GRIP) {
+                float w = 14 * density;
+                for (int i = -1; i <= 1; i++) {
+                    p.moveTo(b.exactCenterX() - w / 2, b.exactCenterY() + i * 4.5f * density);
+                    p.lineTo(b.exactCenterX() + w / 2, b.exactCenterY() + i * 4.5f * density);
+                }
+            } else {
+                boolean first = kind == FIRST;
+                float[][] lines = first ? new float[][]{{4, 13, 13, 13}, {4, 18, 13, 18}, {4, 8, 10, 8}, {17.5f, 18, 17.5f, 7}}
+                        : new float[][]{{4, 6, 13, 6}, {4, 11, 13, 11}, {4, 16, 10, 16}, {17.5f, 6, 17.5f, 17}};
+                for (float[] l : lines) { p.moveTo(ox + l[0] * k, oy + l[1] * k); p.lineTo(ox + l[2] * k, oy + l[3] * k); }
+                float[][] head = first ? new float[][]{{14.5f, 10}, {17.5f, 6.5f}, {20.5f, 10}} : new float[][]{{14.5f, 14}, {17.5f, 17.5f}, {20.5f, 14}};
+                p.moveTo(ox + head[0][0] * k, oy + head[0][1] * k);
+                p.lineTo(ox + head[1][0] * k, oy + head[1][1] * k);
+                p.lineTo(ox + head[2][0] * k, oy + head[2][1] * k);
+            }
+            c.drawPath(p, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
 }

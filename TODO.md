@@ -23,3 +23,7 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - Sauvegarder le certificat local « Island (signature locale) » et `android.keystore` / `android.pass` (`~/Library/Application Support/Island/`).
 - Publier : git propre, `./release.sh X.Y.Z`, puis `gh release edit` ; demander avant.
 - Ne jamais appeler `MRMediaRemoteSetOverriddenNowPlayingApplication`.
+
+## Idées d'Andy (15/12)
+- Toucher « Sur le Mac » dans l'îlot Android : le Mac se met en pause, et ~2-3 s après la même musique reprend sur Apple Music du téléphone, au même endroit (titre + position). Nécessite : un message `handoff` dans PROTOCOL.md (titre, id, position), lancement côté téléphone via le lien Apple Music (position à caler à la main, pas toujours exacte).
+- Toutes les notifications dans l'îlot / masquer le Now Bar Samsung : gros chantier, masquer l'UI Samsung probablement impossible.
