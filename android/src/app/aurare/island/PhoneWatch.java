@@ -124,6 +124,35 @@ public class PhoneWatch extends NotificationListenerService {
                 c.dispatchMediaButtonEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key));
                 c.dispatchMediaButtonEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key));
             }
+            // Vérification : si rien n'a bougé au bout d'un instant, on passe par le système (comme un casque),
+            // et on note ce qui s'est passé dans les réglages de Mirror pour comprendre.
+            final String pkg = c.getPackageName();
+            final MediaMetadata beforeMeta = c.getMetadata();
+            final String beforeTitle = beforeMeta == null ? "" : String.valueOf(beforeMeta.getString(MediaMetadata.METADATA_KEY_TITLE));
+            final boolean beforePlaying = st != null && st.getState() == PlaybackState.STATE_PLAYING;
+            final boolean wasDeclared = declared;
+            final long beforeActions = actions;
+            final int sysKey = key;
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                MediaController now = phoneController();
+                boolean moved;
+                if (now == null) moved = true;
+                else if (action.equals("toggle")) {
+                    PlaybackState ns = now.getPlaybackState();
+                    moved = (ns != null && ns.getState() == PlaybackState.STATE_PLAYING) != beforePlaying;
+                } else {
+                    MediaMetadata nm = now.getMetadata();
+                    moved = nm == null || !beforeTitle.equals(String.valueOf(nm.getString(MediaMetadata.METADATA_KEY_TITLE)));
+                }
+                String note = action + " → " + pkg + " : actions=" + beforeActions + (wasDeclared ? " (transport)" : " (touche)")
+                        + (moved ? " : OK" : " : sans effet, repli système");
+                ctx.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).edit().putString("crash.note", note).apply();
+                if (!moved) {
+                    android.media.AudioManager am = ctx.getSystemService(android.media.AudioManager.class);
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, sysKey));
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, sysKey));
+                }
+            }, 900);
         } catch (RuntimeException e) {
             ctx.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).edit()
                     .putString("crash.note", "Commande " + action + " refusée par " + c.getPackageName() + " : " + e).apply();
