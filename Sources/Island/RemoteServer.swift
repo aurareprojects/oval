@@ -352,6 +352,7 @@ final class RemoteServer: ObservableObject {
         case "command":
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
+        case "phone_debug": OneAtATime.log("Téléphone : " + String((message["text"] as? String ?? "").prefix(200)))
         case "phone_play": phonePlay(message, for: connection)
         case "queue_get": readQueue()
         case "update_check":

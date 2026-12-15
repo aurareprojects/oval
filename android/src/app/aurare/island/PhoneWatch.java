@@ -79,6 +79,7 @@ public class PhoneWatch extends NotificationListenerService {
             if (!DEEZER.equals(controller.getPackageName())) continue;
             MediaController.Callback callback = new MediaController.Callback() {
                 @Override public void onPlaybackStateChanged(PlaybackState state) {
+                    RemoteService.debug("Deezer état " + (state == null ? "?" : state.getState()) + " pending=" + pending);
                     if (state != null && state.getState() == PlaybackState.STATE_PLAYING) check(controller);
                 }
                 @Override public void onMetadataChanged(MediaMetadata metadata) {
@@ -101,7 +102,10 @@ public class PhoneWatch extends NotificationListenerService {
      * s'entende pas), puis on lit le titre et on le passe au Mac. Le son revient ensuite.
      */
     private void check(MediaController controller) {
-        if (pending || System.currentTimeMillis() < ignoreUntil || !enabled(this) || !RemoteService.linked()) return;
+        if (pending || System.currentTimeMillis() < ignoreUntil || !enabled(this) || !RemoteService.linked()) {
+            RemoteService.debug("ignoré : pending=" + pending + " reprise=" + (System.currentTimeMillis() < ignoreUntil));
+            return;
+        }
         pending = true;
         audio = getSystemService(android.media.AudioManager.class);
         // Retenu sur le disque : si l'appli s'arrête avant, `onListenerConnected` le rend.
@@ -128,6 +132,7 @@ public class PhoneWatch extends NotificationListenerService {
         MediaMetadata metadata = controller.getMetadata();
         String title = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
         String artist = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_ARTIST);
+        RemoteService.debug("titre=" + title + " état=" + (state == null ? "?" : state.getState()));
         if (state == null || title == null || title.isEmpty()) { giveBack(controller); return; }
         // La position donnée par Android date de sa dernière mise à jour : on ajoute le temps écoulé.
         double position = (state.getPosition() + state.getPlaybackSpeed()

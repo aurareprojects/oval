@@ -42,6 +42,15 @@ public class RemoteService extends Service {
     private boolean playing;
     private int commandId;
 
+    /** Une ligne pour le journal du Mac (essai du « mode ordinateur »). */
+    static void debug(String text) {
+        try {
+            RemoteService service = instance;
+            if (service != null && service.link != null) service.send("phone_debug", new JSONObject().put("text", text));
+        } catch (Exception ignored) {
+        }
+    }
+
     /** Relié au Mac ? */
     static boolean linked() {
         RemoteService service = instance;
