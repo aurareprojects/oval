@@ -55,7 +55,13 @@ enum Search {
                 }
                 if score > (best?.score ?? 0) { best = ("\(id)", score) }
             }
-            then((best?.score ?? 0) >= 5 ? best?.id : nil)
+            if (best?.score ?? 0) >= 5 { return then(best?.id) }
+            // La recherche d'Apple a du retard sur les sorties récentes : on passe par les titres
+            // de l'artiste (le premier cité), qui sont à jour.
+            let first = credits(artist).first ?? artist
+            self.artist("\(first) \(bare)") { songs in
+                then(songs.first { Text_.plain($0.title) == bare }?.storeID)
+            }
         }
     }
 

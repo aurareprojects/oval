@@ -488,7 +488,7 @@ final class RemoteServer: ObservableObject {
             guard let self, let id else { return reply(false, "titre introuvable chez Apple") }
             // La file n'est pilotable que sur l'app que macOS tient pour « en cours » : on met Music
             // en tête (son coupé le temps de l'opération) s'il ne l'est pas.
-            let ready = { [weak self] in
+            let proceed = { [weak self] in
                 NowQueue.run("list", pictures: false) { before in
                     let known = Set(before.items.map(\.key))
                     NowQueue.run("add", item: id, after: "0", pictures: false) { after in
@@ -505,6 +505,9 @@ final class RemoteServer: ObservableObject {
                     }
                 }
             }
+            // On laisse une seconde à Apple pour comprendre que le téléphone s'est arrêté : sinon
+            // il affiche son message « compte utilisé sur deux appareils ».
+            let ready = { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { proceed() } }
             if self.model.players.elected == music { return ready() }
             AppleScript.run("""
             tell application id "com.apple.Music"
