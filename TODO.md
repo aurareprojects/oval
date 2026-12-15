@@ -11,6 +11,7 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - [ ] Installation chez son ami.
 
 ## À faire
+0. **Mode ordinateur pour Apple Music** (15/12, installé, pas encore essayé ; appli Android build 26) : même principe que Deezer ; à essayer, la raison d'un échec est dans `~/Library/Logs/Island.log` (« Mode ordinateur (Apple Music) »). À retirer plus tard : lignes de débogage « Téléphone : … ».
 1. **Deezer du téléphone → l'ordi** : fait en essai (mode ordinateur, ci-dessus). Pas de Deezer Connect pour le Mac. Si ça marche : couper le volume du téléphone pendant le mode pour cacher le bruit, puis d'autres sources (Spotify, Apple Music).
 2. Panneau de notifications au glissement (macOS ne donne pas les notifications des autres apps : à étudier).
 3. Réglage de langue.

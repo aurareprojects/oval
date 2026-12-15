@@ -353,7 +353,9 @@ final class RemoteServer: ObservableObject {
             let ok = perform(message["action"] as? String ?? "", message["value"] as? Double)
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
         case "phone_debug": OneAtATime.log("Téléphone : " + String((message["text"] as? String ?? "").prefix(200)))
-        case "phone_play": phonePlay(message, for: connection)
+        case "phone_play":
+            if message["app"] as? String == "apple" { musicPlay(message, for: connection) }
+            else { phonePlay(message, for: connection) }
         case "queue_get": readQueue()
         case "update_check":
             Updates.check { [weak self] answer in self?.send(["type": "update", "message": answer], to: connection) }
@@ -451,6 +453,69 @@ final class RemoteServer: ObservableObject {
             // Une fois lancé, on se place où en était le téléphone (si c'est plus qu'un début).
             guard ok, position > 3 else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { _ = self?.perform("seek", position) }
+        }
+    }
+
+    /// Pareil pour Apple Music : le téléphone annonce un titre, on le met dans la file de Music,
+    /// juste après le titre en cours, et on le joue.
+    private func musicPlay(_ message: [String: Any], for connection: NWConnection) {
+        let title = String((message["title"] as? String ?? "").prefix(200))
+        let artist = String((message["artist"] as? String ?? "").prefix(200))
+        let duration = min(max(message["duration"] as? Double ?? 0, 0), 36000)
+        let position = min(max(message["position"] as? Double ?? 0, 0), 36000)
+        let reply = { [weak self] (ok: Bool, why: String) in
+            self?.send(["type": "phone_play_result", "ok": ok], to: connection)
+            OneAtATime.log("Mode ordinateur (Apple Music) : \(title) → \(ok ? "joué" : "échec : " + why)")
+        }
+        guard !title.isEmpty else { return reply(false, "titre vide") }
+        let key = "apple|" + title + "|" + artist
+        if key == lastHandoff, Date().timeIntervalSince(lastHandoffAt) < 0.5 { return reply(true, "") }
+        lastHandoff = key
+        lastHandoffAt = Date()
+        let music = Player.music.rawValue
+        // Le même titre est déjà dans Music : un appui sur lecture le relance.
+        if let t = model.track, t.bundleID == music, t.title.caseInsensitiveCompare(title) == .orderedSame {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                AppleScript.run("tell application id \"com.apple.Music\" to play")
+                _ = self
+            }
+            return reply(true, "")
+        }
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: music).isEmpty else {
+            return reply(false, "Music n'est pas ouvert")
+        }
+        Search.match(title: title, artist: artist, duration: duration) { [weak self] id in
+            guard let self, let id else { return reply(false, "titre introuvable chez Apple") }
+            // La file n'est pilotable que sur l'app que macOS tient pour « en cours » : on met Music
+            // en tête (son coupé le temps de l'opération) s'il ne l'est pas.
+            let ready = { [weak self] in
+                NowQueue.run("list", pictures: false) { before in
+                    let known = Set(before.items.map(\.key))
+                    NowQueue.run("add", item: id, after: "0", pictures: false) { after in
+                        guard let added = after.items.first(where: { !known.contains($0.key) && $0.manual }) else {
+                            return reply(false, "ajout dans la file de Music impossible")
+                        }
+                        NowQueue.run("play", item: added.key, pictures: false) { _ in
+                            AppleScript.run("tell application id \"com.apple.Music\" to play") { _ in
+                                reply(true, "")
+                                guard position > 3 else { return }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { _ = self?.perform("seek", position) }
+                            }
+                        }
+                    }
+                }
+            }
+            if self.model.players.elected == music { return ready() }
+            AppleScript.run("""
+            tell application id "com.apple.Music"
+              set v to sound volume
+              set sound volume to 0
+              play
+              delay 0.6
+              pause
+              set sound volume to v
+            end tell
+            """) { _ in ready() }
         }
     }
 

@@ -155,3 +155,7 @@ pause et envoie `phone_play` `{ title, artist, duration, position }` (secondes).
 dans Deezer (nom, artiste, durée à quelques secondes près), le lance dans son Deezer, se place à
 `position`, et répond `phone_play_result` `{ ok }`. `ok: false` (Deezer fermé, titre introuvable) :
 le téléphone reprend sa lecture. Sans liaison avec le Mac, rien n'est mis en pause.
+
+`phone_play` porte aussi `app` : `deezer` (par défaut) ou `apple` (Apple Music). Pour `apple`, l'hôte
+cherche le titre chez Apple (nom, artiste, durée), l'ajoute juste après le titre en cours de Music
+(son pont de file) et le joue. Pas de pause depuis le téléphone (un seul appareil à la fois).

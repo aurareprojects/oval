@@ -36,6 +36,29 @@ enum Search {
         }
     }
 
+    /// « Mode ordinateur » : le numéro Apple Music du titre que le téléphone joue (nom, artiste,
+    /// durée à quelques secondes près). `nil` : rien d'assez proche.
+    static func match(title: String, artist: String, duration: Double, then: @escaping (String?) -> Void) {
+        let bare = Text_.plain(title)
+        ask("search", ["term": "\(artist) \(bare)", "entity": "song", "limit": "25"]) { results in
+            var best: (id: String, score: Int)?
+            for result in results {
+                guard let id = result["trackId"] as? Int, let name = result["trackName"] as? String else { continue }
+                let who = fold(result["artistName"] as? String ?? ""), wanted = fold(artist)
+                var score = 0
+                if fold(name) == fold(title) { score += 5 } else if Text_.plain(name) == bare { score += 4 }
+                else if fold(name).contains(fold(bare)) || fold(title).contains(Text_.plain(name)) { score += 2 }
+                if !wanted.isEmpty, who.contains(wanted) || wanted.contains(who) || credits(artist).contains(where: who.contains) { score += 3 }
+                if duration > 0, let millis = result["trackTimeMillis"] as? Double {
+                    let gap = abs(millis / 1000 - duration)
+                    score += gap <= 2 ? 3 : gap <= 6 ? 1 : 0
+                }
+                if score > (best?.score ?? 0) { best = ("\(id)", score) }
+            }
+            then((best?.score ?? 0) >= 5 ? best?.id : nil)
+        }
+    }
+
     private static func same(_ a: Hit, _ b: Hit) -> Bool {
         let one = Text_.plain(a.artist), other = Text_.plain(b.artist)
         return Text_.plain(a.title) == Text_.plain(b.title) && (one.contains(other) || other.contains(one))

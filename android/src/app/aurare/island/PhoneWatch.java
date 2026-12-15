@@ -19,7 +19,7 @@ import org.json.JSONObject;
  * Si le Mac n'y arrive pas, le téléphone reprend (voir `retake`).
  */
 public class PhoneWatch extends NotificationListenerService {
-    private static final String DEEZER = "deezer.android.app";
+    private static final String DEEZER = "deezer.android.app", APPLE = "com.apple.android.music";
     private static PhoneWatch instance;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -71,12 +71,12 @@ public class PhoneWatch extends NotificationListenerService {
         watching.clear();
     }
 
-    /** Écoute Deezer, et lui seul. */
+    /** Écoute Deezer et Apple Music, et eux seuls. */
     private void follow(List<MediaController> list) {
         stopWatching();
         if (list == null) return;
         for (MediaController controller : list) {
-            if (!DEEZER.equals(controller.getPackageName())) continue;
+            if (!DEEZER.equals(controller.getPackageName()) && !APPLE.equals(controller.getPackageName())) continue;
             MediaController.Callback callback = new MediaController.Callback() {
                 @Override public void onPlaybackStateChanged(PlaybackState state) {
                     RemoteService.debug("Deezer état " + (state == null ? "?" : state.getState()) + " pending=" + pending);
@@ -145,7 +145,8 @@ public class PhoneWatch extends NotificationListenerService {
         double position = (state.getPosition() + state.getPlaybackSpeed()
                 * (android.os.SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime())) / 1000.0;
         try {
-            JSONObject message = new JSONObject().put("title", title).put("artist", artist == null ? "" : artist)
+            JSONObject message = new JSONObject().put("app", APPLE.equals(controller.getPackageName()) ? "apple" : "deezer")
+                    .put("title", title).put("artist", artist == null ? "" : artist)
                     .put("duration", Math.max(metadata.getLong(MediaMetadata.METADATA_KEY_DURATION), 0) / 1000.0)
                     .put("position", position);
             if (!RemoteService.phonePlay(message)) { giveBack(controller); return; }
