@@ -294,7 +294,9 @@ final class IslandModel: ObservableObject {
     var searchWork: DispatchWorkItem?
     var searching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
     /// La file existe seulement pour Music (seule app dont on lit la suite).
-    var canShowQueue: Bool { designMode || (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
+    /// Deezer a sa propre file, lue et rangée par son pilote : même liste, même recherche, mêmes gestes que Music.
+    var piloted: Bool { track?.bundleID == DeezerPilot.bundle && players.deezer.connected }
+    var canShowQueue: Bool { designMode || piloted || (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
     /// « --snapshot » : l'îlot est dessiné avec de fausses données, sans lecteur ni réseau (voir Snapshot.swift).
     var designMode = false
     @Published var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {
@@ -331,7 +333,7 @@ final class IslandModel: ObservableObject {
     /// Music / Spotify, sinon par le système (`code` : voir SystemSource).
     func command(_ script: String, code: Int? = nil, _ change: (inout NowPlaying) -> Void = { _ in }) {
         guard var t = track else { return }
-        if t.detached { return }
+        if t.detached && t.bundleID != DeezerPilot.bundle { return }
         t.position = t.position(at: Date())
         t.updatedAt = Date()
         change(&t)
@@ -343,7 +345,7 @@ final class IslandModel: ObservableObject {
     func send(_ code: Int, for track: NowPlaying, at position: Double = 0) {
         // macOS remet tout ordre à la source mise en avant : on ne vise qu'elle.
         if track.detached {
-            return
+            if track.bundleID == DeezerPilot.bundle && code == 2 && track.isPlaying == false { players.deezer.pause() }
         } else if code == 24 {
             players.system.seek(to: position)
         } else {
@@ -422,20 +424,37 @@ final class IslandModel: ObservableObject {
 
     func toggleShuffle() {
         guard let t = track, let on = t.shuffle else { return }
-        command("set shuffle enabled to \(!on)") { $0.shuffle = !on }
+        let word = t.player == .music ? "shuffle enabled" : "shuffling"
+        command("set \(word) to \(!on)") { $0.shuffle = !on }
+        if t.bundleID == DeezerPilot.bundle { players.deezer.press(.shuffle) }
     }
 
     func cycleRepeat() {
         guard let t = track, let mode = t.repeatMode else { return }
-        let next: NowPlaying.Repeat = mode == .off ? .all : mode == .all ? .one : .off
-        command("set song repeat to \(next.rawValue)") { $0.repeatMode = next }
+        if t.bundleID == DeezerPilot.bundle {
+            players.deezer.press(.repeatMode)
+            return
+        }
+        if t.player == .spotify {
+            let on = mode == .off
+            command("set repeating to \(on)") { $0.repeatMode = on ? .all : .off }
+        } else {
+            let next: NowPlaying.Repeat = mode == .off ? .all : mode == .all ? .one : .off
+            command("set song repeat to \(next.rawValue)") { $0.repeatMode = next }
+        }
     }
 
     func toggleFavorite() {
         guard let t = track, let on = t.favorite else { return }
         // Music et Deezer redonnent l'ancienne valeur pendant 2-3 s : on ne la croit pas.
         expectedFavorite = (t.bundleID, t.title, !on, Date().addingTimeInterval(5))
+        if t.player == .spotify {
+            track?.favorite = !on
+            SpotifyLikes.set(!on)
+            return
+        }
         command("set favorited of current track to \(!on)") { $0.favorite = !on }
+        if t.bundleID == DeezerPilot.bundle { players.deezer.press(.favorite) }
     }
 
     /// Pendant le glissement : affichage seul.

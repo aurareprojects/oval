@@ -144,11 +144,16 @@ struct QualityBadge: View {
                     context.fill(right, with: .foreground)
                 }
                 .frame(width: 14, height: 10)
+            } else if kind == "hifi" {
+                // Deezer : « HiFi » dans un petit cadre, comme dans son lecteur.
+                Text("HiFi").font(.system(size: 8, weight: .heavy))
+                    .padding(.horizontal, 3).padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(.foreground, lineWidth: 1))
             } else {
                 LosslessWave().fill(.foreground).frame(width: 20, height: 12)
             }
         }
         .foregroundStyle(.white.opacity(0.55))
-        .help(kind == "atmos" ? "Dolby Atmos" : kind == "hires" ? "Sans perte haute résolution" : "Sans perte")
+        .help(kind == "hifi" ? "HiFi" : kind == "atmos" ? "Dolby Atmos" : kind == "hires" ? "Sans perte haute résolution" : "Sans perte")
     }
 }

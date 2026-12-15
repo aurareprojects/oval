@@ -10,7 +10,7 @@ final class SoundWatch {
                                   "com.apple.audio", "com.apple.accessibility", "com.apple.CoreSpeech",
                                   "com.apple.siri", "com.apple.assistant", "com.apple.notificationcenterui"]
     static func watches(_ bundle: String) -> Bool {
-        !bundle.isEmpty && Player(rawValue: bundle) == nil
+        !bundle.isEmpty && Player(rawValue: bundle) == nil && bundle != DeezerPilot.bundle
             && !PagePause.browsers.contains(bundle) && !ignored.contains { bundle.hasPrefix($0) }
     }
 

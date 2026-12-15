@@ -8,6 +8,11 @@ enum OpenSource {
     static func open(_ track: NowPlaying, _ part: Part) {
         switch track.bundleID {
         case Player.music.rawValue: music(track, part)
+        case Player.spotify.rawValue: spotify(track, part)
+        case DeezerPilot.bundle:
+            // La pochette et le titre ouvrent l'album (ou le single).
+            DeezerPilot.current?.go(part == .origin ? track.from?.path ?? "" : part == .artist ? track.artistPath : track.albumPath)
+            activate(DeezerPilot.bundle)
         case "company.thebrowser.dia", "company.thebrowser.Browser", "com.google.Chrome", "com.brave.Browser",
              "com.microsoft.edgemac", "com.apple.Safari": tab(track)
         default: activate(track.bundleID)
@@ -82,6 +87,34 @@ enum OpenSource {
                 } else {
                     activate(Player.music.rawValue)
                 }
+            }
+        }.resume()
+    }
+
+    private static func spotify(_ track: NowPlaying, _ part: Part) {
+        if part == .origin {                        // la playlist s'affiche, sans rien lancer
+            if let url = track.from.flatMap({ URL(string: $0.path) }) { NSWorkspace.shared.open(url) }
+            return activate(Player.spotify.rawValue)
+        }
+        // Ouvrir le lien d'un morceau le LANCE : on ouvre son album ou son artiste, qui ne font que s'afficher.
+        AppleScript.run("tell application id \"com.spotify.client\" to return spotify url of current track") {
+            let parts = ($0 ?? "").split(separator: ":")
+            guard parts.count == 3, parts[1] == "track" else { return activate(Player.spotify.rawValue) }
+            show(part == .artist ? ("musician", "artist") : ("album", "album"), of: String(parts[2]))
+        }
+    }
+
+    /// La page publique du morceau nomme son album et ses artistes. Introuvable : on montre juste Spotify.
+    private static func show(_ what: (meta: String, kind: String), of id: String) {
+        guard let page = URL(string: "https://open.spotify.com/track/\(id)") else { return }
+        URLSession.shared.dataTask(with: page) { data, _, _ in
+            let html = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+            let found = html.range(of: "music:\(what.meta)\" content=\"https://open\\.spotify\\.com/\(what.kind)/[A-Za-z0-9]+",
+                                   options: .regularExpression)
+                .flatMap { html[$0].split(separator: "/").last }
+            DispatchQueue.main.async {
+                if let found, let url = URL(string: "spotify:\(what.kind):\(found)") { NSWorkspace.shared.open(url) }
+                activate(Player.spotify.rawValue)
             }
         }.resume()
     }

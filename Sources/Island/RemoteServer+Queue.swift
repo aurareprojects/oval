@@ -13,7 +13,7 @@ extension RemoteServer {
     /// Seul Music sait recevoir un titre.
 
     var canAdd: Bool {
-        model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music"
+        piloted || (model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music")
     }
 
     func search(_ query: String, for connection: NWConnection) {
@@ -25,8 +25,11 @@ extension RemoteServer {
                 ["key": $0.key, "title": $0.title, "artist": $0.artist, "art": $0.art, "liked": $0.liked]
             }], to: connection)
         }
-        Search.run(query, then: answer)
+        if piloted { model.players.deezer.search(query, then: answer) } else { Search.run(query, then: answer) }
     }
+
+    /// Deezer a sa propre file, lue et rangée par son pilote.
+    var piloted: Bool { model.piloted }
 
     func add(_ hit: Search.Hit, last: Bool, for connection: NWConnection) {
         let answer = { [weak self] (ok: Bool) in
@@ -41,6 +44,12 @@ extension RemoteServer {
                 answer(state.items.contains { !before.contains($0.key) })
             }
         }
+        if piloted {
+            return model.players.deezer.add(hit.storeID, last: last) { [weak self] ok in
+                answer(ok)
+                self?.readQueue()
+            }
+        }
         if !hit.storeID.isEmpty { return insert(hit.storeID) }
         Search.storeID(of: hit) { id in
             if let id { insert(id) } else { answer(false) }
@@ -50,6 +59,7 @@ extension RemoteServer {
 
     func readQueue() {
         guard !clients.isEmpty else { return }
+        if piloted { return model.players.deezer.queue { [weak self] in self?.show($0) } }
         NowQueue.run("list") { [weak self] in self?.show($0) }
     }
 
@@ -57,6 +67,11 @@ extension RemoteServer {
     /// téléphone regarde, on relit sans les pochettes et on ne renvoie que si ça a bougé.
     func checkQueue() {
         guard !clients.isEmpty, !checkingQueue else { return }
+        if piloted {
+            return model.players.deezer.queue { [weak self] state in
+                if state.items.map(\.key) != self?.upNext.items.map(\.key) { self?.show(state) }
+            }
+        }
         checkingQueue = true
         NowQueue.run("list", pictures: false) { [weak self] state in
             guard let self else { return }

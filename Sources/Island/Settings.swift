@@ -29,6 +29,7 @@ final class Settings: ObservableObject {
     @Published var autoResume = bool("autoResume", true) { didSet { save(autoResume, "autoResume") } }
     @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
     @Published var pauseOnMic = bool("pauseOnMic", true) { didSet { save(pauseOnMic, "pauseOnMic") } }
+    @Published var deezerLink = bool("deezerLink", true) { didSet { save(deezerLink, "deezerLink") } }
     @Published var display = text("display", "main") { didSet { save(display, "display") } }
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.
     @Published var idleActivity = text("idleActivity", "playing") { didSet { save(idleActivity, "idleActivity") } }

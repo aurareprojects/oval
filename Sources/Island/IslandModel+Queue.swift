@@ -21,7 +21,10 @@ extension IslandModel {
         let query = searchText.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { withAnimation(Theme.open) { searchHits = [] }; return }
         let work = DispatchWorkItem { [weak self] in
-            Search.run(query) { hits in
+            let found: (@escaping ([Search.Hit]) -> Void) -> Void = { [weak self] done in
+                if self?.piloted == true { self?.players.deezer.search(query, then: done) } else { Search.run(query, then: done) }
+            }
+            found { hits in
                 DispatchQueue.main.async {
                     guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
                     withAnimation(Theme.open) { self.searchHits = hits }
@@ -52,6 +55,13 @@ extension IslandModel {
                 }
             }
         }
+        if piloted {
+            return players.deezer.add(hit.storeID, last: last) { [weak self] ok in
+                guard let self else { return }
+                if ok { self.searchAdded.insert(hit.key) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.loadQueue() }
+            }
+        }
         if !hit.storeID.isEmpty { return insert(hit.storeID) }
         Search.storeID(of: hit) { id in if let id { insert(id) } }
     }
@@ -78,7 +88,10 @@ extension IslandModel {
     func loadQueue() {
         guard !queueLoading else { return }
         queueLoading = true
-        NowQueue.run("list") { [weak self] state in
+        let read: (@escaping (NowQueue.State) -> Void) -> Void = { [weak self] done in
+            if self?.piloted == true { self?.players.deezer.queue(then: done) } else { NowQueue.run("list", then: done) }
+        }
+        read { [weak self] state in
             guard let self else { return }
             queueLoading = false
             queueCanPlay = state.canPlay
@@ -93,6 +106,11 @@ extension IslandModel {
     }
 
     func queuePlay(_ item: NowQueue.Item) {
+        if piloted {
+            players.deezer.play(item.key)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.loadQueue() }
+            return
+        }
         NowQueue.run("play", item: item.key) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self?.loadQueue() }
         }
@@ -115,6 +133,10 @@ extension IslandModel {
         list.insert(item, at: to)
         if to != from { withAnimation(Theme.open) { queue = list } }
         queueMarked.insert(item.key)
+        if piloted {
+            players.deezer.move(item.key, after: after) { [weak self] in self?.loadQueue() }
+            return
+        }
         NowQueue.run("move", item: item.key, after: after) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.loadQueue() }
         }

@@ -14,6 +14,7 @@ final class OneAtATime {
     private var started = false
     private let outputs: AudioOutputs
 
+    private let pauseDeezer: () -> Bool
     /// Pause ordinaire de macOS, seulement si c'est cette app qu'elle vise ; faux sinon.
     var pauseFront: (String) -> Bool = { _ in false }
     /// Reprise automatique : la musique coupée, et ce qui l'a coupée.
@@ -28,10 +29,11 @@ final class OneAtATime {
     var micOpen = false { didSet { if !micOpen, interrupted.map({ !outputs.sounds($0.by) }) == true { scheduleComeback() } } }
     private var comeback: DispatchWorkItem?
     var resume: (String) -> Void = { _ in }
-    static let music = [Player.music.rawValue]
+    static let music = [Player.music.rawValue, Player.spotify.rawValue, DeezerPilot.bundle]
 
-    init(outputs: AudioOutputs) {
+    init(outputs: AudioOutputs, pauseDeezer: @escaping () -> Bool) {
         self.outputs = outputs
+        self.pauseDeezer = pauseDeezer
         Self.log("accès Accessibilité : \(AXIsProcessTrusted() ? "oui" : "non")")
         PagePause.prepare()
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
@@ -197,7 +199,7 @@ final class OneAtATime {
         paused[bundle] = Date()
         if let player = Player(rawValue: bundle), player.isRunning {
             AppleScript.run("tell application id \"\(player.rawValue)\" to pause")
-        } else {
+        } else if bundle != DeezerPilot.bundle || !pauseDeezer() {
             // Le bouton de la page n'est là que si l'onglet de la vidéo est affiché.
             if !pauseFront(bundle) { PagePause.press(bundle) }
         }

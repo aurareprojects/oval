@@ -26,6 +26,7 @@ enum Snapshot {
                 .draw(in: rect, angle: 45)
             return true
         }
+        if ProcessInfo.processInfo.environment["ISLAND_DEEZER"] != nil { track.bundleID = DeezerPilot.bundle; track.sourceName = "Deezer"; track.favorite = true }   // test : voir le cœur de Deezer
         track.artwork = cover
         track.badge = ProcessInfo.processInfo.environment["ISLAND_BADGE"]   // test : montrer la ligne qualité
         track.tint = NSColor(red: 0.95, green: 0.45, blue: 0.5, alpha: 1)

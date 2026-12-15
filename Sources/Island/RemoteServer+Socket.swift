@@ -149,7 +149,15 @@ extension RemoteServer {
             // On n'accepte que des repères de la file qu'on vient d'envoyer.
             let keys = Set(upNext.items.map(\.key))
             guard let key = message["key"] as? String, keys.contains(key) else { return }
-            if type == "queue_play" {
+            if piloted {
+                if type == "queue_play" {
+                    model.players.deezer.play(key)
+                } else {
+                    guard let after = message["after"] as? String, keys.contains(after) else { return }
+                    model.players.deezer.move(key, after: after) { [weak self] in self?.readQueue() }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.readQueue() }
+            } else if type == "queue_play" {
                 NowQueue.run("play", item: key) { [weak self] in self?.show($0) }
             } else {
                 guard let after = message["after"] as? String, keys.contains(after) else { return }

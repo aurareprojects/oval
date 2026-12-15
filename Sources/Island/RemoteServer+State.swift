@@ -63,7 +63,7 @@ extension RemoteServer {
             if t.favoritePending { media["favoritePending"] = true }
             media["artworkId"] = artworkID(t.artwork)
             message["media"] = media
-            if !t.detached { can += ["toggle", "next", "previous", "seek"] }
+            if !t.detached || t.bundleID == DeezerPilot.bundle { can += ["toggle", "next", "previous", "seek"] }
             if t.shuffle != nil { can.append("shuffle") }
             if t.repeatMode != nil { can.append("repeat") }
             if t.favorite != nil { can.append("favorite") }

@@ -30,10 +30,31 @@ struct ExpandedContent: View {
                     }
                     if settings.showFavorite, track.favorite != nil || track.favoritePending {
                         let favorite = track.favorite == true
-                        ControlButton(symbol: "star" + (favorite ? ".fill" : ""), size: 14, action: model.toggleFavorite)
+                        // Comme dans chaque app : étoile (Apple Music), cœur violet (Deezer),
+                        // « + » puis coche verte dans un rond (Spotify).
+                        let spotify = track.bundleID == Player.spotify.rawValue
+                        let tint: Color? = track.bundleID == DeezerPilot.bundle ? Color(red: 162 / 255, green: 56 / 255, blue: 1)
+                            : spotify ? Color(red: 30 / 255, green: 215 / 255, blue: 96 / 255) : nil
+                        if track.bundleID == DeezerPilot.bundle {
+                            // Le cœur de Deezer, dessiné (un peu galbé, pas un cœur parfaitement rond).
+                            Button(action: model.toggleFavorite) {
+                                DeezerHeart(filled: favorite)
+                                    .frame(width: 15, height: 14)
+                                    .frame(width: 34, height: 30)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(PressStyle())
                             .frame(height: 20)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(favorite ? tint ?? .white : .white)
                             .opacity(track.favoritePending ? 0.35 : 1)
+                        } else {
+                        ControlButton(symbol: spotify ? (favorite ? "checkmark.circle.fill" : "plus.circle")
+                                          : (tint == nil ? "star" : "heart") + (favorite ? ".fill" : ""),
+                                      size: spotify ? 15 : 14, action: model.toggleFavorite)
+                            .frame(height: 20)
+                            .foregroundStyle(favorite ? tint ?? .white : .white)
+                            .opacity(track.favoritePending ? 0.35 : 1)
+                        }
                     }
                 }
                 .frame(minHeight: 60, alignment: .top)
@@ -117,8 +138,10 @@ struct SourceRow: View {
                 if let badge = track.badge {
                     HStack(spacing: 4) {
                         QualityBadge(kind: badge)
+                        if badge != "hifi" {      // Deezer : le cadre « HiFi » suffit
                         Text(badge == "hires" ? "Hi-Res Lossless" : badge == "atmos" ? "Dolby Atmos" : "Lossless")
                             .font(.system(size: 10, weight: .semibold)).lineLimit(1).help(model.outputFormat)
+                        }
                     }
                     .foregroundStyle(.white.opacity(0.6))
                 }
