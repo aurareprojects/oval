@@ -129,10 +129,19 @@
       const plain = text => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const wantTitle = plain(title), wantArtist = plain(artist);
-      const found = await gateway("deezer.pageSearch",
-        { query: `${artist} ${title}`, start: 0, nb: 25, suggest: false, artist_suggest: false, top_tracks: false }, await token());
+      // La recherche de Deezer est capricieuse : on essaie plusieurs formulations (avec et sans
+      // parenthèses, avec les invités du « feat. »), et on garde le meilleur titre de l'ensemble.
+      const bare = String(title).replace(/[(\[].*?[)\]]/g, " ").replace(/\s+/g, " ").trim() || title;
+      const guests = ((String(title).match(/[(\[](?:feat\.?|ft\.?|with|avec)\s+([^)\]]*)/i) || [])[1] || "").trim();
+      const queries = [...new Set([`${title}`, `${artist} ${bare}`, `${bare}`, guests && `${bare} ${guests}`].filter(Boolean))];
+      const tracks = [];
+      for (const query of queries) {
+        const found = await gateway("deezer.pageSearch",
+          { query, start: 0, nb: 25, suggest: false, artist_suggest: false, top_tracks: false }, await token());
+        tracks.push(...((found && found.TRACK && found.TRACK.data) || []));
+      }
       let best = null, bestScore = 0;
-      for (const t of (found && found.TRACK && found.TRACK.data) || []) {
+      for (const t of tracks) {
         const name = plain(t.SNG_TITLE), full = plain(t.SNG_TITLE + " " + (t.VERSION || ""));
         let score = 0;
         if (wantTitle === name || wantTitle === full) score += 5;
