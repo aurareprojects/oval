@@ -114,19 +114,20 @@ struct SourceRow: View {
                         if bundle != track.bundleID { model.players.play(bundle) }
                     }
                 }
-                // Qualité et sortie du son, à droite des icônes (Lossless · Quantum 2626).
-                if let line = outputLine {
-                    Text(line).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                // Qualité (le logo officiel d'Apple Music) et sortie du son, qu'on change d'un clic.
+                Spacer(minLength: 4)
+                if let badge = track.badge {
+                    HStack(spacing: 4) {
+                        QualityBadge(kind: badge)
+                        Text(badge == "hires" ? "Hi-Res Lossless" : badge == "atmos" ? "Dolby Atmos" : "Lossless")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundStyle(.white.opacity(0.6))
                 }
+                OutputMenu(model: model)
             }
         }
         .frame(height: 18)
-    }
-
-    private var outputLine: String? {
-        let grade = track.badge == "hires" ? "Hi-Res Lossless" : track.badge == "lossless" ? "Lossless" : track.badge == "atmos" ? "Dolby Atmos" : nil
-        let parts = [grade, model.outputName.isEmpty ? nil : model.outputName].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -230,5 +231,31 @@ struct PressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.82 : 1)
             .animation(Theme.hover, value: configuration.isPressed)
+    }
+}
+
+/// La sortie du son : son nom, et un clic ouvre la liste pour en choisir une autre.
+struct OutputMenu: View {
+    @ObservedObject var model: IslandModel
+
+    var body: some View {
+        Menu {
+            ForEach(AudioOutput.all()) { output in
+                Button { AudioOutput.choose(output); model.outputName = output.name } label: {
+                    Label(output.name, systemImage: output.name == model.outputName ? "checkmark" : output.symbol)
+                }
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "speaker.wave.2").font(.system(size: 9))
+                Text(model.outputName.isEmpty ? tr("Sortie") : model.outputName)
+                    .font(.system(size: 10, weight: .semibold)).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 7, weight: .bold))
+            }
+            .foregroundStyle(.white.opacity(0.6))
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .help(tr("Changer la sortie du son"))
     }
 }

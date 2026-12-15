@@ -614,7 +614,14 @@ final class Island {
         chip.setColor(0x1AFFFFFF);
         chip.setCornerRadius(dp(99));
         tag.setBackground(chip);
-        tag.setOnClickListener(v -> switchSource());
+        // Sur le téléphone : un appui ouvre le sélecteur de sortie d'Android (écouteurs, haut-parleur…). Sur le Mac : l'autre source.
+        tag.setOnClickListener(v -> {
+            if (last != null && !last.mac && !last.file) {
+                android.content.Intent panel = new android.content.Intent(android.provider.Settings.Panel.ACTION_VOLUME)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { ctx.startActivity(panel); } catch (RuntimeException e) { switchSource(); }
+            } else switchSource();
+        });
         text.addView(title);
         text.addView(artist);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
