@@ -208,6 +208,19 @@ final class IslandModel: ObservableObject {
     /// Les autres sources en pause, à reprendre d'un clic (voir Sources.swift).
     @Published var others: [OtherSource] = []
 
+    /// Où sort le son du Mac (« Quantum 2626 », « AirPods »…), relu toutes les 5 s : on change de sortie sans prévenir.
+    @Published var outputName = ""
+    private var outputTimer: Timer?
+    func watchOutput() {
+        guard outputTimer == nil else { return }
+        func read() {
+            let name = AudioReport.read().device
+            if name != "—", name != outputName { outputName = name }
+        }
+        read()
+        outputTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in read() }
+    }
+
     var battery: BatteryWatch?
     var audio: AudioWatch?
     var hudKeys: HudKeys?
@@ -225,6 +238,7 @@ final class IslandModel: ObservableObject {
     func startWatching() {
         battery = BatteryWatch(model: self)
         audio = AudioWatch(model: self)
+        watchOutput()
         agenda = Agenda(model: self)
         hudKeys = HudKeys(model: self)
     }

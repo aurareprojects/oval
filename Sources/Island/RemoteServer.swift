@@ -24,6 +24,7 @@ final class RemoteServer: ObservableObject {
     var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
     var names: [ObjectIdentifier: String] = [:]           // nom de chaque téléphone (pair / auth)
     var modeWatch: AnyCancellable?
+    var outputWatch: AnyCancellable?
     var offered: [String: URL] = [:]                      // fichiers proposés aux téléphones (id → fichier)
     var offerOrder: [String] = []
     var offeredSize: [String: Int64] = [:]
@@ -124,6 +125,7 @@ final class RemoteServer: ObservableObject {
             .sink { [weak self] _ in self?.broadcast() }
         model.onCancel = { [weak self] in self?.cancelTransfer() }
         model.onDrop = { [weak self] urls, index in self?.sendFiles(urls, phoneIndex: index) }
+        outputWatch = model.$outputName.dropFirst().sink { [weak self] _ in self?.broadcast() }
         modeWatch = model.$mode.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.sendMode() }
         }

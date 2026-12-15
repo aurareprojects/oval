@@ -27,6 +27,7 @@ extension RemoteServer {
             ]
             media["quality"] = t.quality
             media["badge"] = t.badge
+            media["output"] = model.outputName
             media["shuffle"] = t.shuffle
             media["repeat"] = t.repeatMode?.rawValue
             media["favorite"] = t.favorite

@@ -447,6 +447,8 @@ public class RemoteService extends Service {
         now.duration = (long) (media.optDouble("duration", 0) * 1000);
         now.position = (long) (media.optDouble("position", 0) * 1000);
         now.playing = media.optDouble("rate", 0) > 0;
+        now.badge = media.isNull("badge") ? "" : media.optString("badge");
+        now.output = media.isNull("output") ? "" : media.optString("output");
         if (media.has("favorite") && !media.isNull("favorite")) now.favorite = media.optBoolean("favorite");
         if (media.has("shuffle") && !media.isNull("shuffle")) now.shuffle = media.optBoolean("shuffle");
         String repeat = media.isNull("repeat") ? "" : media.optString("repeat");

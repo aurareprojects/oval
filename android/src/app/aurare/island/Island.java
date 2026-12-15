@@ -712,6 +712,7 @@ final class Island {
                 if (e.getAction() == MotionEvent.ACTION_UP) {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
+                    if (!vertical && Math.abs(dx) > dp(56)) { switchSource(); return true; }   // glisser de côté : l'autre lecteur
                     if (vertical && dy > dp(36) && pagesOn() && page == 0) setPage(1);         // vers le bas : « À suivre »
                     else if (vertical && -dy > dp(36)) { if (page == 1) setPage(0); else setExpanded(false); }
                 }
@@ -810,7 +811,11 @@ final class Island {
         bars.run(now.playing && expanded);
         title.setText(now.title);
         artist.setText(now.artist);
-        tag.setText(Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone"));
+        // Qualité et sortie du son (Lossless · MacBook Pro) ; sans l'info, on dit seulement où ça joue.
+        String where = now.mac ? now.output : Output.name(ctx);
+        String grade = now.badge.equals("hires") ? "Hi-Res Lossless" : now.badge.equals("lossless") ? "Lossless" : now.badge.equals("atmos") ? "Dolby Atmos" : "";
+        String line = grade.isEmpty() ? where : where.isEmpty() ? grade : grade + " · " + where;
+        tag.setText(line.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone") : line);
         handoffB.setVisibility(now.mac && now.playing && handoff.idle() ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
         title.setEllipsize(now.file ? android.text.TextUtils.TruncateAt.MIDDLE : android.text.TextUtils.TruncateAt.END);

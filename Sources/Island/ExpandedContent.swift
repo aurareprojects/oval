@@ -114,9 +114,19 @@ struct SourceRow: View {
                         if bundle != track.bundleID { model.players.play(bundle) }
                     }
                 }
+                // Qualité et sortie du son, à droite des icônes (Lossless · Quantum 2626).
+                if let line = outputLine {
+                    Text(line).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                }
             }
         }
         .frame(height: 18)
+    }
+
+    private var outputLine: String? {
+        let grade = track.badge == "hires" ? "Hi-Res Lossless" : track.badge == "lossless" ? "Lossless" : track.badge == "atmos" ? "Dolby Atmos" : nil
+        let parts = [grade, model.outputName.isEmpty ? nil : model.outputName].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 

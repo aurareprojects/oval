@@ -112,6 +112,7 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 ## Pochettes et qualité
 
 - `GET https://<mac>:8766/art/<art>?k=<jeton>` : pochette JPEG (300 px) d'un titre de la file, 404 sinon.
+- `state.media.output` : le nom de la sortie du son du Mac (« Quantum 2626 »), relu toutes les 5 s.
 - `state.media.badge` : `lossless`, `hires` ou `atmos`, seulement si Music le dit.
 
 ## Volume (15/12/2026)
@@ -196,7 +197,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `source_play` | `bundle` | relancer une autre source en pause |
 | `update_check` |  | l'hôte cherche et installe sa mise à jour |
 | `forget` |  | oublier ce téléphone |
-| `file_status` | `id, state, bytes?` | où en est la réception d'un fichier : receiving, done, failed |
+| `file_status` | `id, state, bytes?` | où en est la réception d'un fichier : receiving, done, failed, cancelled |
 
 ### Hôte → télécommande
 
@@ -215,6 +216,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `update` | `message` | réponse à update_check |
 | `error` | `code` | bad_version, bad_pin, unauthorized, bad_message |
 | `file_offer` | `id, name, size, mime` | un fichier à télécharger (GET /file/<id>?k=<jeton>) |
+| `file_cancel` | `id` | l'hôte annule l'envoi d'un fichier |
 
 `command.action` : `play`, `pause`, `toggle`, `next`, `previous`, `back`, `seek`, `volume`, `shuffle`, `repeat`, `favorite`
 <!-- MESSAGES:END -->
