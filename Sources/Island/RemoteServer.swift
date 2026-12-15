@@ -29,6 +29,7 @@ final class RemoteServer: ObservableObject {
     var offeredSize: [String: Int64] = [:]
     var uploadCancel: (() -> Void)?
     var lastShuffle: Bool?
+    var looks: AnyCancellable?
     var owners: [ObjectIdentifier: String] = [:]          // empreinte du jeton de chacun
     var pending = 0
     var pinExpires = Date.distantPast
@@ -118,6 +119,9 @@ final class RemoteServer: ObservableObject {
         }
         others = model.$others.sink { [weak self] _ in DispatchQueue.main.async { self?.broadcast() } }
         // Une pastille posée sur le Mac doit aussi apparaître sur le téléphone : on renvoie la file.
+        // Un réglage d'apparence change sur le Mac : les téléphones le reçoivent tout de suite, sans attendre un titre.
+        looks = Settings.shared.objectWillChange.debounce(for: .milliseconds(250), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.broadcast() }
         model.onCancel = { [weak self] in self?.cancelTransfer() }
         model.onDrop = { [weak self] urls, index in self?.sendFiles(urls, phoneIndex: index) }
         modeWatch = model.$mode.dropFirst().sink { [weak self] _ in
