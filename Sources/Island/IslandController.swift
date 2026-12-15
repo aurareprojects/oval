@@ -151,6 +151,7 @@ final class IslandWindow {
         let inside = islandRect.contains(NSEvent.mouseLocation)
         panel.ignoresMouseEvents = !inside
         updateQueue(inside: inside)
+        updateEdge(inside: inside)
         guard inside != state.hovering else { return }
 
         withAnimation(Theme.hover) { state.hovering = inside }
@@ -171,6 +172,22 @@ final class IslandWindow {
             closeWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
         }
+    }
+
+    /// La souris collée au bord droit de l'îlot ouvert amène l'agenda ; collée au bord gauche, elle ramène le lecteur.
+    private var edgeWork: DispatchWorkItem?
+    private func updateEdge(inside: Bool) {
+        guard state.expanded, inside, model.hasPages, !model.queueOpen, !model.filesShown, !model.searchActive, !model.searching else {
+            edgeWork?.cancel(); return
+        }
+        let rect = islandRect
+        let x = NSEvent.mouseLocation.x
+        let target: Int? = x > rect.maxX - 20 ? 1 : x < rect.minX + 20 ? 0 : nil
+        guard let target, target != model.page else { edgeWork?.cancel(); return }
+        edgeWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.model.show(page: target) }
+        edgeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
     }
 
     /// « À suivre » : la souris en bas du lecteur ouvre la liste, la remonter (ou sortir) la ferme.
