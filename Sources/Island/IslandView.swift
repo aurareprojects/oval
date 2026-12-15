@@ -126,13 +126,15 @@ struct IslandView: View {
             }
 
             if let track = model.track, open || (model.showsWings && notice == nil) {
-                Artwork(image: track.artwork)
-                    .frame(width: art.width, height: art.height)
-                    .clipShape(RoundedRectangle(cornerRadius: open ? 12 : 5, style: .continuous))
-                    .offset(x: artOrigin.x, y: artOrigin.y)
-                    .onTapGesture {
-                        if open { OpenSource.open(track, .album) } else { expand() }
-                    }
+                Button {
+                    if open { OpenSource.open(track, .track) } else { expand() }
+                } label: {
+                    Artwork(image: track.artwork)
+                        .frame(width: art.width, height: art.height)
+                        .clipShape(RoundedRectangle(cornerRadius: open ? 12 : 5, style: .continuous))
+                }
+                .buttonStyle(PressStyle(scale: open ? 0.94 : 0.88))
+                .offset(x: artOrigin.x, y: artOrigin.y)
 
                 if open || !settings.noCompactWaveform {
                     Equalizer(playing: track.isPlaying, colors: barColors(track))

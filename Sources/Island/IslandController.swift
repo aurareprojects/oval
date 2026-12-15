@@ -71,6 +71,7 @@ final class IslandWindow {
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
     private let panelSize = CGSize(width: 780, height: 380)
+    private var backdrop = NSVisualEffectView()
 
     init(model: IslandModel) {
         self.model = model
@@ -86,7 +87,14 @@ final class IslandWindow {
         let content = FirstClickHostingView(rootView: IslandView(model: model, screen: state))
         content.model = model
         content.registerForDraggedTypes([.fileURL])
-        panel.contentView = content
+        // Sous l'îlot : le flou du bureau (visible quand il est ouvert), puis l'îlot lui-même.
+        let container = NSView(frame: NSRect(origin: .zero, size: panelSize))
+        backdrop = BackdropBlur.view(size: panelSize)
+        content.frame = container.bounds
+        content.autoresizingMask = [.width, .height]
+        container.addSubview(backdrop)
+        container.addSubview(content)
+        panel.contentView = container
         keyWatch = model.$queueOpen.sink { [weak self] open in self?.panel.allowKey = open }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
             self?.model.searchActive = true
@@ -206,6 +214,7 @@ final class IslandWindow {
         guard state.expanded != value else { return }
         model.islandOpened(value)
         withAnimation(value ? Theme.open : Theme.close) { state.expanded = value }
+        NSAnimationContext.runAnimationGroup { $0.duration = value ? 0.35 : 0.2; backdrop.animator().alphaValue = value ? 1 : 0 }
     }
 
     /// Clic et glisser à la souris : même geste de côté qu'au trackpad (les pages suivent le doigt,

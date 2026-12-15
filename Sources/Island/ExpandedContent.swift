@@ -13,8 +13,10 @@ struct ExpandedContent: View {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         TitleLine(track: track, title: cleanTitle(track.title), size: 15)
-                        Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary)
-                            .onTapGesture { OpenSource.open(track, .artist) }
+                        Button { OpenSource.open(track, .artist) } label: {
+                            Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(PressStyle(scale: 0.96, anchor: .leading))
                         SourceRow(model: model, track: track)
                     }
                     .lineLimit(1)
@@ -69,8 +71,10 @@ struct TitleLine: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(title).font(.system(size: size, weight: .semibold)).lineLimit(1)
-                .onTapGesture { OpenSource.open(track, .track) }
+            Button { OpenSource.open(track, .track) } label: {
+                Text(title).font(.system(size: size, weight: .semibold)).lineLimit(1)
+            }
+            .buttonStyle(PressStyle(scale: 0.96, anchor: .leading))
         }
     }
 }
@@ -223,9 +227,11 @@ struct ControlButton: View {
 
 /// Petit enfoncement au clic.
 struct PressStyle: ButtonStyle {
+    var scale: CGFloat = 0.82
+    var anchor: UnitPoint = .center
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.82 : 1)
+            .scaleEffect(configuration.isPressed ? scale : 1, anchor: anchor)
             .animation(Theme.hover, value: configuration.isPressed)
     }
 }
