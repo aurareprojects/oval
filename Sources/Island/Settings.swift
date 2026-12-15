@@ -33,7 +33,6 @@ final class Settings: ObservableObject {
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.
     @Published var idleActivity = text("idleActivity", "playing") { didSet { save(idleActivity, "idleActivity") } }
     @Published var contrastOutline = bool("contrastOutline", false) { didSet { save(contrastOutline, "contrastOutline") } }
-    @Published var backdropBlur = bool("backdropBlur", true) { didSet { save(backdropBlur, "backdropBlur") } }
     @Published var progressiveBlur = bool("progressiveBlur", true) { didSet { save(progressiveBlur, "progressiveBlur") } }
     @Published var haptics = bool("haptics", true) { didSet { save(haptics, "haptics") } }
     @Published var expandOnHover = bool("expandOnHover", true) { didSet { save(expandOnHover, "expandOnHover") } }

@@ -77,9 +77,6 @@ final class IslandWindow {
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
     // Elle ne bouge jamais : seul le dessin à l'intérieur s'anime.
     private let panelSize = CGSize(width: 780, height: 540)
-    private static let blurSize = CGSize(width: 1100, height: 560)      // plus large que l'îlot : le flou déborde de chaque côté
-    private var backdropWindow: NSWindow!
-    private var backdrop: NSView { backdropWindow.contentView! }
 
     init(model: IslandModel) {
         self.model = model
@@ -96,15 +93,9 @@ final class IslandWindow {
         content.model = model
         content.registerForDraggedTypes([.fileURL])
         panel.contentView = content
-        // Le flou du bureau vit dans sa propre fenêtre, sous celle de l'îlot : celle de l'îlot reste exactement
-        // comme avant (clics, glissés, clavier), rien de plus entre le SwiftUI et la souris.
-        backdropWindow = BackdropBlur.window(size: Self.blurSize, level: panel.level)
         keyWatch = model.$queueOpen.sink { [weak self] open in
             guard let self else { return }
             panel.allowKey = open
-            // Pas de flou du bureau sous la liste : ses lignes bougent (balayage, glissé) et l'effet système laissait des carrés.
-            let show = state.expanded && settings.backdropBlur && !open
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.2; self.backdropWindow.animator().alphaValue = show ? 1 : 0 }
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
             self?.model.searchActive = true
@@ -146,11 +137,6 @@ final class IslandWindow {
         panel.setFrame(NSRect(x: centerX - panelSize.width / 2, y: screen.frame.maxY - panelSize.height,
                               width: panelSize.width, height: panelSize.height), display: true)
         panel.orderFrontRegardless()
-        backdropWindow.setFrame(NSRect(x: panel.frame.midX - Self.blurSize.width / 2, y: panel.frame.maxY - Self.blurSize.height,
-                                       width: Self.blurSize.width, height: Self.blurSize.height), display: true)
-        backdropWindow.collectionBehavior = behavior
-        backdropWindow.sharingType = panel.sharingType
-        backdropWindow.orderFrontRegardless()
         panel.orderFrontRegardless()                                  // l'îlot au-dessus de son flou
     }
 
@@ -247,7 +233,6 @@ final class IslandWindow {
         guard state.expanded != value else { return }
         model.islandOpened(value)
         withAnimation(value ? Theme.open : Theme.close) { state.expanded = value }
-        NSAnimationContext.runAnimationGroup { $0.duration = value ? 0.35 : 0.2; backdropWindow.animator().alphaValue = value && settings.backdropBlur && !model.queueOpen ? 1 : 0 }
     }
 
     /// Clic et glisser à la souris : même geste de côté qu'au trackpad (les pages suivent le doigt,
