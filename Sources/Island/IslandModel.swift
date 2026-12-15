@@ -92,7 +92,7 @@ final class IslandScreen: ObservableObject {
             // Même taille sur toutes les pages : les points ne bougent pas.
             return CGSize(width: Theme.expandedWidth,
                           height: topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
-                              + (model.hasPages ? Theme.dotsHeight : 0))
+                              + (model.hasPages ? Theme.dotsHeight : 0) + model.queueHeight)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0
@@ -217,12 +217,66 @@ final class IslandModel: ObservableObject {
 
     private var openIslands = 0
     func islandOpened(_ open: Bool) {
+        if !open { queueOpen = false }
         if open && !demoCalendar { events = agenda?.today() ?? [] }
         openIslands = max(0, openIslands + (open ? 1 : -1))
         if openIslands == 0 { show(page: 0) }           // on rouvre toujours sur la musique
         players.watch(openIslands > 0)
         if open { players.refreshOthers() }
     }
+    // MARK: - « À suivre » sous l'îlot (souris en bas de l'îlot ouvert)
+
+    @Published private(set) var queue: [NowQueue.Item] = []
+    @Published private(set) var queueOpen = false
+    private(set) var queueCanPlay = false, queueCanMove = false
+    private var queueLoading = false
+
+    /// Hauteur ajoutée à l'îlot ouvert par la liste (0 fermée).
+    var queueHeight: CGFloat {
+        guard queueOpen, page == 0 else { return 0 }
+        return 22 + CGFloat(max(1, min(queue.count, 5))) * UpNextPanel.row + 10
+    }
+
+    /// La file existe seulement pour Music (seule app dont on lit la suite).
+    var canShowQueue: Bool { track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music" }
+
+    func setQueue(open value: Bool) {
+        guard value != queueOpen, !value || canShowQueue else { return }
+        if value { loadQueue() }
+        withAnimation(value ? Theme.open : Theme.close) { queueOpen = value }
+    }
+
+    func loadQueue() {
+        guard !queueLoading else { return }
+        queueLoading = true
+        NowQueue.run("list") { [weak self] state in
+            guard let self else { return }
+            queueLoading = false
+            queueCanPlay = state.canPlay
+            queueCanMove = state.canMove
+            // Le premier est le titre en cours.
+            queueCurrentKey = state.items.first?.key
+            let next = Array(state.items.dropFirst())
+            if next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
+        }
+    }
+
+    func queuePlay(_ item: NowQueue.Item) {
+        NowQueue.run("play", item: item.key) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self?.loadQueue() }
+        }
+    }
+
+    func queueMoveNext(_ item: NowQueue.Item) {
+        guard let current = queueCurrentKey else { return }
+        NowQueue.run("move", item: item.key, after: current) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.loadQueue() }
+        }
+    }
+
+    /// La clé du titre en cours (premier de la liste de Music) : on la garde à chaque lecture de la file.
+    private(set) var queueCurrentKey: String?
+
     /// Vrai pendant qu'on fait glisser la barre de progression.
     var scrubbing = false
     lazy var players = MediaPlayers(model: self)

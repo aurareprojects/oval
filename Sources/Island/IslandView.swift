@@ -74,18 +74,26 @@ struct IslandView: View {
             }
 
             if open, model.hasPages {
-                HStack(spacing: 2) {
+                // Plus gros qu'avant (on les voyait mal) ; ils restent au-dessus de la liste « À suivre ».
+                HStack(spacing: 4) {
                     ForEach(0..<2, id: \.self) { number in
-                        Capsule().fill(.white.opacity(number == page ? 0.9 : 0.25))
-                            .frame(width: number == page ? 14 : 4, height: 4)
-                            .frame(width: number == page ? 18 : 10, height: 14)
+                        Capsule().fill(.white.opacity(number == page ? 0.95 : 0.35))
+                            .frame(width: number == page ? 22 : 7, height: 7)
+                            .frame(width: number == page ? 30 : 15, height: 18)
                             .contentShape(Rectangle())
                             .onTapGesture { model.show(page: number) }
                     }
                 }
                 .frame(width: size.width)
-                .offset(y: size.height - 16)
+                .offset(y: size.height - model.queueHeight - 20)
                 .transition(.opacity)
+            }
+
+            if open, model.queueHeight > 0 {
+                UpNextPanel(model: model, side: screen.sidePad)
+                    .frame(width: Theme.expandedWidth, alignment: .topLeading)
+                    .offset(y: size.height - model.queueHeight)
+                    .transition(.opacity)
             }
 
             if open, let track = model.track, let from = track.from {

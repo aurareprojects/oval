@@ -21,6 +21,7 @@ final class IslandWindow {
     private let model: IslandModel
     private var closeWork: DispatchWorkItem?
     private var openWork: DispatchWorkItem?
+    private var queueWork: DispatchWorkItem?
     private var swipe = CGSize.zero
     private var swiped = false
     private var dragSwiped = false
@@ -84,6 +85,7 @@ final class IslandWindow {
     func mouseMoved() {
         let inside = islandRect.contains(NSEvent.mouseLocation)
         panel.ignoresMouseEvents = !inside
+        updateQueue(inside: inside)
         guard inside != state.hovering else { return }
 
         withAnimation(Theme.hover) { state.hovering = inside }
@@ -104,6 +106,24 @@ final class IslandWindow {
             closeWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
         }
+    }
+
+    /// « À suivre » : la souris en bas du lecteur ouvre la liste, la remonter (ou sortir) la ferme.
+    private func updateQueue(inside: Bool) {
+        guard state.expanded, inside, model.page == 0, model.canShowQueue else {
+            queueWork?.cancel()
+            if model.queueOpen && !(state.expanded && inside) { model.setQueue(open: false) }
+            return
+        }
+        // Le lecteur sans la liste : sa dernière bande (sous les boutons) déclenche l'ouverture.
+        let base = state.size(model).height - model.queueHeight
+        let fromTop = panel.frame.maxY - state.margin - NSEvent.mouseLocation.y
+        let wants = model.queueOpen ? fromTop > base - 70 : fromTop > base - 34
+        guard wants != model.queueOpen else { queueWork?.cancel(); return }
+        queueWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.model.setQueue(open: wants) }
+        queueWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (wants ? 0.25 : 0.1), execute: work)
     }
 
     /// La pochette, en coordonnées de la fenêtre (l'origine est en bas).
