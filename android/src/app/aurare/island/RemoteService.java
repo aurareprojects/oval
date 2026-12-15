@@ -34,6 +34,8 @@ public class RemoteService extends Service {
     private volatile boolean running;
     private Thread thread;
 
+    private Island island;
+    private Now macNow;
     private MediaSession session;
     private VolumeProvider volume;
     private String title = "Connexion au Mac…", artist = "", artworkId = "";
@@ -41,6 +43,30 @@ public class RemoteService extends Service {
     private long duration, position;
     private boolean playing;
     private int commandId;
+
+    /** Le service d'accessibilité vient ou part : l'îlot est refait avec la bonne fenêtre. */
+    static void islandContextChanged() {
+        RemoteService service = instance;
+        if (service == null) return;
+        service.main.post(() -> {
+            service.island.destroy();
+            service.island = new Island(service, IslandService.instance);
+            service.island.macChanged(service.macNow);
+            service.island.phoneChanged();
+        });
+    }
+
+    /** L'îlot demande une action au Mac (lecture, suivant, position…). */
+    static void macCommand(String action, Double value) {
+        RemoteService service = instance;
+        if (service != null) service.main.post(() -> service.command(action, value));
+    }
+
+    /** Une app du téléphone a changé : l'îlot relit. */
+    static void phoneChanged() {
+        RemoteService service = instance;
+        if (service != null) service.main.post(() -> service.island.phoneChanged());
+    }
 
     /** Une ligne pour le journal du Mac (essai du « mode ordinateur »). */
     static void debug(String text) {
@@ -68,6 +94,7 @@ public class RemoteService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
+        island = new Island(this, IslandService.instance);
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Lecture sur le Mac", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
 
@@ -99,6 +126,7 @@ public class RemoteService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if ("demo".equals(action)) { demo(intent); return START_NOT_STICKY; }
         if ("volumeUp".equals(action)) adjust(1);
         if ("volumeDown".equals(action)) adjust(-1);
         if (!running) {
@@ -123,6 +151,7 @@ public class RemoteService extends Service {
         sender.shutdownNow();
         macIdle = true;
         if (instance == this) instance = null;
+        island.destroy();
         session.release();
         super.onDestroy();
     }
@@ -160,6 +189,8 @@ public class RemoteService extends Service {
                     artwork = null;
                     artworkId = "";
                     playing = false;
+                    macNow = null;
+                    island.macChanged(null);
                     hold(false);
                     publish();
                 });
@@ -213,6 +244,8 @@ public class RemoteService extends Service {
                 JSONObject media = message.optJSONObject("media");
                 // Reliés au Mac = télécommande : son volume se règle même sans rien en lecture.
                 hold(!message.isNull("volume"));
+                island.lookChanged(message.optJSONObject("look"));
+                macToIsland(media);
                 if (media == null) {
                     title = "Rien en lecture";
                     artist = "";
@@ -249,12 +282,74 @@ public class RemoteService extends Service {
                 if (artworkId.equals(message.optString("artworkId"))) {
                     byte[] data = Base64.decode(message.optString("data"), Base64.DEFAULT);
                     artwork = BitmapFactory.decodeByteArray(data, 0, data.length);
+                    if (macNow != null) {
+                        macNow.art = artwork;
+                        macNow.tint = Now.tintOf(artwork);
+                        island.macChanged(macNow);
+                    }
                     publish();
                 }
                 break;
             default:
                 break;
         }
+    }
+
+    /**
+     * Pour le développement : montre l'îlot avec un faux titre, sans Mac
+     * (`am start -n app.aurare.island/.MainActivity --es demo mac|phone [--ez playing false]`).
+     */
+    private void demo(Intent intent) {
+        Now now = new Now();
+        now.mac = "mac".equals(intent.getStringExtra("demo"));
+        now.title = "My Only Vice";
+        now.artist = "Justice, The Weeknd";
+        now.duration = 300000;
+        now.position = 134000;
+        now.playing = intent.getBooleanExtra("playing", true);
+        now.favorite = now.mac ? Boolean.FALSE : null;
+        now.shuffle = now.mac ? Boolean.FALSE : null;
+        now.repeat = now.mac ? 0 : -1;
+        Bitmap bitmap = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setShader(new android.graphics.LinearGradient(0, 0, 120, 120, 0xFFFF7A59, 0xFF7A2A8A, android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, 120, 120, paint);
+        now.art = bitmap;
+        now.tint = Now.tintOf(bitmap);
+        macNow = now;
+        island.macChanged(now);
+    }
+
+    /** Ce que dit le Mac, pour l'îlot flottant. */
+    private void macToIsland(JSONObject media) {
+        if (media == null) {
+            macNow = null;
+            island.macChanged(null);
+            return;
+        }
+        Now now = new Now();
+        now.mac = true;
+        now.title = media.optString("title");
+        now.artist = media.optString("artist");
+        JSONObject app = media.optJSONObject("app");
+        now.app = app == null ? "" : app.optString("name");
+        now.duration = (long) (media.optDouble("duration", 0) * 1000);
+        now.position = (long) (media.optDouble("position", 0) * 1000);
+        now.playing = media.optDouble("rate", 0) > 0;
+        if (media.has("favorite") && !media.isNull("favorite")) now.favorite = media.optBoolean("favorite");
+        if (media.has("shuffle") && !media.isNull("shuffle")) now.shuffle = media.optBoolean("shuffle");
+        String repeat = media.isNull("repeat") ? "" : media.optString("repeat");
+        now.repeat = repeat.isEmpty() ? -1 : repeat.equals("one") ? 2 : repeat.equals("all") ? 1 : 0;
+        String id = media.optString("artworkId", "");
+        now.artId = id;
+        // La même pochette qu'avant : on la garde, sans la redemander.
+        if (macNow != null && macNow.artId.equals(id) && macNow.art != null) {
+            now.art = macNow.art;
+            now.tint = macNow.tint;
+        }
+        macNow = now;
+        island.macChanged(now);
     }
 
     /** Prend les boutons de volume tant qu'on est relié au Mac, sinon les rend au téléphone. */

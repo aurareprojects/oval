@@ -23,6 +23,12 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("island", MODE_PRIVATE);
+        // Développement : un faux titre pour voir l'îlot sans Mac (voir RemoteService.demo).
+        if (getIntent() != null && getIntent().hasExtra("demo")) {
+            startForegroundService(new Intent(this, RemoteService.class).setAction("demo")
+                    .putExtra("demo", getIntent().getStringExtra("demo"))
+                    .putExtra("playing", getIntent().getBooleanExtra("playing", true)));
+        }
         askPermissions();
         show();
     }
@@ -246,6 +252,8 @@ public class MainActivity extends Activity {
                 JSONObject info = new JSONObject()
                         .put("build", getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode())
                         .put("notifications", getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())
+                        .put("overlay", IslandService.instance != null || android.provider.Settings.canDrawOverlays(MainActivity.this))
+                        .put("access", IslandService.instance != null)
                         .put("pcMode", prefs.getBoolean("pcMode", false))
                         .put("listener", android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners") != null
                                 && android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners")
@@ -261,6 +269,17 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void openSettings() {
             runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null))));
+        }
+
+        /** Le service d'accessibilité qui pose l'îlot au-dessus de la barre d'état. */
+        @JavascriptInterface public void openAccessSettings() {
+            runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        }
+
+        /** Autoriser l'îlot à s'afficher par-dessus les autres applis. */
+        @JavascriptInterface public void openOverlaySettings() {
+            runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.fromParts("package", getPackageName(), null))));
         }
 

@@ -26,3 +26,6 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - Sauvegarder le certificat local « Island (signature locale) » et `android.keystore` / `android.pass` (`~/Library/Application Support/Island/`).
 - Publier : git propre, `./release.sh X.Y.Z`, puis `gh release edit` ; demander avant.
 - Ne jamais appeler `MRMediaRemoteSetOverriddenNowPlayingApplication`.
+
+## Idée : renommer l'app « Mirror »
+Andy (15/12) : l'app reflète ce qui se passe sur l'ordi, dans les deux sens (médias du Mac → téléphone et inverse). À décider avant de renommer : nom du paquet Android, nom sur le Mac, icône, textes.

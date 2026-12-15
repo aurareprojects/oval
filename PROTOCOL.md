@@ -159,3 +159,8 @@ le téléphone reprend sa lecture. Sans liaison avec le Mac, rien n'est mis en p
 `phone_play` porte aussi `app` : `deezer` (par défaut) ou `apple` (Apple Music). Pour `apple`, l'hôte
 cherche le titre chez Apple (nom, artiste, durée), l'ajoute juste après le titre en cours de Music
 (son pont de file) et le joue. Pas de pause depuis le téléphone (un seul appareil à la fois).
+
+## Apparence (15/12/2026)
+
+`state` porte `look` : `{ bars: "mono" | "colored" | "gradient", favorite, shuffle, repeat, copy, wave }`
+(booléens : ce que le Mac montre). L'îlot flottant du téléphone s'en sert pour avoir la même allure.

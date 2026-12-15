@@ -1,0 +1,38 @@
+package app.aurare.island;
+
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.os.SystemClock;
+
+/** Ce que l'îlot montre : un titre, d'où qu'il vienne (le Mac ou le téléphone). */
+final class Now {
+    boolean mac;                         // vrai : ça joue sur le Mac ; faux : sur le téléphone
+    String title = "", artist = "", app = "";
+    long duration;                       // ms, 0 : direct
+    long position;                       // ms, au moment `at`
+    long at = SystemClock.elapsedRealtime();
+    boolean playing;
+    Bitmap art;
+    String artId = "";
+    Boolean favorite, shuffle;           // null : l'app ne le dit pas
+    int repeat = -1;                     // -1 : inconnu, 0 off, 1 all, 2 one
+    int tint = Color.WHITE;
+
+    /** Position maintenant, calculée depuis la dernière annonce. */
+    long now() {
+        long p = position + (playing ? SystemClock.elapsedRealtime() - at : 0);
+        return duration > 0 ? Math.min(Math.max(p, 0), duration) : Math.max(p, 0);
+    }
+
+    /** Même couleur que sur le Mac : la couleur moyenne de la pochette, éclaircie pour rester lisible. */
+    static int tintOf(Bitmap art) {
+        if (art == null) return Color.WHITE;
+        Bitmap one = Bitmap.createScaledBitmap(art, 1, 1, true);
+        int pixel = one.getPixel(0, 0);
+        float[] hsv = new float[3];
+        Color.colorToHSV(pixel, hsv);
+        hsv[1] = Math.min(hsv[1], 0.55f);
+        hsv[2] = Math.max(hsv[2], 0.8f);
+        return Color.HSVToColor(hsv);
+    }
+}

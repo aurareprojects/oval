@@ -771,6 +771,9 @@ function drawSettings() {
   for (const element of document.querySelectorAll("#settings [data-app]")) element.hidden = !app;
   if (!app) return;
   $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour" : "";
+  $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";
+  $("overlayState").textContent = app.overlay ? "Autorisé ›" : "Refusé ›";
+  $("listenerState").textContent = app.listener ? "Autorisé ›" : "Refusé ›";
   $("notifState").textContent = app.notifications ? "Autorisées ›" : "Refusées ›";
   if ($("pcState")) $("pcState").textContent = app.pcMode ? (app.listener ? "Activé ›" : "Accès requis ›") : "Désactivé ›";
   $("networkRow").hidden = app.localNetwork === null;
@@ -808,6 +811,9 @@ if ($("pcRow")) $("pcRow").onclick = () => {
   if (!app.pcMode && !app.listener) OvalApp.openListenerSettings();
   drawSettings();
 };
+$("accessRow").onclick = () => window.OvalApp?.openAccessSettings();
+$("overlayRow").onclick = () => window.OvalApp?.openOverlaySettings();
+$("listenerRow").onclick = () => window.OvalApp?.openListenerSettings();
 $("notifRow").onclick = $("networkRow").onclick = () => window.OvalApp?.openSettings();
 // Au retour des réglages d'Android, les autorisations ont pu changer.
 addEventListener("focus", drawSettings);

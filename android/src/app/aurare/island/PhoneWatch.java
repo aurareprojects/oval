@@ -78,26 +78,78 @@ public class PhoneWatch extends NotificationListenerService {
         watching.clear();
     }
 
-    /** Écoute Deezer et Apple Music, et eux seuls. */
+    /** Toutes les apps qui jouent sur le téléphone (Oval mis à part) : l'îlot montre l'une d'elles. */
     private void follow(List<MediaController> list) {
         stopWatching();
-        if (list == null) return;
-        for (MediaController controller : list) {
-            if (!DEEZER.equals(controller.getPackageName()) && !APPLE.equals(controller.getPackageName())) continue;
-            MediaController.Callback callback = new MediaController.Callback() {
-                @Override public void onPlaybackStateChanged(PlaybackState state) {
-                    RemoteService.debug("Deezer état " + (state == null ? "?" : state.getState()) + " pending=" + pending);
-                    if (state != null && state.getState() == PlaybackState.STATE_PLAYING) check(controller);
-                }
-                @Override public void onMetadataChanged(MediaMetadata metadata) {
-                    PlaybackState state = controller.getPlaybackState();
-                    if (state != null && state.getState() == PlaybackState.STATE_PLAYING) check(controller);
-                }
-            };
-            controller.registerCallback(callback, main);
-            controllers.put(controller.getPackageName(), controller);
-            watching.put(controller.getPackageName(), callback);
+        sessions.clear();
+        if (list != null) {
+            for (MediaController controller : list) {
+                if (getPackageName().equals(controller.getPackageName())) continue;
+                sessions.add(controller);
+                final boolean handoffApp = DEEZER.equals(controller.getPackageName()) || APPLE.equals(controller.getPackageName());
+                MediaController.Callback callback = new MediaController.Callback() {
+                    @Override public void onPlaybackStateChanged(PlaybackState state) {
+                        changed();
+                        if (AVAILABLE && handoffApp && state != null && state.getState() == PlaybackState.STATE_PLAYING) check(controller);
+                    }
+                    @Override public void onMetadataChanged(MediaMetadata metadata) {
+                        changed();
+                        PlaybackState state = controller.getPlaybackState();
+                        if (AVAILABLE && handoffApp && state != null && state.getState() == PlaybackState.STATE_PLAYING) check(controller);
+                    }
+                };
+                controller.registerCallback(callback, main);
+                controllers.put(controller.getPackageName(), controller);
+                watching.put(controller.getPackageName(), callback);
+            }
         }
+        changed();
+    }
+
+    // --- Ce que joue le téléphone, pour l'îlot ---------------------------------------------
+
+    private static final List<MediaController> sessions = new ArrayList<>();
+
+    private void changed() {
+        RemoteService.phoneChanged();
+    }
+
+    /** L'app qui joue, sinon la première en pause. */
+    static MediaController phoneController() {
+        MediaController first = null;
+        for (MediaController c : sessions) {
+            PlaybackState state = c.getPlaybackState();
+            if (state != null && state.getState() == PlaybackState.STATE_PLAYING) return c;
+            if (first == null && c.getMetadata() != null) first = c;
+        }
+        return first;
+    }
+
+    /** `null` : rien sur le téléphone. */
+    static Now phoneNow() {
+        MediaController c = phoneController();
+        if (c == null || c.getMetadata() == null) return null;
+        MediaMetadata m = c.getMetadata();
+        String title = m.getString(MediaMetadata.METADATA_KEY_TITLE);
+        if (title == null || title.isEmpty()) return null;
+        PlaybackState state = c.getPlaybackState();
+        Now now = new Now();
+        now.mac = false;
+        now.title = title;
+        now.artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST) == null ? "" : m.getString(MediaMetadata.METADATA_KEY_ARTIST);
+        now.app = c.getPackageName();
+        now.duration = Math.max(m.getLong(MediaMetadata.METADATA_KEY_DURATION), 0);
+        if (state != null) {
+            now.playing = state.getState() == PlaybackState.STATE_PLAYING;
+            now.position = state.getPosition();
+            now.at = state.getLastPositionUpdateTime();
+        }
+        android.graphics.Bitmap art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
+        if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        now.art = art;
+        now.tint = Now.tintOf(art);
+        return now;
     }
 
     private long ignoreUntil;               // le téléphone reprend : ce démarrage-là ne repart pas au Mac

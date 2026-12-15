@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_access_description">Affiche l\'îlot d\'Oval au-dessus de la barre d\'état. Ne lit rien de ce qui est à l\'écran.</string>
+</resources>

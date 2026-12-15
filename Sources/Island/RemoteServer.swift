@@ -695,6 +695,10 @@ final class RemoteServer: ObservableObject {
             if t.favorite != nil { can.append("favorite") }
         }
         message["can"] = can
+        // L'apparence réglée sur le Mac : l'îlot du téléphone la reprend.
+        let look = Settings.shared
+        message["look"] = ["bars": look.barStyle, "favorite": look.showFavorite, "shuffle": look.showShuffle,
+                           "repeat": look.showRepeat, "copy": look.showCopy, "wave": !look.noCompactWaveform]
         message["sources"] = model.others.map { ["bundle": $0.bundle, "name": $0.name] }
         return message
     }
