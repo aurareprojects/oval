@@ -159,9 +159,8 @@ private struct UpNextRow: View {
 
             HStack(spacing: 10) {
                 // Même image à chaque dessin (sinon SwiftUI la prend pour une nouvelle et la fond en fondu : les
-                // pochettes « clignotaient » au relâcher d'un balayage), et jamais animée.
+                // pochettes « clignotaient » au relâcher d'un balayage), (sans la figer : la figer détachait la pochette de sa ligne pendant le balayage).
                 Artwork(image: QueueArt.image(item))
-                    .transaction { $0.animation = nil }
                     .frame(width: Tokens.cover, height: Tokens.cover)
                     .clipShape(RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {

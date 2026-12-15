@@ -4,6 +4,22 @@ import AppKit
 /// vers le bas, jusqu'à disparaître sous la pilule. C'est un vrai flou du bureau (comme les menus de macOS),
 /// découpé par un dégradé.
 enum BackdropBlur {
+    /// La fenêtre du flou : transparente, sans clics, juste sous l'îlot. Invisible (alpha 0) tant que l'îlot est fermé.
+    static func window(size: CGSize, level: NSWindow.Level) -> NSWindow {
+        let window = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
+                             backing: .buffered, defer: false)
+        window.level = NSWindow.Level(rawValue: level.rawValue - 1)
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
+        window.hidesOnDeactivate = false
+        window.isReleasedWhenClosed = false
+        window.contentView = view(size: size)
+        window.alphaValue = 0
+        return window
+    }
+
     /// La vue de flou, de la taille du panneau. Invisible (alpha 0) tant que l'îlot est fermé.
     static func view(size: CGSize) -> NSVisualEffectView {
         let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
@@ -13,7 +29,6 @@ enum BackdropBlur {
         effect.appearance = NSAppearance(named: .darkAqua)
         effect.maskImage = mask(size: size)
         effect.autoresizingMask = [.width, .height]
-        effect.alphaValue = 0
         return effect
     }
 
