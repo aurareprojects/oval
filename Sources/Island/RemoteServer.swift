@@ -440,7 +440,16 @@ final class RemoteServer: ObservableObject {
             // Relancer passe par la page de Deezer : les touches média n'y suffisent pas quand
             // le téléphone vient de lui prendre la lecture.
             if wasOn { _ = perform("pause", nil); model.players.deezer.pause(); stoppedAt = .distantPast }
-            else { model.players.deezer.resume() }
+            else {
+                // Deezer coupe le Mac un instant après le départ du téléphone : relancer tout de
+                // suite se fait recouvrir. On attend, puis on réessaie une fois si ça ne joue pas.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                    self?.model.players.deezer.resume()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        if self?.model.track?.isPlaying != true { self?.model.players.deezer.resume() }
+                    }
+                }
+            }
             return reply(true)
         }
         model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok in
