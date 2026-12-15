@@ -159,6 +159,23 @@ final class IslandModel: ObservableObject {
     /// L'îlot ouvert a des pages côte à côte : 0 la musique, 1 l'agenda.
     @Published private(set) var page = 0
     var hasPages: Bool { demoCalendar || (Settings.shared.calendar && Agenda.allowed) }
+    /// Décalage en direct pendant qu'on fait glisser les pages (0 au repos). Au bord, ça résiste.
+    @Published private(set) var dragX: CGFloat = 0
+    func drag(_ x: CGFloat) {
+        guard hasPages else { return }
+        let edge = (page == 0 && x > 0) || (page == 1 && x < 0)
+        dragX = edge ? x * 0.25 : x
+    }
+    /// On lâche : la page voisine si on est allé assez loin, sinon retour. L'îlot s'aimante.
+    func endDrag() {
+        let x = dragX
+        let target = x < -Theme.expandedWidth * 0.15 ? page + 1 : x > Theme.expandedWidth * 0.15 ? page - 1 : page
+        withAnimation(Theme.open) {
+            dragX = 0
+            page = hasPages ? min(max(target, 0), 1) : 0
+        }
+    }
+
     func show(page value: Int) {
         let value = hasPages ? min(max(value, 0), 1) : 0
         if value != page { withAnimation(Theme.open) { page = value } }

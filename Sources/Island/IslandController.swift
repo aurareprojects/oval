@@ -24,6 +24,9 @@ final class IslandWindow {
     private var swipe = CGSize.zero
     private var swiped = false
     private var dragSwiped = false
+    private var dragLive = false
+    private var startedOnArtwork = false
+    private var scrolling = false
     private var settings: Settings { .shared }
 
     // La fenêtre est plus grande que l'îlot (place pour le rebond et l'ombre).
@@ -117,32 +120,43 @@ final class IslandWindow {
         withAnimation(value ? Theme.open : Theme.close) { state.expanded = value }
     }
 
-    /// Clic et glisser à la souris : même geste de côté qu'au trackpad (page, ou titre sur la pochette).
-    /// Rend vrai quand le glissé a servi : le relâchement ne doit alors pas cliquer.
+    /// Clic et glisser à la souris : même geste de côté qu'au trackpad (les pages suivent le doigt,
+    /// ou le titre change sur la pochette).
     func dragged(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
-            swipe = .zero; swiped = false; dragSwiped = false
+            swipe = .zero; swiped = false; dragSwiped = false; dragLive = false
+            startedOnArtwork = overArtwork(event.locationInWindow)
         case .leftMouseDragged:
             // Pendant un glissé sur la barre de progression, rien d'autre.
             guard !swiped, !model.scrubbing else { return }
             swipe.width += event.deltaX
             swipe.height += event.deltaY
-            guard abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height) else { return }
             let pages = state.expanded && model.hasPages
-            if pages && !overArtwork(event.locationInWindow) {
-                swiped = true; dragSwiped = true
-                model.show(page: model.page + (swipe.width < 0 ? 1 : -1))
-            } else if state.expanded && settings.swipeToSkip {
-                swiped = true; dragSwiped = true
-                if swipe.width < 0 { model.next() } else { model.previous() }
+            if pages && !startedOnArtwork {
+                guard dragLive || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) else { return }
+                dragLive = true
+                model.drag(swipe.width)
+                return
             }
+            guard abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height), state.expanded, settings.swipeToSkip else { return }
+            swiped = true; dragSwiped = true
+            if swipe.width < 0 { model.next() } else { model.previous() }
         default: break
         }
     }
 
-    /// Vrai une fois, après un glissé qui a changé de page ou de titre.
-    func consumeDragSwipe() -> Bool { defer { dragSwiped = false }; return dragSwiped }
+    /// Relâchement de la souris. Vrai : le glissé a servi, le clic doit être ignoré.
+    func mouseReleased() -> Bool {
+        if dragLive {
+            dragLive = false
+            let moved = abs(swipe.width) > 6
+            model.endDrag()
+            return moved
+        }
+        defer { dragSwiped = false }
+        return dragSwiped
+    }
 
     /// Gestes à deux doigts sur l'îlot.
     func scrolled(_ event: NSEvent) {
@@ -157,6 +171,18 @@ final class IslandWindow {
         let pages = state.expanded && model.hasPages
         if pages, model.page == 1, abs(swipe.height) >= abs(swipe.width),
            event.locationInWindow.x > panel.frame.width / 2 - Theme.expandedWidth / 2 + 90 { return }
+        // Les pages suivent les doigts en direct ; au lâcher, elles s'aimantent.
+        if pages, !overArtwork(event.locationInWindow),
+           scrolling || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) {
+            scrolling = true
+            model.drag(swipe.width)
+            if event.phase == .ended || event.phase == .cancelled {
+                scrolling = false
+                model.endDrag()
+            }
+            return
+        }
+        if event.phase == .ended || event.phase == .cancelled { scrolling = false }
         guard !swiped else { return }
         if abs(swipe.height) > 40, abs(swipe.height) > abs(swipe.width), settings.swipeToOpen {
             swiped = true
@@ -272,7 +298,7 @@ final class IslandController {
         // Même geste avec la souris : clic et glisser de côté.
         let drag = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
             guard let window = self?.windows.values.first(where: { $0.panel === event.window }) else { return event }
-            if event.type == .leftMouseUp { return window.consumeDragSwipe() ? nil : event }
+            if event.type == .leftMouseUp { return window.mouseReleased() ? nil : event }
             window.dragged(event)
             return event
         }

@@ -23,7 +23,7 @@ struct IslandView: View {
         let wide = model.track?.isWide ?? false
         // Les pages sont côte à côte : changer de page décale tout vers la gauche.
         let page = open ? model.page : 0
-        let slide = -CGFloat(page) * Theme.expandedWidth
+        let slide = -CGFloat(page) * Theme.expandedWidth + (open ? model.dragX : 0)
         let playerWidth = open ? Theme.expandedWidth : size.width
         // La ligne « Lecture depuis… » pousse le lecteur vers le bas.
         let top = screen.topInset + screen.fromHeight(model)
