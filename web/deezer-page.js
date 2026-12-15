@@ -151,7 +151,10 @@
         if (wantTitle === name || wantTitle === full) score += 5;
         else if (wantTitle.includes(name) || name.includes(wantTitle)) score += 2;
         const who = plain(t.ART_NAME);
-        if (wantArtist && (who === wantArtist || wantArtist.includes(who) || who.includes(wantArtist))) score += 3;
+        const sameArtist = who === wantArtist || wantArtist.includes(who) || who.includes(wantArtist);
+        // Le nom seul ne suffit pas (« Focus » existe chez des dizaines d'artistes) : l'artiste doit correspondre.
+        if (wantArtist && !sameArtist) continue;
+        if (wantArtist && sameArtist) score += 3;
         const gap = Math.abs(Number(t.DURATION) - duration);
         if (duration > 0) score += gap <= 2 ? 3 : gap <= 6 ? 1 : 0;   // la durée départage, elle n'élimine pas
         if (score > bestScore) { best = t; bestScore = score; }

@@ -43,6 +43,11 @@ enum Search {
         ask("search", ["term": "\(artist) \(bare)", "entity": "song", "limit": "25"]) { results in
             var best: (id: String, score: Int)?
             for result in results {
+                // Le nom seul ne suffit pas (« Focus » existe chez des dizaines d'artistes) : si le
+                // téléphone donne l'artiste, il doit correspondre.
+                let credited = fold(result["artistName"] as? String ?? "")
+                if !fold(artist).isEmpty, !(credited.contains(fold(artist)) || fold(artist).contains(credited)
+                    || credits(artist).contains(where: credited.contains)) { continue }
                 guard let id = result["trackId"] as? Int, let name = result["trackName"] as? String else { continue }
                 let who = fold(result["artistName"] as? String ?? ""), wanted = fold(artist)
                 var score = 0
