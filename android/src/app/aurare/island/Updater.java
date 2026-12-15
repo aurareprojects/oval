@@ -17,7 +17,14 @@ import javax.net.ssl.HttpsURLConnection;
  */
 final class Updater {
     static final String RESULT = "app.aurare.island.INSTALL";
-    private static volatile boolean busy;
+    private static volatile boolean busy, loud;
+
+    /** Le bouton des réglages : on repart de zéro même si une vérification précédente s'est bloquée. */
+    static void force(Activity activity, String host, String key) {
+        busy = false;
+        loud = true;   // demandé à la main : on dit ce qui se passe
+        check(activity, host, key);
+    }
 
     static void check(Activity activity, String host, String key) {
         if (busy || host.isEmpty()) return;
@@ -29,12 +36,19 @@ final class Updater {
                 long latest = Long.parseLong(text(base + "/android.version", pin).trim());
                 long mine = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).getLongVersionCode();
                 note(activity, "Mac : " + latest + ", téléphone : " + mine);
-                if (latest > mine) install(activity, base + "/island.apk", pin);
+                if (latest > mine) {
+                    activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, "Installation de la version " + latest + "…", android.widget.Toast.LENGTH_LONG).show());
+                    install(activity, base + "/island.apk", pin);
+                } else if (loud) {
+                    activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, "Déjà à jour (" + mine + ")", android.widget.Toast.LENGTH_SHORT).show());
+                }
             } catch (Exception e) {
                 // Mac éteint ou pas de paquet : on réessaiera à la prochaine ouverture (et on le dit dans les réglages).
                 note(activity, "Échec de la vérification : " + e);
+                if (loud) activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, "Mise à jour impossible : " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show());
             } finally {
                 busy = false;
+                loud = false;
             }
         }).start();
     }

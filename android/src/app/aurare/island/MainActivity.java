@@ -314,7 +314,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void update() {
             runOnUiThread(() -> {
                 Toast.makeText(MainActivity.this, "Téléchargement de la mise à jour…", Toast.LENGTH_SHORT).show();
-                Updater.check(MainActivity.this, prefs.getString("host", ""), prefs.getString("key", ""));
+                Updater.force(MainActivity.this, prefs.getString("host", ""), prefs.getString("key", ""));
             });
         }
 
