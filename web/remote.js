@@ -783,7 +783,7 @@ function drawSettings() {
         ? "Ton téléphone peut afficher son propre îlot ou ses notifications en direct. Dans les réglages des notifications, désactive celui du lecteur multimédia pour ne garder que celui de Mirror."
         : "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.";
   }
-  $("appNote").textContent = [app.updateNote, app.crashNote].filter(Boolean).join("\n");
+  $("appNote").textContent = app.updateNote || "";      // les notes de diagnostic ne s'affichent que sous « Voir ce que permet l'app qui joue »
   $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour" : "";
   for (const axis of ["X", "Y", "W"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
   $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";
@@ -833,7 +833,7 @@ for (const button of document.querySelectorAll("[data-nudge]")) {
   for (const end of ["onpointerup", "onpointerleave", "onpointercancel"]) button[end] = stop;
 }
 $("nudgeReset").onclick = () => { window.OvalApp?.nudge("reset", 0); drawSettings(); };
-$("diagBtn").onclick = () => { $("diag").textContent = window.OvalApp?.phoneDiag() || ""; };
+$("diagBtn").onclick = () => { $("diag").textContent = [window.OvalApp?.phoneDiag() || "", appInfo()?.crashNote ? "\n— Dernier incident —\n" + appInfo().crashNote : ""].join(""); };
 $("sysNotif").onclick = () => window.OvalApp?.openSystemIsland("notifications");
 $("sysLock").onclick = () => window.OvalApp?.openSystemIsland("lock");
 $("accessRow").onclick = () => window.OvalApp?.openAccessSettings();
@@ -1066,7 +1066,9 @@ function translatePage() {
     }
   }
   document.documentElement.lang = langCode();
-  $("langState").textContent = LANG_NAMES[langChoice()][langCode() === "en" ? 1 : 0];
+  const shown = langCode() === "en" ? 1 : 0;
+  // La langue réellement utilisée : « Automatique · English » quand c'est le réglage du système.
+  $("langState").textContent = langChoice() === "auto" ? LANG_NAMES.auto[shown] + " · " + LANG_NAMES[langCode()][shown] : LANG_NAMES[langChoice()][shown];
   translating = false;
 }
 let translateTimer;

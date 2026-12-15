@@ -165,7 +165,7 @@ private struct GeneralPage: View {
     var body: some View {
         Card {
             MenuRow(title: "Langue", choice: $settings.language,
-                    options: [("auto", "Automatique"), ("fr", "Français"), ("en", "English")])
+                    options: [("auto", tr("Automatique") + " · " + (Tr.code == "fr" ? "Français" : "English")), ("fr", "Français"), ("en", "English")])
             SwitchRow("Ouvrir au démarrage", isOn: $settings.launchAtLogin)
             SwitchRow("Afficher dans le Dock", isOn: $settings.showInDock)
             SwitchRow("Cacher en plein écran", isOn: $settings.hideInFullscreen)
