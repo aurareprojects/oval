@@ -437,8 +437,10 @@ final class RemoteServer: ObservableObject {
             // Deezer n'accepte qu'un appareil à la fois : le démarrage du téléphone coupe le Mac une
             // seconde. Un arrêt de moins de 3 s compte donc comme « ça jouait » : on met en pause.
             let wasOn = t.isPlaying || Date().timeIntervalSince(stoppedAt) < 3
-            _ = perform(wasOn ? "pause" : "play", nil)
-            if wasOn { stoppedAt = .distantPast }
+            // Relancer passe par la page de Deezer : les touches média n'y suffisent pas quand
+            // le téléphone vient de lui prendre la lecture.
+            if wasOn { _ = perform("pause", nil); model.players.deezer.pause(); stoppedAt = .distantPast }
+            else { model.players.deezer.resume() }
             return reply(true)
         }
         model.players.deezer.handoff(title: title, artist: artist, duration: duration) { [weak self] ok in
