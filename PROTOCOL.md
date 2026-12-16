@@ -112,6 +112,9 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 ## Pochettes et qualité
 
 - `GET https://<mac>:8766/art/<art>?k=<jeton>` : pochette JPEG (300 px) d'un titre de la file, 404 sinon.
+- Passer d'un appareil à l'autre (bouton à droite des commandes, sur les deux lecteurs) : Mac → téléphone par
+  `handoff_to_phone`, le téléphone lance le titre puis répond `handoff_result` et seulement alors le Mac se tait ;
+  téléphone → Mac par `handoff_to_mac`, que le Mac peut réclamer avec `handoff_pull`.
 - `handoff_to_mac` (téléphone → Mac) : `title`, `artist`, `position` (s). Le Mac cherche le titre chez Apple, le joue juste après le titre en cours et se cale.
 - `phone_state` (téléphone → Mac) : `playing`, `title`, `artist`, `position` (s). Envoyé à la connexion et à chaque changement de titre ou de lecture/pause. Le Mac montre « <téléphone> joue : titre » à côté de la qualité ; un clic le reprend (comme `handoff_to_mac`).
 - `agenda` (Mac → téléphone) : `events` = liste de `{title, time, color (#RRGGBB), past}`, envoyée à la connexion et à chaque changement.
@@ -193,7 +196,8 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `artwork_get` | `artworkId` | demander une pochette |
 | `ping` |  | toutes les 15 s |
 | `phone_state` | `playing, title, artist, position` | ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre) |
-| `handoff_to_mac` | `title, artist, position` | Reprendre sur le Mac : le titre du téléphone continue sur le Mac, à la même seconde |
+| `handoff_to_mac` | `title, artist, position, app` | Reprendre sur le Mac : le titre du téléphone continue sur le Mac, à la même seconde |
+| `handoff_result` | `ok` | réponse à handoff_to_phone : le titre joue sur le téléphone (le Mac se met en pause), ou pas |
 | `queue_get` |  | relire la file |
 | `queue_play` | `key` | jouer ce titre |
 | `queue_move` | `key, after` | placer key juste après after |
@@ -213,14 +217,12 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `prefs_get` |  | demander les quelques réglages de l'ordinateur modifiables depuis le téléphone |
 | `prefs_set` | `key, value` | changer un de ces réglages (liste fermée, côté hôte) |
 
-Quand c'est **le téléphone** qui joue, sa liste « À suivre » emploie ces mêmes messages sans les envoyer au Mac :
-`android/…/PhoneQueue.java` y répond avec le lecteur du téléphone (Apple Music et Deezer : chercher, ajouter, lancer le mix ou l'album, jouer,
-déplacer, retirer, vider ; chez Deezer l'ordre et les titres ajoutés sont tenus par Mirror).
-
 ### Hôte → télécommande
 
 | type | champs | rôle |
 |---|---|---|
+| `handoff_to_phone` | `title, artist, position, playing, app` | continuer ce titre sur le téléphone, à cette seconde (app : deezer ou apple, celle à préférer) |
+| `handoff_pull` |  | le Mac veut reprendre ce que joue le téléphone : le téléphone répond par handoff_to_mac |
 | `welcome` | `host, token?, version` | connexion acceptée |
 | `state` | `media, volume, can, look, sources` | ce qui joue |
 | `phones` | `phones` | les téléphones branchés en ce moment (liste de {name}) |

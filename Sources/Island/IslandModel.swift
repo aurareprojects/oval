@@ -243,8 +243,11 @@ final class IslandModel: ObservableObject {
     /// Ce que joue un téléphone branché (envoyé par lui) ; `nil` s'il ne joue rien.
     struct PhoneNow: Equatable { var phone: String; var title: String; var artist: String; var position: Double }
     @Published var phoneNow: PhoneNow?
-    /// Posé par le serveur : reprendre ce titre sur le Mac.
+    /// Posés par le serveur : faire venir ici ce que joue le téléphone, ou envoyer au téléphone ce que joue le Mac.
     var takeFromPhone: ((PhoneNow) -> Void)?
+    var sendToPhone: ((Phone) -> Void)?
+    /// Le menu « sur quel appareil » du lecteur est ouvert.
+    @Published var devicesOpen = false
 
     /// Où sort le son du Mac (« Quantum 2626 », « AirPods »…), relu toutes les 5 s : on change de sortie sans prévenir.
     /// Les lecteurs entre lesquels on glisse (celui qui joue et ceux qu'on peut reprendre), dans un ordre fixe.

@@ -84,8 +84,23 @@ extension RemoteServer {
 
     /// « Reprendre sur le Mac » : le téléphone passe un titre ; Music le cherche, le joue juste après le titre en cours,
     /// saute dessus et se cale sur la même seconde. Un titre de la bibliothèque se lance directement.
-    func handoffToMac(title: String, artist: String, position: Double) {
+    func handoffToMac(title: String, artist: String, position: Double, app: String = "") {
         OneAtATime.log("reprise sur le Mac : « \(title) »")
+        let asked = Date()
+        let seek = { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                guard let self, position > 3 else { return }
+                self.model.scrub(to: position + Date().timeIntervalSince(asked)); self.model.endScrub()
+            }
+        }
+        // Ça jouait dans Deezer sur le téléphone : on reprend dans Deezer sur le Mac, s'il est là.
+        if app == "deezer" {
+            return model.players.deezer.handoff(title: title, artist: artist, duration: 0) { [weak self] ok, _ in
+                DispatchQueue.main.async {
+                    if ok { seek() } else { self?.handoffToMac(title: title, artist: artist, position: position) }
+                }
+            }
+        }
         Search.match(title: title, artist: artist, duration: 0) { [weak self] id in
             guard let self else { return }
             DispatchQueue.main.async {
@@ -95,12 +110,25 @@ extension RemoteServer {
                 }
                 NowQueue.run("add", item: id, after: "0") { _ in
                     self.model.next()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                        if position > 3 { self.model.scrub(to: position); self.model.endScrub() }
-                    }
+                    seek()
                 }
             }
         }
+    }
+
+    /// « Continuer sur le téléphone » : on lui dit quoi jouer et à quelle seconde. Le Mac ne se tait
+    /// que lorsque le téléphone répond que ça joue (`handoff_result`).
+    func handoffToPhone(_ phone: Phone) {
+        guard let track = model.track, !track.title.isEmpty else { return }
+        let message: [String: Any] = ["type": "handoff_to_phone", "title": track.title, "artist": track.artist,
+                                      "position": track.position(at: Date()), "playing": track.isPlaying,
+                                      "app": track.bundleID == DeezerPilot.bundle ? "deezer" : "apple"]
+        for (key, client) in clients where key.hashValue == phone.id { send(message, to: client) }
+    }
+
+    /// Fait venir sur le Mac ce que joue ce téléphone : c'est lui qui répond par `handoff_to_mac`.
+    func pullFromPhone(named name: String) {
+        for (key, client) in clients where names[key] == name { send(["type": "handoff_pull"], to: client) }
     }
 
     /// Un téléphone dit où il en est.

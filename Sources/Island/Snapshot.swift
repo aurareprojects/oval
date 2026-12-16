@@ -89,6 +89,10 @@ enum Snapshot {
             model.keep(one)
             model.page = state == "notifs" ? -1 : -2
         }
+        if state == "devices" || state == "controls" {      // le bouton d'appareils, menu ouvert ou non
+            model.phones = [Phone(id: 1, name: "Galaxy S25 de Andy")]
+            model.devicesOpen = state == "devices"
+        }
         if state == "files" { model.phones = [Phone(id: 1, name: "Galaxy S25")]; model.dropActive = true }
         if state == "multi" { model.phones = [Phone(id: 1, name: "Galaxy S25"), Phone(id: 2, name: "Pixel 9")]; model.dropActive = true; model.dropIndex = 1 }
         if state == "sending" || state == "received" {

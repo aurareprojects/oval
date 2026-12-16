@@ -17,6 +17,8 @@ final class Tr {
     private static void add(String fr, String en) { EN.put(fr, en); }
 
     static {
+        add("Ce Mac", "This Mac"); add("Ce téléphone", "This phone"); add("en cours", "playing");
+        add("Continuer ici, à", "Continue here, at"); add("Le titre n'a pas pu être lancé ici", "Couldn't play this song here");
         add("Sur le Mac", "On the Mac"); add("Sur le téléphone", "On the phone"); add("Reprendre ici", "Play here");
         add("Reprendre sur le Mac", "Play on Mac"); add("Le Mac cherche le titre…", "The Mac is looking for it…"); add("Agenda", "Agenda"); add("Rien aujourd'hui", "Nothing today"); add("Haut-parleur", "Speaker"); add("Écouteurs Bluetooth", "Bluetooth headphones"); add("Écouteurs", "Headphones");
         add("Notifications", "Notifications"); add("Tout effacer", "Clear all"); add("Rien de neuf", "Nothing new"); add("Effacer", "Clear");

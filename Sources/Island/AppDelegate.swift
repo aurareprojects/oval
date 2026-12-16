@@ -68,7 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "capsule.fill", accessibilityDescription: "Mirror")
         let server = RemoteServer(model: island!.model)
-        island!.model.takeFromPhone = { [weak server] phone in server?.handoffToMac(title: phone.title, artist: phone.artist, position: phone.position) }
+        island!.model.takeFromPhone = { [weak server] phone in server?.pullFromPhone(named: phone.phone) }
+        island!.model.sendToPhone = { [weak server] phone in server?.handoffToPhone(phone) }
         self.server = server
         // Une pochette de Deezer arrive : l'îlot se redessine, les téléphones reçoivent la liste avec ses pochettes.
         ArtFetch.onLoad = { [weak server, weak model = island!.model] in

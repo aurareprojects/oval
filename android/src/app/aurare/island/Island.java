@@ -47,9 +47,9 @@ final class Island {
     private LinearLayout box;
     private ImageView pillArt, art, star;
     private BarsView pillBars, bars;
-    /** « Reprendre ici » / « Reprendre sur le Mac » : mis de côté (Andy, 16/12) — l'îlot reste une télécommande avec sa liste. Le code reste. */
-    private static final boolean HANDOFF = false;
     private TextView title, artist, tag, left, right, handoffB;
+    private ImageView deviceB;          // « sur quel appareil », ancré à droite des commandes
+    private View deviceMenu;            // son menu, quand il est ouvert
     private ProgressView progress;
     private ImageView shuffleB, prevB, playB, nextB, repeatB, copyB;
     private WindowManager.LayoutParams params;
@@ -71,7 +71,6 @@ final class Island {
         ctx = context;
         Tr.init(context);
         CrashLog.install(context);
-        handoff = new Handoff(ctx, handoffHost());
         windowContext = window == null ? context : window;
         wm = windowContext.getSystemService(WindowManager.class);
         density = context.getResources().getDisplayMetrics().density;
@@ -745,8 +744,7 @@ final class Island {
         chip2.setColor(0xE6FFFFFF);
         chip2.setCornerRadius(dp(99));
         handoffB.setBackground(chip2);
-        handoffB.setText(Tr.t("Reprendre ici"));
-        handoffB.setOnClickListener(v -> { if (last != null && last.file) { if (fileUri != null) openFile(); else if (fileCancel != null) fileCancel.run(); else fileClose(); } else if (last != null && !last.mac) toMac(last); else handoff.start(last); });
+        handoffB.setOnClickListener(v -> { if (fileUri != null) openFile(); else if (fileCancel != null) fileCancel.run(); else fileClose(); });
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hl.leftMargin = dp(6);
         tagRow.addView(handoffB, hl);
@@ -800,12 +798,23 @@ final class Island {
         repeatB = button("sym_repeat", 14, v -> command("repeat"));
         for (View v : new View[]{shuffleB, prevB, playB, nextB, repeatB}) {
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(34), dp(30));
-            cl.leftMargin = cl.rightMargin = dp(10);
+            cl.leftMargin = cl.rightMargin = dp(8);
             controls.addView(v, cl);
         }
+        deviceB = new ImageView(ctx);
+        deviceB.setImageDrawable(new DeviceGlyph(DeviceGlyph.BOTH, density));
+        deviceB.setScaleType(ImageView.ScaleType.CENTER);
+        deviceB.setOnClickListener(v -> { if (deviceMenu != null) closeDevices(); else openDevices(); });
+        FrameLayout controlsRow = new FrameLayout(ctx);
+        controlsRow.setClipChildren(false);
+        controlsRow.addView(controls, new FrameLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams dv = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.END | Gravity.CENTER_VERTICAL);
+        dv.rightMargin = -dp(9);
+        controlsRow.addView(deviceB, dv);
         LinearLayout.LayoutParams cm = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cm.topMargin = dp(10);
-        box.addView(controls, cm);
+        box.setClipChildren(false);
+        box.addView(controlsRow, cm);
         box.setPadding(dp(SIDE), 0, dp(SIDE), dp(24));
 
         // Un toucher à côté referme ; un glissé vers le haut aussi.
@@ -973,10 +982,9 @@ final class Island {
         String grade = now.badge.equals("hires") ? "Hi-Res Lossless" : now.badge.equals("lossless") ? "Lossless" : now.badge.equals("atmos") ? "Dolby Atmos" : now.badge.equals("hifi") ? "HiFi" : now.badge.startsWith("kbps:") ? now.badge.substring(5) : "";
         String line = !grade.isEmpty() ? grade : where;      // comme sur le Mac : la qualité seule ; sinon, où ça sort
         tag.setText(line.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone") : line);
-        // Sur le Mac qui joue : « Reprendre ici » ; sur le téléphone, avec un Mac relié : « Reprendre sur le Mac ».
-        boolean toMac = !now.mac && !now.file && now.playing && RemoteService.linked();
-        handoffB.setText(Tr.t(toMac ? "Reprendre sur le Mac" : "Reprendre ici"));
-        handoffB.setVisibility(HANDOFF && ((now.mac && now.playing && handoff.idle()) || toMac) ? View.VISIBLE : View.GONE);
+        handoffB.setVisibility(View.GONE);
+        // Le bouton « sur quel appareil » : quand il y a les deux, le Mac et ce téléphone.
+        deviceB.setVisibility(!now.file && !now.remembered && RemoteService.linked() ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
         // Deezer : « HiFi » dans un petit cadre, sans l'icône de l'app ; « 320 kbit/s » en texte seul (comme sur le Mac).
         if (now.badge.equals("hifi")) {
@@ -1138,6 +1146,7 @@ final class Island {
         host.setKeepScreenOn(value);
         if (!value) {
             page = 0;
+            closeDevices();
             upNext.reset();
             setTyping(false);
             queueSpring.to(0, .36f, .9f, null);
@@ -1377,13 +1386,104 @@ final class Island {
     private void toMac(Now now) {
         try {
             RemoteService.sendMac("handoff_to_mac", new JSONObject().put("title", now.title).put("artist", now.artist)
-                    .put("position", now.now() / 1000.0));
+                    .put("position", now.now() / 1000.0).put("app", PhoneQueue.DEEZER.equals(now.app) ? "deezer" : "apple"));
         } catch (org.json.JSONException ignored) {
             return;
         }
-        if (now.playing) PhoneWatch.control(ctx, "play", true);   // « play » avec playing = vrai : met en pause
-        Toast.makeText(ctx, Tr.t("Le Mac cherche le titre…"), Toast.LENGTH_SHORT).show();
-        handoffB.setVisibility(View.GONE);
+        if (now.playing) PhoneWatch.control(ctx, "toggle", true);
+        toast(Tr.t("Le Mac cherche le titre…"));
+    }
+
+    /** Le Mac réclame ce que joue ce téléphone. */
+    void pullToMac() {
+        Now now = PhoneWatch.phoneNow();
+        if (now != null) toMac(now);
+    }
+
+    // --- Sur quel appareil ça joue -------------------------------------------------------
+
+    private void closeDevices() {
+        final View menu = deviceMenu;
+        deviceMenu = null;
+        if (menu == null) return;
+        menu.animate().alpha(0).scaleX(.92f).scaleY(.92f).setDuration(140).withEndAction(() -> {
+            if (menu.getParent() instanceof ViewGroup) ((ViewGroup) menu.getParent()).removeView(menu);
+        }).start();
+    }
+
+    private void openDevices() {
+        final Now now = last;
+        if (now == null || island == null) return;
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(6), dp(6), dp(6), dp(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF1C1C1E);
+        bg.setCornerRadius(dp(16));
+        card.setBackground(bg);
+        card.setClickable(true);
+        String playing = now.title + " · " + Tr.t("en cours"), here = Tr.t("Continuer ici, à") + " " + format(now.now());
+        card.addView(deviceRow(DeviceGlyph.MAC, "Ce Mac", now.mac ? playing : here, now.mac, () -> { if (!now.mac) toMac(now); }));
+        card.addView(deviceRow(DeviceGlyph.PHONE, "Ce téléphone", now.mac ? here : playing, !now.mac, () -> {
+            if (!now.mac) return;
+            boolean deezer = "com.deezer.deezer-desktop".equals(now.appBundle);
+            PhoneQueue.takeOver(now.title, now.artist, now.now(), now.playing, deezer ? "deezer" : "apple", ok -> {
+                if (!ok) { toast(Tr.t("Le titre n'a pas pu être lancé ici")); return; }
+                RemoteService.macCommand("pause", null);
+                source.focus(false, SystemClock.elapsedRealtime());
+                refresh();
+            });
+        }));
+        // Au-dessus des commandes, calé à droite.
+        android.graphics.Rect at = new android.graphics.Rect(0, 0, deviceB.getWidth(), deviceB.getHeight());
+        island.offsetDescendantRectToMyCoords(deviceB, at);
+        int w = dp(236), h = dp(2 * 44 + 12);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.TOP | Gravity.START);
+        lp.leftMargin = Math.max(at.right - w, dp(6));
+        lp.topMargin = Math.max(at.top - h - dp(4), dp(6));
+        island.addView(card, lp);
+        card.setAlpha(0);
+        card.setScaleX(.92f);
+        card.setScaleY(.92f);
+        card.setPivotX(w);
+        card.setPivotY(h);
+        card.animate().alpha(1).scaleX(1).scaleY(1).setDuration(260).setInterpolator(new android.view.animation.OvershootInterpolator(1.3f)).start();
+        deviceMenu = card;
+    }
+
+    private View deviceRow(int kind, String name, String detail, boolean on, Runnable action) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), 0, dp(10), 0);
+        if (on) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0x12FFFFFF);
+            bg.setCornerRadius(dp(11));
+            row.setBackground(bg);
+        }
+        ImageView icon = new ImageView(ctx);
+        icon.setImageDrawable(new DeviceGlyph(kind, density));
+        icon.setScaleType(ImageView.ScaleType.CENTER);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        LinearLayout names = new LinearLayout(ctx);
+        names.setOrientation(LinearLayout.VERTICAL);
+        TextView a = label(13, Typeface.create("sans-serif-medium", Typeface.NORMAL), Color.WHITE);
+        a.setText(Tr.t(name));
+        TextView b = label(11, Typeface.DEFAULT, 0x8CFFFFFF);
+        b.setText(detail);
+        names.addView(a);
+        names.addView(b);
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
+        nl.leftMargin = dp(10);
+        row.addView(names, nl);
+        if (on) {
+            ImageView check = new ImageView(ctx);
+            check.setImageDrawable(new UpNext.GlyphDrawable(UpNext.GlyphDrawable.CHECK, Color.WHITE, density));
+            row.addView(check, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        }
+        row.setOnClickListener(v -> { closeDevices(); action.run(); });
+        row.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(44)));
+        return row;
     }
 
     private AgendaView agenda;
@@ -1440,18 +1540,6 @@ final class Island {
         // Le shuffle refait l'ordre de « À suivre » : on relit la liste du téléphone un instant après.
         if (action.equals("shuffle")) for (int d : new int[]{1000, 2500}) main.postDelayed(() -> { if (shown && last != null && !last.mac) feedPhoneQueue(true); }, d);
     }
-
-    // --- Reprendre ici : la musique du Mac continue dans Apple Music du téléphone ----------------------
-
-    private final Handoff handoff;
-    private Handoff.Host handoffHost() { return new Handoff.Host() {
-        @Override public void toast(String text) { Island.this.toast(text); }
-        @Override public void busy() { handoffB.setVisibility(View.GONE); }
-        @Override public void done(boolean moved) {
-            if (moved) source.focus(false, SystemClock.elapsedRealtime());
-            refresh();
-        }
-    }; }
 
     private void toast(String text) {
         android.widget.Toast.makeText(ctx, text, android.widget.Toast.LENGTH_SHORT).show();

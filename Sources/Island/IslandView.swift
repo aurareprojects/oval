@@ -150,6 +150,7 @@ struct IslandView: View {
                     SwapEqualizer(playing: track.isPlaying, colors: barColors(track), key: track.coverKey)
                         .frame(width: 22, height: 14)
                         .offset(x: barsOrigin.x, y: barsOrigin.y)
+                        .opacity(open && model.devicesOpen ? 0 : 1)     // vue AppKit : elle passerait par-dessus le menu des appareils
                 }
             }
 

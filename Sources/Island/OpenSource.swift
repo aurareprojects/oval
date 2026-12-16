@@ -6,6 +6,16 @@ enum OpenSource {
     enum Part { case album, track, artist, origin }
 
     static func open(_ track: NowPlaying, _ part: Part) {
+        // Titre ou pochette : si ça joue d'une playlist ou d'un album, c'est là qu'on va ;
+        // sinon (station, mix…), le morceau dans son album.
+        var part = part
+        if part == .track || part == .album, let from = track.from {
+            let deezer = track.bundleID == DeezerPilot.bundle
+            if deezer ? from.path.contains("playlist") || from.path.contains("album")
+                      : track.bundleID == Player.music.rawValue && (from.kind.contains("playlist") || from.kind.contains("album")) {
+                part = .origin
+            }
+        }
         switch track.bundleID {
         case Player.music.rawValue: music(track, part)
         case Player.spotify.rawValue: spotify(track, part)
@@ -37,6 +47,8 @@ enum OpenSource {
             return
         }
         guard part == .track else { return catalog(track, part) }
+        // Une station ou un mix : le morceau dans son album, au catalogue.
+        if let kind = track.from?.kind, kind != "ta" && kind != "tes" { return catalog(track, part) }
         // Dans la bibliothèque : Music montre le morceau lui-même. Sinon, le catalogue.
         AppleScript.run("""
         tell application id "com.apple.Music"
@@ -68,7 +80,53 @@ enum OpenSource {
         return press(bar as! AXUIElement, depth: 0)
     }
 
+    /// Les noms d'artistes d'une ligne « SDM, Niska & Ninho », le principal d'abord.
+    private static func names(_ artist: String) -> [String] {
+        let marked = artist.replacingOccurrences(of: #"\s*(,|&| feat\.? | ft\.? | x )\s*"#, with: "\n", options: [.regularExpression, .caseInsensitive])
+        return [artist] + marked.split(separator: "\n").map(String.init)
+    }
+
+    private static func same(_ a: String, _ b: String) -> Bool {
+        a.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+    }
+
+    /// La page d'un artiste, cherchée par son nom exact. Passer par le morceau menait chez
+    /// l'autre artiste dès qu'il y avait un featuring. Plusieurs artistes du même nom (il y a
+    /// six « SDM ») : celui qui a l'album en cours d'écoute, sinon le premier.
+    private static func artistPage(_ track: NowPlaying, names left: [String]) {
+        guard let name = left.first else { return catalog(track, .track) }
+        let country = Locale.current.region?.identifier ?? "FR"
+        Task {
+            func results(_ path: String, _ query: [String: String]) async -> [[String: Any]] {
+                var url = URLComponents(string: "https://itunes.apple.com/" + path)!
+                url.queryItems = query.map { .init(name: $0.key, value: $0.value) } + [.init(name: "country", value: country)]
+                guard let (data, _) = try? await URLSession.shared.data(from: url.url!),
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+                return json["results"] as? [[String: Any]] ?? []
+            }
+            let homonyms = await results("search", ["term": name, "entity": "musicArtist", "limit": "10"])
+                .filter { same($0["artistName"] as? String ?? "", name) }
+            var best = homonyms.first
+            if homonyms.count > 1, !track.album.isEmpty {
+                for artist in homonyms.prefix(6) {
+                    guard let id = artist["artistId"] as? Int else { continue }
+                    let albums = await results("lookup", ["id": String(id), "entity": "album", "limit": "100"])
+                    if albums.contains(where: { same($0["collectionName"] as? String ?? "", track.album) }) { best = artist; break }
+                }
+            }
+            let link = best?["artistLinkUrl"] as? String
+            await MainActor.run {
+                if let link, let target = URL(string: link.replacingOccurrences(of: "https://", with: "music://")) {
+                    NSWorkspace.shared.open(target)
+                } else {
+                    artistPage(track, names: Array(left.dropFirst()))
+                }
+            }
+        }
+    }
+
     private static func catalog(_ track: NowPlaying, _ part: Part) {
+        if part == .artist { return artistPage(track, names: names(track.artist)) }
         var url = URLComponents(string: "https://itunes.apple.com/search")!
         url.queryItems = [.init(name: "term", value: "\(track.artist) \(track.title)"), .init(name: "entity", value: "song"),
                           .init(name: "limit", value: "10"),
@@ -76,9 +134,11 @@ enum OpenSource {
         URLSession.shared.dataTask(with: url.url!) { data, _, _ in
             let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
             let results = json?["results"] as? [[String: Any]] ?? []
-            // Le même album d'abord, sinon le premier résultat.
-            let hit = results.first { ($0["collectionName"] as? String)?.caseInsensitiveCompare(track.album) == .orderedSame }
-                ?? results.first
+            // Le même titre dans le même album d'abord, puis le même album, puis le même titre.
+            let album = { (r: [String: Any]) in same(r["collectionName"] as? String ?? "", track.album) }
+            let title = { (r: [String: Any]) in same(r["trackName"] as? String ?? "", track.title) }
+            let hit = results.first { album($0) && title($0) } ?? results.first(where: album)
+                ?? results.first(where: title) ?? results.first
             let key = part == .album ? "collectionViewUrl" : part == .artist ? "artistViewUrl" : "trackViewUrl"
             DispatchQueue.main.async {
                 if let link = hit?[key] as? String,

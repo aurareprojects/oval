@@ -487,6 +487,17 @@ public class RemoteService extends Service {
                 publish();
                 break;
             }
+            case "handoff_to_phone":
+                PhoneQueue.takeOver(message.optString("title"), message.optString("artist"),
+                        (long) (message.optDouble("position", 0) * 1000), message.optBoolean("playing", true), message.optString("app"), ok -> {
+                            try {
+                                send("handoff_result", new JSONObject().put("ok", (boolean) ok));
+                            } catch (Exception ignored) {
+                            }
+                            if (!ok) android.widget.Toast.makeText(this, Tr.t("Le titre n'a pas pu être lancé ici"), android.widget.Toast.LENGTH_SHORT).show();
+                        });
+                break;
+            case "handoff_pull": island.pullToMac(); break;
             case "file_offer": receiveFile(message); break;
             case "file_cancel": FileReceiver.cancel(message.optString("id")); break;
             case "queue": island.queueMessage(message); break;

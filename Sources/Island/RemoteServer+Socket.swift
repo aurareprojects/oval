@@ -151,7 +151,9 @@ extension RemoteServer {
         case "handoff_to_mac":
             guard let title = message["title"] as? String, !title.isEmpty else { return }
             handoffToMac(title: String(title.prefix(200)), artist: String((message["artist"] as? String ?? "").prefix(200)),
-                         position: message["position"] as? Double ?? 0)
+                         position: message["position"] as? Double ?? 0, app: message["app"] as? String ?? "")
+        case "handoff_result":
+            if message["ok"] as? Bool == true, model.track?.isPlaying == true { model.togglePlay() }
         case "search":
             let query = String((message["q"] as? String ?? "").prefix(100)).trimmingCharacters(in: .whitespaces)
             guard !query.isEmpty, canAdd else { return }

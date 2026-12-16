@@ -63,7 +63,8 @@ struct ExpandedContent: View {
 
                 ProgressRow(model: model, track: track)
 
-                HStack(spacing: 20) {
+                ZStack(alignment: .trailing) {
+                HStack(spacing: 16) {
                     ControlButton(symbol: "shuffle", size: 14, on: track.shuffle, action: model.toggleShuffle)
                         .opacity(track.shuffle == nil || !settings.showShuffle ? 0 : 1)
                         .disabled(!settings.showShuffle)
@@ -76,7 +77,27 @@ struct ExpandedContent: View {
                         .opacity(track.repeatMode == nil || !settings.showRepeat ? 0 : 1)
                         .disabled(!settings.showRepeat)
                 }
+                .frame(maxWidth: .infinity)
+                // Sur quel appareil ça joue : seulement quand un téléphone est branché.
+                if !model.phones.isEmpty {
+                    ControlButton(symbol: "laptopcomputer.and.iphone", size: 13) {
+                        withAnimation(Theme.open) { model.devicesOpen.toggle() }
+                    }
+                    .offset(x: 8)
+                }
+                }
             }
+            .overlay(alignment: .bottomTrailing) {
+                if model.devicesOpen {
+                    ZStack(alignment: .bottomTrailing) {
+                        Color.black.opacity(0.001)      // un clic à côté referme
+                            .onTapGesture { withAnimation(Theme.close) { model.devicesOpen = false } }
+                        DeviceMenu(model: model, track: track).padding(.bottom, 36)
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)))
+                }
+            }
+            .onDisappear { model.devicesOpen = false }
             .padding(.horizontal, side)
             .foregroundStyle(.white)
         }
@@ -151,12 +172,6 @@ struct SourceRow: View {
                     .foregroundStyle(.white.opacity(0.6))
                 }
                 Spacer(minLength: 4)
-                // Un téléphone joue : on le dit, et un clic reprend ce titre sur le Mac.
-                if let phone = model.phoneNow {
-                    // Simple information (la reprise sur le Mac est mise de côté : télécommande + liste d'attente seulement).
-                    Text("\(phone.phone) : \(phone.title)").font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                        .foregroundStyle(.white.opacity(0.6))
-                }
                 // Le sélecteur de sortie du son (OutputMenu) est gardé plus bas, caché : à remettre ici si besoin.
                 if showsOutputMenu { OutputMenu(model: model) }
             }
@@ -293,5 +308,58 @@ struct OutputMenu: View {
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).frame(maxWidth: 120, alignment: .trailing)
         .help(tr("Changer la sortie du son"))
+    }
+}
+
+/// Le Mac et les téléphones branchés : celui qui joue est coché, un clic sur l'autre y continue le morceau.
+struct DeviceMenu: View {
+    @ObservedObject var model: IslandModel
+    let track: NowPlaying
+
+    var body: some View {
+        VStack(spacing: 2) {
+            row("laptopcomputer", tr("Ce Mac"),
+                detail: track.isPlaying ? "\(track.title) · \(tr("en cours"))" : model.phoneNow.map { _ in tr("Continuer ici") } ?? track.title,
+                on: track.isPlaying) {
+                if !track.isPlaying, let phone = model.phoneNow { model.takeFromPhone?(phone) }
+            }
+            ForEach(model.phones, id: \.id) { phone in
+                let playing = model.phoneNow?.phone == phone.name
+                row("iphone", phone.name,
+                    detail: playing ? "\(model.phoneNow?.title ?? "") · \(tr("en cours"))" : "\(tr("Continuer ici, à")) \(clock)",
+                    on: playing && !track.isPlaying) {
+                    if !playing { model.sendToPhone?(phone) }
+                }
+            }
+        }
+        .padding(6)
+        .frame(width: 236)
+        .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var clock: String {
+        let s = Int(track.position(at: Date()))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    private func row(_ symbol: String, _ name: String, detail: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            withAnimation(Theme.close) { model.devicesOpen = false }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 14)).frame(width: 20)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                    Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)) }
+            }
+            .padding(.horizontal, 10).frame(height: 42)
+            .background(on ? Color.white.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.96))
     }
 }

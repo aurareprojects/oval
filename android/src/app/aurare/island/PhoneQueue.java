@@ -543,4 +543,70 @@ final class PhoneQueue {
         String id = o == null ? "" : o.optString("id");
         return id.isEmpty() ? null : id;
     }
+
+    // --- « Continuer ici » : un titre venu du Mac ------------------------------------------------------
+
+    private static String plain(String title) {
+        return java.text.Normalizer.normalize(String.valueOf(title), java.text.Normalizer.Form.NFD).toLowerCase()
+                .replaceAll("\\(.*?\\)|\\[.*?\\]", "").replaceAll("[^\\p{L}\\p{N}]", "");
+    }
+
+    private static boolean sameTitle(String a, String b) {
+        String x = plain(a), y = plain(b);
+        return !x.isEmpty() && !y.isEmpty() && (x.startsWith(y) || y.startsWith(x));
+    }
+
+    /**
+     * Fait jouer ce titre sur le téléphone, à cette seconde : dans l'app demandée (« deezer » ou « apple ») si elle
+     * est ouverte, sinon dans l'autre. `done` reçoit vrai une fois que ça joue, faux au bout de 15 s.
+     */
+    static void takeOver(String title, String artist, long positionMs, boolean wasPlaying, String app, Consumer<Boolean> done) {
+        String first = "deezer".equals(app) ? DEEZER : APPLE, second = DEEZER.equals(first) ? APPLE : DEEZER;
+        MediaController found = PhoneWatch.controllerFor(first);
+        if (found == null) found = PhoneWatch.controllerFor(second);
+        if (found == null) { done.accept(false); return; }
+        final MediaController c = found;
+        final boolean deezer = DEEZER.equals(c.getPackageName());
+        final long started = android.os.SystemClock.elapsedRealtime();
+        android.media.MediaMetadata m = c.getMetadata();
+        if (m != null && sameTitle(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title)) {
+            c.getTransportControls().play();                    // il y est déjà
+        } else {
+            if (deezer) release();
+            net.execute(() -> {
+                String id = deezer ? deezerTrack(title, artist, "id") : appleTrack(title, artist);
+                if (id == null) return;
+                main.post(() -> {
+                    if (deezer) c.getTransportControls().playFromUri(Uri.parse("https://www.deezer.com/track/" + id), null);
+                    else add(c, new String[]{id}, AFTER_CURRENT, () -> {
+                        c.getTransportControls().skipToNext();
+                        c.getTransportControls().play();
+                    });
+                });
+            });
+        }
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                long waited = android.os.SystemClock.elapsedRealtime() - started;
+                android.media.MediaMetadata meta = c.getMetadata();
+                PlaybackState st = c.getPlaybackState();
+                if (st != null && st.getState() == PlaybackState.STATE_PLAYING && meta != null
+                        && sameTitle(meta.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title)) {
+                    c.getTransportControls().seekTo(positionMs + (wasPlaying ? waited : 0));
+                    done.accept(true);
+                } else if (waited > 15_000) done.accept(false);
+                else main.postDelayed(this, 400);
+            }
+        }, 600);
+    }
+
+    private static String appleTrack(String title, String artist) {
+        JSONArray rows = results("search?entity=song&limit=15&term=" + Uri.encode(title + " " + artist));
+        String id = null;
+        for (int i = rows == null ? -1 : rows.length() - 1; i >= 0; i--) {
+            JSONObject row = rows.optJSONObject(i);
+            if (id == null || sameTitle(row.optString("trackName"), title)) id = row.optString("trackId");
+        }
+        return id;
+    }
 }
