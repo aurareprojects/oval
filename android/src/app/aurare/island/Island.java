@@ -634,6 +634,8 @@ final class Island {
             @Override public void resized() { queueResized(); }
         });
         queueBox = new LinearLayout(ctx);
+        queueBox.setClipChildren(false);         // le noir des lignes de la liste déborde dans les marges
+        queueBox.setClipToPadding(false);
         queueBox.addView(upNext.view, new LinearLayout.LayoutParams(-1, upNext.heightPx()));
         // L'agenda prend la place de la liste quand on glisse de côté (sous le lecteur), et la rend de même.
         agenda = new AgendaView(ctx);

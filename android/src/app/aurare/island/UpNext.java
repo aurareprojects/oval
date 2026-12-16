@@ -82,6 +82,7 @@ final class UpNext {
         density = context.getResources().getDisplayMetrics().density;
         view = new LinearLayout(ctx);
         view.setOrientation(LinearLayout.VERTICAL);
+        view.setClipChildren(false);             // la liste déborde de 8 dp de chaque côté (le noir de ses lignes)
 
         title = new TextView(ctx);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.SECTION);
@@ -185,11 +186,11 @@ final class UpNext {
         toTop.setOnClickListener(v -> scroll.smoothScrollTo(0, 0));
         FrameLayout.LayoutParams tt = new FrameLayout.LayoutParams(dp(Tokens.TO_TOP), dp(Tokens.TO_TOP), Gravity.BOTTOM | Gravity.END);
         tt.bottomMargin = dp(8);
-        tt.rightMargin = dp(4);
+        tt.rightMargin = dp(12);
         listBox.addView(toTop, tt);
         scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> fades());
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, 0, 1);
-        sl.topMargin = 0;
+        sl.leftMargin = sl.rightMargin = -dp(8);  // pochettes et icônes restent alignées sur la barre de recherche
         view.addView(listBox, sl);
 
         empty = new TextView(ctx);
@@ -471,7 +472,7 @@ final class UpNext {
         final boolean swipeable = result ? !added.contains(s.title) : canMove;
         // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
         final int buttons = canLaunch ? 4 : 2;
-        final float reach = buttons * Tokens.ACTION + (buttons - 1) * Tokens.ACTION_GAP;
+        final float reach = buttons * Tokens.ACTION + (buttons - 1) * Tokens.ACTION_GAP + 8;
         if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
             LinearLayout actions = new LinearLayout(ctx);
@@ -488,7 +489,7 @@ final class UpNext {
                 }
             }
             FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL);
-            al.leftMargin = 0;   // aligné sur la pochette ; c'est la ligne qui glisse assez loin pour les laisser libres
+            al.leftMargin = dp(8);   // aligné sur la pochette
             holder.addView(actions, al);
         }
         final boolean removable = !result && canRemove && swipeable;
@@ -501,7 +502,9 @@ final class UpNext {
             binBg.setShape(GradientDrawable.OVAL);
             bin.setBackground(binBg);
             bin.setVisibility(View.INVISIBLE);
-            holder.addView(bin, new FrameLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION), Gravity.CENTER_VERTICAL | Gravity.END));
+            FrameLayout.LayoutParams binAt = new FrameLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION), Gravity.CENTER_VERTICAL | Gravity.END);
+            binAt.rightMargin = dp(8);
+            holder.addView(bin, binAt);
         }
         holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
         if (swipeable && revealed == null && trackOf(s.key).equals(keepOpen)) {

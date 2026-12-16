@@ -8,7 +8,8 @@ struct UpNextPanel: View {
     let side: CGFloat
 
     static let row: CGFloat = Tokens.row
-    /// Marge à gauche de la pochette et à droite de la poignée.
+    /// Le noir d'une ligne déborde d'autant de chaque côté de la liste (pour recouvrir proprement les icônes
+    /// au balayage) ; pochettes, icônes et poignée restent alignées sur la barre de recherche.
     static let rowPad: CGFloat = 8
     /// Hauteur de la barre de recherche (plus haute que la ligne d'une liste, comme sur le téléphone).
     static let field: CGFloat = Tokens.field
@@ -80,12 +81,13 @@ struct UpNextPanel: View {
                             .offset(y: -0.5)
                             .frame(width: Tokens.toTop, height: Tokens.toTop).background(Color(white: 0.22), in: Circle())
                     }
-                    .buttonStyle(.plain).padding(.trailing, 4).padding(.bottom, Tokens.fieldGap).help("Revenir en haut")
+                    .buttonStyle(.plain).padding(.trailing, 4 + Self.rowPad).padding(.bottom, Tokens.fieldGap).help("Revenir en haut")
                     .transition(.opacity)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: atTop)
             .animation(.easeInOut(duration: 0.2), value: atBottom)
+            .padding(.horizontal, -Self.rowPad)
             }
         }
         .padding(.horizontal, side)
@@ -192,7 +194,7 @@ private struct UpNextRow: View {
     var body: some View {
         let dragging = model.queueDrag?.key == item.key
         let buttons: CGFloat = model.canShowQueue ? 4 : 2
-        let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap
+        let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap + UpNextPanel.rowPad
         let x = model.queueSwipe?.key == item.key ? model.queueSwipe!.x : (model.queueRevealed == item.key ? width : 0)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
 
@@ -206,7 +208,7 @@ private struct UpNextRow: View {
                     LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "album") }
                 }
             }
-            .padding(.leading, 0)   // alignés sur la pochette : c'est la ligne qui glisse assez loin pour les laisser libres
+            .padding(.leading, UpNextPanel.rowPad)   // alignés sur la pochette
             .opacity(min(max(x, 0) / 40, 1))
 
             // Balayée vers la gauche : la corbeille, qui rougit quand lâcher suffit à retirer le titre.
@@ -217,6 +219,7 @@ private struct UpNextRow: View {
                     .opacity(min(-x / 40, 1))
                     .animation(.spring(response: 0.3, dampingFraction: 0.7), value: -x >= IslandModel.removeAt)
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, UpNextPanel.rowPad)
             }
 
             HStack(spacing: 10) {
@@ -341,7 +344,7 @@ private struct SearchRow: View {
         let added = model.searchAdded.contains(hit.key)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
         let buttons: CGFloat = model.canShowQueue ? 4 : 2
-        let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap
+        let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap + UpNextPanel.rowPad
         let x = model.queueSwipe?.key == hit.key ? model.queueSwipe!.x : (model.queueRevealed == hit.key ? width : 0)
 
         ZStack(alignment: .leading) {
@@ -353,6 +356,7 @@ private struct SearchRow: View {
                     LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.searchLaunch(hit, kind: "album") }
                 }
             }
+            .padding(.leading, UpNextPanel.rowPad)
             .opacity(min(x / 40, 1))
 
             HStack(spacing: 10) {
