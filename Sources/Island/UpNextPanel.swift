@@ -177,7 +177,7 @@ private enum QueueArt {
     private static var cache: [String: NSImage] = [:]
 
     static func image(_ item: NowQueue.Item) -> NSImage? {
-        guard let data = item.art ?? ArtFetch.data(item.artURL) else { return nil }
+        guard let data = ArtFetch.data(for: item) else { return nil }
         let key = "\(item.track)|\(data.count)"
         if let image = cache[key] { return image }
         guard let image = NSImage(data: data) else { return nil }

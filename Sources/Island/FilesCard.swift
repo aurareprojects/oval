@@ -4,6 +4,8 @@ import SwiftUI
 /// un fichier envoyé par le téléphone s'y montre aussi. Trois états : déposer, en cours, fini.
 struct FilesCard: View {
     @ObservedObject var model: IslandModel
+    /// La marge du lecteur : la vignette tombe à la même place que la pochette.
+    let side: CGFloat
 
     var body: some View {
         Group {
@@ -12,7 +14,7 @@ struct FilesCard: View {
             else if let note = model.fileNote { message(note) }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 22)
+        .padding(.horizontal, model.dropActive ? 22 : side)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

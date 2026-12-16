@@ -758,14 +758,30 @@ final class UpNext {
 
     private void picture(Song s, ImageView cover) {
         cover.setImageResource(R.drawable.cover_note);      // la note de musique tant que la pochette n'est pas là (comme sur le Mac)
-        if (s.art == null || s.art.isEmpty()) return;
-        Bitmap known = pictures.get(s.art);
+        boolean given = s.art != null && !s.art.isEmpty();
+        String id = given ? s.art : "find:" + s.title + "|" + s.artist;
+        Bitmap known = pictures.get(id);
         if (known != null) { cover.setImageBitmap(known); return; }
-        host.art(s.art, bitmap -> {
-            if (bitmap == null) return;
-            pictures.put(s.art, bitmap);
-            cover.setImageBitmap(bitmap);
-        });
+        load(s, cover, id, given ? 0 : 3);
+    }
+
+    /** Trois essais à l'adresse donnée ; puis (ou tout de suite, sans adresse : radio, mix, Flow) la pochette cherchée par titre et artiste. */
+    private void load(Song s, ImageView cover, String id, int tries) {
+        if (tries >= 3) {
+            CoverFind.find(ctx, s.title, s.artist, bitmap -> {
+                if (bitmap == null) return;
+                pictures.put(id, bitmap);
+                cover.setImageBitmap(bitmap);
+            });
+            return;
+        }
+        java.util.function.Consumer<Bitmap> got = bitmap -> {
+            if (bitmap != null) {
+                pictures.put(id, bitmap);
+                cover.setImageBitmap(bitmap);
+            } else cover.postDelayed(() -> load(s, cover, id, tries + 1), 700L * (tries + 1) * (tries + 1));
+        };
+        host.art(s.art, got);
     }
 
     private void add(Song s, boolean last) {

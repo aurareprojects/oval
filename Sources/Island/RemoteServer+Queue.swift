@@ -106,7 +106,7 @@ extension RemoteServer {
         let mine = model.piloted || (model.track.map { $0.bundleID == model.players.elected } ?? false)
         let items: [[String: Any]] = (mine ? NowQueue.upcoming(upNext.items, current: model.track?.title) : []).map { item in
             var art = ""
-            if let data = item.art ?? ArtFetch.data(item.artURL) {
+            if let data = ArtFetch.data(for: item) {
                 art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
                 queueArt[art] = data
             }
