@@ -125,6 +125,10 @@ extension RemoteServer {
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
         case "queue_get": readQueue()
         case "file_status": fileStatus(message, from: connection)
+        case "prefs_get": send(prefsMessage(), to: connection)
+        case "prefs_set":
+            setPref(message["key"] as? String ?? "", message["value"] as? Bool)
+            send(prefsMessage(), to: connection)
         case "phone_notif": showNotification(message)
         case "notif_remove": model.notifsGone(Set((message["keys"] as? [String] ?? []).prefix(100)))
         case "phone_mic": phoneMic(message["on"] as? Bool ?? false, from: ObjectIdentifier(connection))

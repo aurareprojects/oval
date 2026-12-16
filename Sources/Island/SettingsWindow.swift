@@ -7,8 +7,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
     // Comme Réglages Système : largeur fixe, hauteur entre deux bornes, pas de plein écran.
-    private static let width: CGFloat = 628
-    private static let heights: ClosedRange<CGFloat> = 600...860
+    private static let width: CGFloat = 860
+    private static let heights: ClosedRange<CGFloat> = 620...1000
 
     func windowWillResize(_ sender: NSWindow, to size: NSSize) -> NSSize {
         NSSize(width: Self.width, height: min(max(size.height, Self.heights.lowerBound), Self.heights.upperBound))
@@ -16,7 +16,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     func show() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 690),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 760),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
             w.title = "Préférences de Mirror"
@@ -31,7 +31,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             let host = NSHostingView(rootView: SettingsView(settings: .shared))
             host.sizingOptions = []
             w.contentView = host
-            w.setContentSize(NSSize(width: Self.width, height: 690))
+            w.setContentSize(NSSize(width: Self.width, height: 760))
             w.contentMinSize = NSSize(width: Self.width, height: Self.heights.lowerBound)
             w.contentMaxSize = NSSize(width: Self.width, height: Self.heights.upperBound)
             w.collectionBehavior = [.fullScreenNone]
@@ -44,46 +44,33 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 }
 
+// Les mêmes sept pages, dans le même ordre, que sur Android (web/remote.html).
 private struct Page: Identifiable {
     let id, title, symbol: String
-    let color: Color
-    var soon = false
 }
 
-private func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
-
-private let general = Page(id: "general", title: "Général", symbol: "gearshape.fill", color: rgb(130, 128, 125))
-private let battery = Page(id: "battery", title: "Batterie", symbol: "bolt.fill", color: rgb(232, 148, 104))
-private let connectivity = Page(id: "connectivity", title: "Connectivité", symbol: "headphones", color: rgb(85, 190, 138))
-private let focus = Page(id: "focus", title: "Concentration", symbol: "moon.fill", color: rgb(96, 100, 228))
-private let display = Page(id: "display", title: "Écran", symbol: "sun.max.fill", color: rgb(165, 92, 232))
-private let sound = Page(id: "sound", title: "Son", symbol: "speaker.wave.2.fill", color: rgb(212, 88, 222))
-private let quality = Page(id: "quality", title: "Qualité audio", symbol: "waveform", color: rgb(60, 170, 200))
-private let playing = Page(id: "playing", title: "Lecture en cours", symbol: "play.fill", color: rgb(224, 86, 106))
-private let calendar = Page(id: "calendar", title: "Calendrier", symbol: "calendar", color: .white)
-private let tray = Page(id: "tray", title: "Fichiers", symbol: "tray.fill", color: rgb(130, 128, 125), soon: true)
-private let lock = Page(id: "lock", title: "Écran verrouillé", symbol: "lock.fill", color: rgb(30, 30, 32))
-private let phone = Page(id: "phone", title: "Téléphone", symbol: "iphone", color: rgb(70, 140, 230))
-private let about = Page(id: "about", title: "À propos", symbol: "info", color: rgb(130, 128, 125))
-
-private let groups: [(String, [Page])] = [
-    ("", [general]),
-    ("Notifications", [battery, connectivity, focus, display, sound]),
-    ("Audio", [quality]),
-    ("Activités en direct", [playing, calendar, tray, lock]),
-    ("Mirror", [phone, about]),
+private let pages = [
+    Page(id: "general", title: "Général", symbol: "gearshape"),
+    Page(id: "playing", title: "Lecture", symbol: "play"),
+    Page(id: "sound", title: "Son", symbol: "speaker.wave.2"),
+    Page(id: "notifications", title: "Notifications", symbol: "bell"),
+    Page(id: "calendar", title: "Calendrier", symbol: "calendar"),
+    Page(id: "phone", title: "Appareils", symbol: "iphone"),
+    Page(id: "about", title: "À propos", symbol: "info.circle"),
 ]
 
 struct SettingsView: View {
     @ObservedObject var settings: Settings
 
+    private var page: Page { pages.first { $0.id == settings.page } ?? pages[0] }
+
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: 227).background(Look.sidebar)
-            Rectangle().fill(Look.line).frame(width: 1)
+            sidebar.frame(width: 230)
+            Rectangle().fill(.white.opacity(0.05)).frame(width: 1)
             detail.frame(maxWidth: .infinity)
         }
-        .background(Look.background)
+        .background(Halo())
         .id(settings.language)          // la langue change : tout se redessine
         .font(.system(size: 13, weight: .medium))
         .foregroundStyle(.white.opacity(0.92))
@@ -91,67 +78,61 @@ struct SettingsView: View {
     }
 
     private var sidebar: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 1) {
-                ForEach(groups, id: \.0) { title, pages in
-                    if !title.isEmpty {
-                        Text(tr(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
-                            .padding(.leading, 8).padding(.top, 17).padding(.bottom, 6)
-                    }
-                    ForEach(pages) { page in
-                        HStack(spacing: 9) {
-                            PageIcon(symbol: page.symbol, color: page.color)
-                            Text(tr(page.title)).font(.system(size: 13.5, weight: .medium))
-                            Spacer()
-                            if page.soon {
-                                Text(tr("Bientôt")).font(.system(size: 10, weight: .semibold))
-                                    .padding(.horizontal, 7).frame(height: 18)
-                                    .overlay(Capsule().stroke(Look.line, lineWidth: 1))
-                            }
-                        }
-                        .padding(.horizontal, 8)
-                        .frame(height: 37)
-                        .background(settings.page == page.id ? Color.white.opacity(0.08) : .clear,
-                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .contentShape(Rectangle())
-                        .opacity(page.soon ? 0.45 : 1)
-                        .onTapGesture { if !page.soon { settings.page = page.id } }
-                    }
+        VStack(alignment: .leading, spacing: 3) {
+            Wordmark().frame(height: 34).padding(.leading, 12).padding(.bottom, 24)
+            ForEach(pages) { item in
+                let on = item.id == page.id
+                HStack(spacing: 11) {
+                    Image(systemName: item.symbol).font(.system(size: 14, weight: .medium)).frame(width: 19)
+                    Text(tr(item.title)).font(.system(size: 13.5, weight: .medium))
+                    Spacer()
                 }
+                .foregroundStyle(on ? Look.lavender : .white.opacity(0.55))
+                .padding(.horizontal, 12)
+                .frame(height: 40)
+                .background(on ? Look.lavender.opacity(0.12) : .clear, in: Capsule())
+                .overlay(Capsule().stroke(on ? Look.lavender.opacity(0.25) : .clear, lineWidth: 1))
+                .contentShape(Capsule())
+                .onTapGesture { settings.page = item.id }
             }
-            .padding(.horizontal, 17)
+            Spacer()
         }
-        .padding(.top, 54)
+        .padding(.horizontal, 16).padding(.top, 66)
     }
 
     private var detail: some View {
-        let page = groups.flatMap(\.1).first { $0.id == settings.page } ?? general
-        return VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                PageIcon(symbol: page.symbol, color: page.color)
-                Text(tr(page.title)).font(.system(size: 16, weight: .bold))
-                Spacer()
-            }
-            .padding(.horizontal, 17)
-            .frame(height: 54)
+        VStack(spacing: 0) {
+            LivePill().padding(.top, 34).padding(.bottom, 26)
             ScrollView {
                 VStack(spacing: 14) {
+                    Text(tr(page.title)).font(.system(size: 26, weight: .semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 2)
                     switch page.id {
-                    case "battery": BatteryPage(settings: settings)
-                    case "connectivity": ConnectivityPage(settings: settings)
-                    case "focus": FocusPage(settings: settings)
-                    case "display": DisplayPage(settings: settings)
-                    case "sound": SoundPage(settings: settings)
-                    case "quality": QualityPage(settings: settings)
-                    case "playing": PlayingPage(settings: settings)
+                    case "playing":
+                        PlayingPage(settings: settings)
+                        Card(title: "Deezer") { SwitchRow("Deezer : file d’attente et ajout", isOn: $settings.deezerLink, first: true) }
+                    case "sound":
+                        Card(title: "Musique") {
+                            SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime, first: true)
+                            SwitchRow("Reprendre la musique après une vidéo", isOn: $settings.autoResume)
+                            SwitchRow("Pause quand le micro s'ouvre", isOn: $settings.pauseOnMic)
+                        }
+                        SoundPage(settings: settings)
+                        QualityPage(settings: settings)
+                    case "notifications":
+                        BatteryPage(settings: settings)
+                        ConnectivityPage(settings: settings)
+                        DisplayPage(settings: settings)
+                        FocusPage(settings: settings)
                     case "calendar": CalendarPage(settings: settings)
-                    case "lock": LockPage()
-                    case "about": AboutPage()
                     case "phone": PhonePage(settings: settings)
-                    default: GeneralPage(settings: settings)
+                    case "about": AboutPage()
+                    default:
+                        GeneralPage(settings: settings)
+                        LockPage()
                     }
                 }
-                .padding(.horizontal, 17).padding(.bottom, 20)
+                .padding(.horizontal, 36).padding(.bottom, 28)
             }
             .id(page.id)        // chaque rubrique repart du haut
         }
@@ -166,7 +147,7 @@ private struct GeneralPage: View {
     var body: some View {
         Card {
             MenuRow(title: "Langue", choice: $settings.language,
-                    options: [("auto", tr("Automatique") + " · " + (Tr.code == "fr" ? "Français" : "English")), ("fr", "Français"), ("en", "English")])
+                    options: [("auto", tr("Automatique") + " · " + (Tr.code == "fr" ? "Français" : "English")), ("fr", "Français"), ("en", "English")], first: true)
             SwitchRow("Ouvrir au démarrage", isOn: $settings.launchAtLogin)
             SwitchRow("Afficher dans le Dock", isOn: $settings.showInDock)
             SwitchRow("Cacher en plein écran", isOn: $settings.hideInFullscreen)
@@ -177,10 +158,6 @@ private struct GeneralPage: View {
                     options: [("all", "Tous les écrans"), ("auto", "L'écran à encoche"), ("main", "L'écran principal")])
             MenuRow(title: "Sans encoche", choice: $settings.externalStyle,
                     options: [("pill", "Pilule"), ("notch", "Encoche dessinée")])
-            SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime)
-            SwitchRow("Reprendre la musique après une vidéo", isOn: $settings.autoResume)
-            SwitchRow("Pause quand le micro s'ouvre", isOn: $settings.pauseOnMic)
-            SwitchRow("Deezer : file d’attente et ajout", isOn: $settings.deezerLink)
         }
         Card(title: "Activité au repos") {
             TileRow([Tile(id: "none", title: "Aucune", symbol: "nosign"),
@@ -213,9 +190,10 @@ private struct MenuRow: View {
     let title: String
     @Binding var choice: String
     let options: [(String, String)]
+    var first = false
 
     var body: some View {
-        Separator()
+        if !first { Separator() }
         HStack {
             Text(tr(title))
             Spacer()
@@ -224,8 +202,8 @@ private struct MenuRow: View {
             }
             .labelsHidden().fixedSize()
         }
-        .frame(height: 42)
-        .padding(.horizontal, 12)
+        .frame(minHeight: 50)
+        .padding(.horizontal, 16)
     }
 }
 
@@ -234,6 +212,10 @@ private struct BatteryPage: View {
 
     var body: some View {
         Card {
+            SwitchRow("Notifications dans l'îlot", isOn: $settings.notifications, symbol: "bell.fill", first: true)
+            SwitchRow("Fermer la bannière de macOS", isOn: $settings.closeBanners)
+        }
+        Card(title: "Batterie") {
             SwitchRow("Batterie", isOn: $settings.battery, symbol: "bolt.fill", first: true)
             SliderRow(title: "Durée", value: $settings.batteryDuration, range: 1...7, step: 0.5)
             SwitchRow("Signaler le mode économie", isOn: $settings.lowPowerNotice)
@@ -243,10 +225,6 @@ private struct BatteryPage: View {
             SwitchRow("Cacher le texte", isOn: $settings.batteryHideLabel)
             SwitchRow("Cacher le pourcentage", isOn: $settings.batteryHidePercent)
         }
-        Card {
-            SwitchRow("Notifications dans l'îlot", isOn: $settings.notifications, symbol: "bell.fill", first: true)
-            SwitchRow("Fermer la bannière de macOS", isOn: $settings.closeBanners)
-        }
     }
 }
 
@@ -254,7 +232,7 @@ private struct ConnectivityPage: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
-        Card {
+        Card(title: "Connectivité") {
             SwitchRow("Connectivité", isOn: $settings.connectivity, symbol: "headphones", first: true)
             SliderRow(title: "Durée", value: $settings.connectivityDuration, range: 1...7, step: 0.5)
             SwitchRow("Son à la connexion", isOn: $settings.connectivitySound, play: playTink)
@@ -269,7 +247,7 @@ private struct FocusPage: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
-        Card {
+        Card(title: "Concentration") {
             SwitchRow(soon: "Concentration", first: true)
             SliderRow(title: "Durée", value: .constant(5), range: 1...7, step: 0.5, soon: true)
             SwitchRow(soon: "Son avec « Sommeil »")
@@ -283,7 +261,7 @@ private struct FocusPage: View {
 /// Styles de barre communs à l'écran et au son.
 private func levelTiles(_ glowTitle: String, _ glow: Color) -> [Tile] {
     [Tile(id: "white", title: "Blanc", bar: [.white]),
-     Tile(id: "accent", title: "Accent", bar: [Look.accent]),
+     Tile(id: "accent", title: "Accent", bar: [Look.islandAccent]),
      Tile(id: "glow", title: glowTitle, bar: [glow], glow: true)]
 }
 
@@ -314,7 +292,7 @@ private struct DisplayPage: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
-        Card {
+        Card(title: "Luminosité") {
             SwitchRow("Écran", isOn: $settings.brightness, symbol: "sun.max.fill", first: true)
             SliderRow(title: "Durée", value: $settings.brightnessDuration, range: 0.5...3, step: 0.5)
             TileRow(levelTiles("Lueur", .white), $settings.brightnessStyle)
@@ -359,7 +337,7 @@ private struct QualityPage: View {
                     Image(systemName: verdict.level == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill").foregroundStyle(color)
                     Text(verdict.text).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(12)
+                .padding(16)
             }
             Card {
                 info(tr("Sortie"), r.device + (r.transport.isEmpty ? "" : " · " + r.transport), first: true)
@@ -383,7 +361,7 @@ private struct QualityPage: View {
             Spacer()
             Text(value).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.trailing)
         }
-        .frame(minHeight: 42).padding(.horizontal, 12)
+        .frame(minHeight: 50).padding(.horizontal, 16)
     }
 }
 
@@ -400,8 +378,8 @@ private struct PlayingPage: View {
                      Tile(id: "explicit", title: "Explicite", symbol: "e.square.fill", soon: true),
                      Tile(id: "format", title: "Format", symbol: "waveform")], $settings.badge)
             TileRow([Tile(id: "mono", title: "Monochrome", bar: [.gray]),
-                     Tile(id: "colored", title: "Couleur", bar: [Look.accent]),
-                     Tile(id: "gradient", title: "Dégradé", bar: [Look.accent, Color(red: 0.93, green: 0.6, blue: 0.4)])],
+                     Tile(id: "colored", title: "Couleur", bar: [Look.islandAccent]),
+                     Tile(id: "gradient", title: "Dégradé", bar: [Look.islandAccent, Color(red: 0.93, green: 0.6, blue: 0.4)])],
                     $settings.barStyle)
             SwitchRow(soon: "Onde du vrai son")
             SwitchRow("Pas d'onde quand l'îlot est replié", isOn: $settings.noCompactWaveform)
@@ -473,7 +451,7 @@ private struct CalendarPage: View {
                         Spacer()
                         Text(calendar.source.title).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
                     }
-                    .frame(height: 42).padding(.horizontal, 12)
+                    .frame(minHeight: 50).padding(.horizontal, 16)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         settings.hiddenCalendars.removeAll { $0 == calendar.calendarIdentifier }
@@ -488,7 +466,7 @@ private struct CalendarPage: View {
 
 private struct LockPage: View {
     var body: some View {
-        Card {
+        Card(title: "Écran verrouillé") {
             SwitchRow(soon: "Écran verrouillé", first: true)
             SliderRow(title: "Garder éveillé", value: .constant(0), range: 0...30, step: 5, unit: "min", soon: true)
             SwitchRow(soon: "Montrer sur l'économiseur d'écran")
@@ -512,7 +490,7 @@ private struct PhonePage: View {
                 Spacer()
                 Text("\(count)").foregroundStyle(.white.opacity(0.55))
             }
-            .frame(height: 42).padding(.horizontal, 12)
+            .frame(minHeight: 50).padding(.horizontal, 16)
             Separator()
             action("Connecter un téléphone…", "plus.circle.fill", Look.accent) { app?.connectPhone() }
             Separator()
@@ -537,7 +515,7 @@ private struct PhonePage: View {
             Text(tr(title))
             Spacer()
         }
-        .frame(height: 42).padding(.horizontal, 12)
+        .frame(minHeight: 50).padding(.horizontal, 16)
         .contentShape(Rectangle())
         .onTapGesture(perform: run)
     }
@@ -551,7 +529,21 @@ private struct AboutPage: View {
                 Spacer()
                 Text(Updates.current).foregroundStyle(.white.opacity(0.55))
             }
-            .frame(height: 42).padding(.horizontal, 12)
+            .frame(minHeight: 50).padding(.horizontal, 16)
+            Separator()
+            HStack {
+                Text(tr("Rechercher une mise à jour"))
+                Spacer()
+            }
+            .frame(minHeight: 50).padding(.horizontal, 16)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                Updates.check { message in
+                    let alert = NSAlert()
+                    alert.messageText = message
+                    alert.runModal()
+                }
+            }
         }
         Note(text: "La lecture du média système utilise mediaremote-adapter (Jonas van den Berg, licence BSD-3).")
     }

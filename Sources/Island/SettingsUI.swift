@@ -2,11 +2,87 @@ import SwiftUI
 
 /// Pièces des préférences : cartes, interrupteurs, curseurs et tuiles.
 enum Look {
-    static let accent = Color(red: 0.43, green: 0.82, blue: 0.75)
-    static let background = Color(red: 0.146, green: 0.150, blue: 0.178)
-    static let sidebar = Color(red: 0.154, green: 0.158, blue: 0.184)
-    static let card = Color.white.opacity(0.045)
-    static let line = Color.white.opacity(0.10)
+    static let accent = Color(red: 0.545, green: 0.361, blue: 0.965)        // violet : interrupteurs, curseurs, choix
+    static let lavender = Color(red: 0.90, green: 0.85, blue: 1.0)          // la page ouverte, les petites icônes
+    static let islandAccent = Color(red: 0.43, green: 0.82, blue: 0.75)     // la couleur « Accent » des barres de l'îlot
+    static let background = Color(red: 0.020, green: 0.020, blue: 0.024)
+    static let card = Color.white.opacity(0.032)
+    static let line = Color.white.opacity(0.07)
+}
+
+/// Le fond : noir, avec la lumière violette du haut (la même que sur Android et dans le DMG).
+struct Halo: View {
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                Look.background
+                EllipticalGradient(colors: [Color(red: 0.43, green: 0.21, blue: 0.91).opacity(0.42), .clear])
+                    .frame(width: g.size.width * 1.1, height: 520).position(x: g.size.width * 0.64, y: 0)
+                EllipticalGradient(colors: [Color(red: 0.80, green: 0.70, blue: 1).opacity(0.20), .clear])
+                    .frame(width: g.size.width * 0.75, height: 380).position(x: g.size.width * 0.40, y: 0)
+            }
+        }
+    }
+}
+
+/// Le mot « mirror » (la même image que sur Android, voir design/wordmark.html).
+struct Wordmark: View {
+    static let image: NSImage? = Bundle.main.url(forResource: "wordmark", withExtension: "png").flatMap(NSImage.init(contentsOf:))
+        ?? NSImage(contentsOfFile: "web/wordmark.png")      // lancée depuis le dossier du code
+    var body: some View {
+        if let image = Self.image {
+            Image(nsImage: image).resizable().scaledToFit()
+        } else {
+            Text("mirror").font(.system(size: 26, weight: .bold))
+        }
+    }
+}
+
+/// La pilule en haut des réglages : elle montre ce qui joue. Rien ne joue : un dessin d'attente, immobile.
+struct LivePill: View {
+    @ObservedObject var model = IslandModel.current
+
+    var body: some View {
+        let track = model.track
+        let playing = track?.isPlaying == true
+        let tint = track?.tint.map { Color(nsColor: $0) } ?? Color(red: 0.95, green: 0.45, blue: 0.50)
+        HStack(spacing: 10) {
+            Group {
+                if let art = track?.artwork {
+                    Image(nsImage: art).resizable().scaledToFill()
+                } else {
+                    LinearGradient(colors: [Color(red: 1, green: 0.48, blue: 0.35), Color(red: 0.48, green: 0.16, blue: 0.54)],
+                                   startPoint: .bottomLeading, endPoint: .topTrailing)
+                }
+            }
+            .frame(width: 30, height: 30)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                if let track {
+                    Text(track.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text(track.artist).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Les barres ne bougent que pendant la lecture : au repos, rien ne s'anime.
+            TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                HStack(spacing: 3) {
+                    ForEach(0..<5, id: \.self) { i in
+                        let still: [CGFloat] = [10, 18, 13, 20, 8]
+                        Capsule().fill(tint)
+                            .frame(width: 3, height: playing ? 6 + 14 * CGFloat(abs(sin(t * (2.1 + Double(i) * 0.53) + Double(i)))) : still[i])
+                    }
+                }
+                .frame(height: 22)
+            }
+        }
+        .padding(.leading, 8).padding(.trailing, 17)
+        .frame(width: track == nil ? 230 : 300, height: 46)
+        .background(.black, in: Capsule())
+        .shadow(color: Look.accent.opacity(0.45), radius: 26)
+        .animation(.spring(response: 0.42, dampingFraction: 0.78), value: track?.title)
+    }
 }
 
 /// Carré arrondi coloré de la barre latérale et des titres.
@@ -48,11 +124,11 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
                 Text(tr(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
-                    .padding(.leading, 8).padding(.top, 8)
+                    .padding(.leading, 16).padding(.top, 10)
             }
             VStack(spacing: 0) { content }
-                .background(Look.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Look.line, lineWidth: 1))
+                .background(Look.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Look.line, lineWidth: 1))
         }
     }
 }
@@ -100,7 +176,7 @@ struct SwitchRow: View {
         if !first { Separator() }
         HStack(spacing: 10) {
             if let symbol {
-                Image(systemName: symbol).foregroundStyle(Look.accent).font(.system(size: 14, weight: .semibold)).frame(width: 18)
+                Image(systemName: symbol).foregroundStyle(Look.lavender).font(.system(size: 14, weight: .semibold)).frame(width: 18)
             }
             if let icon { PageIcon(symbol: icon.0, color: icon.1, size: 20) }
             Text(tr(title))
@@ -112,8 +188,8 @@ struct SwitchRow: View {
             if soon { Image(systemName: "hammer.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.35)).help("Pas encore fait") }
             Toggle("", isOn: $isOn).toggleStyle(SwitchStyle()).labelsHidden().disabled(soon)
         }
-        .frame(height: 42)
-        .padding(.horizontal, 12)
+        .frame(minHeight: 50)
+        .padding(.horizontal, 16)
         .opacity(soon ? 0.45 : 1)
         .allowsHitTesting(!soon)
     }
@@ -168,7 +244,7 @@ struct SliderRow: View {
             }
             .padding(.horizontal, 9)
         }
-        .padding(12)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .opacity(soon ? 0.45 : 1)
         .allowsHitTesting(!soon)
     }
@@ -226,7 +302,7 @@ struct TileRow: View {
                 .help(tile.soon ? "Pas encore fait" : "")
             }
         }
-        .padding(.horizontal, 9).padding(.vertical, 10)
+        .padding(.horizontal, 13).padding(.vertical, 12)
     }
 
     /// Un choix parmi plusieurs.
@@ -246,6 +322,6 @@ struct Note: View {
         Text(tr(text)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 16)
     }
 }

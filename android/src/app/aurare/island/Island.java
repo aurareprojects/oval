@@ -234,6 +234,29 @@ final class Island {
     }
 
     private Now last;
+
+    private String liveArtKey = "", liveArtData = "";
+    /** Ce qui joue, pour la pilule en haut des réglages (voir remote.js) : « null » s'il n'y a rien. */
+    synchronized String liveJson() {
+        Now now = last;
+        if (now == null || now.file || now.title.isEmpty()) return "null";
+        String key = now.title + "|" + now.artist + "|" + (now.art == null ? 0 : System.identityHashCode(now.art));
+        if (!key.equals(liveArtKey)) {
+            liveArtKey = key;
+            liveArtData = "";
+            if (now.art != null && !now.art.isRecycled()) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                Bitmap.createScaledBitmap(now.art, 96, 96, true).compress(Bitmap.CompressFormat.JPEG, 80, out);
+                liveArtData = "data:image/jpeg;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+            }
+        }
+        try {
+            return new JSONObject().put("title", now.title).put("artist", now.artist).put("playing", now.playing && !now.remembered)
+                    .put("art", liveArtData).toString();
+        } catch (org.json.JSONException e) {
+            return "null";
+        }
+    }
     private LinearLayout controls;
 
     // --- Fichier reçu du Mac : la pilule s'ouvre « en mode fichier » (même carte, sans commandes) ---------

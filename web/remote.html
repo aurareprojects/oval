@@ -71,55 +71,104 @@
   <div id="list"><div id="rows"></div><div id="found" hidden></div><p id="empty"></p></div>
 </section>
 <section id="settings" aria-label="Réglages" hidden>
-  <header><button id="closeSettings" aria-label="Retour">‹</button><h1>Réglages</h1></header>
-  <div class="logo"><img src="/wordmark.png" alt="Mirror"><small id="macVersion"></small></div>
-  <h3>Connecté à</h3>
-  <div class="group">
-    <div class="line"><span id="macName">Ordinateur</span><em id="online"></em></div>
-    <button class="line danger" id="forget"><span>Oublier cet ordinateur</span></button>
+  <header><button id="closeSettings" aria-label="Retour">‹</button></header>
+  <div class="logo"><img src="/wordmark.png" alt="Mirror"></div>
+  <div id="live">
+    <img id="liveArt" alt="">
+    <div id="liveText"><b></b><small></small></div>
+    <div id="liveBars"><s></s><s></s><s></s><s></s><s></s></div>
   </div>
-  <h3>Langue</h3>
-  <div class="group">
-    <button class="line" id="langRow"><span id="langState"></span><em>▾</em></button>
+  <nav id="tabs">
+    <button data-tab="general"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Général</span></button>
+    <button data-tab="playing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Lecture</span></button>
+    <button data-tab="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.500-3.500H4zM16 9a4.500 4.500 0 0 1 0 6"/></svg><span>Son</span></button>
+    <button data-tab="notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6H6zM10.500 20h3"/></svg><span>Notifications</span></button>
+    <button data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><span>Calendrier</span></button>
+    <button data-tab="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M10.500 17.500h3"/></svg><span>Appareils</span></button>
+    <button data-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.800v.2"/></svg><span>À propos</span></button>
+  </nav>
+  <!-- Les mêmes sept pages, dans le même ordre, que sur le Mac (SettingsWindow.swift). -->
+  <div data-page="general">
+    <h3>Langue</h3>
+    <div class="group">
+      <button class="line" id="langRow"><span id="langState"></span><em>▾</em></button>
+    </div>
+    <h3 data-app>Position de l'îlot</h3>
+    <div class="group" data-app>
+      <div class="line"><span>Monter / descendre</span><span class="nudge"><button data-nudge="y" data-delta="-1" aria-label="Plus haut">−</button><em id="nudgeY"></em><button data-nudge="y" data-delta="1" aria-label="Plus bas">+</button></span></div>
+      <div class="line"><span>Gauche / droite</span><span class="nudge"><button data-nudge="x" data-delta="-1" aria-label="À gauche">‹</button><em id="nudgeX"></em><button data-nudge="x" data-delta="1" aria-label="À droite">›</button></span></div>
+      <div class="line"><span>Largeur de la pilule</span><span class="nudge"><button data-nudge="w" data-delta="-2" aria-label="Plus étroit">−</button><em id="nudgeW"></em><button data-nudge="w" data-delta="2" aria-label="Plus large">+</button></span></div>
+      <button class="line" id="nudgeReset"><span>Remettre par défaut</span></button>
+    </div>
+    <p class="hint" data-app>Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.</p>
   </div>
-  <h3>Mises à jour</h3>
-  <div class="group">
-    <button class="line" id="checkUpdate"><span>Rechercher une mise à jour</span><em>›</em></button>
-    <button class="line" id="appRow" data-app><span>Appli Android</span><em id="appState"></em></button>
-    <div class="line"><span>Mirror sur l'ordinateur</span><em id="macState"></em></div>
+  <div data-page="playing" hidden>
+    <h3 data-app>Lecteur du téléphone</h3>
+    <div class="group" data-app>
+      <button class="line" id="listenerRow"><span>Lire ce que joue le téléphone</span><em id="listenerState"></em></button>
+      <button class="line" id="diagBtn"><span>Voir ce que permet l'app qui joue</span><em>Diagnostic ›</em></button>
+    </div>
+    <p class="hint" id="diag" data-app style="white-space:pre-wrap;word-break:break-word;user-select:text"></p>
+    <h3 data-app>Îlot du système</h3>
+    <div class="group" data-app>
+      <button class="line" id="sysNotif"><span>Notifications en direct</span><em>Ouvrir ›</em></button>
+      <button class="line" id="sysLock" data-samsung><span>Écran de verrouillage</span><em>Ouvrir ›</em></button>
+    </div>
+    <p class="hint" id="sysHint" data-app></p>
   </div>
-  <p class="hint" id="appNote" data-app></p>
-  <h3 data-app>Lecteur du téléphone</h3>
-  <div class="group" data-app>
-    <button class="line" id="diagBtn"><span>Voir ce que permet l'app qui joue</span><em>Diagnostic ›</em></button>
+  <div data-page="sound" hidden>
+    <h3>Musique sur l'ordinateur</h3>
+    <div class="group">
+    <button class="line pref" data-pref="oneAtATime"><span>Une seule musique à la fois</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="autoResume"><span>Reprendre la musique après une vidéo</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="pauseOnMic"><span>Pause quand le micro s'ouvre</span><i class="sw"><u></u></i></button>
+    </div>
+    <p class="hint">Ce sont les réglages de ton ordinateur : ils changent là-bas aussi.</p>
   </div>
-  <p class="hint" id="diag" data-app style="white-space:pre-wrap;word-break:break-word;user-select:text"></p>
-  <h3 data-app>Îlot du système</h3>
-  <div class="group" data-app>
-    <button class="line" id="sysNotif"><span>Notifications en direct</span><em>Ouvrir ›</em></button>
-    <button class="line" id="sysLock" data-samsung><span>Écran de verrouillage</span><em>Ouvrir ›</em></button>
+  <div data-page="notifications" hidden>
+    <h3 data-app>Sur ce téléphone</h3>
+    <div class="group" data-app>
+      <button class="line" id="notifIslandRow"><span>Notifications dans l'îlot</span><em id="notifIslandState"></em></button>
+      <button class="line" id="notifTest"><span>M'envoyer une notif test</span><em>›</em></button>
+    </div>
+    <h3>Sur l'ordinateur</h3>
+    <div class="group">
+    <button class="line pref" data-pref="notifications"><span>Notifications dans l'îlot</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="closeBanners"><span>Fermer la bannière de macOS</span><i class="sw"><u></u></i></button>
+    </div>
   </div>
-  <p class="hint" id="sysHint" data-app></p>
-  <h3 data-app>Position de l'îlot</h3>
-  <div class="group" data-app>
-    <div class="line"><span>Monter / descendre</span><span class="nudge"><button data-nudge="y" data-delta="-1" aria-label="Plus haut">−</button><em id="nudgeY"></em><button data-nudge="y" data-delta="1" aria-label="Plus bas">+</button></span></div>
-    <div class="line"><span>Gauche / droite</span><span class="nudge"><button data-nudge="x" data-delta="-1" aria-label="À gauche">‹</button><em id="nudgeX"></em><button data-nudge="x" data-delta="1" aria-label="À droite">›</button></span></div>
-    <div class="line"><span>Largeur de la pilule</span><span class="nudge"><button data-nudge="w" data-delta="-2" aria-label="Plus étroit">−</button><em id="nudgeW"></em><button data-nudge="w" data-delta="2" aria-label="Plus large">+</button></span></div>
-    <button class="line" id="nudgeReset"><span>Remettre par défaut</span></button>
+  <div data-page="calendar" hidden>
+    <h3>Calendrier de l'ordinateur</h3>
+    <div class="group">
+    <button class="line pref" data-pref="calendarSound"><span>Son avant un évènement</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="hourlyChime"><span>Sonner à chaque heure</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="calendarColor"><span>Couleur de l'agenda dans l'alerte</span><i class="sw"><u></u></i></button>
+    </div>
+    <p class="hint">Ce sont les réglages de ton ordinateur : ils changent là-bas aussi.</p>
   </div>
-  <p class="hint" data-app>Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.</p>
-  <h3 data-app>Notifications</h3>
-  <div class="group" data-app>
-    <button class="line" id="notifIslandRow"><span>Notifications dans l'îlot</span><em id="notifIslandState"></em></button>
-    <button class="line" id="notifTest"><span>M'envoyer une notif test</span><em>›</em></button>
+  <div data-page="phone" hidden>
+    <h3>Connecté à</h3>
+    <div class="group">
+      <div class="line"><span id="macName">Ordinateur</span><em id="online"></em></div>
+      <button class="line danger" id="forget"><span>Oublier cet ordinateur</span></button>
+    </div>
+    <h3 data-app>Autorisations</h3>
+    <div class="group" data-app>
+      <button class="line" id="accessRow"><span>Îlot au-dessus de la barre d'état</span><em id="accessState"></em></button>
+      <button class="line" id="overlayRow"><span>Îlot par-dessus les applis</span><em id="overlayState"></em></button>
+      <button class="line" id="notifRow"><span>Notifications</span><em id="notifState"></em></button>
+      <button class="line" id="networkRow"><span>Réseau local</span><em id="networkState"></em></button>
+    </div>
   </div>
-  <h3 data-app>Autorisations</h3>
-  <div class="group" data-app>
-    <button class="line" id="accessRow"><span>Îlot au-dessus de la barre d'état</span><em id="accessState"></em></button>
-    <button class="line" id="overlayRow"><span>Îlot par-dessus les applis</span><em id="overlayState"></em></button>
-    <button class="line" id="listenerRow"><span>Lire ce que joue le téléphone</span><em id="listenerState"></em></button>
-    <button class="line" id="notifRow"><span>Notifications</span><em id="notifState"></em></button>
-    <button class="line" id="networkRow"><span>Réseau local</span><em id="networkState"></em></button>
+  <div data-page="about" hidden>
+    <h3>Mises à jour</h3>
+    <div class="group">
+      <button class="line" id="checkUpdate"><span>Rechercher une mise à jour</span><em>›</em></button>
+      <button class="line" id="appRow" data-app><span>Appli Android</span><em id="appState"></em></button>
+      <div class="line"><span>Mirror sur l'ordinateur</span><em id="macState"></em></div>
+    </div>
+    <p class="hint" id="appNote" data-app></p>
+    <p class="hint" id="macVersion"></p>
   </div>
 </section>
 <script src="/remote.js"></script>

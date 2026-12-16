@@ -140,6 +140,18 @@
       "fields": "id, state, bytes?",
       "role": "où en est la réception d'un fichier : receiving, done, failed, cancelled",
       "android": "send"
+    },
+    {
+      "type": "prefs_get",
+      "fields": "",
+      "role": "demander les quelques réglages de l'ordinateur modifiables depuis le téléphone",
+      "android": "settings"
+    },
+    {
+      "type": "prefs_set",
+      "fields": "key, value",
+      "role": "changer un de ces réglages (liste fermée, côté hôte)",
+      "android": "settings"
     }
   ],
   "from_host": [
@@ -250,6 +262,12 @@
       "fields": "id",
       "role": "l'hôte annule l'envoi d'un fichier",
       "android": "handle"
+    },
+    {
+      "type": "prefs",
+      "fields": "values",
+      "role": "ces réglages et leur valeur",
+      "android": "settings"
     }
   ],
   "actions": [

@@ -149,6 +149,7 @@ function receive(message) {
       break;
     case "state": show(message); break;
     case "update": macAnswer = message.message; drawSettings(); break;
+    case "prefs": prefs = message.values || null; drawPrefs(); break;
     case "queue": queue = message; preload(); drawQueue(); break;
     case "search": if (message.q === query()) { found = message.items; drawFound(); } break;
     case "added":
@@ -805,6 +806,52 @@ async function latest() {
   drawSettings();
 }
 $("gear").onclick = openSettings;
+// Les onglets, les réglages de l'ordinateur et la pilule en direct.
+function showTab(name) {
+  for (const page of document.querySelectorAll("#settings [data-page]")) page.hidden = page.dataset.page !== name;
+  for (const tab of document.querySelectorAll("#tabs button")) tab.classList.toggle("on", tab.dataset.tab === name);
+}
+for (const tab of document.querySelectorAll("#tabs button")) tab.onclick = () => {
+  buzz();
+  showTab(tab.dataset.tab);
+  tab.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+};
+showTab("general");
+
+let prefs = null;
+function drawPrefs() {
+  for (const row of document.querySelectorAll("#settings .pref")) {
+    row.disabled = !prefs || ws?.readyState !== 1;
+    row.classList.toggle("on", !!prefs?.[row.dataset.pref]);
+  }
+}
+for (const row of document.querySelectorAll("#settings .pref")) row.onclick = () => {
+  if (!prefs) return;
+  buzz();
+  const key = row.dataset.pref;
+  prefs[key] = !prefs[key];
+  send({ type: "prefs_set", key, value: prefs[key] });
+  drawPrefs();
+};
+
+let liveShown = "";
+function drawLive() {
+  if ($("settings").hidden || document.hidden) return;
+  let now = null;
+  if (window.OvalApp?.now) { try { now = JSON.parse(OvalApp.now()); } catch {} }
+  else if (media?.title) now = { title: media.title, artist: media.artist || "", playing: media.rate > 0, art: $("art").getAttribute("src") || "" };
+  if (!prefs && ws?.readyState === 1) send({ type: "prefs_get" });
+  drawPrefs();
+  const key = JSON.stringify(now);
+  if (key === liveShown) return;
+  liveShown = key;
+  $("live").classList.toggle("playing", !!now?.playing);
+  $("liveText").firstElementChild.textContent = now?.title || "";
+  $("liveText").lastElementChild.textContent = now?.artist || "";
+  if (now?.art) $("liveArt").src = now.art; else $("liveArt").removeAttribute("src");
+}
+setInterval(drawLive, 1000);
+
 function openSettings() {
   openSheet(false);
   macAnswer = "";
@@ -813,6 +860,7 @@ function openSettings() {
   $("settings").hidden = false;
   $("settings").scrollTop = 0;
   drawSettings();
+  setTimeout(drawLive);
   if (window.OvalApp) latest();
 }
 $("closeSettings").onclick = () => $("settings").hidden = true;
@@ -1038,6 +1086,11 @@ const EN = {
     "Your phone may show its own island or live notifications. In the notification settings, turn off the media player's to keep only Mirror's.",
   "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.":
     "If your phone shows its own player or island, turn it off in the notification settings to keep only Mirror's.",
+  "Général": "General", "Lecture": "Playback", "Son": "Sound", "Calendrier": "Calendar", "Appareils": "Devices", "À propos": "About",
+  "Musique sur l'ordinateur": "Music on the computer", "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi.": "These are your computer's settings: they change there too.",
+  "Une seule musique à la fois": "One music source at a time", "Reprendre la musique après une vidéo": "Resume music after a video", "Pause quand le micro s'ouvre": "Pause when the mic opens",
+  "Sur ce téléphone": "On this phone", "Sur l'ordinateur": "On the computer", "Fermer la bannière de macOS": "Dismiss the macOS banner",
+  "Calendrier de l'ordinateur": "Computer calendar", "Son avant un évènement": "Sound before an event", "Sonner à chaque heure": "Chime every hour", "Couleur de l'agenda dans l'alerte": "Calendar color in the alert",
   "Réglages": "Settings", "Connecté à": "Connected to", "Ordinateur": "Computer", "Oublier cet ordinateur": "Forget this computer",
   "Toucher encore pour confirmer": "Tap again to confirm", "Mises à jour": "Updates", "Rechercher une mise à jour": "Check for updates",
   "Appli Android": "Android app", "Mirror sur l'ordinateur": "Mirror on the computer", "Lecteur du téléphone": "Phone player",

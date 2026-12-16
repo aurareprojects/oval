@@ -311,6 +311,12 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Ce qui joue en ce moment (Mac ou téléphone), pour la pilule en haut des réglages. */
+        @JavascriptInterface public String now() {
+            Island island = RemoteService.islandNow();
+            return island == null ? "null" : island.liveJson();
+        }
+
         @JavascriptInterface public void setNotifIsland(boolean on) { prefs.edit().putBoolean("notifs.island", on).apply(); }
 
         /** La notification d'essai, deux secondes après le toucher. */

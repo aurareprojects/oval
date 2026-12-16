@@ -11,6 +11,27 @@ enum Snapshot {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
 
+        if state.hasPrefix("settings-") {   // la fenêtre des réglages, sur une de ses pages
+            Settings.shared.page = String(state.dropFirst(9))
+            if ProcessInfo.processInfo.environment["ISLAND_PLAYING"] != nil {
+                var demo = NowPlaying(sourceName: "Deezer", bundleID: "", title: "My Only Vice", artist: "Justice, The Weeknd", album: "",
+                                      duration: 300, isPlaying: true, position: 1, shuffle: false, repeatMode: .off, favorite: false)
+                demo.tint = NSColor(red: 0.95, green: 0.45, blue: 0.5, alpha: 1)
+                IslandModel.current.track = demo
+            }
+            let size = NSSize(width: 860, height: 760)
+            let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -6000, y: -6000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            let host = NSHostingView(rootView: SettingsView(settings: .shared).frame(width: size.width, height: size.height))
+            window.contentView = host
+            window.orderBack(nil)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(1) }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+            exit(0)
+        }
+
         let model = IslandModel()
         model.designMode = true
         let screen = IslandScreen()
