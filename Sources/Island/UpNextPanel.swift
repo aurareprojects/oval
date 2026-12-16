@@ -216,7 +216,7 @@ private struct UpNextRow: View {
                 let armed = -x >= IslandModel.removeAt
                 Image(systemName: "trash.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
                     .frame(width: Tokens.action, height: Tokens.action)
-                    .frame(width: max(Tokens.action, -x - UpNextPanel.rowPad), alignment: armed ? .leading : .center)
+                    .frame(width: max(Tokens.action, -x - UpNextPanel.rowPad))
                     .background(armed ? Color.red : Color.white.opacity(0.25), in: Capsule())
                     .contentShape(Capsule())
                     .onTapGesture { model.queueCloseReveal(); model.queueRemove(item) }

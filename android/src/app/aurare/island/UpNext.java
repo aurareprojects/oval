@@ -478,6 +478,8 @@ final class UpNext {
         if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
             LinearLayout actions = new LinearLayout(ctx);
+            actions.setTag("actions");
+            actions.setAlpha(0);
             actions.setGravity(Gravity.CENTER_VERTICAL);
             actions.addView(glyphButton(true, v -> { closeRow(); if (result) add(s, false); else glide(s, 0); }), new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
@@ -505,6 +507,7 @@ final class UpNext {
             binBg.setCornerRadius(dp(Tokens.ACTION) / 2f);
             binBg.setColor(0x40FFFFFF);
             bin.setBackground(binBg);
+            bin.setTag("bin");
             bin.setVisibility(View.INVISIBLE);
             FrameLayout.LayoutParams binAt = new FrameLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION), Gravity.CENTER_VERTICAL | Gravity.END);
             binAt.rightMargin = dp(8);
@@ -515,7 +518,7 @@ final class UpNext {
         if (swipeable && revealed == null && trackOf(s.key).equals(keepOpen)) {
             row.setTranslationX(keepBin && removable ? -stop : dp(reach));
             revealed = row;
-            if (keepBin && removable) bin.setVisibility(View.VISIBLE);
+            behind(holder, row.getTranslationX(), 0);
         }
         if (removable) bin.setOnClickListener(v -> {
             if (row.getTranslationX() > -stop / 2) return;
@@ -547,7 +550,7 @@ final class UpNext {
                             // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
                             if (x > open) { float over = x - open; x = open + dp(26) * over / (over + dp(70)); }
                             row.setTranslationX(x);
-                            if (removable) stretch(bin, binBg, x, row.getWidth());
+                            behind(holder, x, row.getWidth());
                         }
                         return true;
                     }
@@ -565,7 +568,6 @@ final class UpNext {
                             }
                             boolean open = x > dp(reach) * 0.4f, trash = removable && x < -stop * 0.5f;
                             slide(row, open ? dp(reach) : trash ? -stop : 0);
-                            if (removable) stretch(bin, binBg, trash ? -stop : 0, row.getWidth());
                             revealed = open || trash ? row : null;
                             revealedTrack = open || trash ? trackOf(s.key) : null;
                             revealedBin = trash;
@@ -587,6 +589,17 @@ final class UpNext {
             }
         });
         return holder;
+    }
+
+    /** Ce qui se voit derrière une ligne balayée de `x` : les pastilles vers la droite, la corbeille vers la gauche, jamais les deux. */
+    private void behind(View holder, float x, int rowWidth) {
+        View actions = holder.findViewWithTag("actions");
+        if (actions != null) {
+            actions.setAlpha(Math.max(0, Math.min(x / dp(40), 1)));
+            actions.setVisibility(x > 0 ? View.VISIBLE : View.INVISIBLE);
+        }
+        View bin = holder.findViewWithTag("bin");
+        if (bin != null) stretch((ImageView) bin, (GradientDrawable) bin.getBackground(), x, rowWidth > 0 ? rowWidth : Integer.MAX_VALUE);
     }
 
     /** La corbeille derrière une ligne balayée de `x` : elle s'étire avec le doigt, et rougit quand lâcher suffit. */
@@ -612,7 +625,8 @@ final class UpNext {
 
     private void slide(View row, float x) {
         // Le même petit rebond que la pilule qui s'ouvre.
-        row.animate().translationX(x).setDuration(360).setInterpolator(new android.view.animation.OvershootInterpolator(1.3f)).start();
+        row.animate().translationX(x).setDuration(360).setInterpolator(new android.view.animation.OvershootInterpolator(1.3f))
+                .setUpdateListener(a -> behind((View) row.getParent(), row.getTranslationX(), row.getWidth())).start();
     }
 
     private void closeRow() {
