@@ -596,7 +596,8 @@ final class Island {
     private void applyCovered() {
         boolean covered = asideOn ? !under : shadeCovered;
         if (!shown || host == null || params == null) return;
-        if (covered || asideOn) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        // Jamais « non touchable » sous le panneau de volume : Android rend alors la fenêtre transparente (80 %).
+        if (covered) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try {
             wm.updateViewLayout(host, params);
