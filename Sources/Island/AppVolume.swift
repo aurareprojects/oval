@@ -71,7 +71,8 @@ final class AppVolume {
     private var idle: [String: DispatchWorkItem] = [:]  // débrancher une app, après un moment de calme
     private var release: DispatchWorkItem?          // le débrancher, après un moment de calme
     private var checking = false                    // on attend qu'un branchement soit prêt
-    private var sweeper: Timer?                     // débranche les apps silencieuses, voir `sweep`
+    private var sweeper: Timer?                     // débranche ce qui ne sert plus, voir `sweep`
+    private var settled: [String: Date] = [:]       // app (« » : le général) -> ne sert plus depuis
     private let outputs = AudioOutputs()            // prévient quand une app joue ou se tait
 
     private init() {
@@ -150,32 +151,51 @@ final class AppVolume {
     }
     private var unplugged = false
 
-    /// Une app en pause garde souvent sa sortie ouverte (Deezer, un onglet de navigateur) : sans ceci
-    /// son branchement restait pour toujours, et chacun coûte ~10 % d'un cœur à coreaudiod.
-    /// Silencieuse depuis 15 s et sans fondu en cours : on la rend au branchement général.
+    /// Chaque branchement coûte cher (7 à 13 % d'un cœur à coreaudiod sur une carte son à 26 voies) et celui
+    /// d'une app ne sert QUE pendant un fondu. Fondu fini depuis 3 s : on rend l'app, même si elle joue.
+    /// De même, volume général remonté à 100 % : plus rien à rejouer, on lâche le branchement général.
     @available(macOS 14.2, *)
     private func sweep() {
-        var freed = false
+        let now = Date()
         for (bundle, value) in taps {
-            guard let tap = value as? Tap, faded[bundle] == nil, !holding.contains(bundle),
-                  waitingIn[bundle] == nil, ramps[bundle]?.isValid != true, tap.silence > 15 else { continue }
+            guard let tap = value as? Tap, faded[bundle] == nil, !holding.contains(bundle), joining[bundle] == nil,
+                  waitingIn[bundle] == nil, ramps[bundle]?.isValid != true else { settled[bundle] = nil; continue }
+            guard let since = settled[bundle] else { settled[bundle] = now; continue }
+            guard now.timeIntervalSince(since) > 3 else { continue }
+            settled[bundle] = nil
             taps[bundle] = nil
-            joining[bundle] = nil
-            freed = true
+            idle.removeValue(forKey: bundle)?.cancel()
+            // Volume général en service : c'est lui qui reprend l'app. Sinon elle rejoue en direct.
+            if everyone == nil { tap.letGo() } else { tap.gain = 0 }
+            apply()
+            keepAwhile(tap)
         }
-        if freed { apply() }
+        let full = Self.macHasVolume || master > 0.995
+        guard let tap = everyone as? Tap, full, taps.isEmpty, faded.isEmpty else { settled[""] = nil; return }
+        guard let since = settled[""] else { settled[""] = now; return }
+        guard now.timeIntervalSince(since) > 3 else { return }
+        settled[""] = nil
+        everyone = nil
+        tap.letGo()
+        keepAwhile(tap)
+        apply()
+    }
+
+    /// Un branchement rendu vit encore un instant, le temps que le son ait repris par son nouveau chemin.
+    private func keepAwhile(_ tap: AnyObject) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { _ = tap }
     }
 
     private func apply() {
         guard #available(macOS 14.2, *), !unplugged else { return }
         // On ne regarde que tant qu'il y a des branchements : au repos, aucun minuteur.
         defer {
-            if taps.isEmpty {
+            if taps.isEmpty && everyone == nil {
                 sweeper?.invalidate()
                 sweeper = nil
             } else if sweeper == nil {
-                sweeper = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.sweep() }
-                sweeper?.tolerance = 2
+                sweeper = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.sweep() }
+                sweeper?.tolerance = 0.3
             }
         }
         if audiophile {                      // on se retire du chemin du son : plus aucun branchement
@@ -376,6 +396,16 @@ final class Tap {
         guard status == noErr, let proc else { return nil }
         if mute, !startPlayback() { return nil }
         guard AudioDeviceStart(device, proc) == noErr else { return nil }
+    }
+
+    /// Rend le son en douceur : l'app rejoue en direct pendant que notre copie s'efface.
+    func letGo() {
+        if var description {
+            description.muteBehavior = .unmuted
+            var address = AudioOutputs.address(kAudioTapPropertyDescription)
+            AudioObjectSetPropertyData(tap, &address, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), &description)
+        }
+        gain = 0
     }
 
     /// Change la liste des processus (pris, ou laissés de côté), sans rien rebrancher.

@@ -99,9 +99,9 @@ final class IslandScreen: ObservableObject {
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
             // Même taille sur toutes les pages : les points ne bougent pas.
-            var height = topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
+            // Les notifications ne changent pas la hauteur : l'îlot ne s'ouvre que sur le côté, la liste défile.
+            let height = topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
                 + model.queueHeight
-            if model.notifsOpen { height = max(height, topInset + Theme.notifHeight) }
             return CGSize(width: Theme.expandedWidth + (model.calendarOpen ? Theme.calendarWidth : model.notifsSide ? Theme.notifWidth : 0),
                           height: height)
         }
