@@ -31,19 +31,23 @@ final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
 
     /// Des fichiers glissés sur la pilule : le modèle le sait (pour l'afficher) et reçoit les fichiers.
     var model: IslandModel?
+    /// Le fichier glissé arrive sur l'îlot (vrai) ou s'en va (faux) : la fenêtre ouvre ou referme, en douceur.
+    var onDrag: ((Bool) -> Void)?
+    private var dropped = false
     private let fileOptions: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         guard sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: fileOptions) else { return [] }
-        model?.dropActive = true
+        dropped = false
+        onDrag?(true)
         return .copy
     }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         model?.dropIndex = phoneIndex(sender)
         return .copy
     }
-    override func draggingExited(_ sender: NSDraggingInfo?) { model?.dropActive = false; model?.dropIndex = nil }
-    override func draggingEnded(_ sender: NSDraggingInfo) { model?.dropActive = false; model?.dropIndex = nil }
+    override func draggingExited(_ sender: NSDraggingInfo?) { onDrag?(false) }
+    override func draggingEnded(_ sender: NSDraggingInfo) { if !dropped { onDrag?(false) }; dropped = false }
 
     /// Plusieurs téléphones : la carte les montre en colonnes égales ; celle sous le curseur reçoit le fichier.
     private func phoneIndex(_ sender: NSDraggingInfo) -> Int? {
@@ -54,7 +58,8 @@ final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let index = phoneIndex(sender)
-        model?.dropActive = false
+        dropped = true
+        withAnimation(Theme.open) { model?.dropActive = false }
         model?.dropIndex = nil
         let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: fileOptions) as? [URL] ?? []
         guard !urls.isEmpty else { return false }
@@ -98,6 +103,7 @@ final class IslandWindow {
         panel.ignoresMouseEvents = true
         let content = FirstClickHostingView(rootView: IslandView(model: model, screen: state))
         content.model = model
+        content.onDrag = { [weak self] inside in self?.fileDrag(inside) }
         content.registerForDraggedTypes([.fileURL])
         panel.contentView = content
         // Le clavier sert à la recherche de « À suivre » et aux réponses aux notifications.
@@ -124,6 +130,33 @@ final class IslandWindow {
         }
     }
     private var keyWatch: AnyCancellable?
+
+    private var dropWork: DispatchWorkItem?
+    /// Un fichier passe sur l'îlot : il s'ouvre sur « Déposer » ; le fichier s'en va : il se referme avec la carte encore
+    /// dessus (sinon le lecteur apparaissait une demi-seconde entre les deux), qui n'est rangée qu'une fois refermé.
+    private func fileDrag(_ inside: Bool) {
+        dropWork?.cancel()
+        if inside {
+            closeWork?.cancel()
+            openWork?.cancel()
+            if !state.expanded { model.islandOpened(true) }
+            withAnimation(Theme.open) { model.dropActive = true; state.expanded = true }
+            return
+        }
+        guard model.dropActive else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            closeWork?.cancel()
+            openWork?.cancel()
+            setExpanded(false)
+            let tidy = DispatchWorkItem { [weak self] in self?.model.dropActive = false; self?.model.dropIndex = nil }
+            dropWork = tidy
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: tidy)
+        }
+        dropWork = work
+        // Un court instant : frôler le bord ne fait pas clignoter.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
 
     /// Réglages et place en haut de `screen`.
     func apply(to screen: NSScreen) {

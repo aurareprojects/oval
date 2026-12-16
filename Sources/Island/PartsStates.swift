@@ -57,6 +57,10 @@ enum PartsStates {
                 model.page = 0
             }
             shot(p + "drop") { model.dropActive = true }
+            if ProcessInfo.processInfo.environment["ISLAND_PARTS_ONLY"] != nil {
+                shot(p + "drop-two") { model.phones.append(Phone(id: 2, name: "Pixel 9")); model.dropIndex = 1 }
+                model.phones = [Phone(id: 1, name: "Galaxy S25")]; model.dropIndex = nil
+            }
             for n in 0...20 {
                 shot(p + "transfer-\(n)") {
                     model.dropActive = false

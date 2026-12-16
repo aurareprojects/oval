@@ -153,15 +153,14 @@ struct IslandView: View {
                         .frame(width: 22, height: 14)
                         .partSpot("bars", hidden: true)
                         .offset(x: barsOrigin.x, y: barsOrigin.y)
-                        .opacity(open && model.devicesOpen ? 0 : 1)     // vue AppKit : elle passerait par-dessus le menu des appareils
+                        .opacity(open && (model.devicesOpen || model.filesShown) ? 0 : 1)     // vue AppKit : elle passerait par-dessus le menu des appareils
                 }
             }
 
             if open, model.dropActive || model.transfer != nil || model.fileNote != nil {
-                FilesCard(model: model, side: screen.sidePad)
-                    .frame(width: size.width, height: size.height - screen.topInset - 14)
+                FilesCard(model: model, screen: screen)
+                    .frame(width: size.width, height: size.height)
                     .background(shape.fill(.black))
-                    .offset(y: screen.topInset + 4)
                     .transition(.opacity)
             }
         }

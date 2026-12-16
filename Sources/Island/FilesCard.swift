@@ -4,18 +4,42 @@ import SwiftUI
 /// un fichier envoyé par le téléphone s'y montre aussi. Trois états : déposer, en cours, fini.
 struct FilesCard: View {
     @ObservedObject var model: IslandModel
+    let screen: IslandScreen
     /// La marge du lecteur : la vignette tombe à la même place que la pochette.
-    let side: CGFloat
+    private var side: CGFloat { screen.sidePad }
+    /// Le vide entre le bord de l'îlot et le cadre pointillé : le même à gauche, à droite et en bas.
+    private let gap: CGFloat = 12
+    /// Les coins du cadre suivent ceux de l'îlot (même centre).
+    private var frameShape: UnevenRoundedRectangle {
+        let bottom = (screen.pill ? Theme.pillExpandedCorner : Theme.expandedCorners.bottom) - gap
+        let top = screen.pill ? bottom : 16
+        return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
+                                      bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
+    }
 
     var body: some View {
         Group {
-            if model.dropActive { drop }
-            else if let t = model.transfer { progress(t) }
-            else if let note = model.fileNote { message(note) }
+            if model.dropActive {
+                drop
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, screen.flare + gap)
+                    .padding(.bottom, gap)
+                    // Sous une encoche, le cadre commence sous la caméra.
+                    .padding(.top, screen.pill ? gap : screen.topInset + 4)
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+            } else {
+                Group {
+                    if let t = model.transfer { progress(t) }
+                    else if let note = model.fileNote { message(note) }
+                }
+                .padding(.horizontal, side)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, screen.topInset + 4)
+                .padding(.bottom, 10)
+                .transition(.opacity)
+            }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, model.dropActive ? 22 : side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: Déposer
@@ -31,39 +55,41 @@ struct FilesCard: View {
             HStack(spacing: 8) {
                 ForEach(Array(model.phones.enumerated()), id: \.element.id) { index, phone in
                     let on = model.dropIndex == index
+                    // Les coins du bas qui touchent ceux de l'îlot les suivent.
+                    let corner = (screen.pill ? Theme.pillExpandedCorner : Theme.expandedCorners.bottom) - gap
+                    let box = UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: index == 0 ? corner : 14,
+                        bottomTrailingRadius: index == model.phones.count - 1 ? corner : 14, topTrailingRadius: 14, style: .continuous)
                     VStack(spacing: 8) {
                         Image(systemName: on ? "arrow.down.doc.fill" : "iphone").font(.system(size: 24))
                             .symbolRenderingMode(.hierarchical)
                         Text(phone.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(on ? 0.22 : 0.07)))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .background(box.fill(.white.opacity(on ? 0.22 : 0.07)))
+                    .overlay(box
                         .strokeBorder(.white.opacity(on ? 0.9 : 0.25), style: StrokeStyle(lineWidth: 1.5, dash: on ? [] : [6, 5])))
                     .animation(.easeOut(duration: 0.12), value: on)
                 }
             }
         }
-        .padding(.vertical, 14)
+        .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var single: some View {
         let none = model.phones.isEmpty
-        return VStack(spacing: 10) {
+        return VStack(spacing: 8) {
             ZStack {
-                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.08))
-                Image(systemName: none ? "iphone.slash" : "arrow.down.doc.fill").font(.system(size: 26, weight: .regular))
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.08))
+                Image(systemName: none ? "iphone.slash" : "arrow.down.doc.fill").font(.system(size: 22, weight: .regular))
                     .symbolRenderingMode(.hierarchical)
             }
-            .frame(width: 60, height: 60)
+            .frame(width: 46, height: 46)
             Text(none ? tr("Aucun téléphone branché") : tr("Déposer pour envoyer")).font(.system(size: 15, weight: .semibold))
             if !none { PhoneChips(names: model.phones.map(\.name)) }
         }
-        .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])).padding(8))
+        .overlay(frameShape.strokeBorder(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
     }
 
     // MARK: En cours / fini
