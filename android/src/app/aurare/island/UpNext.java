@@ -797,7 +797,7 @@ final class UpNext {
                 from = rows.indexOfChild(row);
                 startY = e.getRawY();
                 row.setElevation(dp(8));
-                row.setBackgroundColor(0xFF1C1C1E);
+                line(row).setBackgroundColor(0xFF1C1C1E);
                 row.getParent().requestDisallowInterceptTouchEvent(true);
                 scroll.requestDisallowInterceptTouchEvent(true);
                 return true;
@@ -823,6 +823,7 @@ final class UpNext {
                 float dy = e.getRawY() - startY;
                 int to = target(Math.max(-from * rowH, Math.min((count - 1 - from) * rowH, dy)), rowH, count);
                 dragging = false;
+                line(row).setBackgroundColor(Color.BLACK);
                 final int src = from;
                 if (e.getActionMasked() == MotionEvent.ACTION_UP && to != src) {
                     Song moved = queue.remove(src);
@@ -842,6 +843,12 @@ final class UpNext {
             default:
                 return false;
         }
+    }
+
+    /** La ligne elle-même, posée sur ses boutons et sa corbeille : c'est elle qui s'éclaire quand on la soulève, pas ce qu'il y a derrière. */
+    private static View line(View holder) {
+        ViewGroup group = (ViewGroup) holder;
+        return group.getChildAt(group.getChildCount() - 1);
     }
 
     private int target(float dy, int rowH, int count) {

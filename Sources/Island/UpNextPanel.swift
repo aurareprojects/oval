@@ -251,7 +251,8 @@ private struct UpNextRow: View {
             }
             .padding(.horizontal, UpNextPanel.rowPad)   // du noir de chaque côté : balayée, la ligne recouvre proprement les icônes
             .frame(height: UpNextPanel.row)
-            .background(Color.black)
+            // Soulevée, c'est la ligne qui s'éclaire : un fond derrière elle se verrait autour de la corbeille.
+            .background(dragging ? Color(white: 0.11) : Color.black)
             .contentShape(Rectangle())
             .offset(x: x)
             .onTapGesture {
@@ -266,7 +267,7 @@ private struct UpNextRow: View {
                 .onEnded { _ in model.queueSwipeEnded() })
         }
         .frame(height: UpNextPanel.row)
-        .background(dragging ? Color.white.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: dragging ? 10 : 0, style: .continuous))
         .scaleEffect(dragging ? 1.02 : 1)
         .shadow(color: .black.opacity(dragging ? 0.5 : 0), radius: 8, y: 3)
         .animation(dragging ? nil : Theme.open, value: model.queueTarget)

@@ -562,10 +562,38 @@ final class PhoneQueue {
      * que ça joue, faux sinon.
      */
     static void takeOver(Context ctx, String title, String artist, long positionMs, boolean wasPlaying, String app, String known, Consumer<Boolean> done) {
+        hush(ctx);
+        take(ctx, title, artist, positionMs, wasPlaying, app, known, ok -> {
+            if (ok) unhush(); else main.postDelayed(PhoneQueue::unhush, 400);     // raté : le temps que la pause prenne
+            done.accept(ok);
+        });
+    }
+
+    private static android.media.AudioManager hushed;
+    private static final Runnable unhushLater = PhoneQueue::unhush;
+
+    /** Le temps de charger le morceau et de le caler : sinon on entend son début avant le saut. */
+    private static void hush(Context ctx) {
+        android.media.AudioManager am = ctx.getSystemService(android.media.AudioManager.class);
+        main.removeCallbacks(unhushLater);
+        main.postDelayed(unhushLater, 40_000);      // quoi qu'il arrive, le son revient
+        if (hushed != null || am.isStreamMute(android.media.AudioManager.STREAM_MUSIC)) return;   // déjà coupé par toi : on n'y touche pas
+        am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, 0);
+        hushed = am;
+    }
+
+    private static void unhush() {
+        main.removeCallbacks(unhushLater);
+        if (hushed != null) hushed.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, 0);
+        hushed = null;
+    }
+
+    /** `ctx` nul : on revient d'avoir ouvert l'app, on ne l'ouvre pas une seconde fois. */
+    private static void take(Context ctx, String title, String artist, long positionMs, boolean wasPlaying, String app, String known, Consumer<Boolean> done) {
         String first = "deezer".equals(app) ? DEEZER : APPLE, second = DEEZER.equals(first) ? APPLE : DEEZER;
         MediaController found = PhoneWatch.controllerFor(first);
         if (found == null && ctx != null && ctx.getPackageManager().getLaunchIntentForPackage(first) != null) {
-            wake(ctx, first, title, artist, known, () -> takeOver(null, title, artist, positionMs, wasPlaying, app, known, done), () -> done.accept(false));
+            wake(ctx, first, title, artist, known, () -> take(null, title, artist, positionMs, wasPlaying, app, known, done), () -> done.accept(false));
             return;
         }
         if (found == null && ctx != null) found = PhoneWatch.controllerFor(second);
@@ -575,7 +603,8 @@ final class PhoneQueue {
         final long started = android.os.SystemClock.elapsedRealtime();
         android.media.MediaMetadata m = c.getMetadata();
         if (m != null && sameTitle(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title)) {
-            c.getTransportControls().play();                    // il y est déjà
+            c.getTransportControls().seekTo(positionMs);        // il y est déjà : on le cale avant de le lancer
+            c.getTransportControls().play();
         } else {
             if (deezer) release();
             net.execute(() -> {
@@ -589,21 +618,33 @@ final class PhoneQueue {
             });
         }
         main.postDelayed(new Runnable() {
+            long sought, landed;
             @Override public void run() {
-                long waited = android.os.SystemClock.elapsedRealtime() - started;
+                long t = android.os.SystemClock.elapsedRealtime(), waited = t - started;
                 android.media.MediaMetadata meta = c.getMetadata();
                 PlaybackState st = c.getPlaybackState();
-                if (st != null && st.getState() == PlaybackState.STATE_PLAYING && meta != null
-                        && sameTitle(meta.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title)) {
+                boolean there = st != null && st.getState() == PlaybackState.STATE_PLAYING && meta != null
+                        && sameTitle(meta.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title);
+                long target = positionMs + (wasPlaying ? waited : 0);
+                if (there && sought == 0) {
                     PhoneWatch.lastApp = c.getPackageName();
-                    c.getTransportControls().seekTo(positionMs + (wasPlaying ? waited : 0));
+                    c.getTransportControls().seekTo(target);
+                    sought = t;
+                } else if (there && landed == 0) {
+                    long at = st.getPosition() + t - st.getLastPositionUpdateTime();
+                    boolean right = st.getLastPositionUpdateTime() >= sought && Math.abs(at - target - (t - sought)) < 2500;
+                    if (right || t - sought > 2500) landed = t;
+                } else if (landed > 0 && t - landed >= 180) {   // le tampon de l'ancien endroit a fini de sortir
                     done.accept(true);
-                } else if (waited > 15_000) {
+                    return;
+                }
+                if (sought == 0 && waited > 15_000) {
                     if (st != null && st.getState() == PlaybackState.STATE_PLAYING) c.getTransportControls().pause();   // pas le bon : silence
                     done.accept(false);
-                } else main.postDelayed(this, 400);
+                } else if (sought > 0 && t - sought > 6000) done.accept(true);
+                else main.postDelayed(this, 60);
             }
-        }, 600);
+        }, 100);
     }
 
     /** L'app est fermée : on l'ouvre sur ce morceau, et `ready` dès que son lecteur est là (15 s au plus). */

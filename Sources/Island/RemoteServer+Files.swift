@@ -86,13 +86,6 @@ extension RemoteServer {
     /// saute dessus et se cale sur la même seconde. Un titre de la bibliothèque se lance directement.
     func handoffToMac(title: String, artist: String, position: Double, app: String = "") {
         OneAtATime.log("reprise sur le Mac : « \(title) »")
-        let asked = Date()
-        let seek = { [weak self] in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                guard let self, position > 3 else { return }
-                self.model.scrub(to: position + Date().timeIntervalSince(asked)); self.model.endScrub()
-            }
-        }
         // Ça jouait dans Deezer sur le téléphone : on reprend dans Deezer sur le Mac, en l'ouvrant au besoin.
         // Apple Music seulement si Deezer n'est pas installé (ou sa liaison coupée dans les réglages).
         if app == "deezer", Settings.shared.deezerLink,
@@ -103,9 +96,13 @@ extension RemoteServer {
                 NSWorkspace.shared.openApplication(at: url, configuration: config)
             }
             return deezerWhenReady(left: 25) { [weak self] in
-                self?.model.players.deezer.handoff(title: title, artist: artist, duration: 0) { ok, why in
+                guard let self else { return }
+                let landing = self.land(DeezerPilot.bundle, title: title, position: position)
+                self.model.players.deezer.handoff(title: title, artist: artist, duration: 0) { ok, why in
                     DispatchQueue.main.async {
-                        if ok { seek() } else { OneAtATime.log("reprise dans Deezer ratée : \(why)") }
+                        guard !ok else { return }
+                        OneAtATime.log("reprise dans Deezer ratée : \(why)")
+                        landing.cancel()
                     }
                 }
             }
@@ -113,16 +110,56 @@ extension RemoteServer {
         Search.match(title: title, artist: artist, duration: 0) { [weak self] id in
             guard let self else { return }
             DispatchQueue.main.async {
+                let music = Player.music.rawValue
                 guard let id else {
-                    self.model.players.play(Player.music.rawValue)       // à défaut : Music, avec ce qu'il connaît
+                    self.model.players.play(music)       // à défaut : Music, avec ce qu'il connaît
                     return
                 }
                 NowQueue.run("add", item: id, after: "0") { _ in
-                    self.model.next()
-                    seek()
+                    DispatchQueue.main.async {
+                        _ = self.land(music, title: title, position: position)
+                        AppleScript.run("""
+                        tell application id "com.apple.Music"
+                          next track
+                          play
+                        end tell
+                        return "ok"
+                        """) { _ in }
+                    }
                 }
             }
         }
+    }
+
+    /// Le morceau se charge en sourdine, se cale sur la bonne seconde, et le son n'arrive qu'après : sans ça
+    /// on entend son début, puis le saut. Quoi qu'il arrive, le son revient (au plus tard après 12 s).
+    private func land(_ bundle: String, title: String, position: Double) -> DispatchWorkItem {
+        let audio = AppVolume.shared
+        audio.holding.remove(bundle)
+        audio.mute(bundle, true)
+        audio.holding.insert(bundle)
+        let landing = DispatchWorkItem {}
+        let wanted = Text_.plain(title), started = Date()
+        var sought: Date?
+        func step() {
+            let now = Date()
+            if sought == nil, let t = model.track, t.bundleID == bundle, t.isPlaying, t.duration > 0 {
+                let name = Text_.plain(t.title)
+                if name == wanted || name.hasPrefix(wanted) || wanted.hasPrefix(name) {
+                    if position > 1.5 || t.position(at: now) > 3 { model.scrub(to: position); model.endScrub() }
+                    sought = now
+                    OneAtATime.log(String(format: "reprise sur le Mac : en place après %.1f s, calé à %.0f s", now.timeIntervalSince(started), position))
+                }
+            }
+            let settled = sought.map { now.timeIntervalSince($0) > 0.6 } ?? false
+            if landing.isCancelled || settled || now.timeIntervalSince(started) > 12 {
+                audio.holding.remove(bundle)
+                return audio.fadeIn(bundle, over: 0.25)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { step() }
+        }
+        step()
+        return landing
     }
 
     /// Deezer met une dizaine de secondes à s'ouvrir et à se relier : on attend, une seconde à la fois.
