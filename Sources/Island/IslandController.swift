@@ -195,6 +195,14 @@ final class IslandWindow {
     // La fenêtre laisse passer les clics partout, sauf quand la souris est sur l'îlot.
     func mouseMoved() {
         let onIsland = islandRect.contains(NSEvent.mouseLocation)
+        // Un geste commencé sur une ligne (balayage, poignée) ou sur la barre de progression peut sortir de l'îlot :
+        // tant que le bouton est enfoncé, rien ne se referme.
+        if state.expanded, NSEvent.pressedMouseButtons & 1 != 0,
+           startedOnQueue || model.queueSwipe != nil || model.queueDrag != nil || model.scrubbing {
+            panel.ignoresMouseEvents = false
+            closeWork?.cancel()
+            return
+        }
         panel.ignoresMouseEvents = !onIsland
         // Ouvert, on peut dépasser un peu à droite (agenda) ou en bas (« À suivre ») : ça compte encore comme dedans,
         // sinon les deux bords sont durs à viser. Les clics, eux, ne sont pris que sur l'îlot.
@@ -361,6 +369,8 @@ final class IslandWindow {
 
     /// Relâchement de la souris. Vrai : le glissé a servi, le clic doit être ignoré.
     func mouseReleased() -> Bool {
+        startedOnQueue = false
+        settle()                  // lâché en dehors : l'îlot se referme comme d'habitude
         if dragLive {
             dragLive = false
             let moved = abs(swipe.width) > 6

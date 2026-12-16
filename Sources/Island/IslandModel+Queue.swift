@@ -325,7 +325,18 @@ extension IslandModel {
         if start < 0 { x = min(x, 0) }
         x = max(x, -Self.removeAt)
         // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
-        if x > width { let over = x - width; x = width + 26 * over / (over + 70) }
+        if x > width {
+            let over = x - width
+            // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
+            let armable = searching ? !searchAdded.contains(key) : queueCanMove && queue.first?.key != key
+            if !armable { x = width + 26 * over / (over + 70) }
+            else if over <= 70 { x = width + over * 0.7 }
+            else { x = width + 49 + 26 * (over - 70) / over }
+        }
+        let armAt = width + Tokens.armPull
+        if (x >= armAt) != ((queueSwipe?.x ?? 0) >= armAt), Settings.shared.haptics {
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        }
         queueSwipe = (key, x)
     }
 
@@ -335,6 +346,18 @@ extension IslandModel {
             queueSwipe = nil
             queueRevealed = nil
             return queueRemove(item)
+        }
+        if swipe.x >= queueSwipeLimit + Tokens.armPull {
+            // Elle se referme d'abord, puis le titre remonte.
+            withAnimation(Theme.open) { queueSwipe = nil; queueRevealed = nil }
+            let key = swipe.key
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                guard let self else { return }
+                if searching {
+                    if let hit = searchHits.first(where: { $0.key == key }) { searchAdd(hit, last: false) }
+                } else if let item = queue.first(where: { $0.key == key }) { queueMoveFirst(item) }
+            }
+            return
         }
         // Le même petit rebond que la pilule qui s'ouvre.
         withAnimation(Theme.open) {

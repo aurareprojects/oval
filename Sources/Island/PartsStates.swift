@@ -56,6 +56,14 @@ enum PartsStates {
                 }
                 model.page = 0
             }
+            if ProcessInfo.processInfo.environment["ISLAND_PARTS_ONLY"] != nil {
+                shot(p + "swipe-armed") {
+                    screen.expanded = true; model.track = track("flower", false, false, true, 12)
+                    model.queue = items(["ig", "sportscar", "birds", "blinding", "dance"]); model.queueCanMove = true; model.queueCanPlay = true
+                    model.queueOpen = true; model.queueSwipe = ("sportscar", 210)
+                }
+                model.queueSwipe = nil; model.queueOpen = false; model.queue = []
+            }
             shot(p + "drop") { model.dropActive = true }
             if ProcessInfo.processInfo.environment["ISLAND_PARTS_ONLY"] != nil {
                 shot(p + "drop-two") { model.phones.append(Phone(id: 2, name: "Pixel 9")); model.dropIndex = 1 }

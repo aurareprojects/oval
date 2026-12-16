@@ -527,7 +527,7 @@ final class UpNext {
         });
         row.setOnTouchListener(new View.OnTouchListener() {
             float sx, sy, base;
-            boolean swiping;
+            boolean swiping, armed;
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
@@ -548,7 +548,20 @@ final class UpNext {
                             if (base < 0) x = Math.min(x, 0);
                             x = Math.max(x, -row.getWidth() * 0.5f);   // à la moitié de la liste, elle se bloque, en rouge
                             // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
-                            if (x > open) { float over = x - open; x = open + dp(26) * over / (over + dp(70)); }
+                            if (x > open) {
+                                // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
+                                float over = x - open;
+                                boolean armable = result || (!queue.isEmpty() && !queue.get(0).key.equals(s.key));
+                                if (!armable) x = open + dp(26) * over / (over + dp(70));
+                                else if (over <= dp(84)) x = open + over * 0.7f;
+                                else x = open + dp(59) + dp(26) * (over - dp(84)) / over;
+                            }
+                            boolean now = x >= open + dp(Tokens.ARM_PULL);
+                            if (now != armed) {
+                                armed = now;
+                                shine(holder, armed);
+                                if (armed) v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                            }
                             row.setTranslationX(x);
                             behind(holder, x, row.getWidth());
                         }
@@ -565,6 +578,19 @@ final class UpNext {
                                 revealedTrack = null;
                                 remove(s);
                                 return true;
+                            }
+                            if (armed) {
+                                armed = false;
+                                shine(holder, false);
+                                if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                                    // Elle se referme d'abord, puis le titre remonte.
+                                    slide(row, 0);
+                                    revealed = null;
+                                    revealedTrack = null;
+                                    main.postDelayed(() -> { if (result) add(s, false); else glide(s, 0); }, 380);
+                                    if (drawLater) main.postDelayed(UpNext.this::draw, 800);
+                                    return true;
+                                }
                             }
                             boolean open = x > dp(reach) * 0.4f, trash = removable && x < -stop * 0.5f;
                             slide(row, open ? dp(reach) : trash ? -stop : 0);
@@ -612,6 +638,20 @@ final class UpNext {
         ViewGroup.LayoutParams lp = bin.getLayoutParams();
         int w = Math.max(dp(Tokens.ACTION), (int) -x - dp(8));
         if (lp.width != w) { lp.width = w; bin.setLayoutParams(lp); }
+    }
+
+    /** Le premier bouton derrière une ligne s'irise quand lâcher suffit à mettre le titre en premier. */
+    private void shine(View holder, boolean on) {
+        View actions = holder.findViewWithTag("actions");
+        if (!(actions instanceof ViewGroup)) return;
+        View first = ((ViewGroup) actions).getChildAt(0);
+        GradientDrawable bg = (GradientDrawable) first.getBackground();
+        if (on) {
+            bg.setOrientation(GradientDrawable.Orientation.TL_BR);
+            bg.setColors(new int[]{0xFFDCC3F6, 0xFFC7CDF8, 0xFFC2E9F0, 0xFFD3F1C8, 0xFFF1EDBF, 0xFFF7D9BD});
+        } else bg.setColor(0xFFFFFFFF);
+        first.animate().scaleX(on ? 1.14f : 1).scaleY(on ? 1.14f : 1).setDuration(260)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
     }
 
     private void remove(Song s) {

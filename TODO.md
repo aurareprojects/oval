@@ -42,3 +42,4 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - [ ] Android : à l’ouverture de l’appli Mirror, la vraie pilule glisse depuis le haut de l’écran pour se poser sous le nom « Mirror » ; quand on quitte l’appli, elle repart de sous « Mirror » vers sa place en haut du téléphone. La pilule elle-même, pas une copie (demandé le 16/12).
 
 - [ ] Renommer le dossier `rawbyaurare` en `aurare` : c’est le studio, avec ses projets dedans (RAW, Mirror…), pas seulement RAW (demandé le 16/12). Touche les chemins : `web-demo.sh`, la mémoire de Claude, les worktrees.
+- [ ] Notifications de messages (Beeper, WhatsApp, Insta…), demandé le 16/12 pour le 17/12 : cliquer ouvre la bonne application, sur le Mac comme sur le téléphone ; détecter si l’app est installée sur le Mac (sinon le dire ou proposer autre chose). Ou bien ouvrir la conversation en grand dans l’îlot, pour tout lire et répondre sans changer d’app. À réfléchir puis proposer.

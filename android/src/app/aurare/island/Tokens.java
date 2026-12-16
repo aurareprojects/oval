@@ -16,6 +16,7 @@ final class Tokens {
     static final float ACTION = 36.0f;
     static final float ACTION_GAP = 7.2f;
     static final float SWIPE = 96.0f;
+    static final float ARM_PULL = 57.6f;
     static final float FADE_TOP = 26.4f;
     static final float FADE_BOTTOM = 31.2f;
     static final float TO_TOP = 31.2f;

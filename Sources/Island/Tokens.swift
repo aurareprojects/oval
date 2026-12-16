@@ -15,6 +15,7 @@ enum Tokens {
     static let action: CGFloat = 30
     static let actionGap: CGFloat = 6
     static let swipe: CGFloat = 80
+    static let armPull: CGFloat = 48
     static let fadeTop: CGFloat = 22
     static let fadeBottom: CGFloat = 26
     static let toTop: CGFloat = 26
