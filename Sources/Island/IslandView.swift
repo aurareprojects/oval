@@ -218,6 +218,25 @@ struct Artwork: View {
 
 /// Barres qui dansent pendant la lecture (décoratif, pas le vrai son).
 /// Animées par Core Animation : l'app ne redessine rien à chaque image.
+/// Démo filmée : les mêmes barres, dessinées à l'heure du film (une capture ne voit pas Core Animation).
+struct DemoBars: View {
+    let playing: Bool
+    let colors: [NSColor]
+    var body: some View {
+        let t = Theme.clock ?? 0
+        HStack(spacing: 2) {
+            ForEach(0..<5, id: \.self) { i in
+                let period = 0.32 + Double((i * 3) % 5) * 0.07
+                let wave = 0.625 + 0.375 * sin(t * .pi / period + Double(i))
+                Capsule()
+                    .fill(Color(nsColor: colors[0].blended(withFraction: CGFloat(i) / 4, of: colors[colors.count - 1]) ?? colors[0]))
+                    .frame(width: 2.5, height: 14 * (playing ? wave : 0.2))
+            }
+        }
+        .frame(width: 22, height: 14)
+    }
+}
+
 struct Equalizer: NSViewRepresentable {
     var playing: Bool
     var colors: [NSColor]

@@ -11,6 +11,9 @@ if CommandLine.arguments.contains("--login") { print(Settings.shared.launchAtLog
 // « --snapshot » : une image de l'îlot avec de fausses données, puis on quitte (voir Snapshot).
 if CommandLine.arguments.contains("--snapshot") { Snapshot.run(CommandLine.arguments) }
 
+// « --demo » : l'îlot se filme pour la vidéo du site (voir Demo.swift).
+if CommandLine.arguments.contains("--demo") { Demo.run(CommandLine.arguments) }
+
 // « --audio » : écrit ce que Mirror voit de la chaîne du son (voir AudioQuality), puis on quitte.
 if CommandLine.arguments.contains("--audio") {
     let r = AudioReport.read()

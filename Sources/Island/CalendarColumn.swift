@@ -20,7 +20,7 @@ struct CalendarColumn: View {
 
     private static func day(_ format: String) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = Locale(identifier: Tr.code == "en" ? "en_US" : "fr_FR")
         f.dateFormat = format
         return f.string(from: Date())
     }

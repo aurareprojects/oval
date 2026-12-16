@@ -92,7 +92,7 @@ struct FilesCard: View {
                     GeometryReader { g in
                         Capsule().fill(failed ? Color.red : done ? Color.green : .white)
                             .frame(width: g.size.width * (failed ? 1 : t.fraction))
-                            .animation(.smooth(duration: 0.25), value: t.fraction)
+                            .animation(.smooth(duration: 0.25).speed(Theme.speed), value: t.fraction)
                     }
                 }
             if t.state == .active {

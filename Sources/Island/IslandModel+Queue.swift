@@ -17,6 +17,7 @@ extension IslandModel {
 
 
     func searchChanged() {
+        if Theme.clock != nil { return }     // démo filmée : les résultats sont donnés par le scénario
         searchWork?.cancel()
         let query = searchText.trimmingCharacters(in: .whitespaces)
         searchLoading = !query.isEmpty
@@ -237,8 +238,8 @@ extension IslandModel {
         let to = min(max(target, 0), queue.count - 1)
         guard to != from else { return queueMove(item, to: to) }
         queueDrag = (item.key, from, 0)
-        let start = Date().addingTimeInterval(0.2)      // le temps que la ligne balayée revienne
-        let duration = min(0.75, 0.38 + 0.05 * Double(abs(to - from)))
+        let start = Date().addingTimeInterval(0.2 / Theme.speed)      // le temps que la ligne balayée revienne
+        let duration = min(0.75, 0.38 + 0.05 * Double(abs(to - from))) / Theme.speed
         let timer = Timer(timeInterval: 1 / 120, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
             let t = min(max(Date().timeIntervalSince(start) / duration, 0), 1)

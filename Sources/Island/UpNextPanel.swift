@@ -221,7 +221,7 @@ private struct UpNextRow: View {
                     .contentShape(Capsule())
                     .onTapGesture { model.queueCloseReveal(); model.queueRemove(item) }
                     .opacity(min(-x / 30, 1))
-                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: -x >= IslandModel.removeAt)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.7).speed(Theme.speed), value: -x >= IslandModel.removeAt)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, UpNextPanel.rowPad)
             }
@@ -388,7 +388,7 @@ private struct SearchRow: View {
                     .frame(width: Tokens.action, height: Tokens.action)
                     .background(added ? Color.white : Color.white.opacity(0.12), in: Circle())
                     .contentShape(Circle())
-                    .animation(.spring(response: 0.4, dampingFraction: 0.65), value: added)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.65).speed(Theme.speed), value: added)
                 }
                 .buttonStyle(.plain).help(tr(added ? Tokens.added : Tokens.last))
             }
