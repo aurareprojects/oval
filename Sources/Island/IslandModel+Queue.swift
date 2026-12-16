@@ -145,9 +145,12 @@ extension IslandModel {
 
     func queueClear() {
         guard canShowQueue else { return }
-        withAnimation(Theme.open) { queue = []; queueRevealed = nil }
+        // Seulement les titres ajoutés ou remontés : le reste de la file continue de jouer après.
+        let ours = queue.filter(isMarked).map(\.key)
+        guard !ours.isEmpty else { return }
+        withAnimation(Theme.open) { queue.removeAll(where: isMarked); queueRevealed = nil }
         if piloted { return players.deezer.clear { [weak self] in self?.loadQueue() } }
-        NowQueue.run("clear") { [weak self] _ in self?.loadQueue() }
+        NowQueue.run("clear", item: ours.joined(separator: ",")) { [weak self] _ in self?.loadQueue() }
     }
 
     func queuePlay(_ item: NowQueue.Item) {
@@ -267,7 +270,9 @@ extension IslandModel {
         // Au-delà des deux boutons, la ligne résiste (élastique) au lieu de se bloquer net : tirée très vite,
         // elle revenait en arrière d'un coup de ressort une fois lâchée.
         let limit = width
-        let shown = min(max(x, canShowQueue ? -Self.removeStop : 0), limit)
+        // Vers la gauche (la corbeille) : seulement pour un titre de la file, pas pour un résultat de recherche.
+        let removable = canShowQueue && !searching && queue.contains { $0.key == key }
+        let shown = min(max(x, removable ? -Self.removeStop : 0), limit)
         queueSwipe = (key, shown)
     }
 

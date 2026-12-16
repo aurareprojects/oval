@@ -30,7 +30,7 @@ struct UpNextPanel: View {
             HStack {
                 Text(tr(searching ? Tokens.searchTitle : Tokens.queueTitle)).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
                 Spacer()
-                if !searching, model.canShowQueue, !rows.isEmpty { ClearQueue { model.queueClear() } }
+                if !searching, model.canShowQueue, rows.contains(where: model.isMarked) { ClearQueue { model.queueClear() } }
             }
             .frame(height: Tokens.sectionHeight, alignment: .center)
             QueueSearchField(model: model)

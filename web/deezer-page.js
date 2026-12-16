@@ -9,6 +9,10 @@
   const id = track => String(track.SNG_ID);
   const list = () => player.getTrackList() || [];
   const at = () => player.getTrackListIndex() || 0;
+  // Arrivé en lecture, un titre ajouté à la main ne l'est plus : sinon il revenait dans la file des jours après.
+  const played = () => { const track = list()[at()]; if (track) mine.delete(id(track)); };
+  if (!window.__islandWatch) window.__islandWatch = setInterval(() => window.__islandPlayed?.(), 2000);
+  window.__islandPlayed = played;
 
   const original = window.__islandOriginal ||= { set: player.setTrackList, next: player.addNextTracks, end: player.enqueueTracks };
   // « Lire ensuite » et « Ajouter à la file », d'où qu'ils viennent, comptent comme à la main.
@@ -22,10 +26,14 @@
   };
   // Une nouvelle liste remplace la file : ce qui attendait encore est remis juste après.
   player.setTrackList = function (request, append, next) {
-    const kept = !append && !next ? list().slice(at() + 1).filter(t => mine.has(id(t))) : [];
+    played();
+    // Seulement le bloc ajouté à la main, juste après le titre en cours.
+    const kept = [];
+    if (!append && !next)
+      for (const t of list().slice(at() + 1)) { if (!mine.has(id(t))) break; kept.push(t); }
     const result = original.set.apply(this, arguments);
     if (kept.length) setTimeout(() => {
-      const coming = new Set(list().slice(at(), at() + kept.length + 1).map(id));
+      const coming = new Set(list().slice(at()).map(id));   // déjà dans la nouvelle liste : pas de doublon
       const missing = kept.filter(t => !coming.has(id(t)));
       if (missing.length) original.next.call(player, missing, request && request.context);
     }, 600);
@@ -123,6 +131,7 @@
           .some(e => /hi-?fi|flac/i.test((e.textContent || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("data-testid") || ""))) };
     },
     queue() {
+      played();
       return list().slice(at(), at() + 40).map((t, n) => ({ key: `${at() + n}:${id(t)}`,
         title: t.SNG_TITLE + (t.VERSION ? " " + t.VERSION : ""), artist: t.ART_NAME, picture: t.ALB_PICTURE,
         manual: mine.has(id(t)) }));
@@ -144,11 +153,12 @@
       player.removeTracks(index, 1);
       return true;
     },
-    /** Vide la suite : il ne reste que ce qui joue. */
+    /** Retire de la suite les titres ajoutés ou remontés à la main ; le reste de la file continue. */
     clear() {
-      const count = list().length - at() - 1;
+      played();
+      for (let i = list().length - 1; i > at(); i--)
+        if (mine.has(id(list()[i]))) player.removeTracks(i, 1);
       mine.clear();
-      if (count > 0) player.removeTracks(at() + 1, count);
       return true;
     },
     /** Juste après le titre en cours, ou (`last`) après les titres déjà ajoutés à la main. */

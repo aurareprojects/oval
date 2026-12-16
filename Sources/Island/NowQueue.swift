@@ -3,7 +3,7 @@ import Foundation
 /// Lit et réordonne la file de l'app qui joue (voir queue/QueueBridge.m).
 enum NowQueue {
     struct Item {
-        let key, title, artist: String; let art: Data?; let manual: Bool; var artURL: String = ""; var album = ""
+        let key, title, artist: String; let art: Data?; var manual: Bool; var artURL: String = ""; var album = ""
         /// La clé sans la place dans la file (Deezer envoie « place:numéro » ; Music, une clé déjà stable).
         var track: String { key.replacingOccurrences(of: "^[0-9]+:", with: "", options: .regularExpression) }
     }
@@ -42,13 +42,14 @@ enum NowQueue {
         }
     }
 
-    /// `action` : "list", "play" (`item`), "move" (`item` placé après `after`), "remove" (`item`), "clear",
+    /// `action` : "list", "play" (`item`), "move" (`item` placé après `after`), "remove" (`item`), "clear" (`item` : les repères à retirer, avec des virgules),
     /// ou "album" (`item` : des numéros Apple Music séparés par des virgules, `after` : l'indice de celui à jouer).
     /// Répond toujours avec la file telle qu'elle est ensuite.
     static func run(_ action: String, item: String = "", after: String = "", pictures: Bool = true,
                     then: @escaping (State) -> Void) {
         var environment = ["ISLAND_ACTION": action, "ISLAND_ITEM": item, "ISLAND_AFTER": after,
                            "ISLAND_ART": pictures ? "1" : "0"]
+        environment["ISLAND_AUTO"] = UserDefaults.standard.string(forKey: "queueLaunched") ?? ""
         // Ces gestes ne doivent jamais tomber sur une autre app, même si macOS vient d'en mettre une en avant.
         let music = ["remove", "clear", "album"].contains(action)
         if music { environment["ISLAND_APP"] = "com.apple.Music" }
@@ -61,6 +62,11 @@ enum NowQueue {
                 let art = Data(base64Encoded: $0["art"] as? String ?? "") ?? Data()
                 return Item(key: key, title: title, artist: $0["artist"] as? String ?? "",
                             art: art.isEmpty ? nil : art, manual: $0["manual"] as? Bool ?? false, album: $0["album"] as? String ?? "")
+            }
+            if action == "album", !state.items.isEmpty {
+                // Ce que l'album ou le mix vient de mettre dans la file n'a pas été « ajouté à la main ».
+                UserDefaults.standard.set(state.items.map(\.key).joined(separator: ","), forKey: "queueLaunched")
+                state.items = state.items.map { var item = $0; item.manual = false; return item }
             }
             then(state)
         }

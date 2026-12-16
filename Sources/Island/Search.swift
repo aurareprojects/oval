@@ -22,7 +22,8 @@ enum Search {
             let apple = recent + found
             // Deezer trouve et classe bien mieux ; quand Apple a le même titre, on garde sa fiche
             // (son numéro sert à l'ajouter), à la place donnée par Deezer.
-            let best = popular.map { hit in apple.first { same($0, hit) } ?? hit }
+            // Seulement si c'est vraiment le même : « Picasso » avec un invité en plus est un autre titre.
+            let best = popular.map { hit in closest(apple, hit) ?? hit }
             then(merge(query, mine, best + apple, top: Array(popular.prefix(10))))
         }
     }
@@ -30,17 +31,22 @@ enum Search {
     /// Le numéro Apple Music d'un titre de la bibliothèque (`nil` : introuvable).
     static func storeID(of hit: Hit, then: @escaping (String?) -> Void) {
         catalog("\(hit.artist) \(Text_.plain(hit.title))") { found in
-            if let id = closest(found, hit) { return then(id) }
-            // Trop récent pour la recherche d'Apple : on passe par les titres de l'artiste.
-            artist(hit.artist) { then(closest($0, hit)) }
+            let first = closest(found, hit)
+            if let first, hit.album.isEmpty || Text_.plain(first.album) == Text_.plain(hit.album) { return then(first.storeID) }
+            // Trop récent pour la recherche d'Apple, ou pas le bon album : les titres de l'artiste sont à jour.
+            artist(hit.artist) { then((closest($0 + found, hit) ?? found.first { same($0, hit) })?.storeID) }
         }
     }
 
-    /// Le même titre, sans « (Demo) » ni « (Live) » en plus s'il existe sous son nom exact.
-    private static func closest(_ found: [Hit], _ hit: Hit) -> String? {
-        func letters(_ h: Hit) -> String { fold(h.title).filter { $0.isLetter || $0.isNumber } }
-        let matching = found.filter { same($0, hit) }
-        return (matching.first { letters($0) == letters(hit) } ?? matching.first)?.storeID
+    /// Exactement ce titre (pas « (Live) », pas une version avec un invité en plus), du même album de préférence.
+    private static func closest(_ found: [Hit], _ hit: Hit) -> Hit? {
+        func letters(_ text: String) -> String { fold(text).filter { $0.isLetter || $0.isNumber } }
+        func title(_ h: Hit) -> String {
+            letters(h.title.replacingOccurrences(of: #"\s*[\(\[](feat|ft|with)\b.*?[\)\]]"#, with: "", options: [.regularExpression, .caseInsensitive]))
+        }
+        func people(_ h: Hit) -> Set<String> { Set(credits("\(h.artist),\(featured(h.title))").map(letters)) }
+        let exact = found.filter { !$0.storeID.isEmpty && title($0) == title(hit) && people($0) == people(hit) }
+        return exact.first { !hit.album.isEmpty && letters($0.album) == letters(hit.album) } ?? exact.first
     }
 
     /// « Mode ordinateur » : le numéro Apple Music du titre que le téléphone joue (nom, artiste,

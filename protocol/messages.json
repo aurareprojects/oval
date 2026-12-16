@@ -78,7 +78,7 @@
     {
       "type": "queue_clear",
       "fields": "",
-      "role": "vider la suite de la file (Deezer, Apple Music)",
+      "role": "retirer de la file les titres ajoutés ou remontés à la main, le reste continue (Deezer, Apple Music)",
       "android": "send"
     },
     {

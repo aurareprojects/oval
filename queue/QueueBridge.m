@@ -78,7 +78,9 @@ static NSDictionary *list(id path, id request, BOOL pictures) {
     if (![key isKindOfClass:NSString.class] || ![title isKindOfClass:NSString.class]) continue;
     NSData *art = value(item, @"artwork.imageData");
     // Un titre ajouté à la main se reconnaît au « + » de son repère (file+ajout::titre).
-    BOOL manual = [[key componentsSeparatedByString:@"::"].firstObject containsString:@"+"];
+    // Music marque « ajouté » tout ce qu'on insère, y compris un album lancé : ceux-là nous sont donnés dans ISLAND_AUTO.
+    NSArray *launched = [NSProcessInfo.processInfo.environment[@"ISLAND_AUTO"] componentsSeparatedByString:@","];
+    BOOL manual = [[key componentsSeparatedByString:@"::"].firstObject containsString:@"+"] && ![launched containsObject:key];
     [items addObject:@{@"key" : key, @"manual" : @(manual), @"title" : title,
                        @"artist" : value(item, @"metadata.trackArtistName") ?: @"",
                        @"album" : value(item, @"metadata.albumName") ?: @"",
@@ -277,8 +279,10 @@ __attribute__((visibility("default"))) void island_queue(void) {
     else if ([action isEqual:@"remove"] && item && itemKey) {
       command(request, kRemove, @{itemKey : item});
       [NSThread sleepForTimeInterval:0.6];   // Music met un instant à ranger sa file
-    } else if ([action isEqual:@"clear"]) {
-      clearNext(path, request);
+    } else if ([action isEqual:@"clear"] && item.length && itemKey) {
+      // `item` : les titres à retirer, séparés par des virgules (ceux qu'on a ajoutés ou remontés).
+      for (NSString *key in [item componentsSeparatedByString:@","]) command(request, kRemove, @{itemKey : key});
+      [NSThread sleepForTimeInterval:0.6];
     } else if ([action isEqual:@"album"] && item.length) {
       launchTracks(path, request, [item componentsSeparatedByString:@","], after.integerValue);
     }

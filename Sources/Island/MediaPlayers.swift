@@ -522,7 +522,7 @@ final class MediaPlayers {
               set pc to (class of current playlist) as text
             end try
             set out to {player state as text, name of t, artist of t, album of t, duration of t, ¬
-              player position, shuffle enabled, song repeat as text, fav, br, sr, database ID of t, kd, pn, pc}
+              player position, shuffle enabled, song repeat as text, fav, br, sr, database ID of t, kd, pn, pc, class of t as text}
             """
         } else {
             fields = """
@@ -541,7 +541,7 @@ final class MediaPlayers {
         let start = Date()
         guard let output = run(script) else { return nil }
         let f = output.components(separatedBy: "\u{1F}")
-        guard f.count == 15, f[0] != "stopped" else { return nil }
+        guard f.count == (player == .music ? 16 : 15), f[0] != "stopped" else { return nil }
         // En français, AppleScript écrit les décimales avec une virgule.
         func number(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
@@ -589,8 +589,10 @@ final class MediaPlayers {
         let key = "\(player.rawValue)|\(f[11])|\(f[3])"
         if key != artworkKey {
             artworkKey = key
-            var image = loadArtwork(player, url: f[11])
-            // Streaming : Music ne donne rien, on demande au catalogue d'Apple.
+            // Titre en streaming : Music ne donne rien, ou la pochette du titre d'avant. Le catalogue d'abord.
+            let streamed = player == .music && f.last == "URL track"
+            var image = streamed ? Self.streamedArtwork(f[1], f[2], f[3]) : nil
+            if image == nil { image = loadArtwork(player, url: f[11]) }
             if image == nil, player == .music { image = Self.catalogArtwork(f[1], f[2], f[3]) }
             artwork = image.map { ($0, $0.tint) }
         }
@@ -615,6 +617,32 @@ final class MediaPlayers {
         close access f
         """)
         return (try? Data(contentsOf: file)).flatMap(NSImage.init(data:))
+    }
+
+    /// La pochette de cet album précis : chez Apple, sinon chez Deezer (la recherche d'Apple a du retard sur les sorties).
+    static func streamedArtwork(_ title: String, _ artist: String, _ album: String) -> NSImage? {
+        func letters(_ text: String) -> String {
+            text.replacingOccurrences(of: " - Single", with: "").replacingOccurrences(of: " - EP", with: "")
+                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
+        }
+        func rows(_ address: String, _ values: [String: String], _ list: String) -> [[String: Any]] {
+            var url = URLComponents(string: address)!
+            url.queryItems = values.map { URLQueryItem(name: $0.key, value: $0.value) }
+            guard let data = url.url.flatMap({ try? Data(contentsOf: $0) }),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+            return json[list] as? [[String: Any]] ?? []
+        }
+        let term = "\(artist) \(Text_.plain(title))"
+        let apple = rows("https://itunes.apple.com/search", ["term": term, "entity": "song", "limit": "25",
+                         "country": Locale.current.region?.identifier ?? "FR"], "results")
+            .first { letters($0["collectionName"] as? String ?? "") == letters(album) }?["artworkUrl100"] as? String
+        let found = apple?.replacingOccurrences(of: "100x100", with: "600x600")
+            ?? rows("https://api.deezer.com/search", ["q": term, "limit": "25"], "data")
+            .compactMap { $0["album"] as? [String: Any] }
+            .first { letters($0["title"] as? String ?? "") == letters(album) }?["cover_xl"] as? String
+        guard let found, let url = URL(string: found), url.scheme == "https",
+              let data = try? Data(contentsOf: url) else { return nil }
+        return NSImage(data: data)
     }
 
     /// Pochette trouvée dans le catalogue public d'Apple (iTunes Search).

@@ -23,18 +23,27 @@ enum MusicLaunch {
             guard let parent = song[album ? "collectionId" : "artistId"] as? Int else { return then(false) }
             songs(["id": "\(parent)", "entity": "song", "limit": album ? "200" : "60"]) { all in
                 func number(_ s: [String: Any], _ key: String) -> Int { s[key] as? Int ?? 0 }
-                var ids: [String]
-                if album {
-                    ids = all.sorted { (number($0, "discNumber"), number($0, "trackNumber")) < (number($1, "discNumber"), number($1, "trackNumber")) }
-                        .map { "\(number($0, "trackId"))" }
-                    if !ids.contains(id) { ids.insert(id, at: 0) }
-                } else {
-                    ids = [id] + all.map { "\(number($0, "trackId"))" }.filter { $0 != id }.shuffled().prefix(24)
+                guard album else {
+                    return play([id] + all.map { "\(number($0, "trackId"))" }.filter { $0 != id }.shuffled().prefix(24), from: id, then: then)
                 }
-                NowQueue.run("album", item: ids.joined(separator: ","), after: "\(ids.firstIndex(of: id) ?? 0)") { state in
-                    then(!state.items.isEmpty)
+                var ids = all.sorted { (number($0, "discNumber"), number($0, "trackNumber")) < (number($1, "discNumber"), number($1, "trackNumber")) }
+                    .map { "\(number($0, "trackId"))" }
+                if !ids.contains(id) { ids.insert(id, at: 0) }
+                guard ids.last == id, let artist = song["artistId"] as? Int else { return play(ids, from: id, then: then) }
+                // Un single, ou le dernier titre de l'album : rien ne suivrait. On met d'autres titres de l'artiste derrière.
+                songs(["id": "\(artist)", "entity": "song", "limit": "60"]) { more in
+                    let name = Text_.plain(song["trackName"] as? String ?? "")
+                    let extra = more.filter { Text_.plain($0["trackName"] as? String ?? "") != name }
+                        .map { "\(number($0, "trackId"))" }.filter { !ids.contains($0) }.shuffled().prefix(20)
+                    play(ids + extra, from: id, then: then)
                 }
             }
+        }
+    }
+
+    private static func play(_ ids: [String], from id: String, then: @escaping (Bool) -> Void) {
+        NowQueue.run("album", item: ids.joined(separator: ","), after: "\(ids.firstIndex(of: id) ?? 0)") { state in
+            then(!state.items.isEmpty)
         }
     }
 

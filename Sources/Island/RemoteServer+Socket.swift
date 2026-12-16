@@ -169,7 +169,10 @@ extension RemoteServer {
         case "queue_clear":
             guard canAdd else { return }
             if piloted { return model.players.deezer.clear { [weak self] in self?.readQueue() } }
-            NowQueue.run("clear") { [weak self] _ in self?.readQueue() }
+            let ours = NowQueue.upcoming(upNext.items, current: model.track?.title)
+                .filter { model.isMarked($0) || movedKeys.contains($0.key) }.map(\.key)
+            guard !ours.isEmpty else { return }
+            NowQueue.run("clear", item: ours.joined(separator: ",")) { [weak self] _ in self?.readQueue() }
         case "queue_play", "queue_move":
             // On n'accepte que des repères de la file qu'on vient d'envoyer.
             let keys = Set(upNext.items.map(\.key))

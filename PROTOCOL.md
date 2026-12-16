@@ -199,7 +199,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `queue_move` | `key, after` | placer key juste après after |
 | `queue_launch` | `key, kind` | lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche ou d'un titre de la file (Deezer ; Apple Music, où le mix = le titre puis d'autres titres de l'artiste) |
 | `queue_remove` | `key` | retirer ce titre de la file (Deezer, Apple Music) |
-| `queue_clear` |  | vider la suite de la file (Deezer, Apple Music) |
+| `queue_clear` |  | retirer de la file les titres ajoutés ou remontés à la main, le reste continue (Deezer, Apple Music) |
 | `phone_notif` | `app, conv, lines, icon` | une notification du téléphone, à montrer dans l'îlot du Mac (lines : from + text) |
 | `queue_add` | `key, last` | ajouter un résultat de recherche |
 | `search` | `q` | chercher dans Apple Music |

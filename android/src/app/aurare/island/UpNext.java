@@ -108,7 +108,7 @@ final class UpNext {
             }
             disarmClear();
             host.send("queue_clear", new JSONObject());
-            queue.clear();
+            for (int i = queue.size() - 1; i >= 0; i--) if (marked(queue.get(i))) queue.remove(i);
             closeRow();
             draw();
         });
@@ -356,7 +356,9 @@ final class UpNext {
         });
         List<Song> list = searching() ? found : queue;
         title.setText(searching() ? Tr.t(Tokens.SEARCH_TITLE) : Tr.t(Tokens.QUEUE_TITLE));
-        boolean clearable = canRemove && !searching() && !queue.isEmpty();
+        boolean ours = false;
+        for (Song s : queue) ours |= marked(s);
+        boolean clearable = canRemove && !searching() && ours;
         if (clearable && empties.getVisibility() != View.VISIBLE) disarmClear();
         empties.setVisibility(clearable ? View.VISIBLE : View.GONE);
         if (searching() && loading) {
