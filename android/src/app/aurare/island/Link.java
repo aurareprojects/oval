@@ -51,10 +51,13 @@ final class Link implements Closeable {
         f.write(0x80 | opcode);
         if (data.length < 126) {
             f.write(0x80 | data.length);
-        } else {
+        } else if (data.length < 65536) {
             f.write(0x80 | 126);
             f.write(data.length >> 8);
             f.write(data.length & 255);
+        } else {        // au-delà de 64 Ko (une liste avec ses pochettes) : la longueur sur 8 octets
+            f.write(0x80 | 127);
+            for (int shift = 56; shift >= 0; shift -= 8) f.write((int) ((long) data.length >> shift) & 255);
         }
         byte[] mask = new byte[4];
         random.nextBytes(mask);
