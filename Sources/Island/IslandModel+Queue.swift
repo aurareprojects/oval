@@ -47,20 +47,21 @@ extension IslandModel {
     }
 
     /// Lance tout de suite le mix ou l'album d'un résultat : ça remplace ce qui joue.
-    func searchLaunch(_ hit: Search.Hit, kind: String) { launch(hit.storeID, kind: kind) }
+    func searchLaunch(_ hit: Search.Hit, kind: String) {
+        if piloted { players.deezer.launch(hit.storeID, kind: kind, then: launched) } else { MusicLaunch.run(hit, kind: kind, then: launched) }
+    }
 
     /// Pareil depuis une ligne de la file (repère « place:numéro »).
     func queueLaunch(_ item: NowQueue.Item, kind: String) {
-        launch(item.key.components(separatedBy: ":").last ?? "", kind: kind)
+        if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: launched) }
+        else { MusicLaunch.run(item, kind: kind, then: launched) }
     }
 
-    private func launch(_ id: String, kind: String) {
-        players.deezer.launch(id, kind: kind) { [weak self] ok in
-            guard let self, ok else { return }
-            searchReset()
-            NSApp.keyWindow?.makeFirstResponder(nil)
-            for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self.loadQueue() } }
-        }
+    private func launched(_ ok: Bool) {
+        guard ok else { return }
+        searchReset()
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
     }
 
     /// Ajoute un résultat à la file : juste après le titre en cours, ou (`last`) après ceux ajoutés à la main.
@@ -136,15 +137,17 @@ extension IslandModel {
 
     /// Retire un titre de la file (balayé vers la gauche).
     func queueRemove(_ item: NowQueue.Item) {
-        guard piloted else { return }
+        guard canShowQueue else { return }
         withAnimation(Theme.open) { queue.removeAll { $0.key == item.key } }
-        players.deezer.remove(item.key) { [weak self] in self?.loadQueue() }
+        if piloted { return players.deezer.remove(item.key) { [weak self] in self?.loadQueue() } }
+        NowQueue.run("remove", item: item.key) { [weak self] _ in self?.loadQueue() }
     }
 
     func queueClear() {
-        guard piloted else { return }
+        guard canShowQueue else { return }
         withAnimation(Theme.open) { queue = []; queueRevealed = nil }
-        players.deezer.clear { [weak self] in self?.loadQueue() }
+        if piloted { return players.deezer.clear { [weak self] in self?.loadQueue() } }
+        NowQueue.run("clear") { [weak self] _ in self?.loadQueue() }
     }
 
     func queuePlay(_ item: NowQueue.Item) {
@@ -264,7 +267,7 @@ extension IslandModel {
         // Au-delà des deux boutons, la ligne résiste (élastique) au lieu de se bloquer net : tirée très vite,
         // elle revenait en arrière d'un coup de ressort une fois lâchée.
         let limit = width
-        let shown = min(max(x, piloted ? -Self.removeStop : 0), limit)
+        let shown = min(max(x, canShowQueue ? -Self.removeStop : 0), limit)
         queueSwipe = (key, shown)
     }
 

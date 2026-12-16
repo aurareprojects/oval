@@ -148,18 +148,28 @@ extension RemoteServer {
             add(hit, last: message["last"] as? Bool ?? false, for: connection)
         case "queue_launch":
             // Un résultat de recherche, ou une ligne de la file (repère « place:numéro »).
-            guard piloted, let key = message["key"] as? String, let kind = message["kind"] as? String,
-                  let id = hits[key]?.storeID ?? upNext.items.first(where: { $0.key == key })?.key.components(separatedBy: ":").last
-            else { return }
-            model.players.deezer.launch(id, kind: kind) { [weak self] _ in
+            guard canAdd, let key = message["key"] as? String, let kind = message["kind"] as? String,
+                  kind == "mix" || kind == "album" else { return }
+            let row = upNext.items.first { $0.key == key }
+            let done: (Bool) -> Void = { [weak self] _ in
                 for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.readQueue() } }
             }
+            if piloted {
+                guard let id = hits[key]?.storeID ?? row?.key.components(separatedBy: ":").last else { return }
+                model.players.deezer.launch(id, kind: kind, then: done)
+            } else if let hit = hits[key] {
+                MusicLaunch.run(hit, kind: kind, then: done)
+            } else if let row {
+                MusicLaunch.run(row, kind: kind, then: done)
+            }
         case "queue_remove":
-            guard piloted, let key = message["key"] as? String, upNext.items.contains(where: { $0.key == key }) else { return }
-            model.players.deezer.remove(key) { [weak self] in self?.readQueue() }
+            guard canAdd, let key = message["key"] as? String, upNext.items.contains(where: { $0.key == key }) else { return }
+            if piloted { return model.players.deezer.remove(key) { [weak self] in self?.readQueue() } }
+            NowQueue.run("remove", item: key) { [weak self] _ in self?.readQueue() }
         case "queue_clear":
-            guard piloted else { return }
-            model.players.deezer.clear { [weak self] in self?.readQueue() }
+            guard canAdd else { return }
+            if piloted { return model.players.deezer.clear { [weak self] in self?.readQueue() } }
+            NowQueue.run("clear") { [weak self] _ in self?.readQueue() }
         case "queue_play", "queue_move":
             // On n'accepte que des repères de la file qu'on vient d'envoyer.
             let keys = Set(upNext.items.map(\.key))

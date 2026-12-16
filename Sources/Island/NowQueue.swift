@@ -18,7 +18,7 @@ enum NowQueue {
 
     /// Lance le pont avec ces variables et rend sa réponse (vide s'il échoue).
     static func launch(_ environment: [String: String], on queue: DispatchQueue,
-                       then: @escaping ([String: Any]) -> Void) {
+                       timeout: Double = 15, then: @escaping ([String: Any]) -> Void) {
         guard let library = Bundle.main.url(forResource: "IslandQueue", withExtension: "dylib") else { return }
         queue.async {
             let process = Process()
@@ -30,9 +30,9 @@ enum NowQueue {
             process.standardError = FileHandle.nullDevice
             var answer: [String: Any] = [:]
             if (try? process.run()) != nil {
-                // Jamais bloqué : on coupe au bout de 15 s.
+                // Jamais bloqué : on coupe au bout de `timeout` secondes.
                 let limit = DispatchWorkItem { process.terminate() }
-                DispatchQueue.global().asyncAfter(deadline: .now() + 15, execute: limit)
+                DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: limit)
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 process.waitUntilExit()
                 limit.cancel()
@@ -42,12 +42,17 @@ enum NowQueue {
         }
     }
 
-    /// `action` : "list", "play" (`item`) ou "move" (`item` placé après `after`).
+    /// `action` : "list", "play" (`item`), "move" (`item` placé après `after`), "remove" (`item`), "clear",
+    /// ou "album" (`item` : des numéros Apple Music séparés par des virgules, `after` : l'indice de celui à jouer).
     /// Répond toujours avec la file telle qu'elle est ensuite.
     static func run(_ action: String, item: String = "", after: String = "", pictures: Bool = true,
                     then: @escaping (State) -> Void) {
-        launch(["ISLAND_ACTION": action, "ISLAND_ITEM": item, "ISLAND_AFTER": after,
-                "ISLAND_ART": pictures ? "1" : "0"], on: queue) { json in
+        var environment = ["ISLAND_ACTION": action, "ISLAND_ITEM": item, "ISLAND_AFTER": after,
+                           "ISLAND_ART": pictures ? "1" : "0"]
+        // Ces gestes ne doivent jamais tomber sur une autre app, même si macOS vient d'en mettre une en avant.
+        let music = ["remove", "clear", "album"].contains(action)
+        if music { environment["ISLAND_APP"] = "com.apple.Music" }
+        launch(environment, on: queue, timeout: music ? 40 : 15) { json in
             var state = State()
             state.canMove = json["canMove"] as? Bool ?? false
             state.canPlay = json["canPlay"] as? Bool ?? false

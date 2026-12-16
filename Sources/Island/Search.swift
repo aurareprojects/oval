@@ -30,10 +30,17 @@ enum Search {
     /// Le numéro Apple Music d'un titre de la bibliothèque (`nil` : introuvable).
     static func storeID(of hit: Hit, then: @escaping (String?) -> Void) {
         catalog("\(hit.artist) \(Text_.plain(hit.title))") { found in
-            if let id = found.first(where: { same($0, hit) })?.storeID { return then(id) }
+            if let id = closest(found, hit) { return then(id) }
             // Trop récent pour la recherche d'Apple : on passe par les titres de l'artiste.
-            artist(hit.artist) { then($0.first { same($0, hit) }?.storeID) }
+            artist(hit.artist) { then(closest($0, hit)) }
         }
+    }
+
+    /// Le même titre, sans « (Demo) » ni « (Live) » en plus s'il existe sous son nom exact.
+    private static func closest(_ found: [Hit], _ hit: Hit) -> String? {
+        func letters(_ h: Hit) -> String { fold(h.title).filter { $0.isLetter || $0.isNumber } }
+        let matching = found.filter { same($0, hit) }
+        return (matching.first { letters($0) == letters(hit) } ?? matching.first)?.storeID
     }
 
     /// « Mode ordinateur » : le numéro Apple Music du titre que le téléphone joue (nom, artiste,

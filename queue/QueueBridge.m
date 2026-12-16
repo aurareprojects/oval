@@ -2,12 +2,12 @@
 // de MediaRemote). Chargé dans /usr/bin/perl, comme mediaremote-adapter : seul un
 // programme d'Apple y a droit depuis macOS 15.4. Entrée : variables d'environnement
 // ISLAND_ACTION (sources : toutes les apps qui ont une lecture, voir plus bas ;
-// list, play, move, add : ISLAND_ITEM = numéro Apple Music,
+// list, play, move, remove, clear, album, add : ISLAND_ITEM = numéro Apple Music,
 // ISLAND_AFTER = 0 « en premier » ou 1 « en dernier » des titres ajoutés à la main), ISLAND_ITEM, ISLAND_AFTER, ISLAND_ART ("0" = sans les pochettes). Sortie : du JSON.
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 
-static const int kReorder = 130, kPlayItem = 131;
+static const int kReorder = 130, kPlayItem = 131, kRemove = 129, kPlay = 0;
 static void *mr;
 
 static id value(id object, NSString *key) {
@@ -86,6 +86,7 @@ static NSDictionary *list(id path, id request, BOOL pictures) {
   }
   NSArray *codes = supported(request);
   return @{@"items" : items, @"canMove" : @([codes containsObject:@(kReorder)]),
+           @"canRemove" : @([codes containsObject:@(kRemove)]),
            @"canPlay" : @([codes containsObject:@(kPlayItem)])};
 }
 
@@ -210,6 +211,44 @@ static void sources(NSString *action, NSDictionary *env) {
   fwrite(data.bytes, 1, data.length, stdout);
 }
 
+/// Vide la suite. Music n'a pas de commande pour ça : on retire les titres un par un.
+static void clearNext(id path, id request) {
+  NSArray *keys = [list(path, request, NO)[@"items"] valueForKey:@"key"];
+  NSString *itemKey = option("kMRMediaRemoteOptionContentItemID");
+  if (!itemKey) return;
+  for (NSUInteger i = keys.count; i > 1; i--) command(request, kRemove, @{itemKey : keys[i - 1]});
+  [NSThread sleepForTimeInterval:0.6];
+}
+
+/// Remplace ce qui joue, tout de suite, par ces titres d'Apple Music, en partant de celui d'indice `start`.
+static void launchTracks(id path, id request, NSArray *storeIDs, NSUInteger start) {
+  void *(*make)(void *, int) = dlsym(mr, "MRSystemAppPlaybackQueueCreate");
+  void (*tracks)(void *, CFArrayRef) = dlsym(mr, "MRSystemAppPlaybackQueueSetTracklistStoreIDs");
+  void (*insert)(void *, int, CFDictionaryRef, dispatch_queue_t, void (^)(void *, void *)) =
+      dlsym(mr, "MRMediaRemoteInsertSystemAppPlaybackQueue");
+  NSString *itemKey = option("kMRMediaRemoteOptionContentItemID");
+  if (!make || !tracks || !insert || !itemKey || !storeIDs.count) return;
+  clearNext(path, request);
+  NSArray *before = [list(path, request, NO)[@"items"] valueForKey:@"key"];
+  void *queue = make(NULL, 3);   // 3 : liste de titres
+  tracks(queue, (__bridge CFArrayRef)storeIDs);
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  insert(queue, 0, NULL, dispatch_get_global_queue(0, 0), ^(void *a, void *b) {
+    dispatch_semaphore_signal(done);
+  });
+  waitDone(done);
+  NSMutableArray *added = [NSMutableArray array];
+  for (int tries = 0; tries < 16 && !added.count; tries++) {
+    [NSThread sleepForTimeInterval:0.5];
+    for (NSString *key in [list(path, request, NO)[@"items"] valueForKey:@"key"])
+      if (![before containsObject:key]) [added addObject:key];
+  }
+  if (!added.count) return;
+  command(request, kPlayItem, @{itemKey : added[MIN(start, added.count - 1)]});
+  [NSThread sleepForTimeInterval:0.8];
+  command(request, kPlay, nil);
+}
+
 __attribute__((visibility("default"))) void island_queue(void) {
   @autoreleasepool {
     mr = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
@@ -220,7 +259,9 @@ __attribute__((visibility("default"))) void island_queue(void) {
       return;
     }
     Class requests = NSClassFromString(@"MRNowPlayingRequest");
-    id path = value(requests, @"localNowPlayingPlayerPath");
+    // ISLAND_APP : viser cette app, même si macOS en met une autre en avant (une vidéo lancée entre-temps).
+    NSString *app = NSProcessInfo.processInfo.environment[@"ISLAND_APP"];
+    id path = app ? clients()[app] : value(requests, @"localNowPlayingPlayerPath");
     if (!path) { printf("{\"items\":[]}"); fflush(stdout); return; }
     id request = [requests alloc];
     SEL init = NSSelectorFromString(@"initWithPlayerPath:");
@@ -233,6 +274,14 @@ __attribute__((visibility("default"))) void island_queue(void) {
       command(request, kPlayItem, @{itemKey : item});
     else if ([action isEqual:@"move"] && item && after)
       move(path, request, item, after);
+    else if ([action isEqual:@"remove"] && item && itemKey) {
+      command(request, kRemove, @{itemKey : item});
+      [NSThread sleepForTimeInterval:0.6];   // Music met un instant à ranger sa file
+    } else if ([action isEqual:@"clear"]) {
+      clearNext(path, request);
+    } else if ([action isEqual:@"album"] && item.length) {
+      launchTracks(path, request, [item componentsSeparatedByString:@","], after.integerValue);
+    }
     else if ([action isEqual:@"add"] && item && after)
       add(path, request, item, [after isEqual:@"1"]);
 

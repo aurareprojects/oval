@@ -66,19 +66,19 @@
     {
       "type": "queue_launch",
       "fields": "key, kind",
-      "role": "lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche ou d'un titre de la file (Deezer)",
+      "role": "lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche ou d'un titre de la file (Deezer ; Apple Music, où le mix = le titre puis d'autres titres de l'artiste)",
       "android": "send"
     },
     {
       "type": "queue_remove",
       "fields": "key",
-      "role": "retirer ce titre de la file (Deezer)",
+      "role": "retirer ce titre de la file (Deezer, Apple Music)",
       "android": "send"
     },
     {
       "type": "queue_clear",
       "fields": "",
-      "role": "vider la suite de la file (Deezer)",
+      "role": "vider la suite de la file (Deezer, Apple Music)",
       "android": "send"
     },
     {

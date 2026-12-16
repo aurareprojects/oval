@@ -30,7 +30,7 @@ struct UpNextPanel: View {
             HStack {
                 Text(tr(searching ? Tokens.searchTitle : Tokens.queueTitle)).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
                 Spacer()
-                if !searching, model.piloted, !rows.isEmpty { ClearQueue { model.queueClear() } }
+                if !searching, model.canShowQueue, !rows.isEmpty { ClearQueue { model.queueClear() } }
             }
             .frame(height: Tokens.sectionHeight, alignment: .center)
             QueueSearchField(model: model)
@@ -191,7 +191,7 @@ private struct UpNextRow: View {
 
     var body: some View {
         let dragging = model.queueDrag?.key == item.key
-        let buttons: CGFloat = model.piloted ? 4 : 2
+        let buttons: CGFloat = model.canShowQueue ? 4 : 2
         let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap
         let x = model.queueSwipe?.key == item.key ? model.queueSwipe!.x : (model.queueRevealed == item.key ? width : 0)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
@@ -201,7 +201,7 @@ private struct UpNextRow: View {
             HStack(spacing: Tokens.actionGap) {
                 action(next: true, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
                 action(next: false, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
-                if model.piloted {
+                if model.canShowQueue {
                     LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "mix") }
                     LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "album") }
                 }
@@ -340,7 +340,7 @@ private struct SearchRow: View {
     var body: some View {
         let added = model.searchAdded.contains(hit.key)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
-        let buttons: CGFloat = model.piloted ? 4 : 2
+        let buttons: CGFloat = model.canShowQueue ? 4 : 2
         let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap
         let x = model.queueSwipe?.key == hit.key ? model.queueSwipe!.x : (model.queueRevealed == hit.key ? width : 0)
 
@@ -348,7 +348,7 @@ private struct SearchRow: View {
             HStack(spacing: Tokens.actionGap) {
                 QueueAction(next: true, help: tr(Tokens.first)) { model.searchAdd(hit, last: false); model.queueCloseReveal() }
                 QueueAction(next: false, help: tr(Tokens.last)) { model.searchAdd(hit, last: true); model.queueCloseReveal() }
-                if model.piloted {
+                if model.canShowQueue {
                     LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.searchLaunch(hit, kind: "mix") }
                     LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.searchLaunch(hit, kind: "album") }
                 }
