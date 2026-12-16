@@ -18,7 +18,7 @@ final class Link implements Closeable {
     Link(String host, Pin pin) throws IOException {
         socket = (SSLSocket) pin.sockets().createSocket();
         socket.connect(new java.net.InetSocketAddress(host, SOCKET_PORT), 5000);
-        socket.setSoTimeout(75000);
+        socket.setSoTimeout(40000);      // trois pings sans réponse
         socket.startHandshake();
         in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
         out = socket.getOutputStream();
@@ -89,10 +89,13 @@ final class Link implements Closeable {
         }
     }
 
+    /** Peut être appelé de partout : fermer du TLS écrit sur le réseau, ce qu'Android interdit au fil principal. */
     @Override public void close() {
-        try {
-            socket.close();
-        } catch (IOException ignored) {
-        }
+        new Thread(() -> {
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+            }
+        }).start();
     }
 }

@@ -29,6 +29,8 @@ public class RemoteService extends Service {
     private static volatile RemoteService instance;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService sender = Executors.newSingleThreadExecutor();
+    /** Les pochettes ont leurs propres fils : sur celui des commandes, un clic de volume attendait derrière elles. */
+    private final ExecutorService images = Executors.newFixedThreadPool(3);
     private final ScheduledExecutorService pinger = Executors.newSingleThreadScheduledExecutor();
     private volatile Link link;
     private volatile boolean running;
@@ -43,6 +45,59 @@ public class RemoteService extends Service {
     private long duration, position;
     private boolean playing;
     private int commandId;
+
+    /** Dernier message reçu du Mac : un ping part toutes les PING_S secondes, donc un long silence = liaison morte. */
+    private volatile long heard;
+    private static final int PING_S = 12;
+    private static final long PROBE_MS = 3500;
+    /** Réveille la boucle de liaison quand elle attend avant de réessayer. */
+    private final Object retry = new Object();
+    private boolean retryNow;
+    private long volumeSetAt = -10_000;
+    private int volumeWanted;
+    /** Une coupure de quelques secondes ne se voit pas : on ne déclare le Mac perdu qu'après ce délai. */
+    private static final long LOST_AFTER_MS = 8000;
+    private boolean losing;
+    private final Runnable lost = () -> {
+        losing = false;
+        title = "Mac injoignable";
+        artist = "Nouvel essai…";
+        artwork = null;
+        artworkId = "";
+        playing = false;
+        macNow = null;
+        island.macChanged(null);
+        hold(false);
+        publish();
+    };
+
+    /**
+     * On va se servir de la liaison (îlot ouvert, bouton, écran rallumé) : si on attendait pour réessayer,
+     * on réessaie tout de suite ; si on se croit relié mais que le Mac ne répond pas à un ping, on coupe et on rebranche.
+     */
+    static void nudge() {
+        RemoteService service = instance;
+        if (service != null) service.probe();
+    }
+
+    private void probe() {
+        Link l = link;
+        if (l == null) {
+            synchronized (retry) { retryNow = true; retry.notifyAll(); }
+            return;
+        }
+        long asked = SystemClock.elapsedRealtime();
+        if (asked - heard < 2000) return;
+        send("ping", new JSONObject());
+        main.postDelayed(() -> { if (link == l && heard < asked) l.close(); }, PROBE_MS);
+    }
+
+    private final BroadcastReceiver wake = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { probe(); }
+    };
+    private final android.net.ConnectivityManager.NetworkCallback network = new android.net.ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(android.net.Network n) { probe(); }
+    };
 
     /** Réglages : le calibrage de l'îlot a changé. */
     static void recalibrate() {
@@ -110,8 +165,8 @@ public class RemoteService extends Service {
 
     private static void fetch(String route, java.util.function.Consumer<Bitmap> done) {
         RemoteService service = instance;
-        if (service == null || service.sender.isShutdown()) return;
-        service.sender.execute(() -> {
+        if (service == null || service.images.isShutdown()) return;
+        service.images.execute(() -> {
             Bitmap bitmap = null;
             try {
                 SharedPreferences prefs = service.getSharedPreferences("island", MODE_PRIVATE);
@@ -232,10 +287,21 @@ public class RemoteService extends Service {
             }
         };
         session.setActive(true);
+        IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        screen.addAction(Intent.ACTION_USER_PRESENT);
+        registerReceiver(wake, screen);
+        try { getSystemService(android.net.ConnectivityManager.class).registerDefaultNetworkCallback(network); } catch (RuntimeException ignored) { }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        try {
+            startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } catch (RuntimeException refused) {
+            // Relancé par Android en arrière-plan, sans le droit de l'être : on s'arrête proprement,
+            // le service d'accessibilité (ou l'ouverture de Mirror) nous rallumera.
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         String action = intent == null ? null : intent.getAction();
         if ("quit".equals(action)) {
             stopSelf();
@@ -248,7 +314,7 @@ public class RemoteService extends Service {
             running = true;
             thread = new Thread(this::run, "island-link");
             thread.start();
-            pinger.scheduleWithFixedDelay(() -> send("ping", new JSONObject()), 30, 30, TimeUnit.SECONDS);
+            pinger.scheduleWithFixedDelay(() -> send("ping", new JSONObject()), PING_S, PING_S, TimeUnit.SECONDS);
         }
         return START_STICKY;
     }
@@ -264,6 +330,10 @@ public class RemoteService extends Service {
         if (thread != null) thread.interrupt();
         pinger.shutdownNow();
         sender.shutdownNow();
+        images.shutdownNow();
+        main.removeCallbacks(lost);
+        try { unregisterReceiver(wake); } catch (RuntimeException ignored) { }
+        try { getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(network); } catch (RuntimeException ignored) { }
         macIdle = true;
         if (instance == this) instance = null;
         island.destroy();
@@ -295,30 +365,38 @@ public class RemoteService extends Service {
                         running = false;
                     }
                     delay = 1000;
-                    if (!announced[0] && "state".equals(message.optString("type"))) { announced[0] = true; main.post(() -> { island.forgetPhoneKey(); island.phoneChanged(); }); }   // à la connexion : dire au Mac ce que joue le téléphone
+                    heard = SystemClock.elapsedRealtime();
+                    if (!announced[0] && "state".equals(message.optString("type"))) {
+                        announced[0] = true;
+                        main.post(() -> {
+                            main.removeCallbacks(lost);
+                            losing = false;
+                            // Un volume réglé pendant la coupure : on le redit au Mac.
+                            if (SystemClock.elapsedRealtime() - volumeSetAt < LOST_AFTER_MS) { volumeSetAt = SystemClock.elapsedRealtime(); command("volume", volumeWanted / (double) STEPS); }
+                            island.forgetPhoneKey();
+                            island.phoneChanged();
+                        });
+                    }   // à la connexion : dire au Mac ce que joue le téléphone
                     main.post(() -> receive(message));
                 }
             } catch (Exception e) {
                 if (!running) break;
                 main.post(() -> {
-                    title = "Mac injoignable";
-                    artist = "Nouvel essai…";
-                    artwork = null;
-                    artworkId = "";
-                    playing = false;
-                    macNow = null;
-                    island.macChanged(null);
-                    hold(false);
-                    publish();
+                    if (losing) return;      // le compte à rebours court déjà
+                    losing = true;
+                    main.postDelayed(lost, macNow == null ? 0 : LOST_AFTER_MS);
                 });
             }
             link = null;
             try {
-                Thread.sleep(delay);
+                synchronized (retry) {
+                    if (!retryNow) retry.wait(delay);
+                    retryNow = false;
+                }
             } catch (InterruptedException e) {
                 break;
             }
-            delay = Math.min(delay * 2, 30000);
+            delay = Math.min(delay * 2, 10000);
         }
         if (getSharedPreferences("island", MODE_PRIVATE).getString("token", null) == null) main.post(this::stopSelf);
     }
@@ -337,6 +415,7 @@ public class RemoteService extends Service {
     }
 
     private void command(String action, Double value) {
+        probe();
         try {
             JSONObject message = new JSONObject().put("id", ++commandId).put("action", action);
             if (value != null) message.put("value", (double) value);
@@ -348,6 +427,8 @@ public class RemoteService extends Service {
     private void setVolume(int value) {
         int step = Math.max(0, Math.min(STEPS, value));
         volume.setCurrentVolume(step);
+        volumeWanted = step;
+        volumeSetAt = SystemClock.elapsedRealtime();
         command("volume", step / (double) STEPS);
         publish();
     }
@@ -357,7 +438,8 @@ public class RemoteService extends Service {
     private void receive(JSONObject message) {
         switch (message.optString("type")) {
             case "state": {
-                if (!message.isNull("volume")) volume.setCurrentVolume((int) Math.round(message.optDouble("volume") * STEPS));
+                // Juste après un réglage d'ici, le Mac peut encore annoncer l'ancienne valeur : on ne recule pas.
+                if (!message.isNull("volume") && SystemClock.elapsedRealtime() - volumeSetAt > 1200) volume.setCurrentVolume((int) Math.round(message.optDouble("volume") * STEPS));
                 JSONObject media = message.optJSONObject("media");
                 // Reliés au Mac = télécommande : son volume se règle même sans rien en lecture.
                 hold(!message.isNull("volume"));

@@ -44,6 +44,7 @@ final class RemoteServer: ObservableObject {
     var lastSent: (signature: String, position: Double, at: Date)?
     var volume: Double?
     var volumeSet = Date.distantPast
+    var volumeWork: DispatchWorkItem?
     var artworks: [String: Data] = [:]
     /// Les dernières listes envoyées, par numéro (« joue le 3e titre de la liste n° 12 »,
     /// même après un retour en arrière ou une reconnexion).
@@ -153,6 +154,14 @@ final class RemoteServer: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
             readVolume()
+        }
+        // Le volume changé sur le Mac part tout de suite vers les téléphones (le minuteur ne sert que de filet).
+        model.audio?.onChange = { [weak self] in
+            guard let self, !clients.isEmpty else { return }
+            volumeWork?.cancel()
+            let work = DispatchWorkItem { [weak self] in self?.readVolume() }
+            volumeWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
         }
         readVolume()
     }

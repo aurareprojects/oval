@@ -89,7 +89,11 @@ final class AudioWatch {
         }
     }
 
+    /// Prévenu à chaque changement de volume ou de sourdine (la télécommande le redit aux téléphones).
+    var onChange: (() -> Void)?
+
     private func levelChanged() {
+        onChange?()
         let (level, mute) = read()
         defer { (volume, muted) = (level, mute) }
         let s = Settings.shared

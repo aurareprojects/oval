@@ -218,7 +218,8 @@ final class UpNext {
         marks.retainAll(keysOf(queue));
         fieldBox.setVisibility(canAdd ? View.VISIBLE : View.GONE);
         if (!canAdd && query().length() > 0) field.setText("");
-        if (!dragging) draw();
+        if (swipingNow) drawLater = true;
+        else if (!dragging) draw();
     }
 
     /** Résultats d'une recherche (`search`). */
@@ -311,6 +312,9 @@ final class UpNext {
         final List<String> before = drawnKeys;
         final boolean slide = slideNext && !searching();
         slideNext = false;
+        keepOpen = revealed != null ? revealedTrack : null;
+        revealed = null;
+        drawLater = false;
         rows.removeAllViews();
         main.post(() -> {
             int h = heightPx();
@@ -352,6 +356,13 @@ final class UpNext {
     private static final float FIELD = Tokens.FIELD;   // dp : hauteur du champ de recherche
     private static final float ACTIONS = Tokens.SWIPE;  // dp : place des deux boutons découverts par le balayage
     private View revealed;                         // la ligne dont les boutons sont sortis
+    // La liste est redessinée à chaque message du Mac : on retient quelle ligne était ouverte pour la rouvrir,
+    // et on ne redessine pas sous un doigt en train de balayer.
+    private String revealedTrack, keepOpen;
+    private boolean swipingNow, drawLater;
+
+    /** Le titre sans sa place dans la file (chez Deezer la clé est « place:numéro »). */
+    private static String trackOf(String key) { return key.replaceFirst("^[0-9]+:", ""); }
 
     private boolean marked(Song s) { return s.manual || marks.contains(s.key); }
     private final java.util.Set<String> marks = new java.util.HashSet<>();
@@ -440,6 +451,10 @@ final class UpNext {
             holder.addView(actions, al);
         }
         holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        if (swipeable && revealed == null && trackOf(s.key).equals(keepOpen)) {
+            row.setTranslationX(dp(reach));
+            revealed = row;
+        }
         row.setOnTouchListener(new View.OnTouchListener() {
             float sx, sy, base;
             boolean swiping;
@@ -452,18 +467,24 @@ final class UpNext {
                         float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
                         if (!swiping && swipeable && Math.abs(dx) > dp(10) && Math.abs(dx) > Math.abs(dy)) {
                             swiping = true;
+                            swipingNow = true;
                             if (revealed != null && revealed != row) slide(revealed, 0);
                             v.getParent().requestDisallowInterceptTouchEvent(true);
                         }
                         if (swiping) row.setTranslationX(Math.max(0, Math.min(base + dx, dp(reach) + dp(16))));
                         return true;
                     }
+                    case MotionEvent.ACTION_CANCEL:
                     case MotionEvent.ACTION_UP: {
                         if (swiping) {
+                            swiping = false;
+                            swipingNow = false;
                             boolean open = row.getTranslationX() > dp(reach) * 0.4f;
                             slide(row, open ? dp(reach) : 0);
                             revealed = open ? row : null;
-                        } else if (Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
+                            revealedTrack = open ? trackOf(s.key) : null;
+                            if (drawLater) main.post(UpNext.this::draw);
+                        } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
                             if (revealed != null) closeRow();
                             else if (canPlay && !result) {
                                 try {

@@ -184,41 +184,73 @@ final class IslandWindow {
     /// De combien la souris peut dépasser de l'îlot ouvert, à droite et en bas, sans en sortir.
     private static let overshoot: CGFloat = 24
 
-    /// La souris collée au bord droit de l'îlot ouvert amène l'agenda ; collée au bord gauche, elle ramène le lecteur.
+    // L'agenda (bord droit) et « À suivre » (bord bas). On passe de l'un à l'autre directement, et le délai court
+    // dès que la souris entre dans la zone : bouger dedans ne le relance pas.
     private var edgeWork: DispatchWorkItem?
-    private func updateEdge(inside: Bool) {
-        guard state.expanded, inside, model.hasPages, !model.queueOpen, !model.filesShown, !model.searchActive, !model.searching else {
-            edgeWork?.cancel(); return
-        }
-        let rect = islandRect
-        let x = NSEvent.mouseLocation.x
-        // Fermé : le bord droit ouvre l'agenda (l'îlot s'élargit). Ouvert : revenir sur le lecteur le referme.
-        let target: Int? = model.page == 0 ? (x > rect.maxX - state.sidePad - 4 ? 1 : nil) : (x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil)
-        guard let target, target != model.page else { edgeWork?.cancel(); return }
-        edgeWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.model.show(page: target) }
-        edgeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+    private var edgeTarget: Int?
+    private var queueTarget: Bool?
+
+    /// Hauteur du lecteur (sans la liste) et distance de la souris à son haut.
+    private var playerZone: (base: CGFloat, fromTop: CGFloat) {
+        (state.size(model).height - model.queueHeight, panel.frame.maxY - state.margin - NSEvent.mouseLocation.y)
     }
 
-    /// « À suivre » : la souris en bas du lecteur ouvre la liste, la remonter (ou sortir) la ferme.
+    /// Après une bascule, on regarde de nouveau où est la souris : elle n'a pas besoin de bouger.
+    private func settle() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.mouseMoved() }
+    }
+
+    /// Le bord droit de l'îlot ouvert amène l'agenda ; revenir sur le lecteur le referme.
+    private func updateEdge(inside: Bool) {
+        func cancel() { edgeWork?.cancel(); edgeWork = nil; edgeTarget = nil }
+        guard state.expanded, inside, model.hasPages, !model.filesShown, !model.searchActive, !model.searching else { return cancel() }
+        let rect = islandRect
+        let x = NSEvent.mouseLocation.x
+        let zone = playerZone
+        let target: Int? = model.page == 0
+            ? (x > rect.maxX - state.sidePad - 4 && zone.fromTop < zone.base - 38 ? 1 : nil)
+            : (x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil)
+        guard let target else { return cancel() }
+        guard target != edgeTarget else { return }
+        cancel()
+        edgeTarget = target
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            edgeWork = nil; edgeTarget = nil
+            model.show(page: target)      // referme « À suivre » au passage
+            settle()
+        }
+        edgeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
+    /// « À suivre » : la souris en bas du lecteur ouvre la liste (même depuis l'agenda), la remonter (ou sortir) la ferme.
     private func updateQueue(inside: Bool) {
-        if model.filesShown { queueWork?.cancel(); return }
-        if model.searchActive || model.searching { queueWork?.cancel(); return }   // on tape : la liste reste ouverte
-        guard state.expanded, inside, model.page == 0, model.canShowQueue else {
-            queueWork?.cancel()
+        func cancel() { queueWork?.cancel(); queueWork = nil; queueTarget = nil }
+        if model.filesShown { return cancel() }
+        if model.searchActive || model.searching { return cancel() }   // on tape : la liste reste ouverte
+        guard state.expanded, inside, model.canShowQueue else {
+            cancel()
             if model.queueOpen && !(state.expanded && inside) { model.setQueue(open: false) }
             return
         }
-        // Le lecteur sans la liste : sa dernière bande (sous les boutons) déclenche l'ouverture.
-        let base = state.size(model).height - model.queueHeight
-        let fromTop = panel.frame.maxY - state.margin - NSEvent.mouseLocation.y
-        let wants = model.queueOpen ? fromTop > base - 70 : fromTop > base - 38
-        guard wants != model.queueOpen else { queueWork?.cancel(); return }
-        queueWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.model.setQueue(open: wants) }
+        let zone = playerZone
+        let overPlayer = NSEvent.mouseLocation.x < islandRect.minX + Theme.expandedWidth
+        let wants = model.queueOpen ? zone.fromTop > zone.base - 70
+            : zone.fromTop > zone.base - 38 && (model.page == 0 || overPlayer)
+        guard wants != model.queueOpen else { return cancel() }
+        guard wants != queueTarget else { return }
+        cancel()
+        queueTarget = wants
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            queueWork = nil; queueTarget = nil
+            if wants, model.page != 0 { model.show(page: 0) }
+            model.setQueue(open: wants)
+            settle()
+        }
         queueWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (wants ? 0.25 : 0.1), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (wants ? 0.12 : 0.1), execute: work)
     }
 
     /// La liste « À suivre », en coordonnées de la fenêtre (l'origine est en bas).

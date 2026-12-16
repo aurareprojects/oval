@@ -394,8 +394,9 @@ public class PhoneWatch extends NotificationListenerService {
         now.duration = Math.max(m.getLong(MediaMetadata.METADATA_KEY_DURATION), 0);
         if (state != null) {
             now.playing = state.getState() == PlaybackState.STATE_PLAYING;
-            now.position = state.getPosition();
-            now.at = state.getLastPositionUpdateTime();
+            now.position = Math.max(state.getPosition(), 0);
+            // Certaines apps ne datent pas leur position (0) : on compterait depuis l'allumage du téléphone (« 10 heures »).
+            if (state.getLastPositionUpdateTime() > 0) now.at = state.getLastPositionUpdateTime();
         }
         // Coeur (favori) : seulement si l'app le déclare comme une note « cœur ».
         android.media.Rating rating = m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);

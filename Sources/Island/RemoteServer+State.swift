@@ -95,8 +95,11 @@ extension RemoteServer {
             volume = min(max(value, 0), 1)
             volumeSet = Date()
             let level = Int((volume! * 100).rounded())
-            if AppVolume.macHasVolume { runScript("set volume output volume \(level)") }
-            else {
+            // Directement par Core Audio : un AppleScript par cran était lent, et deux crans rapides pouvaient finir dans le désordre.
+            if AppVolume.macHasVolume {
+                if let audio = model.audio { audio.set(level: Float32(volume!)) }
+                else { runScript("set volume output volume \(level)") }
+            } else {
                 AppVolume.shared.master = volume!
                 // macOS ne prévient pas pour notre volume : on montre la jauge nous-mêmes.
                 if Settings.shared.sound { model.audio?.showVolume(volume!) }
@@ -130,6 +133,11 @@ extension RemoteServer {
     func readVolume() {
         guard AppVolume.macHasVolume else {
             volume = AppVolume.shared.master
+            return broadcast()
+        }
+        if let level = model.audio?.level {
+            guard Date().timeIntervalSince(volumeSet) > 0.5 else { return }
+            volume = (Double(level) * 100).rounded() / 100
             return broadcast()
         }
         let asked = Date()

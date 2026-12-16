@@ -1052,6 +1052,7 @@ final class Island {
         } else if (last != null && last.mac) {
             RemoteService.sendMac("queue_get", new JSONObject());
         }
+        if (value) RemoteService.nudge();      // on va s'en servir : la liaison est-elle bien vivante ?
         Now now = current();
         if (value) {
             box.setVisibility(View.VISIBLE);
