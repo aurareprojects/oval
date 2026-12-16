@@ -60,6 +60,7 @@ final class NotifCard {
     private static final long SHOWN_MS = 6000;
     private static NotifCard current;
     private static String lastSeen = "";
+    private static long lastSeenAt;
 
     static boolean enabled(Context ctx) {
         return ctx.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("notifs.island", true);
@@ -141,12 +142,17 @@ final class NotifCard {
         CharSequence title = x.getCharSequence(Notification.EXTRA_TITLE), text = x.getCharSequence(Notification.EXTRA_TEXT);
         if (TextUtils.isEmpty(title) && TextUtils.isEmpty(text)) return;
         String seen = sbn.getKey() + "|" + title + "|" + text;
-        if (seen.equals(lastSeen)) return;               // la même, republiée
+        boolean test = sbn.getId() == SystemReceiver.TEST_ID && sbn.getPackageName().equals(service.getPackageName());
+        long at = SystemClock.elapsedRealtime();
+        // La même, republiée tout de suite par son app. Plus tard, le même texte est un vrai nouveau message.
+        if (seen.equals(lastSeen) && at - lastSeenAt < 3000 && !test) return;
         lastSeen = seen;
+        lastSeenAt = at;
         Content content = read(service, sbn);
         record(content, sbn);
         tellMac(service, sbn, content);                  // même écran éteint : le Mac, lui, est peut-être devant toi
         if (!canShow(service)) return;
+        if (test) { history.remove(content.group()); historyAt.remove(content.group()); }   // l'essai se relance autant qu'on veut
         if (!stack(content)) return;
         NotifCard card = new NotifCard(service, sbn, content, null);
         NotificationListenerService.Ranking rank = new NotificationListenerService.Ranking();
@@ -599,6 +605,7 @@ final class NotifCard {
     private void keep() {
         if (!taken || sbn == null) return;
         taken = false;
+        if (sbn.getId() == SystemReceiver.TEST_ID && sbn.getPackageName().equals(service.getPackageName())) return;   // un essai ne reste pas dans le volet
         Notification from = sbn.getNotification();
         android.app.NotificationManager manager = service.getSystemService(android.app.NotificationManager.class);
         manager.createNotificationChannel(new android.app.NotificationChannel("kept", Tr.t("Notifications passées par l'îlot"),

@@ -59,7 +59,7 @@ public class SystemReceiver extends BroadcastReceiver {
         Notification.Action reply = new Notification.Action.Builder(null, "Répondre", send)
                 .addRemoteInput(new RemoteInput.Builder(KEY).build()).build();
         manager.notify(TEST_ID, new Notification.Builder(ctx, "test").setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("Claude").setContentText("Alors, ça sort bien de ta caméra ? Réponds-moi.")
+                .setContentTitle("Mirror").setContentText("Alors, ça sort bien de ta caméra ? Réponds-moi.")
                 .setWhen(System.currentTimeMillis()).addAction(reply).build());
     }
 }

@@ -32,10 +32,13 @@ struct FlipArtwork: View {
     let image: NSImage?
     let key: String
     let playing: Bool
+    let radius: CGFloat
     @StateObject private var motion = SwapMotion<NSImage?>()
 
     var body: some View {
         Artwork(image: motion.holding ? (motion.held ?? nil) : image)
+            // L'arrondi avant le rétrécissement de la pause : il rétrécit avec la pochette.
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .blur(radius: abs(motion.amount) * 6)
             .rotation3DEffect(.degrees(Double(motion.amount) * 90), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             .scaleEffect(playing ? 1 : 0.92)

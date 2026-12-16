@@ -51,14 +51,14 @@ struct LivePill: View {
         HStack(spacing: 0) {
             Group {
                 if let track {
-                    FlipArtwork(image: track.artwork, key: track.bundleID + "|" + track.title, playing: true)
+                    FlipArtwork(image: track.artwork, key: track.bundleID + "|" + track.title, playing: true, radius: 5)
                 } else {
                     LinearGradient(colors: [Color(red: 1, green: 0.48, blue: 0.35), Color(red: 0.48, green: 0.16, blue: 0.54)],
                                    startPoint: .bottomLeading, endPoint: .topTrailing)
                 }
             }
             .frame(width: art.width, height: art.height)
-            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: track == nil ? 5 : 0, style: .continuous))
             Spacer()
             Group {
                 if let track {

@@ -69,8 +69,9 @@ struct IslandView: View {
             }
 
             if open, player {
-                HStack(alignment: .top, spacing: 0) {
-                    Group {
+                // Le lecteur est posé comme la pochette (même repère, même décalage) : dans une pile avec l'agenda,
+                // il partait de travers quand l'agenda s'en allait pendant que les notifications arrivaient.
+                Group {
                         if model.track != nil {
                             ExpandedContent(model: model, side: screen.sidePad)
                         } else {
@@ -78,20 +79,20 @@ struct IslandView: View {
                                 .frame(maxWidth: .infinity, minHeight: 100)
                         }
                     }
-                    .padding(.top, top + 8)
-                    .frame(width: Theme.expandedWidth)
-                    if model.calendarOpen {
-                        CalendarColumn(events: model.events)
-                            .padding(.horizontal, screen.sidePad)
-                            .frame(width: Theme.calendarWidth, height: size.height - model.queueHeight - screen.topInset - 14)
-                            .padding(.top, screen.topInset)
-                            .transition(.opacity)
-                    }
-                }
-                    .offset(x: slide + lead)
-                    .frame(width: size.width, alignment: .topLeading)
-                    .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
-                                          identity: Appear(progress: 1, blur: settings.progressiveBlur)))
+                .padding(.top, top + 8)
+                .frame(width: Theme.expandedWidth)
+                .offset(x: slide + lead)
+                .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
+                                      identity: Appear(progress: 1, blur: settings.progressiveBlur)))
+            }
+
+            if open, player, model.calendarOpen {
+                CalendarColumn(events: model.events)
+                    .padding(.horizontal, screen.sidePad)
+                    .frame(width: Theme.calendarWidth, height: size.height - model.queueHeight - screen.topInset - 14)
+                    .padding(.top, screen.topInset)
+                    .offset(x: Theme.expandedWidth)
+                    .transition(.opacity)
             }
 
             if open, model.queueHeight > 0, !model.filesShown {
@@ -139,9 +140,8 @@ struct IslandView: View {
                 Button {
                     if open { OpenSource.open(track, .track) } else { expand() }
                 } label: {
-                    FlipArtwork(image: track.artwork, key: track.bundleID + "|" + track.title, playing: track.isPlaying || !open)
+                    FlipArtwork(image: track.artwork, key: track.bundleID + "|" + track.title, playing: track.isPlaying || !open, radius: open ? 12 : 5)
                         .frame(width: art.width, height: art.height)
-                        .clipShape(RoundedRectangle(cornerRadius: open ? 12 : 5, style: .continuous))
                 }
                 .buttonStyle(PressStyle(scale: open ? 0.94 : 0.88))
                 .offset(x: artOrigin.x, y: artOrigin.y)

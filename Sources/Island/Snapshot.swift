@@ -47,7 +47,8 @@ enum Snapshot {
         var track = NowPlaying(sourceName: "Musique", bundleID: "com.apple.Music", title: "My Only Vice",
                                artist: "Justice, The Weeknd", album: "", duration: 300, isPlaying: state != "paused",
                                position: 134, shuffle: false, repeatMode: .off, favorite: false)
-        let cover = NSImage(size: NSSize(width: 480, height: 480), flipped: false) { rect in
+        let coverWidth: CGFloat = ProcessInfo.processInfo.environment["ISLAND_WIDE"] != nil ? 854 : 480   // test : une miniature de vidéo
+        let cover = NSImage(size: NSSize(width: coverWidth, height: 480), flipped: false) { rect in
             NSGradient(colors: [NSColor(red: 1, green: 0.48, blue: 0.35, alpha: 1), NSColor(red: 0.48, green: 0.16, blue: 0.54, alpha: 1)])?
                 .draw(in: rect, angle: 45)
             return true
@@ -93,7 +94,7 @@ enum Snapshot {
                                       direction: done ? .incoming : .out, fraction: done ? 1 : 0.42, state: done ? .done : .active,
                                       url: URL(fileURLWithPath: "/System/Library/Desktop Pictures/Solid Colors/Black.png"))
         }
-        if state == "calendar" {
+        if state == "calendar" || state == "anim" {
             model.demoCalendar = true
             model.events = [DayEvent(id: "1", title: "Réunion studio", time: "10:00 – 11:00", color: .orange),
                             DayEvent(id: "2", title: "Déjeuner", time: "12:30", color: .green),
@@ -102,7 +103,7 @@ enum Snapshot {
         }
         if state == "swipe" { model.designSwipe(key: "k2") }
 
-        let size = NSSize(width: ["calendar", "notifs"].contains(state) ? 960 : 780, height: 520)
+        let size = NSSize(width: ["calendar", "notifs", "anim"].contains(state) ? 960 : 780, height: 520)
         if state == "probe" { Probe.run(model: model, screen: screen, size: size) }
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -6000, y: -6000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.backgroundColor = .black
@@ -111,6 +112,24 @@ enum Snapshot {
         window.orderBack(nil)
         // Le temps que SwiftUI pose la mise en page et finisse ses animations.
         RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+        if state == "anim" {
+            var n = 0
+            func film(_ seconds: Double, _ label: String) {
+                let start = Date()
+                while Date().timeIntervalSince(start) < seconds {
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.04))
+                    let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out + String(format: "/%02d-%@.png", n, label)))
+                    n += 1
+                }
+            }
+            film(0.1, "cal")
+            model.show(page: 0); film(0.17, "player")
+            model.show(page: -1); film(0.9, "notifs")
+            withAnimation(Theme.close) { screen.expanded = false }; model.page = 0; film(0.7, "close")
+            exit(0)
+        }
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(1) }
         host.cacheDisplay(in: host.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else { exit(1) }
