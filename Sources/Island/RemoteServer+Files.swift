@@ -128,23 +128,79 @@ extension RemoteServer {
                 let music = Player.music.rawValue
                 // Introuvable : on ne lance rien, surtout pas un autre morceau.
                 guard let id else { return self.handoffFailed(title, tr("Introuvable dans Apple Music")) }
-                NowQueue.run("add", item: id, after: "0") { state in
+                if self.model.track?.bundleID == music,
+                   !NSRunningApplication.runningApplications(withBundleIdentifier: music).isEmpty {
+                    self.musicPlay(id, title: title, position: position)
+                } else {
+                    self.musicWake(id, title: title, position: position)
+                }
+            }
+        }
+    }
+
+    /// Music est fermé, ou macOS met une autre app en avant (les commandes de file iraient à elle) : on l'ouvre
+    /// au besoin et on le fait jouer une seconde en sourdine, le temps qu'il redevienne « l'app qui joue ».
+    private func musicWake(_ id: String, title: String, position: Double) {
+        let music = Player.music.rawValue
+        func running() -> Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: music).isEmpty }
+        func wake(after: Double) {
+            let audio = AppVolume.shared
+            audio.mute(music, true)
+            audio.holding.insert(music)
+            AppleScript.run(#"tell application id "com.apple.Music" to play"#)
+            DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in
+                AppleScript.run(#"tell application id "com.apple.Music" to return name of current track"#) { name in
+                    guard let self else { return }
+                    // C'était déjà ce morceau dans Music : il n'y a qu'à le caler.
+                    if let name, Text_.plain(name) == Text_.plain(title) { _ = self.land(music, title: title, position: position) }
+                    else { self.musicPlay(id, title: title, position: position) }
+                }
+            }
+        }
+        if running() { return wake(after: 2) }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: music) else {
+            return handoffFailed(title, tr("Apple Music n'a pas pris le titre"))
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false
+        NSWorkspace.shared.openApplication(at: url, configuration: config)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { wake(after: 3) }
+    }
+
+    /// Met le titre juste après celui en cours dans Music, y saute, et cale.
+    private func musicPlay(_ id: String, title: String, position: Double) {
+        let music = Player.music.rawValue
+        func start(skip: Bool) {
+            _ = land(music, title: title, position: position)
+            guard skip else { return }
+            AppleScript.run("""
+            tell application id "com.apple.Music"
+              next track
+              play
+            end tell
+            return "ok"
+            """)
+        }
+        let wanted = Text_.plain(title)
+        func has(_ state: NowQueue.State) -> Bool {
+            state.items.contains {
+                let name = Text_.plain($0.title)
+                return name == wanted || name.hasPrefix(wanted) || wanted.hasPrefix(name)
+            }
+        }
+        NowQueue.run("add", item: id, after: "0") { state in
+            DispatchQueue.main.async {
+                if has(state) { return start(skip: true) }
+                // Music n'avait pas de file où l'ajouter : on lui en donne une, avec ce titre seul.
+                NowQueue.run("album", item: id, after: "0") { state in
                     DispatchQueue.main.async {
-                        // Music n'a pas pris le titre : « suivant » lancerait n'importe quoi.
-                        let wanted = Text_.plain(title)
-                        let taken = state.items.isEmpty || state.items.contains {
-                            let name = Text_.plain($0.title)
-                            return name == wanted || name.hasPrefix(wanted) || wanted.hasPrefix(name)
+                        if has(state) { return start(skip: false) }
+                        // Il n'a pas pris le titre : « suivant » lancerait n'importe quoi.
+                        AppleScript.run(#"tell application id "com.apple.Music" to pause"#) { _ in
+                            AppVolume.shared.holding.remove(music)
+                            AppVolume.shared.mute(music, false)
                         }
-                        guard taken else { return self.handoffFailed(title, tr("Apple Music n'a pas pris le titre")) }
-                        _ = self.land(music, title: title, position: position)
-                        AppleScript.run("""
-                        tell application id "com.apple.Music"
-                          next track
-                          play
-                        end tell
-                        return "ok"
-                        """) { _ in }
+                        self.handoffFailed(title, tr("Apple Music n'a pas pris le titre"))
                     }
                 }
             }

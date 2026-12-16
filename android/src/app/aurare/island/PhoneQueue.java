@@ -605,6 +605,8 @@ final class PhoneQueue {
         final long started = android.os.SystemClock.elapsedRealtime();
         final int mine = turn;
         final boolean[] missing = {false};      // pas au catalogue : inutile d'attendre 15 s en sourdine
+        // App qu'on vient d'ouvrir : elle repart parfois de zéro en finissant de charger, on surveille plus longtemps.
+        final long settle = ctx == null ? 2500 : 180;
         android.media.MediaMetadata m = c.getMetadata();
         if (m != null && sameTitle(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title)) {
             c.getTransportControls().seekTo(positionMs);        // il y est déjà : on le cale avant de le lancer
@@ -617,13 +619,15 @@ final class PhoneQueue {
                     if (id == null) { missing[0] = true; return; }
                     if (mine != turn) return;
                     if (deezer) { c.getTransportControls().playFromUri(Uri.parse("https://www.deezer.com/track/" + id), null); return; }
-                    if (skipTo(c, id)) return;                  // déjà dans la file
-                    add(c, new String[]{id}, AFTER_CURRENT, () -> skipTo(c, id));
+                    whenAwake(c, mine, () -> {
+                        if (skipTo(c, id)) return;              // déjà dans la file
+                        add(c, new String[]{id}, AFTER_CURRENT, () -> skipTo(c, id));
+                    });
                 });
             });
         }
         main.postDelayed(new Runnable() {
-            long sought, landed;
+            long sought, landed, first;
             @Override public void run() {
                 if (mine != turn) return;
                 if (missing[0]) { done.accept(false); return; }
@@ -636,22 +640,47 @@ final class PhoneQueue {
                 if (there && sought == 0) {
                     PhoneWatch.lastApp = c.getPackageName();
                     c.getTransportControls().seekTo(target);
-                    sought = t;
-                } else if (there && landed == 0) {
+                    sought = first = t;
+                } else if (there) {
                     long at = st.getPosition() + t - st.getLastPositionUpdateTime();
-                    boolean right = st.getLastPositionUpdateTime() >= sought && Math.abs(at - target - (t - sought)) < 2500;
-                    if (right || t - sought > 2500) landed = t;
-                } else if (landed > 0 && t - landed >= 180) {   // le tampon de l'ancien endroit a fini de sortir
+                    boolean right = st.getLastPositionUpdateTime() >= sought && Math.abs(at - target) < 4000;
+                    if (right) { if (landed == 0) landed = t; }
+                    else if (t - sought > 1500 && t - first < 9000) {      // le saut n'a pas tenu : on le refait
+                        c.getTransportControls().seekTo(target);
+                        sought = t;
+                        landed = 0;
+                    } else if (t - first >= 9000 && landed == 0) landed = t;
+                }
+                if (landed > 0 && t - landed >= settle) {   // le tampon de l'ancien endroit a fini de sortir
                     done.accept(true);
                     return;
                 }
                 if (sought == 0 && waited > 15_000) {
                     if (st != null && st.getState() == PlaybackState.STATE_PLAYING) c.getTransportControls().pause();   // pas le bon : silence
                     done.accept(false);
-                } else if (sought > 0 && t - sought > 6000) done.accept(true);
+                } else if (first > 0 && t - first > 14_000) done.accept(true);
                 else main.postDelayed(this, 60);
             }
         }, 100);
+    }
+
+    /**
+     * Apple Music tout juste ouvert n'a pas de file et ignore ses commandes, sauf « lecture » : on le lance
+     * (on est en sourdine), et `then` dès qu'il joue.
+     */
+    private static void whenAwake(MediaController c, int mine, Runnable then) {
+        PlaybackState first = c.getPlaybackState();
+        if (first != null && first.getState() != PlaybackState.STATE_NONE) { then.run(); return; }
+        c.getTransportControls().play();
+        final int[] tries = {0};
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (mine != turn) return;
+                PlaybackState st = c.getPlaybackState();
+                if (st != null && st.getState() == PlaybackState.STATE_PLAYING) main.postDelayed(then, 500);
+                else if (++tries[0] < 24) main.postDelayed(this, 300);
+            }
+        }, 300);
     }
 
     /** L'app est fermée : on l'ouvre sur ce morceau, et `ready` dès que son lecteur est là (15 s au plus). */
