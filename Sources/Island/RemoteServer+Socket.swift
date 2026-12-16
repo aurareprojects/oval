@@ -118,6 +118,7 @@ extension RemoteServer {
             send(["type": "ack", "id": message["id"] ?? 0, "ok": ok], to: connection)
         case "queue_get": readQueue()
         case "file_status": fileStatus(message, from: connection)
+        case "phone_notif": showNotification(message)
         case "update_check":
             Updates.check { [weak self] answer in self?.send(["type": "update", "message": answer], to: connection) }
         case "forget":

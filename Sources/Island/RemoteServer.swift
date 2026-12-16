@@ -118,7 +118,7 @@ final class RemoteServer: ObservableObject {
         let parameters = NWParameters(tls: Self.tls(secIdentity))
         let options = NWProtocolWebSocket.Options()
         options.autoReplyPing = true
-        options.maximumMessageSize = 4096
+        options.maximumMessageSize = 65536      // une notification du téléphone arrive avec sa petite icône
         parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
         socket = listen(Self.port + 2, parameters) { [weak self] in self?.accept($0) }
         socket?.service = NWListener.Service(type: "_island._tcp")
@@ -132,6 +132,7 @@ final class RemoteServer: ObservableObject {
         looks = Settings.shared.objectWillChange.debounce(for: .milliseconds(250), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.broadcast() }
         model.onCancel = { [weak self] in self?.cancelTransfer() }
+        model.onBanner = { [weak self] banner in self?.sendNotification(banner) }
         model.onDrop = { [weak self] urls, index in self?.sendFiles(urls, phoneIndex: index) }
         agendaWatch = model.$events.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { guard let self else { return }; let message = self.agendaMessage(); self.clients.values.forEach { self.send(message, to: $0) } }

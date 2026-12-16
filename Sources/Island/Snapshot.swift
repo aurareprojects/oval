@@ -39,6 +39,11 @@ enum Snapshot {
                               open: true)
         }
         if state == "search" { model.searchText = "justice" }
+        if state == "notif" {   // une conversation avec deux personnes, empilée
+            screen.expanded = false
+            model.banner = Banner(app: "Beeper", conv: "Les potes", lines: [.init(from: "Léa", text: "on se voit ce soir ?"),
+                .init(from: "Léa", text: "vers 20h"), .init(from: "Max", text: "moi je suis chaud")], icon: nil)
+        }
         if state == "files" { model.phones = [Phone(id: 1, name: "Galaxy S25")]; model.dropActive = true }
         if state == "multi" { model.phones = [Phone(id: 1, name: "Galaxy S25"), Phone(id: 2, name: "Pixel 9")]; model.dropActive = true; model.dropIndex = 1 }
         if state == "sending" || state == "received" {

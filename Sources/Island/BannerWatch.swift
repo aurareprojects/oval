@@ -92,7 +92,9 @@ final class BannerWatch {
             }
             collect(banner, 0)
             guard let title = texts.first else { continue }
-            let body = texts.dropFirst().joined(separator: " · ")
+            // Titre seul, titre + message, ou titre + personne (ou sujet) + message.
+            let body = texts.count > 1 ? texts.last! : ""
+            let from = texts.count > 2 ? texts.dropFirst().dropLast().joined(separator: " · ") : ""
             // macOS donne un identifiant à chaque notification : deux fois le même texte, ça fait deux.
             let key = Self.value(banner, "AXIdentifier") as? String ?? title + "|" + body
             guard seen[key] == nil else { seen[key] = now; continue }
@@ -103,9 +105,12 @@ final class BannerWatch {
                 return described.hasPrefix(name + ",") || described == name
             }
             let close = Settings.shared.closeBanners
-            model?.show(banner: Banner(title: title, body: body, icon: app?.icon ?? Self.icon(named: described.components(separatedBy: ",")[0])) {
-                if AXUIElementPerformAction(banner, kAXPressAction as CFString) != .success { app?.activate() }
-            })
+            let name = described.components(separatedBy: ",")[0]
+            var shown = Banner(app: app?.localizedName ?? name, conv: title, lines: [.init(from: from, text: body)],
+                               icon: app?.icon ?? Self.icon(named: name))
+            shown.open = { if AXUIElementPerformAction(banner, kAXPressAction as CFString) != .success { app?.activate() } }
+            model?.show(banner: shown)
+            model?.onBanner?(shown)
             if close {
                 // Le temps que l'îlot soit sorti, puis on ferme celle de macOS.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
@@ -120,22 +125,35 @@ final class BannerWatch {
     }
 }
 
-/// Une notification montrée sous l'encoche.
+/// Une notification montrée sous l'encoche : l'app, la conversation, et ses derniers messages empilés.
 struct Banner {
-    let id = UUID()
-    let title, body: String
+    struct Line: Equatable { let from, text: String }
+    var id = UUID()
+    let app, conv: String
+    var lines: [Line]
     let icon: NSImage?
-    let open: () -> Void
+    var open: () -> Void = {}
+
+    static let maxLines = 4
+    /// Deux notifications de la même conversation n'en font qu'une.
+    var group: String { app.lowercased() + "|" + conv.lowercased() }
+    /// Le nom de l'app au-dessus, sauf s'il ne ferait que répéter le titre.
+    var header: String? { app.isEmpty || app.lowercased() == conv.lowercased() ? nil : app }
+    var height: CGFloat {
+        let messages = lines.filter { !$0.text.isEmpty || !$0.from.isEmpty }.count
+        return max(58, 26 + (header == nil ? 0 : 13) + 16 + CGFloat(messages) * 16)
+    }
 }
 
 struct BannerView: View {
     let banner: Banner
 
     var body: some View {
-        HStack(spacing: 11) {
+        HStack(alignment: .top, spacing: 11) {
             Group {
                 if let icon = banner.icon {
                     Image(nsImage: icon).resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 } else {
                     Image(systemName: "bell.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -143,10 +161,21 @@ struct BannerView: View {
                 }
             }
             .frame(width: 34, height: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(banner.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                if !banner.body.isEmpty {
-                    Text(banner.body).font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).lineLimit(2)
+            VStack(alignment: .leading, spacing: 1) {
+                if let header = banner.header {
+                    Text(header).font(.system(size: 9.5, weight: .medium)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
+                }
+                Text(banner.conv).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                ForEach(Array(banner.lines.enumerated()), id: \.offset) { index, line in
+                    if !line.text.isEmpty || !line.from.isEmpty {
+                        // Le nom de la personne une seule fois quand elle enchaîne.
+                        let again = index > 0 && banner.lines[index - 1].from == line.from
+                        (Text(line.from.isEmpty || again ? "" : line.from + "  ").foregroundColor(.white.opacity(0.9)).fontWeight(.medium)
+                            + Text(line.text).foregroundColor(.white.opacity(0.6)))
+                            .font(.system(size: 11)).lineLimit(1)
+                            .frame(height: 15, alignment: .leading)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -155,16 +184,29 @@ struct BannerView: View {
 }
 
 extension IslandModel {
-    func show(banner value: Banner) {
+    func show(banner incoming: Banner) {
+        var value = incoming
+        let now = Date()
+        bannerHistory = bannerHistory.filter { now.timeIntervalSince($0.value.at) < 120 }
+        if let before = bannerHistory[value.group] {
+            // La même déjà reçue par l'autre appareil (Beeper sur le Mac et sur le téléphone) : une seule fois.
+            if now.timeIntervalSince(before.at) < 15, before.lines.last?.text == value.lines.last?.text { return }
+            var lines = before.lines
+            for line in value.lines where !lines.contains(line) { lines.append(line) }
+            value.lines = Array(lines.suffix(Banner.maxLines))
+        }
+        bannerHistory[value.group] = (value.lines, now)
+        if let shown = banner, shown.group == value.group { value.id = shown.id }   // la carte reste, le message s'ajoute
         bannerWork?.cancel()
         withAnimation(Theme.open) { banner = value }
         let work = DispatchWorkItem { [weak self] in withAnimation(Theme.close) { self?.banner = nil } }
         bannerWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.5, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: work)
     }
 
     func openBanner() {
         banner?.open()
+        if let group = banner?.group { bannerHistory[group] = nil }
         bannerWork?.cancel()
         withAnimation(Theme.close) { banner = nil }
     }

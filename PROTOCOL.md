@@ -200,6 +200,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `queue_launch` | `key, kind` | lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche ou d'un titre de la file (Deezer) |
 | `queue_remove` | `key` | retirer ce titre de la file (Deezer) |
 | `queue_clear` |  | vider la suite de la file (Deezer) |
+| `phone_notif` | `app, conv, lines, icon` | une notification du téléphone, à montrer dans l'îlot du Mac (lines : from + text) |
 | `queue_add` | `key, last` | ajouter un résultat de recherche |
 | `search` | `q` | chercher dans Apple Music |
 | `volume_get` |  | valeurs fraîches (volume, file) |
@@ -216,6 +217,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `state` | `media, volume, can, look, sources` | ce qui joue |
 | `phones` | `phones` | les téléphones branchés en ce moment (liste de {name}) |
 | `mode` | `mode` | ce que l'hôte veut montrer : player (défaut) ou files (transfert, phase 6) |
+| `mac_notif` | `app, conv, lines, icon` | une notification du Mac, à montrer dans l'îlot du téléphone |
 | `agenda` | `events` | les évènements du jour (title, time, color, past), pour la page Agenda du téléphone |
 | `queue` | `app, current, items, canAdd, canMove, canPlay, previous` | la file |
 | `search` | `q, items` | résultats de recherche |

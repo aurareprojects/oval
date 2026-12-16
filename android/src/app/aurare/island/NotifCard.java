@@ -36,6 +36,20 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import android.os.SystemClock;
+import android.util.Base64;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 /**
  * Une notification du téléphone, montrée dans l'îlot : une carte noire qui sort de la caméra, à la place de
  * la bannière d'Android : c'est l'îlot lui-même qui se morphe (ou, s'il n'est pas à l'écran, une fenêtre à part).
@@ -51,6 +65,76 @@ final class NotifCard {
         return ctx.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("notifs.island", true);
     }
 
+    /** Ce qu'une notification dit, d'où qu'elle vienne : l'app, la conversation, ses derniers messages. */
+    static final class Content {
+        String app = "", conv = "";
+        final List<String[]> lines = new ArrayList<>();      // {personne, message}
+        String group() { return (app + "|" + conv).toLowerCase(); }
+        String last() { return lines.isEmpty() ? "" : lines.get(lines.size() - 1)[1]; }
+    }
+
+    private static final int MAX_LINES = 4;
+    /** Les derniers messages par conversation, pour les empiler. */
+    private static final Map<String, List<String[]>> history = new HashMap<>();
+    private static final Map<String, Long> historyAt = new HashMap<>();
+
+    /** Ajoute à ce que la conversation disait déjà. Faux : on vient de la montrer, rien de neuf. */
+    private static boolean stack(Content c) {
+        long now = SystemClock.elapsedRealtime();
+        for (java.util.Iterator<Map.Entry<String, Long>> it = historyAt.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, Long> e = it.next();
+            if (now - e.getValue() > 120_000) { history.remove(e.getKey()); it.remove(); }
+        }
+        List<String[]> before = history.get(c.group());
+        if (before != null) {
+            String[] last = before.isEmpty() ? null : before.get(before.size() - 1);
+            if (now - historyAt.get(c.group()) < 15_000 && last != null && last[1].equals(c.last())) return false;
+            List<String[]> all = new ArrayList<>(before);
+            outer:
+            for (String[] line : c.lines) {
+                for (String[] old : before) if (old[0].equals(line[0]) && old[1].equals(line[1])) continue outer;
+                all.add(line);
+            }
+            c.lines.clear();
+            c.lines.addAll(all);
+        }
+        while (c.lines.size() > MAX_LINES) c.lines.remove(0);
+        history.put(c.group(), new ArrayList<>(c.lines));
+        historyAt.put(c.group(), now);
+        return true;
+    }
+
+    private static Content read(Context ctx, StatusBarNotification sbn) {
+        Bundle x = sbn.getNotification().extras;
+        Content c = new Content();
+        try {
+            android.content.pm.PackageManager pm = ctx.getPackageManager();
+            c.app = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(sbn.getPackageName(), 0)));
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+        }
+        CharSequence title = x.getCharSequence(Notification.EXTRA_TITLE), text = x.getCharSequence(Notification.EXTRA_TEXT);
+        CharSequence conversation = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+        c.conv = str(TextUtils.isEmpty(conversation) ? title : conversation);
+        android.os.Parcelable[] raw = x.getParcelableArray(Notification.EXTRA_MESSAGES);
+        if (raw != null && raw.length > 0) {
+            List<Notification.MessagingStyle.Message> messages = Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw);
+            for (Notification.MessagingStyle.Message m : messages.subList(Math.max(0, messages.size() - MAX_LINES), messages.size())) {
+                android.app.Person who = m.getSenderPerson();
+                String from = who != null ? str(who.getName()) : str(m.getSender());
+                if (from.equals(c.conv)) from = "";              // tête-à-tête : le titre dit déjà qui parle
+                c.lines.add(new String[]{from, str(m.getText())});
+            }
+        }
+        if (c.lines.isEmpty() && !TextUtils.isEmpty(text)) c.lines.add(new String[]{"", str(text)});
+        return c;
+    }
+
+    private static String str(CharSequence s) {
+        if (s == null) return "";
+        String t = s.toString().replace('\n', ' ').trim();
+        return t.length() > 500 ? t.substring(0, 500) : t;
+    }
+
     static void posted(NotificationListenerService service, StatusBarNotification sbn, NotificationListenerService.RankingMap map) {
         if (!enabled(service) || !worth(service, sbn, map)) return;
         Bundle x = sbn.getNotification().extras;
@@ -59,14 +143,83 @@ final class NotifCard {
         String seen = sbn.getKey() + "|" + title + "|" + text;
         if (seen.equals(lastSeen)) return;               // la même, republiée
         lastSeen = seen;
+        Content content = read(service, sbn);
+        tellMac(service, sbn, content);                  // même écran éteint : le Mac, lui, est peut-être devant toi
+        if (!canShow(service)) return;
+        if (!stack(content)) return;
+        present(new NotifCard(service, sbn, content, null));
+    }
+
+    /** Une notification du Mac, dans l'îlot du téléphone. */
+    static void fromMac(Context ctx, JSONObject m) {
+        if (!enabled(ctx) || !canShow(ctx)) return;
+        Content c = new Content();
+        c.app = m.optString("app");
+        c.conv = m.optString("conv");
+        JSONArray lines = m.optJSONArray("lines");
+        for (int i = 0; lines != null && i < lines.length(); i++) {
+            JSONObject l = lines.optJSONObject(i);
+            if (l != null) c.lines.add(new String[]{l.optString("from"), l.optString("text")});
+        }
+        if ((c.conv.isEmpty() && c.lines.isEmpty()) || !stack(c)) return;
+        Drawable icon = null;
+        try {
+            byte[] data = Base64.decode(m.optString("icon"), Base64.DEFAULT);
+            Bitmap b = data.length == 0 ? null : BitmapFactory.decodeByteArray(data, 0, data.length);
+            if (b != null) icon = new BitmapDrawable(ctx.getResources(), b);
+        } catch (IllegalArgumentException ignored) {
+        }
+        present(new NotifCard(ctx, null, c, icon));
+    }
+
+    private static void tellMac(Context ctx, StatusBarNotification sbn, Content c) {
+        if (!RemoteService.linked()) return;
+        try {
+            JSONArray lines = new JSONArray();
+            for (String[] line : c.lines) lines.put(new JSONObject().put("from", line[0]).put("text", line[1]));
+            String icon = "";
+            Drawable d = picture(ctx, sbn);
+            if (d != null) {
+                Bitmap b = Bitmap.createBitmap(72, 72, Bitmap.Config.ARGB_8888);
+                android.graphics.Rect old = d.copyBounds();
+                d.setBounds(0, 0, 72, 72);
+                d.draw(new android.graphics.Canvas(b));
+                d.setBounds(old);
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                b.compress(Bitmap.CompressFormat.PNG, 100, out);
+                if (out.size() < 30_000) icon = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            }
+            RemoteService.sendMac("phone_notif", new JSONObject().put("app", c.app).put("conv", c.conv).put("lines", lines).put("icon", icon));
+        } catch (org.json.JSONException ignored) {
+        }
+    }
+
+    private static void present(NotifCard next) {
+        if (current != null && current.group.equals(next.group)) {
+            // La même conversation : la carte reste, le message s'ajoute en dessous.
+            current.update(next);
+            return;
+        }
         if (current != null && current.typing) return;   // on est en train de répondre à une autre
         if (current != null) { current.keep(); current.remove(); }
-        current = new NotifCard(service, sbn, title, text);
+        current = next;
         current.show();
     }
 
+    private void update(NotifCard next) {
+        sbn = next.sbn != null ? next.sbn : sbn;
+        fill(next.content);
+        if (next.sbn != null) {
+            taken = true;
+            try { listener().cancelNotification(sbn.getKey()); } catch (RuntimeException e) { taken = false; }
+        }
+        if (inside != null) inside.notifResized();
+        if (!typing) { main.removeCallbacks(timeout); main.postDelayed(timeout, SHOWN_MS); }
+    }
+
     static void removed(StatusBarNotification sbn) {
-        if (current != null && !current.typing && !current.taken && sbn != null && current.sbn.getKey().equals(sbn.getKey())) current.dismiss();
+        if (current != null && !current.typing && !current.taken && sbn != null && current.sbn != null
+                && current.sbn.getKey().equals(sbn.getKey())) current.dismiss();
     }
 
     private static boolean worth(NotificationListenerService service, StatusBarNotification sbn, NotificationListenerService.RankingMap map) {
@@ -85,19 +238,24 @@ final class NotifCard {
         NotificationListenerService.Ranking rank = new NotificationListenerService.Ranking();
         if (map == null || !map.getRanking(sbn.getKey(), rank)) return false;
         // Seulement celles qu'Android aurait fait surgir, et jamais en « Ne pas déranger ».
-        if (rank.getImportance() < android.app.NotificationManager.IMPORTANCE_HIGH || !rank.matchesInterruptionFilter()) return false;
-        if (!service.getSystemService(PowerManager.class).isInteractive()) return false;
-        if (service.getSystemService(KeyguardManager.class).isKeyguardLocked()) return false;
-        return Island.allowed(service);
+        return rank.getImportance() >= android.app.NotificationManager.IMPORTANCE_HIGH && rank.matchesInterruptionFilter();
     }
 
-    private final NotificationListenerService service;
-    private final StatusBarNotification sbn;
+    private static boolean canShow(Context ctx) {
+        if (!ctx.getSystemService(PowerManager.class).isInteractive()) return false;
+        if (ctx.getSystemService(KeyguardManager.class).isKeyguardLocked()) return false;
+        return Island.allowed(ctx);
+    }
+
+    private final Context service;
+    private StatusBarNotification sbn;          // null : elle vient du Mac
+    private final Content content;
+    private final String group;
     private final Context ctx;
     private final WindowManager wm;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final float density;
-    private final LinearLayout card;
+    private final LinearLayout card, words;
     private final FrameLayout host;
     private WindowManager.LayoutParams params;
     private boolean attached, typing;
@@ -106,9 +264,11 @@ final class NotifCard {
     private Island inside;
     private final Runnable timeout = () -> { keep(); dismiss(); };
 
-    private NotifCard(NotificationListenerService service, StatusBarNotification sbn, CharSequence title, CharSequence text) {
+    private NotifCard(Context service, StatusBarNotification sbn, Content content, Drawable macIcon) {
         this.service = service;
         this.sbn = sbn;
+        this.content = content;
+        group = content.group();
         ctx = IslandService.instance != null ? IslandService.instance : service;
         wm = ctx.getSystemService(WindowManager.class);
         density = ctx.getResources().getDisplayMetrics().density;
@@ -127,16 +287,15 @@ final class NotifCard {
         row.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(ctx);
         icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        icon.setImageDrawable(picture());
+        icon.setImageDrawable(sbn != null ? picture(ctx, sbn) : macIcon);
         icon.setClipToOutline(true);
         icon.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(12)); }
         });
         row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        LinearLayout words = new LinearLayout(ctx);
+        words = new LinearLayout(ctx);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(label(15, Color.WHITE, Typeface.DEFAULT_BOLD, 1, title == null ? "" : title));
-        if (!TextUtils.isEmpty(text)) words.addView(label(13, 0xA6FFFFFF, Typeface.DEFAULT, 3, text));
+        fill(content);
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1);
         wl.leftMargin = dp(12);
         row.addView(words, wl);
@@ -148,7 +307,7 @@ final class NotifCard {
             chip.setCornerRadius(dp(99));
             button.setBackground(chip);
             button.setPadding(dp(12), dp(8), dp(12), dp(8));
-            button.setOnClickListener(v -> { button.setVisibility(View.GONE); answer(reply); });
+            button.setOnClickListener(v -> { button.setVisibility(View.GONE); answer(replyAction()); });
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
             bl.leftMargin = dp(10);
             row.addView(button, bl);
@@ -187,7 +346,29 @@ final class NotifCard {
         });
     }
 
-    private Drawable picture() {
+    /** Le texte de la carte : l'app en petit, la conversation en gras, puis un message par ligne. */
+    private void fill(Content c) {
+        words.removeAllViews();
+        if (!c.app.isEmpty() && !c.app.equalsIgnoreCase(c.conv)) words.addView(label(11, 0x66FFFFFF, Typeface.DEFAULT, 1, c.app));
+        if (!c.conv.isEmpty()) words.addView(label(15, Color.WHITE, Typeface.DEFAULT_BOLD, 1, c.conv));
+        String before = null;
+        for (int i = 0; i < c.lines.size(); i++) {
+            String[] line = c.lines.get(i);
+            if (line[0].isEmpty() && line[1].isEmpty()) continue;
+            android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder();
+            // Le nom de la personne une seule fois quand elle enchaîne.
+            if (!line[0].isEmpty() && !line[0].equals(before)) {
+                t.append(line[0]);
+                t.setSpan(new android.text.style.ForegroundColorSpan(0xE6FFFFFF), 0, t.length(), 0);
+                t.append("  ");
+            }
+            before = line[0];
+            t.append(line[1]);
+            words.addView(label(13, 0x99FFFFFF, Typeface.DEFAULT, i == c.lines.size() - 1 ? 3 : 1, t));
+        }
+    }
+
+    private static Drawable picture(Context ctx, StatusBarNotification sbn) {
         Icon large = sbn.getNotification().getLargeIcon();
         if (large != null) {
             Drawable d = large.loadDrawable(ctx);
@@ -201,6 +382,7 @@ final class NotifCard {
     }
 
     private Notification.Action replyAction() {
+        if (sbn == null) return null;
         Notification.Action[] actions = sbn.getNotification().actions;
         if (actions == null) return null;
         for (Notification.Action a : actions) {
@@ -212,6 +394,7 @@ final class NotifCard {
     }
 
     private void answer(Notification.Action action) {
+        if (action == null) return;
         typing = true;
         main.removeCallbacks(timeout);
         EditText field = new EditText(ctx);
@@ -256,6 +439,8 @@ final class NotifCard {
     }
 
     private void open() {
+        history.remove(group);
+        if (sbn == null) { dismiss(); return; }
         PendingIntent intent = sbn.getNotification().contentIntent;
         if (intent != null) {
             try {
@@ -272,9 +457,11 @@ final class NotifCard {
         dismiss();
     }
 
+    private NotificationListenerService listener() { return (NotificationListenerService) service; }
+
     /** La repose dans le volet des notifications, sans son ni bannière. */
     private void keep() {
-        if (!taken) return;
+        if (!taken || sbn == null) return;
         taken = false;
         Notification from = sbn.getNotification();
         android.app.NotificationManager manager = service.getSystemService(android.app.NotificationManager.class);
@@ -295,17 +482,18 @@ final class NotifCard {
 
     private void clear() {
         taken = false;
+        if (sbn == null) return;
         try {
-            service.cancelNotification(sbn.getKey());
+            listener().cancelNotification(sbn.getKey());
         } catch (RuntimeException ignored) {
         }
     }
 
     private void show() {
         // Retirée d'Android d'abord : c'est ce qui fait partir sa bannière.
-        taken = true;
-        try {
-            service.cancelNotification(sbn.getKey());
+        taken = sbn != null;
+        if (taken) try {
+            listener().cancelNotification(sbn.getKey());
         } catch (RuntimeException e) {
             taken = false;
         }

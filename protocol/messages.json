@@ -82,6 +82,12 @@
       "android": "send"
     },
     {
+      "type": "phone_notif",
+      "fields": "app, conv, lines, icon",
+      "role": "une notification du téléphone, à montrer dans l'îlot du Mac (lines : from + text)",
+      "android": "send"
+    },
+    {
       "type": "queue_add",
       "fields": "key, last",
       "role": "ajouter un résultat de recherche",
@@ -148,6 +154,12 @@
       "fields": "mode",
       "role": "ce que l'hôte veut montrer : player (défaut) ou files (transfert, phase 6)",
       "android": "unused"
+    },
+    {
+      "type": "mac_notif",
+      "fields": "app, conv, lines, icon",
+      "role": "une notification du Mac, à montrer dans l'îlot du téléphone",
+      "android": "receive"
     },
     {
       "type": "agenda",

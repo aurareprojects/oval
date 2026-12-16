@@ -28,6 +28,35 @@ extension RemoteServer {
         clients.values.forEach { send(message, to: $0) }
     }
 
+    /// Une notification du Mac, pour l'îlot des téléphones.
+    func sendNotification(_ banner: Banner) {
+        guard !clients.isEmpty else { return }
+        var icon = ""
+        if let image = banner.icon, let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 72, pixelsHigh: 72, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            image.draw(in: NSRect(x: 0, y: 0, width: 72, height: 72))
+            NSGraphicsContext.restoreGraphicsState()
+            icon = bitmap.representation(using: .png, properties: [:])?.base64EncodedString() ?? ""
+        }
+        let message: [String: Any] = ["type": "mac_notif", "app": banner.app, "conv": banner.conv, "icon": icon,
+                                      "lines": banner.lines.map { ["from": $0.from, "text": String($0.text.prefix(500))] }]
+        clients.values.forEach { send(message, to: $0) }
+    }
+
+    /// Une notification du téléphone, pour l'îlot du Mac.
+    func showNotification(_ message: [String: Any]) {
+        guard Settings.shared.notifications else { return }
+        func text(_ value: Any?, _ limit: Int = 500) -> String { String((value as? String ?? "").prefix(limit)) }
+        let lines = (message["lines"] as? [[String: Any]] ?? []).suffix(Banner.maxLines)
+            .map { Banner.Line(from: text($0["from"], 80), text: text($0["text"])) }
+        let conv = text(message["conv"], 120)
+        guard !conv.isEmpty || !lines.isEmpty else { return }
+        let icon = Data(base64Encoded: message["icon"] as? String ?? "").flatMap(NSImage.init(data:))
+        model.show(banner: Banner(app: text(message["app"], 80), conv: conv, lines: lines, icon: icon))
+    }
+
     /// L'agenda du jour (ceux de l'app Calendrier), pour la page « Agenda » du téléphone.
     func agendaMessage() -> [String: Any] {
         func hex(_ color: Color) -> String {

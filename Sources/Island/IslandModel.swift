@@ -104,8 +104,8 @@ final class IslandScreen: ObservableObject {
         let wing = model.showsWings ? Theme.wing : 0
         let flare = pill ? 0 : Theme.collapsedCorners.top
         var size = CGSize(width: adjustedNotch.width + 2 * (wing + flare), height: adjustedNotch.height)
-        if model.banner != nil {
-            return CGSize(width: Theme.expandedWidth, height: adjustedNotch.height + 58)
+        if let banner = model.banner {
+            return CGSize(width: Theme.expandedWidth, height: adjustedNotch.height + banner.height)
         }
         if model.notice != nil {
             size.width = noticeGap + 2 * (Theme.noticeWing + flare)
@@ -176,6 +176,10 @@ final class IslandModel: ObservableObject {
     /// Une notification du Mac, montrée sous l'encoche (voir BannerWatch).
     @Published var banner: Banner?
     var bannerWork: DispatchWorkItem?
+    /// Les derniers messages par conversation, pour les empiler.
+    var bannerHistory: [String: (lines: [Banner.Line], at: Date)] = [:]
+    /// Une notification du Mac vient d'arriver (la télécommande la passe aux téléphones).
+    var onBanner: ((Banner) -> Void)?
     var banners: BannerWatch?
     /// Évènements du jour, relus à chaque ouverture de l'îlot.
     @Published var events: [DayEvent] = []
