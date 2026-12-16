@@ -241,8 +241,8 @@ extension IslandModel {
     // Geste en cours sur la liste : glisser une ligne (poignée) ou la balayer vers la droite.
     static let swipeWidth: CGFloat = Tokens.swipe
     /// Balayée à gauche comme sur iPhone : un petit balayage ouvre la corbeille, qui attend un clic ;
-    /// tirée au-delà de cette distance puis lâchée, la ligne est retirée directement.
-    static let removeAt: CGFloat = 165
+    /// tirée jusqu'à la moitié de la liste, elle se bloque là, en rouge : lâchée, elle est retirée.
+    static let removeAt: CGFloat = 156
     /// Là où la ligne se pose quand la corbeille est ouverte.
     static let removeStop: CGFloat = Tokens.action + UpNextPanel.rowPad
     /// `queueRevealed` d'une ligne ouverte sur sa corbeille (à droite), et non sur ses boutons (à gauche).
@@ -286,6 +286,7 @@ extension IslandModel {
         var x = start + drag
         if start > 0 || !removable { x = max(x, 0) }
         if start < 0 { x = min(x, 0) }
+        x = max(x, -Self.removeAt)
         // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
         if x > width { let over = x - width; x = width + 26 * over / (over + 70) }
         queueSwipe = (key, x)

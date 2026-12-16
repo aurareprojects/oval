@@ -547,6 +547,7 @@ final class UpNext {
                             // Une ligne ouverte d'un côté se referme d'abord : elle ne passe pas de l'autre dans le même geste.
                             if (base > 0 || !removable) x = Math.max(x, 0);
                             if (base < 0) x = Math.min(x, 0);
+                            x = Math.max(x, -row.getWidth() * 0.5f);   // à la moitié de la liste, elle se bloque, en rouge
                             // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
                             if (x > open) { float over = x - open; x = open + dp(26) * over / (over + dp(70)); }
                             row.setTranslationX(x);
@@ -560,7 +561,7 @@ final class UpNext {
                             swiping = false;
                             swipingNow = false;
                             float x = row.getTranslationX();
-                            if (removable && e.getActionMasked() == MotionEvent.ACTION_UP && x <= -row.getWidth() * 0.55f) {
+                            if (removable && e.getActionMasked() == MotionEvent.ACTION_UP && x <= -row.getWidth() * 0.5f + 1) {
                                 revealed = null;
                                 revealedTrack = null;
                                 remove(s);
@@ -608,7 +609,7 @@ final class UpNext {
         bin.setAlpha(Math.min(-x / dp(30), 1));
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setCornerRadius(dp(Tokens.ACTION) / 2f);
-        bg.setColor(x <= -rowWidth * 0.55f ? 0xFFFF453A : 0x40FFFFFF);
+        bg.setColor(x <= -rowWidth * 0.5f + 1 ? 0xFFFF453A : 0x40FFFFFF);
         ViewGroup.LayoutParams lp = bin.getLayoutParams();
         int w = Math.max(dp(Tokens.ACTION), (int) -x - dp(8));
         if (lp.width != w) { lp.width = w; bin.setLayoutParams(lp); }
