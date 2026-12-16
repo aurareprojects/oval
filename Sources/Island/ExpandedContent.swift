@@ -80,9 +80,12 @@ struct ExpandedContent: View {
                 .frame(maxWidth: .infinity)
                 // Sur quel appareil ça joue : seulement quand un téléphone est branché.
                 if !model.phones.isEmpty {
-                    ControlButton(symbol: "laptopcomputer.and.iphone", size: 13) {
+                    Button {
                         withAnimation(Theme.open) { model.devicesOpen.toggle() }
+                    } label: {
+                        DeviceIcon(kind: .both).frame(width: 34, height: 30).contentShape(Rectangle())
                     }
+                    .buttonStyle(PressStyle())
                     .offset(x: 8)
                 }
                 }
@@ -311,6 +314,40 @@ struct OutputMenu: View {
     }
 }
 
+/// Les trois dessins du choix d'appareil, au trait, sur une grille de 24. Les mêmes points que
+/// `DeviceGlyph.java` sur Android : à changer des deux côtés.
+struct DeviceIcon: View {
+    enum Kind { case both, mac, phone }
+    let kind: Kind
+
+    var body: some View {
+        let size: CGFloat = kind == .both ? 20 : 18, k = size / 24
+        Path { p in
+            func line(_ points: [(CGFloat, CGFloat)]) {
+                p.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
+            }
+            func box(_ l: CGFloat, _ t: CGFloat, _ r: CGFloat, _ b: CGFloat, _ radius: CGFloat) {
+                p.addRoundedRect(in: CGRect(x: l, y: t, width: r - l, height: b - t), cornerSize: CGSize(width: radius, height: radius), style: .circular)
+            }
+            switch kind {
+            case .both:
+                line([(12, 17), (4, 17), (4, 5), (18, 5), (18, 8)])
+                line([(2, 20), (12, 20)])
+                box(15, 10, 21.5, 21, 1.8)
+            case .mac:
+                box(4, 5, 20, 16, 2)
+                line([(2, 19.5), (22, 19.5)])
+            case .phone:
+                box(6.5, 2.5, 17.5, 21.5, 2.8)
+                line([(10.5, 18.5), (13.5, 18.5)])
+            }
+        }
+        .applying(CGAffineTransform(scaleX: k, y: k))
+        .stroke(.white, style: StrokeStyle(lineWidth: 1.8 * k, lineCap: .round, lineJoin: .round))
+        .frame(width: size, height: size)
+    }
+}
+
 /// Le Mac et les téléphones branchés : celui qui joue est coché, un clic sur l'autre y continue le morceau.
 struct DeviceMenu: View {
     @ObservedObject var model: IslandModel
@@ -318,14 +355,14 @@ struct DeviceMenu: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            row("laptopcomputer", tr("Ce Mac"),
+            row(.mac, tr("Ce Mac"),
                 detail: track.isPlaying ? "\(track.title) · \(tr("en cours"))" : model.phoneNow.map { _ in tr("Continuer ici") } ?? track.title,
                 on: track.isPlaying) {
                 if !track.isPlaying, let phone = model.phoneNow { model.takeFromPhone?(phone) }
             }
             ForEach(model.phones, id: \.id) { phone in
                 let playing = model.phoneNow?.phone == phone.name
-                row("iphone", phone.name,
+                row(.phone, phone.name,
                     detail: playing ? "\(model.phoneNow?.title ?? "") · \(tr("en cours"))" : "\(tr("Continuer ici, à")) \(clock)",
                     on: playing && !track.isPlaying) {
                     if !playing { model.sendToPhone?(phone) }
@@ -342,13 +379,13 @@ struct DeviceMenu: View {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    private func row(_ symbol: String, _ name: String, detail: String, on: Bool, action: @escaping () -> Void) -> some View {
+    private func row(_ kind: DeviceIcon.Kind, _ name: String, detail: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button {
             action()
             withAnimation(Theme.close) { model.devicesOpen = false }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 14)).frame(width: 20)
+                DeviceIcon(kind: kind).frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
                     Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)

@@ -489,7 +489,7 @@ public class RemoteService extends Service {
             }
             case "handoff_to_phone":
                 PhoneQueue.takeOver(message.optString("title"), message.optString("artist"),
-                        (long) (message.optDouble("position", 0) * 1000), message.optBoolean("playing", true), message.optString("app"), ok -> {
+                        (long) (message.optDouble("position", 0) * 1000), message.optBoolean("playing", true), message.optString("app"), message.optString("id"), ok -> {
                             try {
                                 send("handoff_result", new JSONObject().put("ok", (boolean) ok));
                             } catch (Exception ignored) {

@@ -552,15 +552,15 @@ final class PhoneQueue {
     }
 
     private static boolean sameTitle(String a, String b) {
-        String x = plain(a), y = plain(b);
-        return !x.isEmpty() && !y.isEmpty() && (x.startsWith(y) || y.startsWith(x));
+        String x = plain(a);
+        return !x.isEmpty() && x.equals(plain(b));
     }
 
     /**
      * Fait jouer ce titre sur le téléphone, à cette seconde : dans l'app demandée (« deezer » ou « apple ») si elle
      * est ouverte, sinon dans l'autre. `done` reçoit vrai une fois que ça joue, faux au bout de 15 s.
      */
-    static void takeOver(String title, String artist, long positionMs, boolean wasPlaying, String app, Consumer<Boolean> done) {
+    static void takeOver(String title, String artist, long positionMs, boolean wasPlaying, String app, String known, Consumer<Boolean> done) {
         String first = "deezer".equals(app) ? DEEZER : APPLE, second = DEEZER.equals(first) ? APPLE : DEEZER;
         MediaController found = PhoneWatch.controllerFor(first);
         if (found == null) found = PhoneWatch.controllerFor(second);
@@ -574,14 +574,12 @@ final class PhoneQueue {
         } else {
             if (deezer) release();
             net.execute(() -> {
-                String id = deezer ? deezerTrack(title, artist, "id") : appleTrack(title, artist);
-                if (id == null) return;
+                String id = deezer ? handoffTrack(title, artist, true) : !known.isEmpty() ? known : handoffTrack(title, artist, false);
                 main.post(() -> {
-                    if (deezer) c.getTransportControls().playFromUri(Uri.parse("https://www.deezer.com/track/" + id), null);
-                    else add(c, new String[]{id}, AFTER_CURRENT, () -> {
-                        c.getTransportControls().skipToNext();
-                        c.getTransportControls().play();
-                    });
+                    if (id == null) return;
+                    if (deezer) { c.getTransportControls().playFromUri(Uri.parse("https://www.deezer.com/track/" + id), null); return; }
+                    if (skipTo(c, id)) return;                  // déjà dans la file
+                    add(c, new String[]{id}, AFTER_CURRENT, () -> skipTo(c, id));
                 });
             });
         }
@@ -594,19 +592,37 @@ final class PhoneQueue {
                         && sameTitle(meta.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title)) {
                     c.getTransportControls().seekTo(positionMs + (wasPlaying ? waited : 0));
                     done.accept(true);
-                } else if (waited > 15_000) done.accept(false);
-                else main.postDelayed(this, 400);
+                } else if (waited > 15_000) {
+                    if (st != null && st.getState() == PlaybackState.STATE_PLAYING) c.getTransportControls().pause();   // pas le bon : silence
+                    done.accept(false);
+                } else main.postDelayed(this, 400);
             }
         }, 600);
     }
 
-    private static String appleTrack(String title, String artist) {
-        JSONArray rows = results("search?entity=song&limit=15&term=" + Uri.encode(title + " " + artist));
-        String id = null;
-        for (int i = rows == null ? -1 : rows.length() - 1; i >= 0; i--) {
-            JSONObject row = rows.optJSONObject(i);
-            if (id == null || sameTitle(row.optString("trackName"), title)) id = row.optString("trackId");
+    /** Va sur ce morceau (par son numéro Apple) s'il est dans la suite de la file. Jamais « suivant » à l'aveugle. */
+    private static boolean skipTo(MediaController c, String id) {
+        for (MediaSession.QueueItem item : natural(c)) {
+            if (!id.equals(item.getDescription().getMediaId())) continue;
+            c.getTransportControls().skipToQueueItem(item.getQueueId());
+            c.getTransportControls().play();
+            return true;
         }
-        return id;
+        return false;
+    }
+
+    /** Le numéro du morceau au catalogue : même titre et même artiste, ou rien du tout. */
+    private static String handoffTrack(String title, String artist, boolean deezer) {
+        String term = Uri.encode(title + " " + artist);
+        JSONArray rows = deezer ? fetch("https://api.deezer.com/search?limit=25&q=" + term, "data")
+                : results("search?entity=song&limit=25&term=" + term);
+        for (int i = 0; rows != null && i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i), by = row.optJSONObject("artist");
+            String name = deezer ? row.optString("title") : row.optString("trackName");
+            String who = plain(deezer ? (by == null ? "" : by.optString("name")) : row.optString("artistName")), wanted = plain(artist);
+            if (!sameTitle(name, title) || who.isEmpty() || !(wanted.contains(who) || who.contains(wanted))) continue;
+            return row.optString(deezer ? "id" : "trackId");
+        }
+        return null;
     }
 }

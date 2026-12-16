@@ -798,7 +798,7 @@ final class Island {
         repeatB = button("sym_repeat", 14, v -> command("repeat"));
         for (View v : new View[]{shuffleB, prevB, playB, nextB, repeatB}) {
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(34), dp(30));
-            cl.leftMargin = cl.rightMargin = dp(8);
+            cl.leftMargin = cl.rightMargin = dp(3);
             controls.addView(v, cl);
         }
         deviceB = new ImageView(ctx);
@@ -809,7 +809,6 @@ final class Island {
         controlsRow.setClipChildren(false);
         controlsRow.addView(controls, new FrameLayout.LayoutParams(-1, -2));
         FrameLayout.LayoutParams dv = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.END | Gravity.CENTER_VERTICAL);
-        dv.rightMargin = -dp(9);
         controlsRow.addView(deviceB, dv);
         LinearLayout.LayoutParams cm = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cm.topMargin = dp(10);
@@ -1384,13 +1383,13 @@ final class Island {
     }
     /** Le titre du téléphone continue sur le Mac, à la même seconde ; le téléphone se met en pause. */
     private void toMac(Now now) {
+        if (now.playing) PhoneWatch.control(ctx, "toggle", true);     // se taire d'abord : un seul appareil par compte
         try {
             RemoteService.sendMac("handoff_to_mac", new JSONObject().put("title", now.title).put("artist", now.artist)
                     .put("position", now.now() / 1000.0).put("app", PhoneQueue.DEEZER.equals(now.app) ? "deezer" : "apple"));
         } catch (org.json.JSONException ignored) {
             return;
         }
-        if (now.playing) PhoneWatch.control(ctx, "toggle", true);
         toast(Tr.t("Le Mac cherche le titre…"));
     }
 
@@ -1425,14 +1424,8 @@ final class Island {
         String playing = now.title + " · " + Tr.t("en cours"), here = Tr.t("Continuer ici, à") + " " + format(now.now());
         card.addView(deviceRow(DeviceGlyph.MAC, "Ce Mac", now.mac ? playing : here, now.mac, () -> { if (!now.mac) toMac(now); }));
         card.addView(deviceRow(DeviceGlyph.PHONE, "Ce téléphone", now.mac ? here : playing, !now.mac, () -> {
-            if (!now.mac) return;
-            boolean deezer = "com.deezer.deezer-desktop".equals(now.appBundle);
-            PhoneQueue.takeOver(now.title, now.artist, now.now(), now.playing, deezer ? "deezer" : "apple", ok -> {
-                if (!ok) { toast(Tr.t("Le titre n'a pas pu être lancé ici")); return; }
-                RemoteService.macCommand("pause", null);
-                source.focus(false, SystemClock.elapsedRealtime());
-                refresh();
-            });
+            // C'est le Mac qui mène : il se tait, identifie le titre, puis répond par `handoff_to_phone`.
+            if (now.mac) RemoteService.sendMac("handoff_ask", new JSONObject());
         }));
         // Au-dessus des commandes, calé à droite.
         android.graphics.Rect at = new android.graphics.Rect(0, 0, deviceB.getWidth(), deviceB.getHeight());

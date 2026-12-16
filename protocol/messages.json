@@ -48,7 +48,13 @@
     {
       "type": "handoff_result",
       "fields": "ok",
-      "role": "réponse à handoff_to_phone : le titre joue sur le téléphone (le Mac se met en pause), ou pas",
+      "role": "réponse à handoff_to_phone : le titre joue sur le téléphone, ou pas (le Mac reprend)",
+      "android": "send"
+    },
+    {
+      "type": "handoff_ask",
+      "fields": "",
+      "role": "« continuer sur ce téléphone », demandé depuis le téléphone : le Mac répond par handoff_to_phone",
       "android": "send"
     },
     {
@@ -163,7 +169,7 @@
   "from_host": [
     {
       "type": "handoff_to_phone",
-      "fields": "title, artist, position, playing, app",
+      "fields": "title, artist, id, position, playing, app",
       "role": "continuer ce titre sur le téléphone, à cette seconde (app : deezer ou apple, celle à préférer)",
       "android": "handle"
     },

@@ -113,7 +113,7 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 
 - `GET https://<mac>:8766/art/<art>?k=<jeton>` : pochette JPEG (300 px) d'un titre de la file, 404 sinon.
 - Passer d'un appareil à l'autre (bouton à droite des commandes, sur les deux lecteurs) : Mac → téléphone par
-  `handoff_to_phone`, le téléphone lance le titre puis répond `handoff_result` et seulement alors le Mac se tait ;
+  le Mac se tait d'abord (un seul appareil par compte de musique), envoie `handoff_to_phone` (avec le numéro Apple du titre dans `id`), le téléphone lance le titre puis répond `handoff_result` (raté : le Mac reprend). Depuis le téléphone, `handoff_ask` demande la même chose ;
   téléphone → Mac par `handoff_to_mac`, que le Mac peut réclamer avec `handoff_pull`.
 - `handoff_to_mac` (téléphone → Mac) : `title`, `artist`, `position` (s). Le Mac cherche le titre chez Apple, le joue juste après le titre en cours et se cale.
 - `phone_state` (téléphone → Mac) : `playing`, `title`, `artist`, `position` (s). Envoyé à la connexion et à chaque changement de titre ou de lecture/pause. Le Mac montre « <téléphone> joue : titre » à côté de la qualité ; un clic le reprend (comme `handoff_to_mac`).
@@ -197,7 +197,8 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `ping` |  | toutes les 15 s |
 | `phone_state` | `playing, title, artist, position` | ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre) |
 | `handoff_to_mac` | `title, artist, position, app` | Reprendre sur le Mac : le titre du téléphone continue sur le Mac, à la même seconde |
-| `handoff_result` | `ok` | réponse à handoff_to_phone : le titre joue sur le téléphone (le Mac se met en pause), ou pas |
+| `handoff_result` | `ok` | réponse à handoff_to_phone : le titre joue sur le téléphone, ou pas (le Mac reprend) |
+| `handoff_ask` |  | « continuer sur ce téléphone », demandé depuis le téléphone : le Mac répond par handoff_to_phone |
 | `queue_get` |  | relire la file |
 | `queue_play` | `key` | jouer ce titre |
 | `queue_move` | `key, after` | placer key juste après after |
@@ -221,7 +222,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 
 | type | champs | rôle |
 |---|---|---|
-| `handoff_to_phone` | `title, artist, position, playing, app` | continuer ce titre sur le téléphone, à cette seconde (app : deezer ou apple, celle à préférer) |
+| `handoff_to_phone` | `title, artist, id, position, playing, app` | continuer ce titre sur le téléphone, à cette seconde (app : deezer ou apple, celle à préférer) |
 | `handoff_pull` |  | le Mac veut reprendre ce que joue le téléphone : le téléphone répond par handoff_to_mac |
 | `welcome` | `host, token?, version` | connexion acceptée |
 | `state` | `media, volume, can, look, sources` | ce qui joue |

@@ -116,14 +116,34 @@ extension RemoteServer {
         }
     }
 
-    /// « Continuer sur le téléphone » : on lui dit quoi jouer et à quelle seconde. Le Mac ne se tait
-    /// que lorsque le téléphone répond que ça joue (`handoff_result`).
+    /// « Continuer sur le téléphone ». Le Mac se tait d'abord : Apple Music et Deezer n'autorisent qu'un
+    /// appareil par compte, et lancer là-bas pendant que ça joue ici donne « compte utilisé ailleurs ».
+    /// Puis il dit au téléphone quoi jouer et à quelle seconde. Si ça rate (`handoff_result`), il reprend.
     func handoffToPhone(_ phone: Phone) {
+        for (key, client) in clients where key.hashValue == phone.id { handoffToPhone(client) }
+    }
+
+    func handoffToPhone(_ client: NWConnection) {
         guard let track = model.track, !track.title.isEmpty else { return }
-        let message: [String: Any] = ["type": "handoff_to_phone", "title": track.title, "artist": track.artist,
-                                      "position": track.position(at: Date()), "playing": track.isPlaying,
-                                      "app": track.bundleID == DeezerPilot.bundle ? "deezer" : "apple"]
-        for (key, client) in clients where key.hashValue == phone.id { send(message, to: client) }
+        let deezer = track.bundleID == DeezerPilot.bundle
+        let position = track.position(at: Date())
+        handoffResume = track.isPlaying
+        if track.isPlaying { model.togglePlay() }
+        OneAtATime.log("reprise sur le téléphone : « \(track.title) »")
+        let group = DispatchGroup()
+        var id = ""
+        if !deezer {        // le numéro du morceau chez Apple : le téléphone n'a plus à le deviner
+            group.enter()
+            Search.match(title: track.title, artist: track.artist, duration: track.duration) { found in
+                DispatchQueue.main.async { id = found ?? ""; group.leave() }
+            }
+        }
+        group.enter()       // le temps que le service voie que le Mac ne joue plus
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { group.leave() }
+        group.notify(queue: .main) { [weak self] in
+            self?.send(["type": "handoff_to_phone", "title": track.title, "artist": track.artist, "id": id,
+                        "position": position, "playing": false, "app": deezer ? "deezer" : "apple"], to: client)
+        }
     }
 
     /// Fait venir sur le Mac ce que joue ce téléphone : c'est lui qui répond par `handoff_to_mac`.
