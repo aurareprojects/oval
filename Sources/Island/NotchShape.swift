@@ -22,12 +22,14 @@ struct NotchShape: Shape {
         p.move(to: CGPoint(x: r.minX, y: r.minY))
         p.addQuadCurve(to: CGPoint(x: r.minX + top, y: r.minY + top),
                        control: CGPoint(x: r.minX + top, y: r.minY))
-        p.addLine(to: CGPoint(x: r.minX + top, y: r.maxY - bottom))
-        p.addQuadCurve(to: CGPoint(x: r.minX + top + bottom, y: r.maxY),
-                       control: CGPoint(x: r.minX + top, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.maxX - top - bottom, y: r.maxY))
-        p.addQuadCurve(to: CGPoint(x: r.maxX - top, y: r.maxY - bottom),
-                       control: CGPoint(x: r.maxX - top, y: r.maxY))
+        // En bas, de vrais arrondis (une courbe simple paraissait bien plus serrée, à rayon égal, que la pilule).
+        let b = min(bottom, r.height - top), k = b * 0.42
+        p.addLine(to: CGPoint(x: r.minX + top, y: r.maxY - b))
+        p.addCurve(to: CGPoint(x: r.minX + top + b, y: r.maxY),
+                   control1: CGPoint(x: r.minX + top, y: r.maxY - k), control2: CGPoint(x: r.minX + top + k, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.maxX - top - b, y: r.maxY))
+        p.addCurve(to: CGPoint(x: r.maxX - top, y: r.maxY - b),
+                   control1: CGPoint(x: r.maxX - top - k, y: r.maxY), control2: CGPoint(x: r.maxX - top, y: r.maxY - k))
         p.addLine(to: CGPoint(x: r.maxX - top, y: r.minY + top))
         p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY),
                        control: CGPoint(x: r.maxX - top, y: r.minY))

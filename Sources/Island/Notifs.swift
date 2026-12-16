@@ -25,7 +25,7 @@ extension IslandModel {
         var entry = notifs.first { $0.id == banner.group }
             ?? NotifEntry(id: banner.group, app: banner.app, conv: banner.conv, lines: [], icon: banner.icon, at: Date())
         for line in banner.lines where !entry.lines.contains(line) { entry.lines.append(line) }
-        entry.lines = Array(entry.lines.suffix(6))
+        entry.lines = Banner.kept(entry.lines)
         entry.icon = banner.icon ?? entry.icon
         entry.at = Date()
         if let key = banner.key {
@@ -165,6 +165,7 @@ private struct NotifRow: View {
     @ObservedObject var model: IslandModel
     let entry: NotifEntry
     @StateObject private var state = RowState()
+    @FocusState private var typing: Bool
 
     final class RowState: ObservableObject {
         @Published var open = false
@@ -193,11 +194,11 @@ private struct NotifRow: View {
                     if !entry.app.isEmpty, entry.app.lowercased() != entry.conv.lowercased() {
                         Text(entry.app).font(.system(size: 9.5, weight: .medium)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
                     }
-                    let lines = state.open ? entry.lines : Array(entry.lines.suffix(2))
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    if !state.open { MessageLines(lines: entry.lines, fits: 2, size: 11) }
+                    ForEach(Array((state.open ? entry.lines : []).enumerated()), id: \.offset) { _, line in
                         (Text(line.from.isEmpty ? "" : line.from + "  ").foregroundColor(.white.opacity(0.9)).fontWeight(.medium)
                             + Text(line.text).foregroundColor(.white.opacity(0.6)))
-                            .font(.system(size: 11)).lineLimit(state.open ? 6 : 1)
+                            .font(.system(size: 11)).lineLimit(6)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -211,6 +212,7 @@ private struct NotifRow: View {
                 HStack(spacing: 6) {
                     TextField(tr("Répondre"), text: $state.text)
                         .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(.white)
+                        .focused($typing)
                         .onSubmit(send)
                         .padding(.horizontal, 10).frame(height: 28)
                         .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -219,14 +221,23 @@ private struct NotifRow: View {
                             .frame(width: 28, height: 28).background(Color.white.opacity(state.text.isEmpty ? 0.35 : 1), in: Circle())
                     }.buttonStyle(.plain)
                 }
+                // Un clic à côté des lettres reste dans le champ : il refermait la ligne.
+                .contentShape(Rectangle())
+                .onTapGesture { typing = true }
             }
         }
         .padding(9)
         .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(Theme.open) { state.open.toggle() } }
-        .onChange(of: state.text) { _, text in model.replying = !text.isEmpty }
-        .onDisappear { if !state.text.isEmpty { model.replying = false } }
+        .onChange(of: state.text) { _, text in model.replying = typing || !text.isEmpty }
+        .onChange(of: typing) { _, on in model.replying = on || !state.text.isEmpty }
+        .onDisappear { if typing || !state.text.isEmpty { model.replying = false } }
+        .onAppear {
+            guard model.notifFocus == entry.id else { return }
+            model.notifFocus = nil
+            state.open = true
+        }
     }
 
     private func send() {

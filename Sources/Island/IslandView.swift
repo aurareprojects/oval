@@ -12,8 +12,9 @@ struct IslandView: View {
         let open = screen.expanded
         let size = screen.size(model)
         let pill = screen.pill
-        let corners = open ? Theme.expandedCorners : Theme.collapsedCorners
-        let radius = !pill ? corners.bottom : open ? Theme.pillExpandedCorner : min(size.height / 2, 22)
+        let tall = !open && model.banner != nil             // une notification : des coins à sa taille
+        let corners = open ? Theme.expandedCorners : tall ? Theme.bannerCorners : Theme.collapsedCorners
+        let radius = !pill ? corners.bottom : open ? Theme.pillExpandedCorner : min(size.height / 2, tall ? 30 : 22)
         let shape = NotchShape(top: corners.top, bottom: radius, pill: pill)
         // Distance entre le bord de l'îlot et la pochette ou les barres, replié.
         let side: CGFloat = pill ? 10 : Theme.collapsedCorners.top + 8
@@ -48,8 +49,8 @@ struct IslandView: View {
             if let banner {
                 BannerView(banner: banner)
                     .padding(.horizontal, screen.sidePad)
-                    .frame(width: size.width, height: 50)
-                    .offset(y: height + 1)
+                    .frame(width: size.width, height: banner.height, alignment: .top)
+                    .offset(y: height + 6)
                     .id(banner.id)
                     .transition(.opacity)
             }
@@ -169,7 +170,8 @@ struct IslandView: View {
         .overlay { if settings.contrastOutline { shape.stroke(.white.opacity(0.18), lineWidth: 1) } }
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
-        .onTapGesture { if !open, model.banner != nil { model.openBanner() } else { expand() } }
+        // Une notification à laquelle on peut répondre s'ouvre sur sa réponse ; les autres ouvrent leur app.
+        .onTapGesture { if !open, let banner = model.banner, !banner.canReply { model.openBanner() } else { expand() } }
         .offset(x: screen.shift(model))          // l'agenda ouvert : l'îlot grandit vers la droite, son bord gauche reste
         .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

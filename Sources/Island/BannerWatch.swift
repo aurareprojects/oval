@@ -125,7 +125,7 @@ final class BannerWatch {
     }
 }
 
-/// Une notification montrée sous l'encoche : l'app, la conversation, et ses derniers messages empilés.
+/// Une notification montrée sous l'encoche : la conversation, l'app, et le début et la fin de ce qui s'y dit.
 struct Banner {
     struct Line: Equatable { let from, text: String }
     var id = UUID()
@@ -137,14 +137,68 @@ struct Banner {
     var key: String?
     var canReply = false
 
+    init(app: String, conv: String, lines: [Line], icon: NSImage?) {
+        self.app = app
+        // WhatsApp écrit « Les potes (3 messages) » : sans le compteur, sinon chaque message ferait une nouvelle conversation.
+        self.conv = conv.replacingOccurrences(of: #"\s*\(\d+ (nouveaux |new )?messages?\)$"#, with: "", options: .regularExpression)
+        self.lines = lines.filter { !$0.text.isEmpty || !$0.from.isEmpty }
+            .map { Line(from: $0.from, text: $0.text.split(whereSeparator: \.isNewline).joined(separator: " ")) }
+        self.icon = icon
+    }
+
     static let maxLines = 4
+    /// Ce qu'on garde d'une conversation : toujours son premier message, puis les plus récents.
+    static func kept(_ lines: [Line], _ max: Int = 30) -> [Line] {
+        lines.count <= max ? lines : [lines[0]] + lines.suffix(max - 1)
+    }
     /// Deux notifications de la même conversation n'en font qu'une.
     var group: String { app.lowercased() + "|" + conv.lowercased() }
-    /// Le nom de l'app au-dessus, sauf s'il ne ferait que répéter le titre.
+    /// Le nom de l'app à droite du titre, sauf s'il ne ferait que le répéter.
     var header: String? { app.isEmpty || app.lowercased() == conv.lowercased() ? nil : app }
+
+    /// Le dernier message a droit à deux lignes : est-ce qu'il les prend ?
+    var lastWraps: Bool {
+        guard let last = lines.last else { return false }
+        let name = lines.count > 1 && lines[lines.count - 2].from == last.from || last.from.isEmpty ? "" : last.from + "  "
+        let width = ((name + last.text) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)]).width
+        return width > Theme.expandedWidth - 106
+    }
     var height: CGFloat {
-        let messages = lines.filter { !$0.text.isEmpty || !$0.from.isEmpty }.count
-        return max(58, 26 + (header == nil ? 0 : 13) + 16 + CGFloat(messages) * 16)
+        let rows: CGFloat = lines.count > 3 ? 2 * 16 + 14 : CGFloat(lines.count) * 16
+        return max(56, 16 + 1 + rows + (lastWraps ? 15 : 0) + 22)
+    }
+}
+
+/// Les messages d'une conversation en peu de place : le premier, « … », le dernier.
+struct MessageLines: View {
+    let lines: [Banner.Line]
+    /// Combien de messages tiennent avant de replier le milieu.
+    var fits = 3
+    var size: CGFloat = 11.5
+
+    var body: some View {
+        let folded = lines.count > fits
+        let shown = folded ? [0, lines.count - 1] : Array(lines.indices)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(shown, id: \.self) { index in
+                if folded, index > 0 {
+                    let hidden = lines.count - 2
+                    Text("··· " + (hidden == 1 ? tr("1 autre message") : String(format: tr("%d autres messages"), hidden)))
+                        .font(.system(size: 9.5, weight: .medium)).foregroundStyle(.white.opacity(0.35))
+                        .frame(height: 14)
+                }
+                let line = lines[index]
+                let last = index == lines.count - 1
+                // Le nom de la personne une seule fois quand elle enchaîne.
+                let again = index > 0 && lines[index - 1].from == line.from && !folded
+                (Text(line.from.isEmpty || again ? "" : line.from + "  ").foregroundColor(.white.opacity(0.92)).fontWeight(.medium)
+                    + Text(line.text).foregroundColor(.white.opacity(last ? 0.72 : 0.5)))
+                    .font(.system(size: size)).lineLimit(last ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 16, alignment: .leading)
+                    .transition(.opacity)
+            }
+        }
     }
 }
 
@@ -165,23 +219,17 @@ struct BannerView: View {
             }
             .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 1) {
-                if let header = banner.header {
-                    Text(header).font(.system(size: 9.5, weight: .medium)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
-                }
-                Text(banner.conv).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                ForEach(Array(banner.lines.enumerated()), id: \.offset) { index, line in
-                    if !line.text.isEmpty || !line.from.isEmpty {
-                        // Le nom de la personne une seule fois quand elle enchaîne.
-                        let again = index > 0 && banner.lines[index - 1].from == line.from
-                        (Text(line.from.isEmpty || again ? "" : line.from + "  ").foregroundColor(.white.opacity(0.9)).fontWeight(.medium)
-                            + Text(line.text).foregroundColor(.white.opacity(0.6)))
-                            .font(.system(size: 11)).lineLimit(1)
-                            .frame(height: 15, alignment: .leading)
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(banner.conv).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if let header = banner.header {
+                        Text(header).font(.system(size: 9.5, weight: .medium)).foregroundStyle(.white.opacity(0.35))
+                            .lineLimit(1).layoutPriority(-1)
                     }
                 }
+                .frame(height: 16)
+                MessageLines(lines: banner.lines)
             }
-            Spacer(minLength: 0)
         }
     }
 }
@@ -197,7 +245,7 @@ extension IslandModel {
             if now.timeIntervalSince(before.at) < 15, before.lines.last?.text == value.lines.last?.text { return }
             var lines = before.lines
             for line in value.lines where !lines.contains(line) { lines.append(line) }
-            value.lines = Array(lines.suffix(Banner.maxLines))
+            value.lines = Banner.kept(lines)
         }
         bannerHistory[value.group] = (value.lines, now)
         if let shown = banner, shown.group == value.group { value.id = shown.id }   // la carte reste, le message s'ajoute

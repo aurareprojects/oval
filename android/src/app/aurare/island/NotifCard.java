@@ -99,7 +99,8 @@ final class NotifCard {
             c.lines.clear();
             c.lines.addAll(all);
         }
-        while (c.lines.size() > MAX_LINES) c.lines.remove(0);
+        // On garde toujours le premier message de la conversation, puis les plus récents (comme le Mac).
+        while (c.lines.size() > 30) c.lines.remove(1);
         history.put(c.group(), new ArrayList<>(c.lines));
         historyAt.put(c.group(), now);
         return true;
@@ -115,7 +116,7 @@ final class NotifCard {
         }
         CharSequence title = x.getCharSequence(Notification.EXTRA_TITLE), text = x.getCharSequence(Notification.EXTRA_TEXT);
         CharSequence conversation = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
-        c.conv = str(TextUtils.isEmpty(conversation) ? title : conversation);
+        c.conv = bare(str(TextUtils.isEmpty(conversation) ? title : conversation));
         android.os.Parcelable[] raw = x.getParcelableArray(Notification.EXTRA_MESSAGES);
         if (raw != null && raw.length > 0) {
             List<Notification.MessagingStyle.Message> messages = Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw);
@@ -128,6 +129,11 @@ final class NotifCard {
         }
         if (c.lines.isEmpty() && !TextUtils.isEmpty(text)) c.lines.add(new String[]{"", str(text)});
         return c;
+    }
+
+    /** « Les potes (3 messages) » : sans le compteur, sinon chaque message ferait une nouvelle conversation. */
+    private static String bare(String conv) {
+        return conv.replaceAll("\\s*\\(\\d+ (nouveaux |new )?messages?\\)$", "");
     }
 
     private static String str(CharSequence s) {
@@ -165,7 +171,7 @@ final class NotifCard {
         if (!enabled(ctx)) return;
         Content c = new Content();
         c.app = m.optString("app");
-        c.conv = m.optString("conv");
+        c.conv = bare(m.optString("conv"));
         JSONArray lines = m.optJSONArray("lines");
         for (int i = 0; lines != null && i < lines.length(); i++) {
             JSONObject l = lines.optJSONObject(i);
@@ -487,25 +493,41 @@ final class NotifCard {
         });
     }
 
-    /** Le texte de la carte : l'app en petit, la conversation en gras, puis un message par ligne. */
+    /** Le texte de la carte : la conversation et l'app sur une ligne, puis le premier message, « … », le dernier. */
     private void fill(Content c) {
         words.removeAllViews();
-        if (!c.app.isEmpty() && !c.app.equalsIgnoreCase(c.conv)) words.addView(label(11, 0x66FFFFFF, Typeface.DEFAULT, 1, c.app));
-        if (!c.conv.isEmpty()) words.addView(label(15, Color.WHITE, Typeface.DEFAULT_BOLD, 1, c.conv));
-        String before = null;
-        for (int i = 0; i < c.lines.size(); i++) {
-            String[] line = c.lines.get(i);
-            if (line[0].isEmpty() && line[1].isEmpty()) continue;
+        LinearLayout head = new LinearLayout(ctx);
+        head.setBaselineAligned(true);
+        if (!c.conv.isEmpty()) head.addView(label(15, Color.WHITE, Typeface.DEFAULT_BOLD, 1, c.conv), new LinearLayout.LayoutParams(0, -2, 1));
+        if (!c.app.isEmpty() && !c.app.equalsIgnoreCase(c.conv)) {
+            TextView app = label(11, 0x59FFFFFF, Typeface.DEFAULT, 1, c.app);
+            app.setMaxWidth(dp(96));
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-2, -2);
+            al.leftMargin = c.conv.isEmpty() ? 0 : dp(8);
+            head.addView(app, al);
+        }
+        if (head.getChildCount() > 0) words.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        List<String[]> lines = new ArrayList<>();
+        for (String[] line : c.lines) if (!line[0].isEmpty() || !line[1].isEmpty()) lines.add(line);
+        int n = lines.size();
+        boolean folded = n > 3;
+        for (int i = 0; i < n; i++) {
+            if (folded && i > 0 && i < n - 1) continue;
+            if (folded && i > 0) {
+                words.addView(label(11, 0x59FFFFFF, Typeface.DEFAULT, 1,
+                        "···  " + (n == 3 ? Tr.t("1 autre message") : String.format(Tr.t("%d autres messages"), n - 2))));
+            }
+            String[] line = lines.get(i);
             android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder();
             // Le nom de la personne une seule fois quand elle enchaîne.
-            if (!line[0].isEmpty() && !line[0].equals(before)) {
+            if (!line[0].isEmpty() && (folded || i == 0 || !line[0].equals(lines.get(i - 1)[0]))) {
                 t.append(line[0]);
-                t.setSpan(new android.text.style.ForegroundColorSpan(0xE6FFFFFF), 0, t.length(), 0);
+                t.setSpan(new android.text.style.ForegroundColorSpan(0xEBFFFFFF), 0, t.length(), 0);
                 t.append("  ");
             }
-            before = line[0];
             t.append(line[1]);
-            words.addView(label(13, 0x99FFFFFF, Typeface.DEFAULT, i == c.lines.size() - 1 ? 3 : 1, t));
+            boolean last = i == n - 1;
+            words.addView(label(13, last ? 0xB8FFFFFF : 0x80FFFFFF, Typeface.DEFAULT, last ? 2 : 1, t));
         }
     }
 

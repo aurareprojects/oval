@@ -198,6 +198,8 @@ final class IslandModel: ObservableObject {
     var onNotifReply: ((String, String) -> Void)?
     /// Une réponse est en train d'être écrite : l'îlot ne se referme pas.
     var replying = false
+    /// La conversation sur laquelle la page des notifications s'ouvre.
+    var notifFocus: String?
     /// Évènements du jour, relus à chaque ouverture de l'îlot.
     @Published var events: [DayEvent] = []
     var demoCalendar = false
@@ -353,7 +355,8 @@ final class IslandModel: ObservableObject {
     func islandOpened(_ open: Bool) {
         if !open { queueOpen = false; searchReset() }
         // On va sur une notification qui vient d'arriver : c'est elle qui s'ouvre, pas le lecteur.
-        if open, banner != nil {
+        if open, let shown = banner {
+            notifFocus = shown.group                // sa ligne s'ouvre, avec de quoi répondre
             bannerWork?.cancel()
             banner = nil
             page = -2

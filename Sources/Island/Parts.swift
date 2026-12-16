@@ -52,8 +52,11 @@ enum Parts {
         window.orderBack(nil)
 
         var index: [String: Any] = [:]
+        // ISLAND_PARTS_ONLY=notif : ne dessine que les états dont le nom le contient (pour regarder vite un changement).
+        let only = ProcessInfo.processInfo.environment["ISLAND_PARTS_ONLY"]
         func shot(_ name: String, _ set: () -> Void) {
             set()
+            if let only, !name.contains(only) { return }
             spots = [:]
             model.objectWillChange.send()
             screen.objectWillChange.send()

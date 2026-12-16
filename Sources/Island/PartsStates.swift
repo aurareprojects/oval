@@ -70,6 +70,24 @@ enum PartsStates {
                 model.transfer = nil; screen.expanded = false
                 model.banner = Banner(app: "WhatsApp", conv: "Mom", lines: [.init(from: "", text: "did you eat today? ❤️")], icon: image("whatsapp.png"))
             }
+            if ProcessInfo.processInfo.environment["ISLAND_PARTS_ONLY"] != nil {     // pour se relire, pas pour le site
+                shot(p + "notif-group") {
+                    model.banner = Banner(app: "WhatsApp", conv: "Les vrais, rassemblés (5 messages)", lines: [
+                        .init(from: "Anne 🌸", text: "vous voulez manger quoi samedi ?"), .init(from: "Anne 🌸", text: "📄 A envoyé un PDF : LE MENU EN IMAGE"),
+                        .init(from: "Max", text: "miam"), .init(from: "Max", text: "ok pour moi"),
+                        .init(from: "Anne 🌸", text: "toutes propositions en + selon les envies de chacun sont les bienvenues")], icon: image("whatsapp.png"))
+                }
+                shot(p + "notif-three") {
+                    model.banner = Banner(app: "WhatsApp", conv: "Max", lines: [.init(from: "", text: "t'es là ?"), .init(from: "", text: "j'ai fini le mix")], icon: image("whatsapp.png"))
+                }
+                shot(p + "notif-list") {
+                    for b in [Banner(app: "Messages", conv: "Mom", lines: [.init(from: "", text: "did you eat today? ❤️")], icon: nil), model.banner!,
+                              Banner(app: "WhatsApp", conv: "Les vrais, rassemblés", lines: [.init(from: "Anne 🌸", text: "vous voulez manger quoi samedi ?"), .init(from: "Max", text: "miam"), .init(from: "Max", text: "ok"), .init(from: "Anne 🌸", text: "on part sur les pâtes")], icon: image("whatsapp.png"))] { model.keep(b) }
+                    model.banner = nil; screen.expanded = true; model.page = -1
+                    model.track = track("getlucky", false, false, true, 72)
+                }
+                model.notifs = []; model.page = 0; screen.expanded = false; model.track = nil
+            }
             shot(p + "airpods") { model.banner = nil; model.notice = Notice(symbol: "airpodspro", title: "AirPods Pro", detail: "82 %", tint: .green) }
             for n in 0...8 {
                 shot(p + "volume-\(n)") { model.notice = Notice(symbol: "speaker.wave.2.fill", title: "", level: 0.38 + Double(n) * 0.05) }

@@ -18,7 +18,8 @@ enum Theme {
 
     // Coins : (haut évasé, bas arrondi)
     static let collapsedCorners: (top: CGFloat, bottom: CGFloat) = (8, 12)
-    static let expandedCorners: (top: CGFloat, bottom: CGFloat) = (14, 30)
+    static let expandedCorners: (top: CGFloat, bottom: CGFloat) = (14, 42)
+    static let bannerCorners: (top: CGFloat, bottom: CGFloat) = (10, 30)
 
     // Pilule (écrans sans encoche).
     static let pill = CGSize(width: 126, height: 32)
