@@ -25,6 +25,13 @@ final class OneAtATime {
     private var earTimer: Timer?
     private var listening = ""
     private static let silent: TimeInterval = 6
+    /// On l'entendait, et plus rien du tout depuis ce temps alors qu'elle joue : le son a été coupé.
+    private static let mutedAfter: TimeInterval = 3
+    /// Une vidéo qui continue sans son, à côté de la musique revenue (comme sur Insta). On l'écoute :
+    /// tant qu'elle est muette personne ne la met en pause, et si le son revient la musique se retire.
+    private var mutedApp = ""
+    private var mutedEar: Any?                   // Tap
+    private var mutedTimer: Timer?
     /// Micro ouvert (dictée, appel…) : rien ne doit repartir.
     var micOpen = false { didSet { if !micOpen, interrupted.map({ !outputs.sounds($0.by) }) == true { scheduleComeback() } } }
     private var comeback: DispatchWorkItem?
@@ -83,13 +90,53 @@ final class OneAtATime {
             if playing && sounds { comeback?.cancel() } else if !playing { scheduleComeback() }
         } else if playing && sounds, Date().timeIntervalSince(paused[app] ?? .distantPast) > Self.quiet {
             comeback?.cancel()
+            // Musique relancée par toi alors que la vidéo est muette : la vidéo peut continuer.
+            if #available(macOS 14.2, *), Self.music.contains(app), let tap = ear as? Tap, tap.heard, tap.silence > 1 {
+                watchMuted(cut.by, music: app)
+            }
             // Une autre vidéo prend le relais ; une musique lancée par toi annule la reprise.
             interrupted = Self.music.contains(app) ? nil : (cut.music, app)
         }
     }
 
+    private func stopMuted() {
+        mutedApp = ""
+        mutedTimer?.invalidate()
+        mutedEar = nil
+    }
+
+    private func watchMuted(_ app: String, music: String) {
+        stopMuted()
+        guard #available(macOS 14.2, *), !SoundWatch.watches(app),
+              let tap = Tap(processes: AudioOutputs.processes(of: app), output: AppVolume.defaultOutput(),
+                            gain: 1, mute: false) else { return }
+        Self.log("\(app) joue sans le son")
+        mutedApp = app
+        mutedEar = tap
+        var since: Date?
+        mutedTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            outputs.read()
+            guard outputs.sounds(app) else { return stopMuted() }        // vidéo arrêtée ou fermée
+            guard tap.heard, tap.silence < 0.25 else {
+                if !tap.heard || tap.silence > 1 { since = nil }
+                return
+            }
+            let start = since ?? Date()
+            since = start
+            guard Date().timeIntervalSince(start) > 0.8 else { return }
+            // Le son est revenu : la musique lui rend la place (et reviendra après).
+            stopMuted()
+            NowQueue.sources { [weak self] found in
+                guard let self, found.contains(where: { $0.bundle == music && $0.rate > 0 }) else { return }
+                leave(music, for: app)
+            }
+        }
+    }
+
     /// Ferme l'écoute de ce qui a coupé la musique, jusqu'à `replug`.
     func unplug() {
+        stopMuted()
         listening = ""
         earTimer?.invalidate()
         ear = nil
@@ -112,10 +159,12 @@ final class OneAtATime {
         earTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self, let cut = interrupted, cut.by == by, !micOpen else { return }
             // Jamais entendu (message très court, déjà fini) : on compte depuis le début de l'écoute.
-            guard (tap.heard ? tap.silence : Date().timeIntervalSince(start)) > Self.silent else { return }
+            guard tap.heard ? tap.silence > Self.mutedAfter : Date().timeIntervalSince(start) > Self.silent,
+                  Settings.shared.autoResume else { return }
             interrupted = nil
             active.remove(cut.by)
             Self.log("\(cut.by) est silencieux : reprise de \(cut.music)")
+            watchMuted(cut.by, music: cut.music)     // si elle joue encore, muette, on ne la coupe pas
             resume(cut.music)
         }
     }
@@ -170,7 +219,7 @@ final class OneAtATime {
         guard Settings.shared.oneAtATime, active.contains(app), outputs.sounds(app) else { return }
         NowQueue.sources { [weak self] found in
             guard let self else { return }
-            for source in found where source.bundle != app && source.rate > 0 && outputs.sounds(source.bundle) {
+            for source in found where source.bundle != app && source.bundle != mutedApp && source.rate > 0 && outputs.sounds(source.bundle) {
                 // Déjà en train de s'effacer (tu viens de changer de source).
                 if Date().timeIntervalSince(paused[source.bundle] ?? .distantPast) < 1 { continue }
                 leave(source.bundle, for: app)
