@@ -675,6 +675,9 @@ final class Island {
         agenda.view.setVisibility(View.GONE);
         queueBox.addView(agenda.view, new LinearLayout.LayoutParams(-1, upNext.heightPx()));
         if (lastAgenda != null) agenda.set(lastAgenda);
+        notifs = new NotifsView(ctx);
+        notifs.view.setVisibility(View.GONE);
+        queueBox.addView(notifs.view, new LinearLayout.LayoutParams(-1, upNext.heightPx()));
         queueBox.setAlpha(0);
         queueBox.setVisibility(View.INVISIBLE);
         island.addView(queueBox, new FrameLayout.LayoutParams(openW(), ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -799,7 +802,8 @@ final class Island {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
                     if (!vertical && Math.abs(dx) > dp(56)) {                  // glisser de côté
-                        if (page == 1) showAgenda(!agendaShown);               // sous le lecteur : liste ↔ agenda (changer de source : toucher l'étiquette)
+                        // Sous le lecteur : notifications ← liste → agenda (changer de source : toucher l'étiquette)
+                        if (page == 1) showSide(Math.max(-1, Math.min(1, sidePage + (dx < 0 ? 1 : -1))));
                         return true;
                     }
                     if (vertical && dy > dp(36) && pagesOn() && page == 0) setPage(1);         // vers le bas : « À suivre »
@@ -1152,10 +1156,10 @@ final class Island {
                 : Math.min(pillW() + 2 * shift + 2 * edge, screenW());
         if (full && tight) {
             // Serrée : de juste au-dessus de l'îlot à juste sous lui (la liste seulement si elle est sortie).
-            int content = boxHeight() + (page == 1 ? upNext.heightPx() + dp(14) : 0);
+            int content = boxHeight() + (page == 1 ? listHeight() + dp(14) : 0);
             params.height = (expandedTop() - winY) + content + dp(10);
         } else {
-            params.height = full ? expandedTop() + boxHeight() + upNext.heightPx() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
+            params.height = full ? expandedTop() + boxHeight() + listHeight() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
         }
         if (notif != null) {
             params.width = screenW();
@@ -1185,10 +1189,13 @@ final class Island {
     }
 
     /** La liste a changé de hauteur : on la redimensionne et on replace l'îlot. */
+    /** La hauteur sous le lecteur : celle de la liste, et de la place pour quelques notifications quand on les lit. */
+    private int listHeight() { return sidePage == -1 ? Math.max(upNext.heightPx(), dp(230)) : upNext.heightPx(); }
+
     private void queueResized() {
         if (upNext == null || queueBox == null) return;
         ViewGroup.LayoutParams lp = upNext.view.getLayoutParams();
-        lp.height = upNext.heightPx();
+        lp.height = listHeight();
         upNext.view.setLayoutParams(lp);
         if (expanded) { loosen(); fixWindow(true); settle(); }
         setOpen(open);
@@ -1212,7 +1219,7 @@ final class Island {
     private void setOpen(float t) {
         open = t;
         float tc = Math.min(Math.max(t, 0), 1);
-        int boxH = boxHeight(), queueH = upNext.heightPx() + dp(14);
+        int boxH = boxHeight(), queueH = listHeight() + dp(14);
         float q = Math.min(Math.max(pageT, 0), 1.05f);
         float content = boxH + queueH * q;
         int pillW = pillW(), openW = openW();
@@ -1270,7 +1277,7 @@ final class Island {
         if (value == page || !expanded) return;
         loosen();
         page = value;
-        if (value == 0) { upNext.hideKeyboard(); showAgenda(false); }
+        if (value == 0) { upNext.hideKeyboard(); showSide(0); }
         queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, this::settle);
         if (value == 1 && last != null && last.mac) RemoteService.sendMac("queue_get", new JSONObject());
     }
@@ -1328,19 +1335,26 @@ final class Island {
 
     private AgendaView agenda;
     private org.json.JSONArray lastAgenda;
-    private boolean agendaShown;
+    private NotifsView notifs;
+    private int sidePage;                  // sous le lecteur : -1 notifications, 0 liste « À suivre », 1 agenda
+    void notifsChanged() { if (notifs != null) notifs.refresh(); }
     void agendaMessage(JSONObject m) {
         lastAgenda = m.optJSONArray("events");
         if (agenda != null) main.post(() -> agenda.set(lastAgenda));
     }
 
-    /** Sous le lecteur : la liste « À suivre » ou l'agenda (on passe de l'un à l'autre en glissant de côté). */
-    private void showAgenda(boolean on) {
-        if (agenda == null || agendaShown == on) return;
-        agendaShown = on;
-        agenda.view.setVisibility(on ? View.VISIBLE : View.GONE);
-        upNext.view.setVisibility(on ? View.GONE : View.VISIBLE);
-        if (on) upNext.hideKeyboard();
+    /** Sous le lecteur : notifications, liste « À suivre » ou agenda (on passe de l'une à l'autre en glissant de côté). */
+    private void showSide(int to) {
+        if (agenda == null || sidePage == to) return;
+        sidePage = to;
+        if (to == -1) notifs.refresh();
+        notifs.view.setVisibility(to == -1 ? View.VISIBLE : View.GONE);
+        agenda.view.setVisibility(to == 1 ? View.VISIBLE : View.GONE);
+        upNext.view.setVisibility(to == 0 ? View.VISIBLE : View.GONE);
+        notifs.view.getLayoutParams().height = listHeight();
+        notifs.view.requestLayout();
+        if (to != 0) upNext.hideKeyboard();
+        queueResized();
     }
 
     void searchMessage(JSONObject m) { if (upNext != null) upNext.found(m); }

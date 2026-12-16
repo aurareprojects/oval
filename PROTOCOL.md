@@ -200,7 +200,8 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `queue_launch` | `key, kind` | lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche ou d'un titre de la file (Deezer ; Apple Music, où le mix = le titre puis d'autres titres de l'artiste) |
 | `queue_remove` | `key` | retirer ce titre de la file (Deezer, Apple Music) |
 | `queue_clear` |  | retirer de la file les titres ajoutés ou remontés à la main, le reste continue (Deezer, Apple Music) |
-| `phone_notif` | `app, conv, lines, icon` | une notification du téléphone, à montrer dans l'îlot du Mac (lines : from + text) |
+| `phone_notif` | `app, conv, lines, icon, key, reply` | une notification du téléphone, à montrer dans l'îlot du Mac (lines : from + text ; key : son repère ; reply : on peut y répondre) |
+| `notif_remove` | `keys` | ces notifications ont été effacées sur le téléphone : le Mac les retire de sa liste |
 | `phone_mic` | `on` | une app du téléphone se sert de son micro (vocal, dictée, appel) : le Mac met sa musique en pause, puis la relance |
 | `queue_add` | `key, last` | ajouter un résultat de recherche |
 | `search` | `q` | chercher dans Apple Music |
@@ -219,6 +220,8 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `phones` | `phones` | les téléphones branchés en ce moment (liste de {name}) |
 | `mode` | `mode` | ce que l'hôte veut montrer : player (défaut) ou files (transfert, phase 6) |
 | `mac_notif` | `app, conv, lines, icon` | une notification du Mac, à montrer dans l'îlot du téléphone |
+| `notif_remove` | `keys` | ces notifications du téléphone ont été effacées sur le Mac : le téléphone les efface aussi |
+| `notif_reply` | `key, text` | une réponse tapée sur le Mac, à envoyer par le bouton « Répondre » de cette notification du téléphone |
 | `agenda` | `events` | les évènements du jour (title, time, color, past), pour la page Agenda du téléphone |
 | `queue` | `app, current, items, canAdd, canMove, canPlay, previous` | la file |
 | `search` | `q, items` | résultats de recherche |

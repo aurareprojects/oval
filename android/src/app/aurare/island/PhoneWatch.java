@@ -51,6 +51,17 @@ public class PhoneWatch extends NotificationListenerService {
         main.post(() -> NotifCard.removed(sbn));
     }
 
+    @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification sbn, RankingMap map, int reason) {
+        if (sbn != null) main.post(() -> NotifCard.gone(this, sbn, reason));
+        super.onNotificationRemoved(sbn, map, reason);
+    }
+
+    static void cancel(String key) {
+        PhoneWatch watch = instance;
+        if (watch == null) return;
+        try { watch.cancelNotification(key); } catch (RuntimeException ignored) { }
+    }
+
     private void stopWatching() {
         for (Map.Entry<String, MediaController> entry : controllers.entrySet())
             entry.getValue().unregisterCallback(watching.get(entry.getKey()));

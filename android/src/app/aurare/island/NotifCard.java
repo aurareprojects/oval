@@ -144,6 +144,7 @@ final class NotifCard {
         if (seen.equals(lastSeen)) return;               // la même, republiée
         lastSeen = seen;
         Content content = read(service, sbn);
+        record(content, sbn);
         tellMac(service, sbn, content);                  // même écran éteint : le Mac, lui, est peut-être devant toi
         if (!canShow(service)) return;
         if (!stack(content)) return;
@@ -155,7 +156,7 @@ final class NotifCard {
 
     /** Une notification du Mac, dans l'îlot du téléphone. */
     static void fromMac(Context ctx, JSONObject m) {
-        if (!enabled(ctx) || !canShow(ctx)) return;
+        if (!enabled(ctx)) return;
         Content c = new Content();
         c.app = m.optString("app");
         c.conv = m.optString("conv");
@@ -164,7 +165,9 @@ final class NotifCard {
             JSONObject l = lines.optJSONObject(i);
             if (l != null) c.lines.add(new String[]{l.optString("from"), l.optString("text")});
         }
-        if ((c.conv.isEmpty() && c.lines.isEmpty()) || !stack(c)) return;
+        if (c.conv.isEmpty() && c.lines.isEmpty()) return;
+        record(c, null);
+        if (!canShow(ctx) || !stack(c)) return;
         Drawable icon = null;
         try {
             byte[] data = Base64.decode(m.optString("icon"), Base64.DEFAULT);
@@ -192,9 +195,133 @@ final class NotifCard {
                 b.compress(Bitmap.CompressFormat.PNG, 100, out);
                 if (out.size() < 30_000) icon = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
             }
-            RemoteService.sendMac("phone_notif", new JSONObject().put("app", c.app).put("conv", c.conv).put("lines", lines).put("icon", icon));
+            remember(sbn);
+            RemoteService.sendMac("phone_notif", new JSONObject().put("app", c.app).put("conv", c.conv).put("lines", lines).put("icon", icon)
+                    .put("key", sbn.getKey()).put("reply", replyAction(sbn) != null));
         } catch (org.json.JSONException ignored) {
         }
+    }
+
+    // --- La liste des notifications récentes (page « Notifications » de l'îlot) ---------------------------
+
+    static final class Kept {
+        String group, app, conv, text;
+        PendingIntent open;
+        final java.util.Set<String> keys = new java.util.HashSet<>();
+    }
+
+    private static final List<Kept> recent = new ArrayList<>();
+
+    static synchronized List<Kept> kept() { return new ArrayList<>(recent); }
+
+    private static synchronized void record(Content c, StatusBarNotification sbn) {
+        Kept entry = null;
+        for (Kept k : recent) if (k.group.equals(c.group())) entry = k;
+        if (entry == null) entry = new Kept();
+        recent.remove(entry);
+        entry.group = c.group();
+        entry.app = c.app;
+        entry.conv = c.conv;
+        entry.text = c.last();
+        if (sbn != null) {
+            entry.keys.add(sbn.getKey());
+            entry.open = sbn.getNotification().contentIntent;
+        }
+        recent.add(0, entry);
+        while (recent.size() > 40) recent.remove(recent.size() - 1);
+        listChanged();
+    }
+
+    private static synchronized void unrecord(String key) {
+        for (java.util.Iterator<Kept> it = recent.iterator(); it.hasNext(); ) {
+            Kept k = it.next();
+            if (k.keys.remove(key) && k.keys.isEmpty()) it.remove();
+        }
+        listChanged();
+    }
+
+    private static void listChanged() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            Island island = RemoteService.islandNow();
+            if (island != null) island.notifsChanged();
+        });
+    }
+
+    /** Effacées depuis la liste du téléphone : du volet, et du Mac. */
+    static void discard(Context ctx, List<Kept> entries) {
+        JSONArray keys = new JSONArray();
+        synchronized (NotifCard.class) {
+            for (Kept k : entries) {
+                recent.remove(k);
+                for (String key : k.keys) keys.put(key);
+            }
+        }
+        for (int i = 0; i < keys.length(); i++) {
+            String key = keys.optString(i);
+            forget(key);
+            ctx.getSystemService(android.app.NotificationManager.class).cancel(key, 1);
+            PhoneWatch.cancel(key);
+        }
+        tellGone(keys);
+        listChanged();
+    }
+
+    private static void tellGone(JSONArray keys) {
+        if (keys.length() == 0 || !RemoteService.linked()) return;
+        try {
+            RemoteService.sendMac("notif_remove", new JSONObject().put("keys", keys));
+        } catch (org.json.JSONException ignored) {
+        }
+    }
+
+    // --- Le Mac garde une liste des notifications : répondre et effacer depuis là-bas, et l'inverse ---------
+
+    /** Celles qu'on a passées au Mac, par leur repère (les 80 dernières). */
+    private static final Map<String, StatusBarNotification> known = new java.util.LinkedHashMap<String, StatusBarNotification>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, StatusBarNotification> e) { return size() > 80; }
+    };
+
+    private static synchronized void remember(StatusBarNotification sbn) { known.put(sbn.getKey(), sbn); }
+    private static synchronized StatusBarNotification recall(String key) { return known.get(key); }
+    private static synchronized boolean forget(String key) { return known.remove(key) != null; }
+
+    /** Effacées sur le Mac : elles partent d'ici aussi (l'originale, ou sa copie dans le volet). */
+    static void removeFromMac(Context ctx, JSONArray keys) {
+        for (int i = 0; keys != null && i < keys.length(); i++) {
+            String key = keys.optString(i);
+            unrecord(key);
+            if (!forget(key)) continue;
+            ctx.getSystemService(android.app.NotificationManager.class).cancel(key, 1);
+            PhoneWatch.cancel(key);
+        }
+    }
+
+    /** Une réponse tapée sur le Mac : elle part par le bouton « Répondre » de la notification. */
+    static void replyFromMac(Context ctx, String key, String message) {
+        StatusBarNotification sbn = recall(key);
+        Notification.Action action = sbn == null ? null : replyAction(sbn);
+        if (action == null || message.isEmpty()) return;
+        Intent fill = new Intent();
+        Bundle results = new Bundle();
+        for (RemoteInput in : action.getRemoteInputs()) results.putCharSequence(in.getResultKey(), message);
+        RemoteInput.addResultsToIntent(action.getRemoteInputs(), fill, results);
+        try {
+            action.actionIntent.send(ctx, 0, fill);
+        } catch (PendingIntent.CanceledException ignored) {
+        }
+    }
+
+    /** Une notification a quitté le volet : si c'est la personne ou l'app qui l'a effacée, le Mac l'efface aussi. */
+    static void gone(Context ctx, StatusBarNotification sbn, int reason) {
+        boolean copy = sbn.getPackageName().equals(ctx.getPackageName()) && sbn.getTag() != null && sbn.getId() == 1;
+        String key = copy ? sbn.getTag() : sbn.getKey();
+        boolean byPerson = reason == NotificationListenerService.REASON_CLICK || reason == NotificationListenerService.REASON_CANCEL
+                || reason == NotificationListenerService.REASON_CANCEL_ALL;
+        boolean byApp = !copy && (reason == NotificationListenerService.REASON_APP_CANCEL || reason == NotificationListenerService.REASON_APP_CANCEL_ALL);
+        if (!(byPerson || byApp) || recall(key) == null) return;
+        forget(key);
+        unrecord(key);
+        tellGone(new JSONArray().put(key));
     }
 
     private static void present(NotifCard next) {
@@ -389,8 +516,9 @@ final class NotifCard {
         }
     }
 
-    private Notification.Action replyAction() {
-        if (sbn == null) return null;
+    private Notification.Action replyAction() { return sbn == null ? null : replyAction(sbn); }
+
+    private static Notification.Action replyAction(StatusBarNotification sbn) {
         Notification.Action[] actions = sbn.getNotification().actions;
         if (actions == null) return null;
         for (Notification.Action a : actions) {
@@ -491,6 +619,9 @@ final class NotifCard {
     private void clear() {
         taken = false;
         if (sbn == null) return;
+        forget(sbn.getKey());
+        unrecord(sbn.getKey());
+        tellGone(new JSONArray().put(sbn.getKey()));
         try {
             listener().cancelNotification(sbn.getKey());
         } catch (RuntimeException ignored) {

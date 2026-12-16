@@ -93,9 +93,10 @@ final class IslandWindow {
         content.model = model
         content.registerForDraggedTypes([.fileURL])
         panel.contentView = content
-        keyWatch = model.$queueOpen.sink { [weak self] open in
+        // Le clavier sert à la recherche de « À suivre » et aux réponses aux notifications.
+        keyWatch = model.$queueOpen.combineLatest(model.$page).sink { [weak self] open, page in
             guard let self else { return }
-            panel.allowKey = open
+            panel.allowKey = open || page < 0
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
             self?.model.searchActive = true
@@ -155,8 +156,8 @@ final class IslandWindow {
         // Ouvert, on peut dépasser un peu à droite (agenda) ou en bas (« À suivre ») : ça compte encore comme dedans,
         // sinon les deux bords sont durs à viser. Les clics, eux, ne sont pris que sur l'îlot.
         let rect = islandRect
-        let inside = onIsland || (state.expanded && NSRect(x: rect.minX, y: rect.minY - Self.overshoot,
-            width: rect.width + Self.overshoot, height: rect.height + Self.overshoot).contains(NSEvent.mouseLocation))
+        let inside = onIsland || (state.expanded && NSRect(x: rect.minX - Self.overshoot, y: rect.minY - Self.overshoot,
+            width: rect.width + 2 * Self.overshoot, height: rect.height + Self.overshoot).contains(NSEvent.mouseLocation))
         updateQueue(inside: inside)
         updateEdge(inside: inside)
         guard inside != state.hovering else { return }
@@ -173,7 +174,7 @@ final class IslandWindow {
                 openWork = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
             }
-        } else if state.expanded && !model.searchActive && !model.searching {
+        } else if state.expanded && !model.searchActive && !model.searching && !model.replying {
             // Se referme un instant après que la souris est partie (pas pendant qu'on cherche un titre).
             let work = DispatchWorkItem { [weak self] in self?.setExpanded(false) }
             closeWork = work
@@ -205,13 +206,21 @@ final class IslandWindow {
     /// Le bord droit de l'îlot ouvert amène l'agenda ; revenir sur le lecteur le referme.
     private func updateEdge(inside: Bool) {
         func cancel() { edgeWork?.cancel(); edgeWork = nil; edgeTarget = nil }
-        guard state.expanded, inside, model.hasPages, !model.filesShown, !model.searchActive, !model.searching else { return cancel() }
+        guard state.expanded, inside, !model.filesShown, !model.searchActive, !model.searching, !model.replying else { return cancel() }
         let rect = islandRect
         let x = NSEvent.mouseLocation.x
         let zone = playerZone
-        let target: Int? = model.page == 0
-            ? (x > rect.maxX - state.sidePad - 4 && zone.fromTop < zone.base - Self.queueZone ? 1 : nil)
-            : (x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil)
+        let target: Int?
+        switch model.page {
+        case 0:
+            let above = zone.fromTop < zone.base - Self.queueZone
+            if model.hasPages, above, x > rect.maxX - state.sidePad - 4 { target = 1 }
+            else if settings.notifications, above, x < rect.minX + state.sidePad - 4 { target = -1 }
+            else { target = nil }
+        case 1: target = x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil
+        case -1: target = x > rect.maxX - Theme.expandedWidth + 40 ? 0 : nil
+        default: target = nil      // à la place du lecteur : elles restent jusqu'à ce qu'on parte
+        }
         guard let target else { return cancel() }
         guard target != edgeTarget else { return }
         cancel()
@@ -229,7 +238,7 @@ final class IslandWindow {
     /// « À suivre » : la souris en bas du lecteur ouvre la liste (même depuis l'agenda), la remonter (ou sortir) la ferme.
     private func updateQueue(inside: Bool) {
         func cancel() { queueWork?.cancel(); queueWork = nil; queueTarget = nil }
-        if model.filesShown { return cancel() }
+        if model.filesShown || model.notifsOpen { return cancel() }
         if model.searchActive || model.searching { return cancel() }   // on tape : la liste reste ouverte
         guard state.expanded, inside, model.canShowQueue else {
             cancel()

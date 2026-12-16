@@ -1,0 +1,175 @@
+import AppKit
+import SwiftUI
+
+// La page des notifications : à gauche du lecteur (souris au bord gauche, comme l'agenda à droite),
+// ou à la place du lecteur quand on va sur une notification qui vient d'arriver.
+// Une ligne par conversation. Effacer ici efface aussi sur le téléphone, et l'inverse. Rien n'est écrit sur le disque.
+
+struct NotifEntry: Identifiable {
+    var id: String                      // la conversation (« app|titre »)
+    var app, conv: String
+    var lines: [Banner.Line]
+    var icon: NSImage?
+    var at: Date
+    var keys: Set<String> = []          // les notifications du téléphone derrière cette ligne
+    var replyKey: String?               // celle à laquelle on peut répondre
+}
+
+extension IslandModel {
+    var notifsSide: Bool { page == -1 }         // à gauche du lecteur
+    var notifsOnly: Bool { page == -2 }         // à la place du lecteur
+    var notifsOpen: Bool { page < 0 }
+
+    /// Range une notification qui arrive (avant tout affichage).
+    func keep(_ banner: Banner) {
+        var entry = notifs.first { $0.id == banner.group }
+            ?? NotifEntry(id: banner.group, app: banner.app, conv: banner.conv, lines: [], icon: banner.icon, at: Date())
+        for line in banner.lines where !entry.lines.contains(line) { entry.lines.append(line) }
+        entry.lines = Array(entry.lines.suffix(6))
+        entry.icon = banner.icon ?? entry.icon
+        entry.at = Date()
+        if let key = banner.key {
+            entry.keys.insert(key)
+            if banner.canReply { entry.replyKey = key }
+        }
+        withAnimation(Theme.open) {
+            notifs.removeAll { $0.id == entry.id }
+            notifs.insert(entry, at: 0)
+            if notifs.count > 40 { notifs.removeLast() }
+        }
+    }
+
+    func removeNotif(_ entry: NotifEntry) {
+        withAnimation(Theme.open) { notifs.removeAll { $0.id == entry.id } }
+        bannerHistory[entry.id] = nil
+        if !entry.keys.isEmpty { onNotifRemove?(Array(entry.keys)) }
+    }
+
+    func clearNotifs() {
+        let keys = notifs.flatMap(\.keys)
+        withAnimation(Theme.open) { notifs = [] }
+        bannerHistory = [:]
+        if !keys.isEmpty { onNotifRemove?(keys) }
+    }
+
+    /// Effacées sur le téléphone (ou lues dans leur app) : elles partent d'ici aussi.
+    func notifsGone(_ keys: Set<String>) {
+        withAnimation(Theme.open) {
+            notifs = notifs.compactMap { old in
+                guard !old.keys.isDisjoint(with: keys) else { return old }
+                var entry = old
+                entry.keys.subtract(keys)
+                if let key = entry.replyKey, keys.contains(key) { entry.replyKey = nil }
+                return entry.keys.isEmpty ? nil : entry
+            }
+        }
+    }
+
+    func reply(_ entry: NotifEntry, _ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let key = entry.replyKey, let i = notifs.firstIndex(where: { $0.id == entry.id }) else { return }
+        onNotifReply?(key, text)
+        withAnimation(Theme.open) { notifs[i].lines.append(.init(from: tr("Toi"), text: text)) }
+    }
+}
+
+struct NotifColumn: View {
+    @ObservedObject var model: IslandModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(tr("Notifications")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+                Spacer()
+                if !model.notifs.isEmpty {
+                    Button(tr("Tout effacer")) { model.clearNotifs() }
+                        .buttonStyle(.plain).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+                }
+            }
+            if model.notifs.isEmpty {
+                Text(tr("Rien de neuf")).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 6) {
+                        ForEach(model.notifs) { entry in NotifRow(model: model, entry: entry) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct NotifRow: View {
+    @ObservedObject var model: IslandModel
+    let entry: NotifEntry
+    @StateObject private var state = RowState()
+
+    final class RowState: ObservableObject {
+        @Published var open = false
+        @Published var text = ""
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 9) {
+                Group {
+                    if let icon = entry.icon {
+                        Image(nsImage: icon).resizable().scaledToFit()
+                    } else {
+                        Image(systemName: "bell.fill").font(.system(size: 12, weight: .semibold))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.white.opacity(0.12))
+                    }
+                }
+                .frame(width: 28, height: 28)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Text(entry.conv).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(entry.at, style: .time).font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.35))
+                    }
+                    if !entry.app.isEmpty, entry.app.lowercased() != entry.conv.lowercased() {
+                        Text(entry.app).font(.system(size: 9.5, weight: .medium)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
+                    }
+                    let lines = state.open ? entry.lines : Array(entry.lines.suffix(2))
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        (Text(line.from.isEmpty ? "" : line.from + "  ").foregroundColor(.white.opacity(0.9)).fontWeight(.medium)
+                            + Text(line.text).foregroundColor(.white.opacity(0.6)))
+                            .font(.system(size: 11)).lineLimit(state.open ? 6 : 1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                Button { model.removeNotif(entry) } label: {
+                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.6))
+                        .frame(width: 18, height: 18).background(Color.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain).help(tr("Effacer"))
+            }
+            if state.open, entry.replyKey != nil {
+                HStack(spacing: 6) {
+                    TextField(tr("Répondre"), text: $state.text)
+                        .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(.white)
+                        .onSubmit(send)
+                        .padding(.horizontal, 10).frame(height: 28)
+                        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Button(action: send) {
+                        Image(systemName: "arrow.up").font(.system(size: 11, weight: .bold)).foregroundStyle(.black)
+                            .frame(width: 28, height: 28).background(Color.white.opacity(state.text.isEmpty ? 0.35 : 1), in: Circle())
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(9)
+        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(Theme.open) { state.open.toggle() } }
+        .onChange(of: state.text) { _, text in model.replying = !text.isEmpty }
+        .onDisappear { if !state.text.isEmpty { model.replying = false } }
+    }
+
+    private func send() {
+        model.reply(entry, state.text)
+        state.text = ""
+    }
+}

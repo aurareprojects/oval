@@ -90,15 +90,20 @@ final class IslandScreen: ObservableObject {
     func fromHeight(_ model: IslandModel) -> CGFloat { model.track?.from == nil ? 0 : Theme.fromHeight }
 
     /// Décalage horizontal de l'îlot ouvert quand l'agenda s'ajoute à droite : le bord gauche ne bouge pas, tout pousse vers la droite.
-    func shift(_ model: IslandModel) -> CGFloat { expanded && model.calendarOpen ? Theme.calendarWidth / 2 : 0 }
+    func shift(_ model: IslandModel) -> CGFloat {
+        guard expanded else { return 0 }
+        return model.calendarOpen ? Theme.calendarWidth / 2 : model.notifsSide ? -Theme.notifWidth / 2 : 0
+    }
 
     /// Taille de l'îlot dans son état actuel (coins compris).
     func size(_ model: IslandModel) -> CGSize {
         if expanded {
             // Même taille sur toutes les pages : les points ne bougent pas.
-            return CGSize(width: Theme.expandedWidth + (model.calendarOpen ? Theme.calendarWidth : 0),
-                          height: topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
-                              + model.queueHeight)
+            var height = topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
+                + model.queueHeight
+            if model.notifsOpen { height = max(height, topInset + Theme.notifHeight) }
+            return CGSize(width: Theme.expandedWidth + (model.calendarOpen ? Theme.calendarWidth : model.notifsSide ? Theme.notifWidth : 0),
+                          height: height)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0
@@ -181,6 +186,12 @@ final class IslandModel: ObservableObject {
     /// Une notification du Mac vient d'arriver (la télécommande la passe aux téléphones).
     var onBanner: ((Banner) -> Void)?
     var banners: BannerWatch?
+    /// Les notifications reçues, une ligne par conversation (voir Notifs.swift).
+    @Published var notifs: [NotifEntry] = []
+    var onNotifRemove: (([String]) -> Void)?
+    var onNotifReply: ((String, String) -> Void)?
+    /// Une réponse est en train d'être écrite : l'îlot ne se referme pas.
+    var replying = false
     /// Évènements du jour, relus à chaque ouverture de l'îlot.
     @Published var events: [DayEvent] = []
     var demoCalendar = false
@@ -209,7 +220,7 @@ final class IslandModel: ObservableObject {
     }
 
     func show(page value: Int) {
-        let value = hasPages ? min(max(value, 0), 1) : 0
+        let value = min(max(value, Settings.shared.notifications ? -2 : 0), hasPages ? 1 : 0)
         if value != page { withAnimation(Theme.open) { queueOpen = false; page = value } }
     }
     var noticeWork: DispatchWorkItem?
@@ -290,6 +301,12 @@ final class IslandModel: ObservableObject {
     var openIslands = 0
     func islandOpened(_ open: Bool) {
         if !open { queueOpen = false; searchReset() }
+        // On va sur une notification qui vient d'arriver : c'est elle qui s'ouvre, pas le lecteur.
+        if open, banner != nil {
+            bannerWork?.cancel()
+            banner = nil
+            page = -2
+        }
         if open && !demoCalendar { events = agenda?.today() ?? [] }
         openIslands = max(0, openIslands + (open ? 1 : -1))
         if openIslands == 0 { show(page: 0) }           // on rouvre toujours sur la musique

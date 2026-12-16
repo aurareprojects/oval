@@ -19,6 +19,7 @@ final class Tr {
     static {
         add("Sur le Mac", "On the Mac"); add("Sur le téléphone", "On the phone"); add("Reprendre ici", "Play here");
         add("Reprendre sur le Mac", "Play on Mac"); add("Le Mac cherche le titre…", "The Mac is looking for it…"); add("Agenda", "Agenda"); add("Rien aujourd'hui", "Nothing today"); add("Haut-parleur", "Speaker"); add("Écouteurs Bluetooth", "Bluetooth headphones"); add("Écouteurs", "Headphones");
+        add("Notifications", "Notifications"); add("Tout effacer", "Clear all"); add("Rien de neuf", "Nothing new"); add("Effacer", "Clear");
         add("Ouvrir", "Open"); add("Annuler", "Cancel"); add("Fermer", "Close"); add("Fichier", "File");
         add("Reçu du Mac", "Received from the Mac"); add("Envoi au Mac", "Sending to the Mac"); add("Envoyé au Mac", "Sent to the Mac");
         add("Enregistré dans Téléchargements", "Saved in Downloads"); add("N'est pas arrivé", "Didn't arrive");

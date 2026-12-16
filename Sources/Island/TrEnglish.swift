@@ -8,7 +8,7 @@ extension Tr {
         "Général": "General", "Batterie": "Battery", "Connectivité": "Connectivity", "Concentration": "Focus",
         "Écran": "Display", "Son": "Sound", "Lecture en cours": "Now Playing", "Calendrier": "Calendar",
         "Fichiers": "Files", "Écran verrouillé": "Lock Screen", "Téléphone": "Phone", "À propos": "About",
-        "Qualité audio": "Audio quality", "Notifications": "Notifications", "Reprendre ce titre sur le Mac": "Continue this track on the Mac", "Activités en direct": "Live Activities",
+        "Qualité audio": "Audio quality", "Reprendre ce titre sur le Mac": "Continue this track on the Mac", "Activités en direct": "Live Activities",
         "Audio": "Audio", "Bientôt": "Soon", "Langue": "Language", "Automatique": "Automatic", "Français": "Français",
         // Général
         "Ouvrir au démarrage": "Open at login", "Afficher dans le Dock": "Show in Dock",
@@ -44,7 +44,7 @@ extension Tr {
         "Aperçu rapide au changement de titre": "Quick peek on track change", "Durée de l'aperçu": "Peek duration",
         "Rien en lecture": "Nothing playing", "Lecture depuis %@": "Playing from %@",
         "Lancer le mix": "Start the mix", "Lancer l’album": "Play the album",
-        "Notifications dans l'îlot": "Notifications in the island", "Fermer la bannière de macOS": "Dismiss the macOS banner",
+        "Notifications dans l'îlot": "Notifications in the island", "Fermer la bannière de macOS": "Dismiss the macOS banner", "Notifications": "Notifications", "Tout effacer": "Clear all", "Rien de neuf": "Nothing new", "Toi": "You", "Effacer": "Clear",
         "la playlist": "playlist", "l’album": "album", "l’artiste": "artist", "ta": "your", "tes": "your",
         "bibliothèque": "library", "titres likés": "liked songs", "coups de cœur": "favorites",
         // Calendrier

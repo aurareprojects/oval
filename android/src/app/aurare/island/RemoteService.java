@@ -142,6 +142,14 @@ public class RemoteService extends Service {
         return service == null ? null : service.island;
     }
 
+    /** Ce que le Mac demande pour une notification du téléphone (effacer, répondre). */
+    private void notifMessage(String type, JSONObject m) {
+        main.post(() -> {
+            if (type.equals("notif_remove")) NotifCard.removeFromMac(this, m.optJSONArray("keys"));
+            else NotifCard.replyFromMac(this, m.optString("key"), m.optString("text"));
+        });
+    }
+
     static void relabel() {
         RemoteService service = instance;
         if (service != null) service.main.post(service.island::relabel);
@@ -484,6 +492,8 @@ public class RemoteService extends Service {
             case "queue": island.queueMessage(message); break;
             case "agenda": island.agendaMessage(message); break;
             case "mac_notif": NotifCard.fromMac(this, message); break;
+            case "notif_remove": notifMessage("notif_remove", message); break;
+            case "notif_reply": notifMessage("notif_reply", message); break;
             case "search": island.searchMessage(message); break;
             case "added": island.addedMessage(message); break;
             case "artwork":

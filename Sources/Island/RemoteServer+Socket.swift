@@ -126,6 +126,7 @@ extension RemoteServer {
         case "queue_get": readQueue()
         case "file_status": fileStatus(message, from: connection)
         case "phone_notif": showNotification(message)
+        case "notif_remove": model.notifsGone(Set((message["keys"] as? [String] ?? []).prefix(100)))
         case "phone_mic": phoneMic(message["on"] as? Bool ?? false, from: ObjectIdentifier(connection))
         case "update_check":
             Updates.check { [weak self] answer in self?.send(["type": "update", "message": answer], to: connection) }

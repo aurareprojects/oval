@@ -83,8 +83,14 @@
     },
     {
       "type": "phone_notif",
-      "fields": "app, conv, lines, icon",
-      "role": "une notification du téléphone, à montrer dans l'îlot du Mac (lines : from + text)",
+      "fields": "app, conv, lines, icon, key, reply",
+      "role": "une notification du téléphone, à montrer dans l'îlot du Mac (lines : from + text ; key : son repère ; reply : on peut y répondre)",
+      "android": "send"
+    },
+    {
+      "type": "notif_remove",
+      "fields": "keys",
+      "role": "ces notifications ont été effacées sur le téléphone : le Mac les retire de sa liste",
       "android": "send"
     },
     {
@@ -166,6 +172,18 @@
       "fields": "app, conv, lines, icon",
       "role": "une notification du Mac, à montrer dans l'îlot du téléphone",
       "android": "receive"
+    },
+    {
+      "type": "notif_remove",
+      "fields": "keys",
+      "role": "ces notifications du téléphone ont été effacées sur le Mac : le téléphone les efface aussi",
+      "android": "handle"
+    },
+    {
+      "type": "notif_reply",
+      "fields": "key, text",
+      "role": "une réponse tapée sur le Mac, à envoyer par le bouton « Répondre » de cette notification du téléphone",
+      "android": "handle"
     },
     {
       "type": "agenda",

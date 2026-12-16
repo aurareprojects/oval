@@ -25,15 +25,18 @@ struct IslandView: View {
         let page = open ? model.page : 0
         let slide: CGFloat = 0          // l'agenda ne fait plus glisser le lecteur : l'îlot s'élargit vers la droite
         let playerWidth = open ? Theme.expandedWidth : size.width
+        // Les notifications ouvertes à gauche poussent le lecteur d'autant.
+        let lead: CGFloat = open && model.notifsSide ? Theme.notifWidth : 0
+        let player = !(open && model.notifsOnly)
         // La ligne « Lecture depuis… » pousse le lecteur vers le bas.
         let top = screen.topInset + screen.fromHeight(model)
         let art: CGSize = wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
                                : (open ? CGSize(width: 60, height: 60) : CGSize(width: 20, height: 20))
         let artOrigin = open
-            ? CGPoint(x: screen.sidePad + slide, y: top + 8)
+            ? CGPoint(x: screen.sidePad + slide + lead, y: top + 8)
             : CGPoint(x: side, y: (height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: playerWidth - screen.sidePad - 22 + slide, y: top + 11)     // haut de la pochette
+            ? CGPoint(x: playerWidth - screen.sidePad - 22 + slide + lead, y: top + 11)     // haut de la pochette
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
         let banner = open ? nil : model.banner
@@ -57,7 +60,15 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if open {
+            if open, model.notifsOpen {
+                NotifColumn(model: model)
+                    .padding(.horizontal, screen.sidePad)
+                    .frame(width: model.notifsSide ? Theme.notifWidth : Theme.expandedWidth, height: size.height - screen.topInset - 16)
+                    .padding(.top, screen.topInset + 2)
+                    .transition(.opacity)
+            }
+
+            if open, player {
                 HStack(alignment: .top, spacing: 0) {
                     Group {
                         if model.track != nil {
@@ -77,7 +88,7 @@ struct IslandView: View {
                             .transition(.opacity)
                     }
                 }
-                    .offset(x: slide)
+                    .offset(x: slide + lead)
                     .frame(width: size.width, alignment: .topLeading)
                     .transition(.modifier(active: Appear(progress: 0, blur: settings.progressiveBlur),
                                           identity: Appear(progress: 1, blur: settings.progressiveBlur)))
@@ -86,12 +97,12 @@ struct IslandView: View {
             if open, model.queueHeight > 0, !model.filesShown {
                 UpNextPanel(model: model, side: screen.sidePad)
                     .frame(width: Theme.expandedWidth, alignment: .topLeading)
-                    .offset(y: size.height - model.queueHeight)
+                    .offset(x: lead, y: size.height - model.queueHeight)
                     .opacity(1 - min(abs(model.dragX) / 90, 1))
                     .transition(.opacity)
             }
 
-            if open, !model.filesShown, let track = model.track, let from = track.from {
+            if open, player, !model.filesShown, let track = model.track, let from = track.from {
                 // Un album : la simple mention suffit, c'est la pochette qui y mène.
                 let album = from.kind == "l’album"
                 HStack(spacing: 3) {
@@ -109,7 +120,7 @@ struct IslandView: View {
                 .onTapGesture { if !album { OpenSource.open(track, .origin) } }
                 .padding(.horizontal, screen.sidePad)
                 .frame(width: playerWidth, height: 18)
-                .offset(x: slide, y: screen.topInset + 4)
+                .offset(x: slide + lead, y: screen.topInset + 4)
                 .transition(.opacity)
             }
 
@@ -124,7 +135,7 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if let track = model.track, open || (model.showsWings && notice == nil && banner == nil) {
+            if let track = model.track, (open && player) || (!open && model.showsWings && notice == nil && banner == nil) {
                 Button {
                     if open { OpenSource.open(track, .track) } else { expand() }
                 } label: {

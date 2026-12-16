@@ -51,6 +51,14 @@ enum Snapshot {
             model.banner = Banner(app: "Beeper", conv: "Les potes", lines: [.init(from: "Léa", text: "on se voit ce soir ?"),
                 .init(from: "Léa", text: "vers 20h"), .init(from: "Max", text: "moi je suis chaud")], icon: nil)
         }
+        if state == "notifs" || state == "notifsonly" {   // la page des notifications, à gauche ou à la place du lecteur
+            var one = Banner(app: "Beeper", conv: "Les potes", lines: [.init(from: "Léa", text: "on se voit ce soir ?"), .init(from: "Max", text: "moi je suis chaud")], icon: nil)
+            one.key = "a"; one.canReply = true
+            model.keep(Banner(app: "N26", conv: "Paiement accepté", lines: [.init(from: "", text: "12,40 € chez Carrefour City")], icon: nil))
+            model.keep(Banner(app: "Instagram", conv: "max.prod", lines: [.init(from: "", text: "t'as écouté le mix ?")], icon: nil))
+            model.keep(one)
+            model.page = state == "notifs" ? -1 : -2
+        }
         if state == "files" { model.phones = [Phone(id: 1, name: "Galaxy S25")]; model.dropActive = true }
         if state == "multi" { model.phones = [Phone(id: 1, name: "Galaxy S25"), Phone(id: 2, name: "Pixel 9")]; model.dropActive = true; model.dropIndex = 1 }
         if state == "sending" || state == "received" {
@@ -68,7 +76,7 @@ enum Snapshot {
         }
         if state == "swipe" { model.designSwipe(key: "k2") }
 
-        let size = NSSize(width: state == "calendar" ? 960 : 780, height: 520)
+        let size = NSSize(width: ["calendar", "notifs"].contains(state) ? 960 : 780, height: 520)
         if state == "probe" { Probe.run(model: model, screen: screen, size: size) }
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -6000, y: -6000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.backgroundColor = .black

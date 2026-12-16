@@ -134,6 +134,14 @@ final class RemoteServer: ObservableObject {
             .sink { [weak self] _ in self?.broadcast() }
         model.onCancel = { [weak self] in self?.cancelTransfer() }
         model.onBanner = { [weak self] banner in self?.sendNotification(banner) }
+        model.onNotifRemove = { [weak self] keys in
+            guard let self else { return }
+            clients.values.forEach { self.send(["type": "notif_remove", "keys": keys], to: $0) }
+        }
+        model.onNotifReply = { [weak self] key, text in
+            guard let self else { return }
+            clients.values.forEach { self.send(["type": "notif_reply", "key": key, "text": text], to: $0) }
+        }
         model.onDrop = { [weak self] urls, index in self?.sendFiles(urls, phoneIndex: index) }
         agendaWatch = model.$events.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { guard let self else { return }; let message = self.agendaMessage(); self.clients.values.forEach { self.send(message, to: $0) } }

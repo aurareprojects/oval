@@ -133,6 +133,9 @@ struct Banner {
     var lines: [Line]
     let icon: NSImage?
     var open: () -> Void = {}
+    /// Venue du téléphone : son repère là-bas, et si on peut y répondre.
+    var key: String?
+    var canReply = false
 
     static let maxLines = 4
     /// Deux notifications de la même conversation n'en font qu'une.
@@ -186,6 +189,7 @@ struct BannerView: View {
 extension IslandModel {
     func show(banner incoming: Banner) {
         var value = incoming
+        keep(incoming)
         let now = Date()
         bannerHistory = bannerHistory.filter { now.timeIntervalSince($0.value.at) < 120 }
         if let before = bannerHistory[value.group] {
