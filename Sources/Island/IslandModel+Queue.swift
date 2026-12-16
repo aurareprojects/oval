@@ -235,7 +235,9 @@ extension IslandModel {
     // Geste en cours sur la liste : glisser une ligne (poignée) ou la balayer vers la droite.
     static let swipeWidth: CGFloat = Tokens.swipe
     /// Balayée à gauche au-delà de cette distance puis lâchée, la ligne est retirée.
-    static let removeAt: CGFloat = 96
+    static let removeAt: CGFloat = Tokens.action + 4
+    /// La ligne s'arrête là : juste la place de la corbeille.
+    static let removeStop: CGFloat = Tokens.action + 8
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
@@ -262,7 +264,7 @@ extension IslandModel {
         // Au-delà des deux boutons, la ligne résiste (élastique) au lieu de se bloquer net : tirée très vite,
         // elle revenait en arrière d'un coup de ressort une fois lâchée.
         let limit = width
-        let shown = x <= limit ? max(x, piloted ? -160 : 0) : limit + min((x - limit) * 0.2, 14)
+        let shown = min(max(x, piloted ? -Self.removeStop : 0), limit)
         queueSwipe = (key, shown)
     }
 

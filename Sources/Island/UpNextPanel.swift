@@ -8,6 +8,8 @@ struct UpNextPanel: View {
     let side: CGFloat
 
     static let row: CGFloat = Tokens.row
+    /// Marge à gauche de la pochette et à droite de la poignée.
+    static let rowPad: CGFloat = 8
     /// Hauteur de la barre de recherche (plus haute que la ligne d'une liste, comme sur le téléphone).
     static let field: CGFloat = Tokens.field
     /// Lignes visibles d'un coup ; la liste défile au-delà.
@@ -189,7 +191,8 @@ private struct UpNextRow: View {
 
     var body: some View {
         let dragging = model.queueDrag?.key == item.key
-        let width = IslandModel.swipeWidth + (model.piloted ? 2 * (Tokens.action + Tokens.actionGap) : 0)
+        let buttons: CGFloat = model.piloted ? 4 : 2
+        let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap
         let x = model.queueSwipe?.key == item.key ? model.queueSwipe!.x : (model.queueRevealed == item.key ? width : 0)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
 
@@ -211,7 +214,6 @@ private struct UpNextRow: View {
                 Image(systemName: "trash.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
                     .frame(width: Tokens.action, height: Tokens.action)
                     .background(-x >= IslandModel.removeAt ? Color.red : Color.white.opacity(0.25), in: Circle())
-                    .scaleEffect(-x >= IslandModel.removeAt ? 1.12 : 1)
                     .opacity(min(-x / 40, 1))
                     .animation(.spring(response: 0.3, dampingFraction: 0.7), value: -x >= IslandModel.removeAt)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -240,7 +242,7 @@ private struct UpNextRow: View {
                             .onEnded { _ in model.queueDragEnded() })
                 }
             }
-            .padding(.leading, 2)   // à droite rien : la poignée colle au bord, comme la barre de recherche
+            .padding(.horizontal, UpNextPanel.rowPad)   // du noir de chaque côté : balayée, la ligne recouvre proprement les icônes
             .frame(height: UpNextPanel.row)
             .background(Color.black)
             .contentShape(Rectangle())
@@ -338,7 +340,8 @@ private struct SearchRow: View {
     var body: some View {
         let added = model.searchAdded.contains(hit.key)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
-        let width = IslandModel.swipeWidth + (model.piloted ? 2 * (Tokens.action + Tokens.actionGap) : 0)
+        let buttons: CGFloat = model.piloted ? 4 : 2
+        let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap
         let x = model.queueSwipe?.key == hit.key ? model.queueSwipe!.x : (model.queueRevealed == hit.key ? width : 0)
 
         ZStack(alignment: .leading) {
@@ -381,7 +384,7 @@ private struct SearchRow: View {
                 }
                 .buttonStyle(.plain).help(tr(added ? Tokens.added : Tokens.last))
             }
-            .padding(.leading, 2)
+            .padding(.horizontal, UpNextPanel.rowPad)
             .frame(height: UpNextPanel.row)
             .background(Color.black)
             .contentShape(Rectangle())
@@ -464,7 +467,7 @@ private struct SearchLoading: View {
                     }
                     Spacer()
                 }
-                .padding(.leading, 2)
+                .padding(.horizontal, UpNextPanel.rowPad)
                 .frame(height: UpNextPanel.row)
             }
         }

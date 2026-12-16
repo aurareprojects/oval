@@ -410,6 +410,7 @@ final class UpNext {
         LinearLayout row = new LinearLayout(ctx);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackgroundColor(Color.BLACK);
+        row.setPadding(dp(8), 0, dp(8), 0);      // du noir de chaque côté : balayée, la ligne recouvre proprement les icônes
         ImageView cover = new ImageView(ctx);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         cover.setBackgroundColor(0x1FFFFFFF);
@@ -467,7 +468,8 @@ final class UpNext {
 
         final boolean swipeable = result ? !added.contains(s.title) : canMove;
         // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
-        final float reach = ACTIONS + (canLaunch ? 2 * (Tokens.ACTION + Tokens.ACTION_GAP) : 0);
+        final int buttons = canLaunch ? 4 : 2;
+        final float reach = buttons * Tokens.ACTION + (buttons - 1) * Tokens.ACTION_GAP;
         if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
             LinearLayout actions = new LinearLayout(ctx);
@@ -521,12 +523,12 @@ final class UpNext {
                             v.getParent().requestDisallowInterceptTouchEvent(true);
                         }
                         if (swiping) {
-                            float x = Math.max(removable ? -dp(160) : 0, Math.min(base + dx, dp(reach) + dp(16)));
+                            float x = Math.max(removable ? -dp(Tokens.ACTION + 8) : 0, Math.min(base + dx, dp(reach)));
                             row.setTranslationX(x);
                             if (removable) {
                                 bin.setVisibility(x < 0 ? View.VISIBLE : View.INVISIBLE);
                                 bin.setAlpha(Math.min(-x / dp(40), 1));
-                                binBg.setColor(x <= -dp(96) ? 0xFFFF453A : 0x40FFFFFF);
+                                binBg.setColor(x <= -dp(Tokens.ACTION + 4) ? 0xFFFF453A : 0x40FFFFFF);
                             }
                         }
                         return true;
@@ -536,7 +538,7 @@ final class UpNext {
                         if (swiping) {
                             swiping = false;
                             swipingNow = false;
-                            if (removable && e.getActionMasked() == MotionEvent.ACTION_UP && row.getTranslationX() <= -dp(96)) {
+                            if (removable && e.getActionMasked() == MotionEvent.ACTION_UP && row.getTranslationX() <= -dp(Tokens.ACTION + 4)) {
                                 revealed = null;
                                 revealedTrack = null;
                                 remove(s);

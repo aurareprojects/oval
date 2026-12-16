@@ -189,6 +189,8 @@ final class IslandWindow {
     private var edgeWork: DispatchWorkItem?
     private var edgeTarget: Int?
     private var queueTarget: Bool?
+    /// Hauteur de la bande qui ouvre « À suivre » : le vide sous les boutons de lecture, sans mordre sur eux.
+    private static let queueZone: CGFloat = 14
 
     /// Hauteur du lecteur (sans la liste) et distance de la souris à son haut.
     private var playerZone: (base: CGFloat, fromTop: CGFloat) {
@@ -208,7 +210,7 @@ final class IslandWindow {
         let x = NSEvent.mouseLocation.x
         let zone = playerZone
         let target: Int? = model.page == 0
-            ? (x > rect.maxX - state.sidePad - 4 && zone.fromTop < zone.base - 38 ? 1 : nil)
+            ? (x > rect.maxX - state.sidePad - 4 && zone.fromTop < zone.base - Self.queueZone ? 1 : nil)
             : (x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil)
         guard let target else { return cancel() }
         guard target != edgeTarget else { return }
@@ -237,7 +239,7 @@ final class IslandWindow {
         let zone = playerZone
         let overPlayer = NSEvent.mouseLocation.x < islandRect.minX + Theme.expandedWidth
         let wants = model.queueOpen ? zone.fromTop > zone.base - 70
-            : zone.fromTop > zone.base - 38 && (model.page == 0 || overPlayer)
+            : zone.fromTop > zone.base - Self.queueZone && (model.page == 0 || overPlayer)
         guard wants != model.queueOpen else { return cancel() }
         guard wants != queueTarget else { return }
         cancel()
