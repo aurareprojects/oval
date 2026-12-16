@@ -1,45 +1,32 @@
-# TODO — Oval (ex-Island)
+# TODO — Mirror (ex-Oval, ex-Island)
 
-Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de RAW est dans `rawbyaurare/TODO.md`.
+Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. La to-do de RAW est dans `rawbyaurare/TODO.md`.
 
-## À tester par Andy (15/12, tout est installé d'un coup)
-- [ ] **Renommage Mirror** (nom affiché seulement : Mac, appli Android, logo « mirror »). L'icône est encore celle d'Oval. Le nom du fichier `Oval.app` et l'identifiant ne changent pas.
-- [ ] **Îlot flottant Android** : activer « Oval, îlot » dans Accessibilité (réglages de Mirror → « Îlot au-dessus de la barre d'état »), sinon l'îlot reste sous la barre d'état et ne reçoit pas les touchers près de la caméra. Toucher = déplier ; glisser vers le haut = replier ; glisser de côté = page « À suivre » (Mac seulement : file, toucher pour jouer, poignée pour réordonner, champ pour chercher et ajouter). Montre aussi ce que joue le téléphone (accès aux notifications). Allure : celle du Mac (barre, étoile, mélange…, selon les réglages du Mac).
-- [ ] **Appli Android = réglages seulement** (une fois reliée au Mac).
-- [ ] **Mac : « À suivre » au survol du bas de l'îlot** (Music seulement) : clic = jouer, flèche = jouer ensuite. Pastilles de pages plus grosses.
-- [ ] **Deezer et Spotify retirés du code** (branche `archive-deezer-spotify`). Une source Spotify / Deezer s'affiche encore par le système (contrôles de base). Vérifier Apple Music : lecture, pause, favori, mélange, répétition, pochette, « À suivre ».
-- [ ] Îlot : pages qui suivent le doigt (trackpad et souris) ; carte son branchée en pleine lecture ; réveil après veille ; clic sur un évènement → Calendrier ; installation chez son ami.
+## Où on en est : reprendre ici
 
-## À faire
-1. Îlot Android : test sur un vrai téléphone (Samsung) : position autour de la caméra, batterie, démarrage au boot (le service d'accessibilité relance la liaison).
-2. Mac : glisser pour réordonner dans « À suivre » (il n'y a que clic et « jouer ensuite »). Pastilles de pages : éventuellement en haut de l'îlot (à voir).
-3. Télécommande : jouer un album ou une playlist (chercher / lancer, pas seulement des titres).
-4. Nouvelle icône Mirror (l'icône est un ovale), et décider du renommage complet (fichier `.app`, identifiant).
-5. Panneau de notifications au glissement (macOS ne donne pas les notifications des autres apps).
-6. Réglage de langue ; préférences grisées « Bientôt » (voir `PREFERENCES.md`).
-7. README : encore daté (phases) ; la recherche Apple utilise aussi la recherche publique de Deezer pour classer les résultats (à garder ou non).
+### À tester par Andy (publié dans la nuit du 16 au 17/12, pas essayé sur un vrai appareil)
+- [ ] Téléphone : toucher la pochette ou le titre → album (ou la playlist d'où ça joue) dans Deezer / Apple Music ; toucher l'artiste → sa page. Une playlist Apple Music jouée sur le Mac n'a pas de lien : ça ouvre l'album. (1.2.46)
+- [ ] Téléphone : les pochettes s'affichent dans les résultats de recherche. (1.2.46)
+- [ ] Téléphone : boutons de volume avec l'îlot ouvert → la barre Android passe par-dessus, l'îlot reste ouvert, opaque et entier. (1.2.47)
+- [ ] Mac + téléphone : swipe à droite jusqu'au bout sur un titre de « À suivre » → il remonte en haut. (1.2.44)
+
+### À faire
+1. **Android : le geste retour** (glisser depuis le bord gauche ou droit de l'écran) doit fermer l'îlot ; aujourd'hui il est ignoré. (17/12)
+2. **Deezer sur le téléphone : pas de « HiFi »**, seulement le cœur Deezer, et rien non plus sur le Mac quand ça joue sur le téléphone. Cause : `PhoneWatch.badge()` ne lit la qualité que d'Apple Music, Deezer ne la publie pas dans sa session média. Chercher une autre source (réglages ou notification de Deezer, Accessibilité, qualité du Deezer du Mac). (17/12)
+3. **Notifications de messages** (Beeper, WhatsApp, Insta…) : cliquer ouvre la bonne application, sur le Mac comme sur le téléphone ; détecter si l'app est installée sur le Mac. Ou bien la conversation en grand dans l'îlot, pour lire et répondre sans changer d'app. À réfléchir puis proposer. (16/12)
+4. Renommer le dossier `rawbyaurare` en `aurare` (le studio, avec RAW et Mirror dedans). Touche : `web-demo.sh`, la mémoire de Claude, les worktrees. (16/12)
+5. Télécommande : lancer un album ou une playlist depuis la recherche, pas seulement des titres.
+6. « AirDrop » : Mac → téléphone est fait ; reste téléphone → Mac, bouton « Ouvrir », choix entre plusieurs téléphones (`docs/AUDIT.md` §9).
+7. Spotify, puis Tidal et YouTube Music (grisés « Bientôt » sur aurare.app/mirror).
+
+### Plus tard
+- Page aurare.app/mirror : l'îlot Android dans la démo, avec le vrai code.
+- Google Play ; installation refusée (« app non installée ») sur un Oppo à comprendre.
+- Android : à l'ouverture de l'appli Mirror, la vraie pilule glisse se poser sous le nom « Mirror », et remonte à sa place quand on quitte.
+- Préférences grisées « Bientôt » (`PREFERENCES.md`) ; README encore daté.
 
 ## Rappels
+- Publier sans demander tant qu'on est en bêta : tests, commit, `nice ./release.sh X.Y.Z` (arbre propre ; met aussi à jour la démo du site), puis `git push origin HEAD:main`.
+- Toute modif d'interface : Mac **et** Android. Protocole : `PROTOCOL.md` avant le code.
 - Sauvegarder le certificat local « Island (signature locale) » et `android.keystore` / `android.pass` (`~/Library/Application Support/Island/`).
-- Publier : git propre, `./release.sh X.Y.Z`, puis `gh release edit` ; demander avant.
 - Ne jamais appeler `MRMediaRemoteSetOverriddenNowPlayingApplication`.
-
-## Idées d'Andy (15/12)
-- Toucher « Sur le Mac » dans l'îlot Android : le Mac se met en pause, et ~2-3 s après la même musique reprend sur Apple Music du téléphone, au même endroit (titre + position). Nécessite : un message `handoff` dans PROTOCOL.md (titre, id, position), lancement côté téléphone via le lien Apple Music (position à caler à la main, pas toujours exacte).
-- Toutes les notifications dans l'îlot / masquer le Now Bar Samsung : gros chantier, masquer l'UI Samsung probablement impossible.
-- Recherche dans l'îlot (Mac + Android), même chose des deux côtés : la barre au-dessus de « À suivre », ou qui la remplace quand on tape ; glisser un résultat dans « À suivre ». (Plan à valider avant de coder.)
-
-## Idée d'Andy (16/12) : « AirDrop Android ↔ Mac » (après le lecteur)
-- Glisser-déposer un fichier dans la pilule du Mac → il arrive sur le téléphone, en Wi-Fi local, sans cloud (comme Blip).
-- Sur le téléphone, la pilule s'ouvre en mode « fichier » (pas en mode lecteur), comme elle le fait déjà pour d'autres contenus.
-- Demande un audit / une restructuration du code avant : l'îlot doit accueillir plusieurs « modes » (lecteur, calendrier, fichiers…) au lieu d'un seul. Voir ce que `PROTOCOL.md` doit porter (transfert de fichiers, progression, refus).
-- Priorité actuelle : finir le lecteur (recherche sur le Mac, bascule Mac ↔ téléphone), puis l'audit, puis ça.
-
-- (16/12) AirDrop Mac → téléphone construit (voir docs/AUDIT.md §9) ; reste : téléphone → Mac, bouton « Ouvrir », plusieurs téléphones au choix.
-
-## Plus tard
-
-- [ ] Android : à l’ouverture de l’appli Mirror, la vraie pilule glisse depuis le haut de l’écran pour se poser sous le nom « Mirror » ; quand on quitte l’appli, elle repart de sous « Mirror » vers sa place en haut du téléphone. La pilule elle-même, pas une copie (demandé le 16/12).
-
-- [ ] Renommer le dossier `rawbyaurare` en `aurare` : c’est le studio, avec ses projets dedans (RAW, Mirror…), pas seulement RAW (demandé le 16/12). Touche les chemins : `web-demo.sh`, la mémoire de Claude, les worktrees.
-- [ ] Notifications de messages (Beeper, WhatsApp, Insta…), demandé le 16/12 pour le 17/12 : cliquer ouvre la bonne application, sur le Mac comme sur le téléphone ; détecter si l’app est installée sur le Mac (sinon le dire ou proposer autre chose). Ou bien ouvrir la conversation en grand dans l’îlot, pour tout lire et répondre sans changer d’app. À réfléchir puis proposer.

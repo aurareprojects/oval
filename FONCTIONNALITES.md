@@ -1,0 +1,34 @@
+# Mirror : tout ce que fait l'app
+
+Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.47.
+
+## Sur le Mac
+- Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
+- Fermé : pochette et barres audio. Au survol : le lecteur (lecture, pause, suivant, précédent, barre de temps, favori, mélange, répétition).
+- « Lecture depuis … » : la playlist, l'album ou le mix en cours. Qualité du son (Lossless, Hi-Res, Atmos, HiFi).
+- Clic sur la pochette ou le titre : l'album ou la playlist dans l'app qui joue. Clic sur l'artiste : sa page.
+- « À suivre » : voir la file, jouer un titre, réordonner, chercher et ajouter, swipe pour supprimer, swipe jusqu'au bout pour remonter en haut, vider la file.
+- Pages de côté : calendrier du jour (clic sur un évènement : Calendrier), notifications.
+- Notifications de messages dans l'îlot : empilées (premier message, « n autres », dernier), réponse depuis l'îlot.
+- Glisser un fichier sur l'îlot : il part sur le téléphone, en Wi-Fi, sans cloud.
+- Alertes : batterie, AirPods, volume, luminosité. Volume général pour les cartes son à molette.
+- Une seule musique à la fois : la dernière lancée gagne, fondus, reprise après une vidéo, pause quand le micro s'ouvre ou quand on lance autre chose.
+- Préférences (dont la langue, français / anglais), icône dans la barre des menus, mises à jour automatiques.
+
+## Sur le téléphone (Android)
+- La même pilule, autour de la caméra, par-dessus les autres apps. Elle montre ce que joue le Mac ou le téléphone.
+- Le même lecteur et la même « À suivre » (file, recherche, ajout, réorganisation, swipes), pour Apple Music et Deezer.
+- Toucher la pochette ou le titre : l'album ou la playlist dans Deezer / Apple Music. Toucher l'artiste : sa page.
+- Passer la musique du Mac au téléphone et inversement, au même endroit du morceau ; choix de l'appareil.
+- Boutons de volume pour le son du Mac. La barre de volume Android passe au-dessus de l'îlot.
+- Notifications synchronisées avec le Mac, agenda du jour, fichiers reçus du Mac.
+- Pause quand le micro du téléphone s'ouvre ou quand une vidéo joue avec le son.
+- Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.
+
+## Apps de musique
+- Apple Music et Deezer : tout.
+- Spotify : lecture de base, like, « Lecture depuis » sur le Mac. Pas de « À suivre ».
+- Tidal, YouTube Music : à venir.
+
+## Site
+- aurare.app/mirror : présentation et téléchargement, avec une démo faite du vrai code de l'îlot (régénérée à chaque release par `web-demo.sh`).
