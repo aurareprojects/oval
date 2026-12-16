@@ -80,6 +80,12 @@ public class RemoteService extends Service {
         try { return hex.length() == 7 ? 0xFF000000 | Integer.parseInt(hex.substring(1), 16) : 0; } catch (NumberFormatException e) { return 0; }
     }
 
+    /** L'îlot à l'écran, pour ce qui veut s'y afficher (les notifications). */
+    static Island islandNow() {
+        RemoteService service = instance;
+        return service == null ? null : service.island;
+    }
+
     static void relabel() {
         RemoteService service = instance;
         if (service != null) service.main.post(service.island::relabel);

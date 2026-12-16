@@ -197,7 +197,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `queue_get` |  | relire la file |
 | `queue_play` | `key` | jouer ce titre |
 | `queue_move` | `key, after` | placer key juste après after |
-| `queue_launch` | `key, kind` | lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche (Deezer) |
+| `queue_launch` | `key, kind` | lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche ou d'un titre de la file (Deezer) |
 | `queue_add` | `key, last` | ajouter un résultat de recherche |
 | `search` | `q` | chercher dans Apple Music |
 | `volume_get` |  | valeurs fraîches (volume, file) |

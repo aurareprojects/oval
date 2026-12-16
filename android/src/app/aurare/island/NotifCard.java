@@ -38,8 +38,9 @@ import android.widget.TextView;
 
 /**
  * Une notification du téléphone, montrée dans l'îlot : une carte noire qui sort de la caméra, à la place de
- * la bannière d'Android. Toucher : ouvrir. Balayer de côté : l'effacer. Vers le haut : la ranger (elle reste
- * dans le volet). « Répondre » quand l'app le permet. Rien n'est effacé si on ne fait rien.
+ * la bannière d'Android : c'est l'îlot lui-même qui se morphe (ou, s'il n'est pas à l'écran, une fenêtre à part).
+ * La notification d'origine est retirée pour ne pas en voir deux ; si on ne fait rien, ou qu'on range la carte
+ * vers le haut, elle est reposée dans le volet, en silence. Toucher : ouvrir. Balayer de côté : l'effacer.
  */
 final class NotifCard {
     private static final long SHOWN_MS = 6000;
@@ -59,13 +60,13 @@ final class NotifCard {
         if (seen.equals(lastSeen)) return;               // la même, republiée
         lastSeen = seen;
         if (current != null && current.typing) return;   // on est en train de répondre à une autre
-        if (current != null) current.remove();
+        if (current != null) { current.keep(); current.remove(); }
         current = new NotifCard(service, sbn, title, text);
         current.show();
     }
 
     static void removed(StatusBarNotification sbn) {
-        if (current != null && !current.typing && sbn != null && current.sbn.getKey().equals(sbn.getKey())) current.dismiss();
+        if (current != null && !current.typing && !current.taken && sbn != null && current.sbn.getKey().equals(sbn.getKey())) current.dismiss();
     }
 
     private static boolean worth(NotificationListenerService service, StatusBarNotification sbn, NotificationListenerService.RankingMap map) {
@@ -100,7 +101,10 @@ final class NotifCard {
     private final FrameLayout host;
     private WindowManager.LayoutParams params;
     private boolean attached, typing;
-    private final Runnable timeout = this::dismiss;
+    /** On a retiré la notification d'Android : à nous de la reposer dans le volet si elle n'est pas traitée. */
+    private boolean taken;
+    private Island inside;
+    private final Runnable timeout = () -> { keep(); dismiss(); };
 
     private NotifCard(NotificationListenerService service, StatusBarNotification sbn, CharSequence title, CharSequence text) {
         this.service = service;
@@ -169,7 +173,7 @@ final class NotifCard {
                         if (Math.abs(dx) > card.getWidth() * .35f && Math.abs(dx) > Math.abs(dy)) {
                             clear();
                             remove();
-                        } else if (-dy > dp(28)) dismiss();
+                        } else if (-dy > dp(28)) { keep(); dismiss(); }
                         else if (Math.abs(dx) < dp(10) && Math.abs(dy) < dp(10) && !typing) open();
                         else {
                             card.animate().translationX(0).alpha(1).setDuration(180).start();
@@ -231,7 +235,9 @@ final class NotifCard {
             RemoteInput.addResultsToIntent(action.getRemoteInputs(), fill, results);
             try {
                 action.actionIntent.send(ctx, 0, fill);
+                taken = false;
             } catch (PendingIntent.CanceledException ex) {
+                keep();
                 android.widget.Toast.makeText(ctx, Tr.t("La réponse n'est pas partie"), android.widget.Toast.LENGTH_SHORT).show();
             }
             remove();
@@ -240,8 +246,11 @@ final class NotifCard {
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
         fl.topMargin = dp(10);
         card.addView(field, fl);
-        params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
-        update();
+        if (inside != null) { inside.notifResized(); inside.notifTyping(true); }
+        else {
+            params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            update();
+        }
         field.requestFocus();
         main.postDelayed(() -> ctx.getSystemService(InputMethodManager.class).showSoftInput(field, 0), 250);
     }
@@ -255,14 +264,37 @@ final class NotifCard {
                     options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
                     intent.send(ctx, 0, null, null, null, null, options.toBundle());
                 } else intent.send();
-                if ((sbn.getNotification().flags & Notification.FLAG_AUTO_CANCEL) != 0) clear();
+                taken = false;
             } catch (PendingIntent.CanceledException ignored) {
             }
         }
+        keep();
         dismiss();
     }
 
+    /** La repose dans le volet des notifications, sans son ni bannière. */
+    private void keep() {
+        if (!taken) return;
+        taken = false;
+        Notification from = sbn.getNotification();
+        android.app.NotificationManager manager = service.getSystemService(android.app.NotificationManager.class);
+        manager.createNotificationChannel(new android.app.NotificationChannel("kept", Tr.t("Notifications passées par l'îlot"),
+                android.app.NotificationManager.IMPORTANCE_LOW));
+        Notification.Builder copy = new Notification.Builder(service, "kept").setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(from.extras.getCharSequence(Notification.EXTRA_TITLE))
+                .setContentText(from.extras.getCharSequence(Notification.EXTRA_TEXT))
+                .setWhen(from.when).setShowWhen(true).setAutoCancel(true)
+                .setContentIntent(from.contentIntent);
+        if (from.getLargeIcon() != null) copy.setLargeIcon(from.getLargeIcon());
+        if (from.actions != null) for (Notification.Action a : from.actions) copy.addAction(a);
+        try {
+            manager.notify(sbn.getKey(), 1, copy.build());
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     private void clear() {
+        taken = false;
         try {
             service.cancelNotification(sbn.getKey());
         } catch (RuntimeException ignored) {
@@ -270,6 +302,35 @@ final class NotifCard {
     }
 
     private void show() {
+        // Retirée d'Android d'abord : c'est ce qui fait partir sa bannière.
+        taken = true;
+        try {
+            service.cancelNotification(sbn.getKey());
+        } catch (RuntimeException e) {
+            taken = false;
+        }
+        Island island = RemoteService.islandNow();
+        if (island != null) {
+            host.removeView(card);
+            card.setBackground(null);
+            card.setMinimumHeight(0);
+            card.setPadding(dp(18), island.notifTopPad(), dp(18), dp(16));
+            if (island.showNotif(card)) {
+                inside = island;
+                attached = true;
+                main.postDelayed(timeout, SHOWN_MS);
+                return;
+            }
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.BLACK);
+            bg.setCornerRadius(dp(30));
+            card.setBackground(bg);
+            card.setMinimumHeight(dp(92));
+            card.setPadding(dp(16), dp(14), dp(16), dp(14));
+            FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-1, -2);
+            cl.leftMargin = cl.rightMargin = dp(8);
+            host.addView(card, cl);
+        }
         boolean above = ctx instanceof IslandService;
         params = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 above ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -289,6 +350,7 @@ final class NotifCard {
             attached = true;
         } catch (RuntimeException e) {
             current = null;
+            keep();
             return;
         }
         card.setAlpha(0);
@@ -313,6 +375,7 @@ final class NotifCard {
 
     private void dismiss() {
         main.removeCallbacks(timeout);
+        if (inside != null) { remove(); return; }
         card.animate().alpha(0).scaleX(.6f).scaleY(.4f).setDuration(220).start();
         main.postDelayed(this::remove, 240);
     }
@@ -322,6 +385,7 @@ final class NotifCard {
         if (current == this) current = null;
         if (!attached) return;
         attached = false;
+        if (inside != null) { inside.endNotif(card); return; }
         try {
             wm.removeView(host);
         } catch (RuntimeException ignored) {

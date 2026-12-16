@@ -419,7 +419,7 @@ final class UpNext {
 
         final boolean swipeable = result ? !added.contains(s.title) : canMove;
         // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
-        final float reach = ACTIONS + (result && canLaunch ? 2 * (Tokens.ACTION + Tokens.ACTION_GAP) : 0);
+        final float reach = ACTIONS + (canLaunch ? 2 * (Tokens.ACTION + Tokens.ACTION_GAP) : 0);
         if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
             LinearLayout actions = new LinearLayout(ctx);
@@ -428,7 +428,7 @@ final class UpNext {
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
             second.leftMargin = dp(Tokens.ACTION_GAP);
             actions.addView(glyphButton(false, v -> { closeRow(); if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
-            if (result && canLaunch) {
+            if (canLaunch) {
                 for (String kind : new String[]{"mix", "album"}) {
                     LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
                     more.leftMargin = dp(Tokens.ACTION_GAP);
@@ -522,7 +522,7 @@ final class UpNext {
             } catch (Exception ignored) {
             }
             hideKeyboard();
-            field.setText("");
+            if (searching()) field.setText("");
         });
         return v;
     }

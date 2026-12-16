@@ -146,9 +146,11 @@ extension RemoteServer {
             guard canAdd, let key = message["key"] as? String, let hit = hits[key] else { return }
             add(hit, last: message["last"] as? Bool ?? false, for: connection)
         case "queue_launch":
-            guard piloted, let key = message["key"] as? String, let hit = hits[key],
-                  let kind = message["kind"] as? String else { return }
-            model.players.deezer.launch(hit.storeID, kind: kind) { [weak self] _ in
+            // Un résultat de recherche, ou une ligne de la file (repère « place:numéro »).
+            guard piloted, let key = message["key"] as? String, let kind = message["kind"] as? String,
+                  let id = hits[key]?.storeID ?? upNext.items.first(where: { $0.key == key })?.key.components(separatedBy: ":").last
+            else { return }
+            model.players.deezer.launch(id, kind: kind) { [weak self] _ in
                 for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.readQueue() } }
             }
         case "queue_play", "queue_move":

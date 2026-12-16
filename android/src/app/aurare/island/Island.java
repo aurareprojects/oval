@@ -309,6 +309,7 @@ final class Island {
     void relabel() { refresh(); }
 
     private void refresh() {
+        if (notif != null && shown) return;      // la carte d'abord ; on relira après
         Now now = current();
         boolean playing = (mac != null && mac.playing) || (phone != null && phone.playing);
         if (playing) pausedSince = SystemClock.elapsedRealtime();
@@ -453,6 +454,10 @@ final class Island {
         main.removeCallbacks(tightenRun);
         openSpring.stop();
         queueSpring.stop();
+        notifSpring.stop();
+        notifSpring.x = notifSpring.v = 0;
+        notifT = 0;
+        notif = null;
         // La prochaine fenêtre repart de zéro : rien ne doit rester de celle-ci.
         openSpring.x = openSpring.v = 0;
         queueSpring.x = queueSpring.v = 0;
@@ -571,7 +576,7 @@ final class Island {
             // Un glissé surtout vertical (bas : « À suivre », haut : refermer) ne vole ni les boutons ni la barre.
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); downLocalY = e.getY(); }
-                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && expanded) {
+                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && expanded && notif == null) {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     // Dans la liste ouverte, c'est elle qui défile et qui balaie ses lignes.
                     if (pageT > 0.5f && downLocalY > box.getMeasuredHeight()) return false;
@@ -747,7 +752,7 @@ final class Island {
                 island.getLocationOnScreen(at);
                 boolean inside = e.getRawX() >= at[0] && e.getRawX() <= at[0] + island.getWidth()
                         && e.getRawY() >= at[1] && e.getRawY() <= at[1] + island.getHeight();
-                if (!inside) { if (typing) upNext.hideKeyboard(); else setExpanded(false); }
+                if (!inside && notif == null) { if (typing) upNext.hideKeyboard(); else setExpanded(false); }
             }
             return false;
         });
@@ -975,6 +980,58 @@ final class Island {
     };
     private Runnable tickRef() { return tick; }
 
+    // --- Notification : l'îlot lui-même se morphe en carte, puis redevient ce qu'il était -----------------
+
+    private View notif;                 // le contenu de la carte, posé dans l'îlot
+    private float notifT;               // 0 : l'îlot normal, 1 : la carte
+    private int notifH;                 // px : hauteur de la carte
+    private final Spring notifSpring = new Spring(t -> { notifT = t; if (shown) setOpen(open); });
+
+    private int notifW() { return screenW() - dp(16); }
+
+    /** Faux : l'îlot n'est pas à l'écran (la carte s'affichera dans sa propre fenêtre). */
+    boolean showNotif(View content) {
+        if (!shown || island == null || shadeCovered || asideCovered || fileNow != null) return false;
+        if (notif != null) island.removeView(notif);
+        if (expanded) setExpanded(false);
+        notif = content;
+        content.setAlpha(0);
+        island.addView(content, new FrameLayout.LayoutParams(notifW(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        notifResized();
+        notifSpring.to(1, .46f, .78f, null);
+        return true;
+    }
+
+    /** La carte a changé de hauteur (champ de réponse). */
+    void notifResized() {
+        if (notif == null) return;
+        notif.measure(View.MeasureSpec.makeMeasureSpec(notifW(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        notifH = notif.getMeasuredHeight();
+        fixWindow(true);
+        setOpen(open);
+    }
+
+    void notifTyping(boolean on) { setTyping(on); }
+
+    /** Haut de la carte : ce qu'il faut laisser à la caméra. */
+    int notifTopPad() { return Math.max(cutoutBottom - collapsedTop() + dp(4), dp(14)); }
+
+    void endNotif(View content) {
+        if (notif != content || notif == null) return;
+        setTyping(false);
+        notifSpring.to(0, .38f, .92f, () -> {
+            if (notif != content) return;
+            if (island != null) island.removeView(content);
+            notif = null;
+            if (!shown) return;
+            fixWindow(expanded);
+            setOpen(open);
+            if (expanded) settle();
+            refresh();
+        });
+    }
+
     // --- Dépliage -----------------------------------------------------------------------
 
 
@@ -1049,6 +1106,7 @@ final class Island {
     /** Pleine taille (ouvert ou en cours d'ouverture) ou juste la pilule. */
     private void fixWindow(boolean full) {
         if (params == null || !shown) return;
+        if (notif != null) { full = true; tight = false; winY = 0; }
         if (!full) { tight = false; winY = 0; }
         params.y = winY;
         int edge = dp(14);
@@ -1062,6 +1120,10 @@ final class Island {
             params.height = (expandedTop() - winY) + content + dp(10);
         } else {
             params.height = full ? expandedTop() + boxHeight() + upNext.heightPx() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        }
+        if (notif != null) {
+            params.width = screenW();
+            params.height = Math.max(collapsedTop() + notifH, expanded ? params.height : 0) + dp(48);
         }
         try {
             wm.updateViewLayout(host, params);
@@ -1123,21 +1185,30 @@ final class Island {
         float radius = pillH() / 2f + (Math.min(dp(44), h / 2f) - pillH() / 2f) * tc;   // coins du Mac (42)
         // Replié : à la hauteur de la caméra ; déplié : en haut de l'écran.
         int collapsedTop = collapsedTop();
+        float nt = notif == null ? 0 : Math.max(notifT, 0), ntc = Math.min(nt, 1);
+        float top = collapsedTop + (expandedTop() - collapsedTop) * Math.min(Math.max(tc, 0), 1);
+        if (nt > 0) {                                   // de ce qu'il est maintenant vers la carte
+            w += (notifW() - w) * nt;
+            h += (notifH - h) * nt;
+            radius += (dp(32) - radius) * ntc;
+            top += (collapsedTop - top) * ntc;
+        }
+        if (notif != null) notif.setAlpha(Math.max((ntc - 0.4f) / 0.6f, 0));
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) island.getLayoutParams();
         lp.width = Math.round(w);
         lp.height = Math.round(h);
-        lp.topMargin = Math.max(Math.round(collapsedTop + (expandedTop() - collapsedTop) * Math.min(Math.max(tc, 0), 1)) - winY, 0);   // déplié : juste sous la caméra
+        lp.topMargin = Math.max(Math.round(top) - winY, 0);   // déplié : juste sous la caméra
         island.setLayoutParams(lp);
-        // Replié : décalé vers le trou de la caméra (et le calibrage) ; déplié : au milieu de l'écran.
-        int shift = Math.round(pillShift() * (1 - tc));
+        // Replié : décalé vers le trou de la caméra (et le calibrage) ; déplié ou en carte : au milieu de l'écran.
+        int shift = Math.round(pillShift() * (1 - tc) * (1 - ntc));
         host.setPadding(0, 0, 0, 0);
         island.setTranslationX(shift);
         ((GradientDrawable) island.getBackground()).setCornerRadius(radius);
         island.invalidateOutline();
-        pill.setAlpha(1 - Math.min(tc * 2.2f, 1));
-        pill.setVisibility(tc > 0.45f ? View.INVISIBLE : View.VISIBLE);
+        pill.setAlpha((1 - Math.min(tc * 2.2f, 1)) * (1 - Math.min(ntc * 2.5f, 1)));
+        pill.setVisibility(tc > 0.45f || ntc > 0.35f ? View.INVISIBLE : View.VISIBLE);
         // Le contenu arrive en grandissant un peu, comme sur le Mac.
-        float shownAlpha = Math.max((tc - 0.3f) / 0.7f, 0);
+        float shownAlpha = Math.max((tc - 0.3f) / 0.7f, 0) * (1 - Math.min(ntc * 2.5f, 1));
         box.setAlpha(shownAlpha);
         box.setPivotX(openW / 2f);
         box.setPivotY(0);

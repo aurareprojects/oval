@@ -147,7 +147,8 @@ private struct UpNextRow: View {
 
     var body: some View {
         let dragging = model.queueDrag?.key == item.key
-        let x = model.queueSwipe?.key == item.key ? model.queueSwipe!.x : (model.queueRevealed == item.key ? IslandModel.swipeWidth : 0)
+        let width = IslandModel.swipeWidth + (model.piloted ? 2 * (Tokens.action + Tokens.actionGap) : 0)
+        let x = model.queueSwipe?.key == item.key ? model.queueSwipe!.x : (model.queueRevealed == item.key ? width : 0)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
 
         ZStack(alignment: .leading) {
@@ -155,6 +156,10 @@ private struct UpNextRow: View {
             HStack(spacing: Tokens.actionGap) {
                 action(next: true, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
                 action(next: false, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
+                if model.piloted {
+                    LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "mix") }
+                    LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "album") }
+                }
             }
             .padding(.leading, 0)   // alignés sur la pochette : c'est la ligne qui glisse assez loin pour les laisser libres
             .opacity(min(x / 40, 1))
@@ -194,8 +199,8 @@ private struct UpNextRow: View {
             .gesture(DragGesture(minimumDistance: 10)
                 .onChanged { drag in
                     guard model.queueCanMove, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
-                    let start: CGFloat = model.queueRevealed == item.key ? IslandModel.swipeWidth : 0
-                    model.queueSwipeChanged(item.key, x: start + drag.translation.width)
+                    let start: CGFloat = model.queueRevealed == item.key ? width : 0
+                    model.queueSwipeChanged(item.key, x: start + drag.translation.width, width: width)
                 }
                 .onEnded { _ in model.queueSwipeEnded() })
         }

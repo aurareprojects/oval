@@ -47,8 +47,15 @@ extension IslandModel {
     }
 
     /// Lance tout de suite le mix ou l'album d'un résultat : ça remplace ce qui joue.
-    func searchLaunch(_ hit: Search.Hit, kind: String) {
-        players.deezer.launch(hit.storeID, kind: kind) { [weak self] ok in
+    func searchLaunch(_ hit: Search.Hit, kind: String) { launch(hit.storeID, kind: kind) }
+
+    /// Pareil depuis une ligne de la file (repère « place:numéro »).
+    func queueLaunch(_ item: NowQueue.Item, kind: String) {
+        launch(item.key.components(separatedBy: ":").last ?? "", kind: kind)
+    }
+
+    private func launch(_ id: String, kind: String) {
+        players.deezer.launch(id, kind: kind) { [weak self] ok in
             guard let self, ok else { return }
             searchReset()
             NSApp.keyWindow?.makeFirstResponder(nil)
