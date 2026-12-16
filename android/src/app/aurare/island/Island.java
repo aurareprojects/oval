@@ -801,14 +801,11 @@ final class Island {
             cl.leftMargin = cl.rightMargin = dp(3);
             controls.addView(v, cl);
         }
-        deviceB = new ImageView(ctx);
-        deviceB.setImageDrawable(new DeviceGlyph(DeviceGlyph.BOTH, density));
-        deviceB.setScaleType(ImageView.ScaleType.CENTER);
-        deviceB.setOnClickListener(v -> { if (deviceMenu != null) closeDevices(); else openDevices(); });
+        deviceB = button("sym_laptopcomputer_and_iphone", 13, v -> { if (deviceMenu != null) closeDevices(); else openDevices(); });
         FrameLayout controlsRow = new FrameLayout(ctx);
         controlsRow.setClipChildren(false);
         controlsRow.addView(controls, new FrameLayout.LayoutParams(-1, -2));
-        FrameLayout.LayoutParams dv = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.END | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams dv = new FrameLayout.LayoutParams(dp(34), dp(30), Gravity.END | Gravity.CENTER_VERTICAL);
         controlsRow.addView(deviceB, dv);
         LinearLayout.LayoutParams cm = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cm.topMargin = dp(10);
@@ -1422,8 +1419,8 @@ final class Island {
         card.setBackground(bg);
         card.setClickable(true);
         String playing = now.title + " · " + Tr.t("en cours"), here = Tr.t("Continuer ici, à") + " " + format(now.now());
-        card.addView(deviceRow(DeviceGlyph.MAC, "Ce Mac", now.mac ? playing : here, now.mac, () -> { if (!now.mac) toMac(now); }));
-        card.addView(deviceRow(DeviceGlyph.PHONE, "Ce téléphone", now.mac ? here : playing, !now.mac, () -> {
+        card.addView(deviceRow("sym_laptopcomputer", "Ce Mac", now.mac ? playing : here, now.mac, () -> { if (!now.mac) toMac(now); }));
+        card.addView(deviceRow("sym_iphone", "Ce téléphone", now.mac ? here : playing, !now.mac, () -> {
             // C'est le Mac qui mène : il se tait, identifie le titre, puis répond par `handoff_to_phone`.
             if (now.mac) RemoteService.sendMac("handoff_ask", new JSONObject());
         }));
@@ -1444,7 +1441,7 @@ final class Island {
         deviceMenu = card;
     }
 
-    private View deviceRow(int kind, String name, String detail, boolean on, Runnable action) {
+    private View deviceRow(String symbol, String name, String detail, boolean on, Runnable action) {
         LinearLayout row = new LinearLayout(ctx);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(10), 0, dp(10), 0);
@@ -1455,9 +1452,10 @@ final class Island {
             row.setBackground(bg);
         }
         ImageView icon = new ImageView(ctx);
-        icon.setImageDrawable(new DeviceGlyph(kind, density));
-        icon.setScaleType(ImageView.ScaleType.CENTER);
-        row.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        setIcon(icon, symbol, 14);
+        icon.setPadding(0, 0, 0, 0);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(23), dp(16)));
         LinearLayout names = new LinearLayout(ctx);
         names.setOrientation(LinearLayout.VERTICAL);
         TextView a = label(13, Typeface.create("sans-serif-medium", Typeface.NORMAL), Color.WHITE);
