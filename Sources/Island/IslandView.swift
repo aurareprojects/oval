@@ -144,11 +144,13 @@ struct IslandView: View {
                         .frame(width: art.width, height: art.height)
                 }
                 .buttonStyle(PressStyle(scale: open ? 0.94 : 0.88))
+                .partSpot("cover", hidden: true)
                 .offset(x: artOrigin.x, y: artOrigin.y)
 
                 if open || !settings.noCompactWaveform {
                     SwapEqualizer(playing: track.isPlaying, colors: barColors(track), key: track.coverKey)
                         .frame(width: 22, height: 14)
+                        .partSpot("bars", hidden: true)
                         .offset(x: barsOrigin.x, y: barsOrigin.y)
                         .opacity(open && model.devicesOpen ? 0 : 1)     // vue AppKit : elle passerait par-dessus le menu des appareils
                 }

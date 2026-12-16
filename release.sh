@@ -28,3 +28,6 @@ git tag "v$VERSION"
 gh release create "v$VERSION" --repo aurareprojects/oval --title "Mirror $VERSION" --notes "Mirror $VERSION" \
   dist/Oval.zip dist/Mirror.dmg dist/Mirror.apk
 echo "Version $VERSION publiée."
+
+# La démo de aurare.app/mirror montre ce dessin : on la remet à jour (une panne ici ne défait pas la version).
+sh web-demo.sh --push || echo "⚠️  Démo du site pas mise à jour : relancer « sh web-demo.sh --push »."

@@ -61,7 +61,7 @@ struct ExpandedContent: View {
                 .padding(.leading, track.isWide ? 108 : 72)   // place de la pochette
                 .padding(.trailing, 30)     // place des barres
 
-                ProgressRow(model: model, track: track)
+                ProgressRow(model: model, track: track).partSpot("progress", hidden: true)
 
                 ZStack(alignment: .trailing) {
                 HStack(spacing: 16) {
@@ -269,6 +269,7 @@ struct ControlButton: View {
                 .opacity(on == false ? 0.4 : 1)
                 .frame(width: 34, height: 30)
                 .contentShape(Rectangle())
+                .partSpot(symbol)
         }
         .buttonStyle(PressStyle())
     }

@@ -10,3 +10,7 @@ Montrer un résultat visible à la fin de chaque phase avant de continuer.
 - Un message du protocole se déclare d'abord dans `protocol/messages.json`, puis `python3 protocol/check.py --write`.
 - Preuve visuelle : `sh parity/run.sh` avant et après ; règles pures testées par `sh android/test/run.sh`.
 - Pas de fichier de plus de 400 lignes sans raison : Mac en extensions (`RemoteServer+*.swift`, `IslandModel+Queue.swift`), Android une classe par rôle.
+
+## Démo du site
+
+Sur `aurare.app/mirror`, l’île n’est pas dessinée en web : ce sont des images que l’app fait d’elle-même (`Parts.swift`, états dans `PartsStates.swift`), animées par la page (`rawbyaurare/components/landing/mirror/`). `release.sh` les refait et les pousse à chaque version ; à la main : `sh web-demo.sh --push`.

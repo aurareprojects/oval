@@ -18,6 +18,7 @@ extension IslandModel {
 
     func searchChanged() {
         searchWork?.cancel()
+        if Parts.on { return }          // démo du site : les résultats sont posés à la main, rien n'est demandé au réseau
         let query = searchText.trimmingCharacters(in: .whitespaces)
         searchLoading = !query.isEmpty
         queueRevealed = nil
