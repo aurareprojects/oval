@@ -38,50 +38,49 @@ struct Wordmark: View {
     }
 }
 
-/// La pilule en haut des réglages : elle montre ce qui joue. Rien ne joue : un dessin d'attente, immobile.
+/// La pilule en haut des réglages : la pilule fermée de l'îlot, avec les mêmes pièces (FlipArtwork, SwapEqualizer,
+/// mêmes tailles, mêmes couleurs), juste un peu agrandie. Rien ne joue : un dessin d'attente, immobile.
 struct LivePill: View {
     @ObservedObject var model = IslandModel.current
+    @ObservedObject var settings = Settings.shared      // le style des barres peut changer juste en dessous
+    private let zoom: CGFloat = 1.3
 
     var body: some View {
         let track = model.track
-        let playing = track?.isPlaying == true
-        let tint = track?.tint.map { Color(nsColor: $0) } ?? Color(red: 0.95, green: 0.45, blue: 0.50)
-        HStack(spacing: 10) {
+        let art = track?.isWide == true ? CGSize(width: 22, height: 13) : CGSize(width: 20, height: 20)
+        HStack(spacing: 0) {
             Group {
-                if let art = track?.artwork {
-                    Image(nsImage: art).resizable().scaledToFill()
+                if let track {
+                    FlipArtwork(image: track.artwork, key: track.bundleID + "|" + track.title, playing: true)
                 } else {
                     LinearGradient(colors: [Color(red: 1, green: 0.48, blue: 0.35), Color(red: 0.48, green: 0.16, blue: 0.54)],
                                    startPoint: .bottomLeading, endPoint: .topTrailing)
                 }
             }
-            .frame(width: 30, height: 30)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
+            .frame(width: art.width, height: art.height)
+            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            Spacer()
+            Group {
                 if let track {
-                    Text(track.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Text(track.artist).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // Les barres ne bougent que pendant la lecture : au repos, rien ne s'anime.
-            TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                HStack(spacing: 3) {
-                    ForEach(0..<5, id: \.self) { i in
-                        let still: [CGFloat] = [10, 18, 13, 20, 8]
-                        Capsule().fill(tint)
-                            .frame(width: 3, height: playing ? 6 + 14 * CGFloat(abs(sin(t * (2.1 + Double(i) * 0.53) + Double(i)))) : still[i])
+                    if !settings.noCompactWaveform {
+                        SwapEqualizer(playing: track.isPlaying, colors: barColors(track), key: track.bundleID + "|" + track.title)
+                    }
+                } else {
+                    HStack(spacing: 2) {
+                        ForEach(Array([7, 12, 9, 14, 6].enumerated()), id: \.offset) { _, h in
+                            Capsule().fill(Color(red: 0.95, green: 0.45, blue: 0.50)).frame(width: 2.5, height: CGFloat(h))
+                        }
                     }
                 }
-                .frame(height: 22)
             }
+            .frame(width: 22, height: 14)
         }
-        .padding(.leading, 8).padding(.trailing, 17)
-        .frame(width: track == nil ? 230 : 300, height: 46)
+        .padding(.horizontal, 10)
+        .frame(width: 185, height: 32)
         .background(.black, in: Capsule())
+        .scaleEffect(zoom)
+        .frame(width: 185 * zoom, height: 32 * zoom)
         .shadow(color: Look.accent.opacity(0.45), radius: 26)
-        .animation(.spring(response: 0.42, dampingFraction: 0.78), value: track?.title)
     }
 }
 

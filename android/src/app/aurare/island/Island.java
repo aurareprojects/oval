@@ -236,7 +236,7 @@ final class Island {
     private Now last;
 
     private String liveArtKey = "", liveArtData = "";
-    /** Ce qui joue, pour la pilule en haut des réglages (voir remote.js) : « null » s'il n'y a rien. */
+    /** Ce qui joue, pour la pilule en haut des réglages (voir remote.js) : la même cover et les mêmes couleurs que l'îlot. */
     synchronized String liveJson() {
         Now now = last;
         if (now == null || now.file || now.title.isEmpty()) return "null";
@@ -245,14 +245,17 @@ final class Island {
             liveArtKey = key;
             liveArtData = "";
             if (now.art != null && !now.art.isRecycled()) {
+                int h = 96, w = Math.max(1, Math.round(h * now.art.getWidth() / (float) now.art.getHeight()));
                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                Bitmap.createScaledBitmap(now.art, 96, 96, true).compress(Bitmap.CompressFormat.JPEG, 80, out);
+                Bitmap.createScaledBitmap(now.art, w, h, true).compress(Bitmap.CompressFormat.JPEG, 80, out);
                 liveArtData = "data:image/jpeg;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
             }
         }
         try {
-            return new JSONObject().put("title", now.title).put("artist", now.artist).put("playing", now.playing && !now.remembered)
-                    .put("art", liveArtData).toString();
+            org.json.JSONArray tints = new org.json.JSONArray();
+            for (int c : colors(now)) tints.put(String.format("#%06x", c & 0xFFFFFF));
+            return new JSONObject().put("playing", now.playing && !now.remembered).put("art", liveArtData)
+                    .put("wide", isWide(now)).put("colors", tints).put("wave", wave).toString();
         } catch (org.json.JSONException e) {
             return "null";
         }
@@ -913,6 +916,25 @@ final class Island {
 
     private CoverSwap swap;
 
+    /** Une miniature de vidéo (16/9) : même règle et mêmes tailles que sur le Mac (IslandModel.isWide, IslandView). */
+    static boolean isWide(Now now) {
+        return now.art != null && !now.file && now.art.getWidth() > now.art.getHeight() * 1.3f;
+    }
+
+    private void shapeArt(boolean wide) {
+        size(pillArt, wide ? 22 : 20, wide ? 13 : 20);
+        size(art, wide ? 96 : 64, wide ? 54 : 64);
+        round(art, wide ? 12 : 14);
+    }
+
+    private void size(View view, int w, int h) {
+        ViewGroup.LayoutParams lp = view.getLayoutParams();
+        if (lp.width == dp(w) && lp.height == dp(h)) return;
+        lp.width = dp(w);
+        lp.height = dp(h);
+        view.setLayoutParams(lp);
+    }
+
     private void draw(Now now) {
         if (swap == null) swap = new CoverSwap(new View[]{art, pillArt}, new View[]{bars, pillBars});
         swap.update(now.mac + "|" + now.title, () -> { if (shown && last != null) draw(last); });
@@ -921,6 +943,7 @@ final class Island {
         if (!hold) {
             pillArt.setImageBitmap(now.art);
             art.setImageBitmap(now.art);
+            shapeArt(isWide(now));
         }
         float rest = now.playing || now.file ? 1f : .92f;      // en pause, la pochette se retire un peu (comme sur le Mac)
         if (art.getScaleX() != rest) art.animate().scaleX(rest).scaleY(rest).setDuration(300).start();

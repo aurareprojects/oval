@@ -16,7 +16,12 @@ enum Snapshot {
             if ProcessInfo.processInfo.environment["ISLAND_PLAYING"] != nil {
                 var demo = NowPlaying(sourceName: "Deezer", bundleID: "", title: "My Only Vice", artist: "Justice, The Weeknd", album: "",
                                       duration: 300, isPlaying: true, position: 1, shuffle: false, repeatMode: .off, favorite: false)
-                demo.tint = NSColor(red: 0.95, green: 0.45, blue: 0.5, alpha: 1)
+                demo.tint = NSColor(red: 0.35, green: 0.75, blue: 0.95, alpha: 1)
+                let wide = ProcessInfo.processInfo.environment["ISLAND_PLAYING"] == "wide"
+                demo.artwork = NSImage(size: NSSize(width: wide ? 320 : 240, height: wide ? 180 : 240), flipped: false) { rect in
+                    NSGradient(colors: [.systemTeal, .systemIndigo])?.draw(in: rect, angle: 30)
+                    return true
+                }
                 IslandModel.current.track = demo
             }
             let size = NSSize(width: 860, height: 760)

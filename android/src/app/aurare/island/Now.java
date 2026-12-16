@@ -33,8 +33,18 @@ final class Now {
     /** Même couleur que sur le Mac : la couleur moyenne de la pochette, éclaircie pour rester lisible. */
     static int tintOf(Bitmap art) {
         if (art == null) return Color.WHITE;
-        Bitmap one = Bitmap.createScaledBitmap(art, 1, 1, true);
-        int pixel = one.getPixel(0, 0);
+        // La moyenne de toute la pochette, comme sur le Mac (réduire à 1 × 1 ne lirait que le pixel du milieu).
+        int side = 32;
+        Bitmap small = Bitmap.createScaledBitmap(art, side, side, true);
+        int[] pixels = new int[side * side];
+        small.getPixels(pixels, 0, side, 0, 0, side, side);
+        long r = 0, g = 0, b = 0;
+        for (int p : pixels) {
+            r += Color.red(p);
+            g += Color.green(p);
+            b += Color.blue(p);
+        }
+        int pixel = Color.rgb((int) (r / pixels.length), (int) (g / pixels.length), (int) (b / pixels.length));
         float[] hsv = new float[3];
         Color.colorToHSV(pixel, hsv);
         hsv[1] = Math.min(hsv[1], 0.55f);

@@ -533,11 +533,15 @@ public class RemoteService extends Service {
         now.favorite = now.mac ? Boolean.FALSE : null;
         now.shuffle = now.mac ? Boolean.FALSE : null;
         now.repeat = now.mac ? 0 : -1;
-        Bitmap bitmap = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888);
+        int artW = intent.getStringExtra("demo").endsWith("wide") ? 213 : 120;      // « phonewide » : une miniature de vidéo
+        Bitmap bitmap = Bitmap.createBitmap(artW, 120, Bitmap.Config.ARGB_8888);
         android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
         android.graphics.Paint paint = new android.graphics.Paint();
         paint.setShader(new android.graphics.LinearGradient(0, 0, 120, 120, 0xFFFF7A59, 0xFF7A2A8A, android.graphics.Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, 120, 120, paint);
+        canvas.drawRect(0, 0, artW, 120, paint);
+        paint.setShader(null);
+        paint.setColor(0xFFFFFFFF);
+        if (artW > 120) canvas.drawCircle(artW / 2f, 60, 40, paint);      // un rond : s'il est ovale à l'écran, la cover est déformée
         now.art = bitmap;
         now.tint = Now.tintOf(bitmap);
         macNow = now;

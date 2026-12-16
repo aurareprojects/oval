@@ -834,20 +834,24 @@ for (const row of document.querySelectorAll("#settings .pref")) row.onclick = ()
   drawPrefs();
 };
 
-let liveShown = "";
+let liveShown = null;
 function drawLive() {
   if ($("settings").hidden || document.hidden) return;
   let now = null;
   if (window.OvalApp?.now) { try { now = JSON.parse(OvalApp.now()); } catch {} }
-  else if (media?.title) now = { title: media.title, artist: media.artist || "", playing: media.rate > 0, art: $("art").getAttribute("src") || "" };
+  else if (media?.title) now = { playing: media.rate > 0, art: $("art").getAttribute("src") || "", wide: $("art").naturalWidth > $("art").naturalHeight * 1.3 };
   if (!prefs && ws?.readyState === 1) send({ type: "prefs_get" });
   drawPrefs();
   const key = JSON.stringify(now);
   if (key === liveShown) return;
   liveShown = key;
   $("live").classList.toggle("playing", !!now?.playing);
-  $("liveText").firstElementChild.textContent = now?.title || "";
-  $("liveText").lastElementChild.textContent = now?.artist || "";
+  $("live").classList.toggle("idle", !now);
+  $("live").classList.toggle("wide", !!now?.wide);
+  $("live").classList.toggle("still", now?.wave === false);
+  const colors = now?.colors?.length ? now.colors : ["#f27380"];
+  const mix = (a, b, f) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - f) + parseInt(b.substr(i, 2), 16) * f).toString(16).padStart(2, "0")).join("");
+  [...$("liveBars").children].forEach((bar, i) => bar.style.background = mix(colors[0], colors[colors.length - 1], i / 4));
   if (now?.art) $("liveArt").src = now.art; else $("liveArt").removeAttribute("src");
 }
 setInterval(drawLive, 1000);
