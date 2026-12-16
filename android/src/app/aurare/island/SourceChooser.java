@@ -4,8 +4,8 @@ package app.aurare.island;
  * Quelle source l'îlot montre-t-il : le Mac ou le téléphone ? Règles pures (aucun appel Android, l'heure
  * est donnée par l'appelant) : elles se testent sur un simple JVM, voir android/test/SourceChooserTest.java.
  *
- * - La source qui a DÉMARRÉ en dernier prend le focus, et le garde même en pause.
- * - Si la source choisie reste en pause plus de IDLE_MS et que l'autre joue, on passe à l'autre.
+ * - On montre toujours l'appareil qui joue ; il n'y a pas de bascule à la main.
+ * - Les deux jouent : celui qui a démarré en dernier. Aucun : le dernier qui a joué.
  * - Rien de choisi : celle qui joue (le Mac d'abord), sinon la dernière connue, un moment seulement.
  */
 final class SourceChooser {
@@ -23,7 +23,7 @@ final class SourceChooser {
         if (wasPlaying && !isPlaying && focusMac != null && focusMac == onMac) focusPausedAt = now;
     }
 
-    /** Force le focus (tap sur l'étiquette, « Reprendre ici » réussi). */
+    /** Force le focus. */
     void focus(boolean onMac, long now) {
         focusMac = onMac;
         focusPausedAt = now;
@@ -41,9 +41,8 @@ final class SourceChooser {
             Pick mine = focusMac ? Pick.MAC : Pick.PHONE, other = focusMac ? Pick.PHONE : Pick.MAC;
             if (mineThere) {
                 if (minePlays) return mine;
-                if (otherThere && otherPlays && !(expanded || now - focusPausedAt < IDLE_MS)) return other;
-                if (!otherThere || !otherPlays) return expanded || now - pausedSince < IDLE_MS ? mine : Pick.NONE;
-                return mine;
+                if (otherThere && otherPlays) return other;
+                return expanded || now - pausedSince < IDLE_MS ? mine : Pick.NONE;
             }
         }
         if (macThere && macPlays) return Pick.MAC;

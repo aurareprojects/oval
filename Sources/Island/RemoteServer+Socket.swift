@@ -40,6 +40,7 @@ extension RemoteServer {
                 done()
                 self?.clients[id] = nil
                 if let name = self?.names[id], self?.model.phoneNow?.phone == name { self?.model.phoneNow = nil }
+                if self?.phoneShown == id { self?.model.phoneTrack = nil; self?.phoneShown = nil }
                 self?.names[id] = nil
                 self?.phoneMic(false, from: id)
                 self?.connected = self?.clients.count ?? 0
@@ -144,10 +145,32 @@ extension RemoteServer {
             model.players.play(bundle)
         case "phone_state":
             let title = String((message["title"] as? String ?? "").prefix(200))
-            if message["playing"] as? Bool == true, !title.isEmpty {
-                model.phoneNow = .init(phone: names[id] ?? tr("Téléphone"), title: title,
-                                       artist: String((message["artist"] as? String ?? "").prefix(200)), position: message["position"] as? Double ?? 0)
-            } else if model.phoneNow?.phone == (names[id] ?? tr("Téléphone")) { model.phoneNow = nil }
+            let name = names[id] ?? tr("Téléphone")
+            let playing = message["playing"] as? Bool == true
+            let artist = String((message["artist"] as? String ?? "").prefix(200))
+            let position = message["position"] as? Double ?? 0
+            if playing, !title.isEmpty {
+                model.phoneNow = .init(phone: name, title: title, artist: artist, position: position)
+            } else if model.phoneNow?.phone == name { model.phoneNow = nil }
+            // Le lecteur du Mac suit : ce morceau s'il joue, et il y reste en pause (pour le relancer d'ici).
+            guard !title.isEmpty else { if phoneShown == id { model.phoneTrack = nil; phoneShown = nil }; return }
+            guard playing || (phoneShown == id && model.phoneTrack != nil) else { return }
+            if playing, model.track?.isPlaying == true { return }
+            phoneShown = id
+            var t = NowPlaying(sourceName: name, bundleID: "phone:" + String((message["app"] as? String ?? "").prefix(100)),
+                               title: title, artist: artist, album: "", duration: message["duration"] as? Double ?? 0,
+                               isPlaying: playing, position: position)
+            if let art = phoneArt, art.title == title { t.artwork = art.image }
+            else if let old = model.phoneTrack { t.artwork = old.artwork; t.coverOf = old.title == title ? old.coverOf : (old.coverOf ?? old.title) }
+            model.phoneTrack = t
+        case "phone_art":
+            guard let title = message["title"] as? String, let base64 = message["data"] as? String, base64.count < 2_000_000,
+                  let data = Data(base64Encoded: base64), let image = NSImage(data: data) else { return }
+            phoneArt = (title, image)
+            if phoneShown == id, model.phoneTrack?.title == title {
+                model.phoneTrack?.artwork = image
+                model.phoneTrack?.coverOf = nil
+            }
         case "handoff_to_mac":
             guard let title = message["title"] as? String, !title.isEmpty else { return }
             handoffToMac(title: String(title.prefix(200)), artist: String((message["artist"] as? String ?? "").prefix(200)),

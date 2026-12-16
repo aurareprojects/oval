@@ -79,7 +79,11 @@ public class PhoneWatch extends NotificationListenerService {
                 if (getPackageName().equals(controller.getPackageName())) continue;
                 sessions.add(controller);
                 MediaController.Callback callback = new MediaController.Callback() {
-                    @Override public void onPlaybackStateChanged(PlaybackState state) { PhoneQueue.changed(controller); changed(); }
+                    @Override public void onPlaybackStateChanged(PlaybackState state) {
+                        if (playing(state)) lastApp = controller.getPackageName();
+                        PhoneQueue.changed(controller);
+                        changed();
+                    }
                     @Override public void onMetadataChanged(MediaMetadata metadata) { PhoneQueue.changed(controller); changed(); }
                     @Override public void onQueueChanged(List<MediaSession.QueueItem> queue) { PhoneQueue.changed(controller); changed(); }
                 };
@@ -106,15 +110,27 @@ public class PhoneWatch extends NotificationListenerService {
         return null;
     }
 
-    /** L'app qui joue, sinon la première en pause. */
+    /** La dernière app qu'on a vue jouer : en pause, c'est toujours elle « le lecteur du téléphone ». */
+    static String lastApp = "";
+
+    private static boolean playing(PlaybackState state) {
+        return state != null && state.getState() == PlaybackState.STATE_PLAYING;
+    }
+
+    /**
+     * L'app qui joue, sinon la dernière qui a joué. La première de la liste d'Android seulement si on n'a encore
+     * rien vu jouer : avec Deezer et Apple Music ouverts, « lecture » relançait sinon l'une ou l'autre au hasard.
+     */
     static MediaController phoneController() {
-        MediaController first = null;
+        MediaController first = null, last = null;
         for (MediaController c : sessions) {
-            PlaybackState state = c.getPlaybackState();
-            if (state != null && state.getState() == PlaybackState.STATE_PLAYING) return c;
+            boolean mine = c.getPackageName().equals(lastApp);
+            if (playing(c.getPlaybackState())) { if (mine) return c; if (last == null || !playing(last.getPlaybackState())) last = c; }
+            else if (mine && c.getMetadata() != null && last == null) last = c;
             if (first == null && c.getMetadata() != null) first = c;
         }
-        return first;
+        if (last != null && playing(last.getPlaybackState())) lastApp = last.getPackageName();
+        return last != null ? last : first;
     }
 
     /**
@@ -178,7 +194,9 @@ public class PhoneWatch extends NotificationListenerService {
                 String note = action + " → " + pkg + " : actions=" + beforeActions + (wasDeclared ? " (transport)" : " (touche)") + customNames(st)
                         + (moved ? " : OK" : " : sans effet, repli système");
                 ctx.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).edit().putString("crash.note", note).apply();
-                if (!moved) {
+                if (!moved && sysKey == android.view.KeyEvent.KEYCODE_MEDIA_PLAY) {
+                    t.play();       // jamais la touche « lecture » du système : Android choisirait l'app
+                } else if (!moved) {
                     android.media.AudioManager am = ctx.getSystemService(android.media.AudioManager.class);
                     am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, sysKey));
                     am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, sysKey));

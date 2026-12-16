@@ -172,18 +172,48 @@ final class Island {
         refresh();
     }
 
-    /** Dit au Mac ce que joue le téléphone (seulement quand le titre ou lecture/pause change). */
-    private String phoneKey = "";
-    void forgetPhoneKey() { phoneKey = ""; }
+    /** Dit au Mac ce que joue le téléphone : au changement de titre ou de lecture/pause, et après un saut dans le titre. */
+    private String phoneKey = "", artSent = "";
+    private long toldPosition, toldAt;
+    void forgetPhoneKey() { phoneKey = ""; artSent = ""; }
     void tellMac(Now now) {
-        String key = now == null ? "" : now.title + "|" + now.playing;
-        if (key.equals(phoneKey)) return;
-        phoneKey = key;
+        String key = now == null ? "" : now.title + "|" + now.playing + "|" + now.app + "|" + now.duration;
+        long t = SystemClock.elapsedRealtime();
+        boolean jumped = now != null && Math.abs(now.now() - (toldPosition + (now.playing ? t - toldAt : 0))) > 2500;
+        if (!key.equals(phoneKey) || jumped) {
+            phoneKey = key;
+            toldPosition = now == null ? 0 : now.now();
+            toldAt = t;
+            try {
+                RemoteService.sendMac("phone_state", new JSONObject().put("playing", now != null && now.playing)
+                        .put("title", now == null ? "" : now.title).put("artist", now == null ? "" : now.artist)
+                        .put("position", toldPosition / 1000.0).put("duration", now == null ? 0 : now.duration / 1000.0)
+                        .put("app", now == null ? "" : now.app));
+            } catch (Exception ignored) { }
+        }
+        if (now == null || now.art == null || now.title.equals(artSent) || !RemoteService.linked()) return;
+        artSent = now.title;
         try {
-            RemoteService.sendMac("phone_state", new JSONObject().put("playing", now != null && now.playing)
-                    .put("title", now == null ? "" : now.title).put("artist", now == null ? "" : now.artist)
-                    .put("position", now == null ? 0 : now.now() / 1000.0));
+            int side = Math.min(400, Math.max(now.art.getWidth(), now.art.getHeight()));
+            float k = side / (float) Math.max(now.art.getWidth(), now.art.getHeight());
+            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(now.art,
+                    Math.max(1, Math.round(now.art.getWidth() * k)), Math.max(1, Math.round(now.art.getHeight() * k)), true);
+            java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+            small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, jpeg);
+            RemoteService.sendMac("phone_art", new JSONObject().put("title", now.title)
+                    .put("data", android.util.Base64.encodeToString(jpeg.toByteArray(), android.util.Base64.NO_WRAP)));
         } catch (Exception ignored) { }
+    }
+
+    /** Un bouton du lecteur, pressé sur le Mac alors que c'est le téléphone qui joue. */
+    void macAsks(String action, double value) {
+        if (action.equals("seek")) {
+            android.media.session.MediaController c = PhoneWatch.phoneController();
+            if (c != null) c.getTransportControls().seekTo((long) (value * 1000));
+        } else if (action.equals("toggle") || action.equals("next") || action.equals("previous")) {
+            Now now = PhoneWatch.phoneNow();
+            PhoneWatch.control(ctx, action, now != null && now.playing);
+        }
     }
 
     void lookChanged(JSONObject look) {
@@ -208,15 +238,6 @@ final class Island {
     /** Une source se met à jour : on note si elle vient de démarrer ou de se mettre en pause. */
     private void transition(boolean onMac, Now before, Now after) {
         source.transition(onMac, before != null && before.playing, after != null && after.playing, SystemClock.elapsedRealtime());
-    }
-
-    /** Toucher l'étiquette : montrer l'autre source (si elle existe). */
-    private void switchSource() {
-        Now now = last;
-        if (now == null) return;
-        if ((now.mac ? phone : mac) == null) return;
-        source.focus(!now.mac, SystemClock.elapsedRealtime());
-        refresh();
     }
 
     /** Ce qu'on montre (les règles sont dans SourceChooser ; ici seulement le mode calibrage). */
@@ -722,13 +743,13 @@ final class Island {
         tag = label(11, Typeface.DEFAULT_BOLD, 0xB0FFFFFF);
         tag.setPadding(0, dp(1), dp(8), dp(2));
         tag.setMaxWidth(dp(130));       // la puce « Reprendre ici » doit toujours rester visible à côté
-        // Sur le téléphone : un appui ouvre le sélecteur de sortie d'Android (écouteurs, haut-parleur…). Sur le Mac : l'autre source.
+        // Sur le téléphone : un appui ouvre le sélecteur de sortie d'Android (écouteurs, haut-parleur…).
         tag.setOnClickListener(v -> {
             if (last != null && !last.mac && !last.file) {
                 android.content.Intent panel = new android.content.Intent(android.provider.Settings.Panel.ACTION_VOLUME)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                try { ctx.startActivity(panel); } catch (RuntimeException e) { switchSource(); }
-            } else switchSource();
+                try { ctx.startActivity(panel); } catch (RuntimeException ignored) { }
+            }
         });
         text.addView(title);
         text.addView(artist);
@@ -977,7 +998,7 @@ final class Island {
         String where = "";      // la sortie du son n'est plus montrée (comme sur le Mac)
         String grade = now.badge.equals("hires") ? "Hi-Res Lossless" : now.badge.equals("lossless") ? "Lossless" : now.badge.equals("atmos") ? "Dolby Atmos" : now.badge.equals("hifi") ? "HiFi" : now.badge.startsWith("kbps:") ? now.badge.substring(5) : "";
         String line = !grade.isEmpty() ? grade : where;      // comme sur le Mac : la qualité seule ; sinon, où ça sort
-        tag.setText(line.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur le téléphone") : line);
+        tag.setText(line.isEmpty() && now.mac ? Tr.t("Sur le Mac") : line);
         handoffB.setVisibility(View.GONE);
         // Le bouton « sur quel appareil » : quand il y a les deux, le Mac et ce téléphone.
         deviceB.setVisibility(!now.file && !now.remembered && RemoteService.linked() ? View.VISIBLE : View.GONE);

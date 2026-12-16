@@ -164,6 +164,12 @@ extension RemoteServer {
         }
     }
 
+    /// Un bouton du lecteur du Mac, alors qu'il montre ce que joue un téléphone.
+    func commandPhone(_ action: String, _ value: Double) {
+        guard let id = phoneShown, let client = clients[id] else { return }
+        send(["type": "phone_command", "action": action, "value": value], to: client)
+    }
+
     /// Fait venir sur le Mac ce que joue ce téléphone : c'est lui qui répond par `handoff_to_mac`.
     func pullFromPhone(named name: String) {
         for (key, client) in clients where names[key] == name { send(["type": "handoff_pull"], to: client) }

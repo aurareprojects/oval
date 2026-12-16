@@ -81,22 +81,20 @@ final class LastPlayed {
             RemoteService.macCommand("play", null);
             return;
         }
-        // D'abord comme un casque : souvent l'app reprend sans s'ouvrir.
-        AudioManager audio = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-        key(audio);
+        // L'app de ce morceau et elle seule : la touche « lecture » d'Android pouvait en réveiller une autre.
+        android.media.session.MediaController open = PhoneWatch.controllerFor(now.app);
+        if (open != null) { open.getTransportControls().play(); return; }
+        Intent app = ctx.getPackageManager().getLaunchIntentForPackage(now.app);
+        if (app == null) { Toast.makeText(ctx, Tr.t("Impossible d'ouvrir l'application"), Toast.LENGTH_SHORT).show(); return; }
+        try { ctx.startActivity(app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { return; }
         Handler main = new Handler(Looper.getMainLooper());
-        main.postDelayed(() -> {
-            if (audio.isMusicActive()) return;
-            Intent open = ctx.getPackageManager().getLaunchIntentForPackage(now.app);
-            if (open == null) { Toast.makeText(ctx, Tr.t("Impossible d'ouvrir l'application"), Toast.LENGTH_SHORT).show(); return; }
-            try { ctx.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { return; }
-            main.postDelayed(() -> { if (!audio.isMusicActive()) key(audio); }, 2500);
-            main.postDelayed(() -> { if (!audio.isMusicActive()) key(audio); }, 5500);
+        final int[] tries = {0};
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                android.media.session.MediaController c = PhoneWatch.controllerFor(now.app);
+                if (c != null) c.getTransportControls().play();
+                else if (++tries[0] < 10) main.postDelayed(this, 800);
+            }
         }, 1500);
-    }
-
-    private static void key(AudioManager audio) {
-        audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY));
-        audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY));
     }
 }

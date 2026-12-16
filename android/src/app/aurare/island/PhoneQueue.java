@@ -595,6 +595,7 @@ final class PhoneQueue {
                 PlaybackState st = c.getPlaybackState();
                 if (st != null && st.getState() == PlaybackState.STATE_PLAYING && meta != null
                         && sameTitle(meta.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title)) {
+                    PhoneWatch.lastApp = c.getPackageName();
                     c.getTransportControls().seekTo(positionMs + (wasPlaying ? waited : 0));
                     done.accept(true);
                 } else if (waited > 15_000) {

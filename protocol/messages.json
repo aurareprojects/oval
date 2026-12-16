@@ -35,7 +35,7 @@
     },
     {
       "type": "phone_state",
-      "fields": "playing, title, artist, position",
+      "fields": "playing, title, artist, position, duration, app",
       "role": "ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre)",
       "android": "send"
     },
@@ -49,6 +49,12 @@
       "type": "handoff_result",
       "fields": "ok",
       "role": "réponse à handoff_to_phone : le titre joue sur le téléphone, ou pas (le Mac reprend)",
+      "android": "send"
+    },
+    {
+      "type": "phone_art",
+      "fields": "title, data",
+      "role": "la pochette de ce que joue le téléphone (JPEG en base64), pour le lecteur du Mac",
       "android": "send"
     },
     {
@@ -171,6 +177,12 @@
       "type": "handoff_to_phone",
       "fields": "title, artist, id, position, playing, app",
       "role": "continuer ce titre sur le téléphone, à cette seconde (app : deezer ou apple, celle à préférer)",
+      "android": "handle"
+    },
+    {
+      "type": "phone_command",
+      "fields": "action, value",
+      "role": "commander ce que joue le téléphone depuis le lecteur du Mac : toggle, next, previous, seek (value en secondes)",
       "android": "handle"
     },
     {

@@ -23,6 +23,8 @@ final class RemoteServer: ObservableObject {
     var socket: NWListener?
     var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
     var names: [ObjectIdentifier: String] = [:]           // nom de chaque téléphone (pair / auth)
+    var phoneShown: ObjectIdentifier?                     // le téléphone dont le lecteur du Mac montre le morceau
+    var phoneArt: (title: String, image: NSImage)?        // la dernière pochette reçue d'un téléphone
     var handoffResume = false       // on a coupé le Mac pour passer au téléphone : à relancer si ça rate
     var micPhones: Set<ObjectIdentifier> = []             // ceux dont le micro est ouvert
     var modeWatch: AnyCancellable?

@@ -17,17 +17,17 @@ public class SourceChooserTest {
         s.transition(true, false, true, 100);
         s.transition(false, false, true, 200);
         eq(s.pick(true, true, true, true, false, 0, 300), PH, "le dernier démarré gagne");
-        // Il se met en pause alors que le Mac joue : on reste dessus 10 s, puis on bascule.
+        // Il se met en pause alors que le Mac joue : on passe au Mac tout de suite, même déplié.
         s.transition(false, true, false, 1000);
-        eq(s.pick(true, true, true, false, false, 0, 5000), PH, "pause récente : on reste");
-        eq(s.pick(true, true, true, false, false, 0, 12000), MAC, "pause longue : on passe au Mac");
-        eq(s.pick(true, true, true, false, true, 0, 12000), PH, "déplié : jamais de saut");
+        eq(s.pick(true, true, true, false, false, 0, 1100), MAC, "l'autre joue : on la montre");
+        eq(s.pick(true, true, true, false, true, 0, 1100), MAC, "même déplié");
+        eq(s.pick(true, false, true, false, false, 1000, 5000), PH, "plus personne : le dernier qui a joué");
         // Plus rien ne joue : la pilule reste 10 s après la pause, puis disparaît.
         eq(s.pick(false, false, true, false, false, 1000, 5000), PH, "après la pause");
         eq(s.pick(false, false, true, false, false, 1000, 20000), NONE, "puis plus rien");
-        // Tap sur l'étiquette.
+        // Focus forcé.
         s.focus(true, 30000);
-        eq(s.pick(true, false, true, false, false, 29000, 31000), MAC, "tap : le Mac");
+        eq(s.pick(true, false, true, false, false, 29000, 31000), MAC, "focus : le Mac");
         eq(s.focusIsMac(), true, "focus Mac");
         System.out.println("SourceChooserTest : " + n + " vérifications OK");
     }

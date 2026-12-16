@@ -8,7 +8,7 @@ struct ExpandedContent: View {
     let side: CGFloat
 
     var body: some View {
-        if let track = model.track {
+        if let track = model.shownTrack {
             VStack(spacing: track.from == nil ? 10 : 12) {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -68,10 +68,10 @@ struct ExpandedContent: View {
                     ControlButton(symbol: "shuffle", size: 14, on: track.shuffle, action: model.toggleShuffle)
                         .opacity(track.shuffle == nil || !settings.showShuffle ? 0 : 1)
                         .disabled(!settings.showShuffle)
-                    ControlButton(symbol: "backward.fill", size: 18, action: model.previous)
+                    ControlButton(symbol: "backward.fill", size: 18, action: model.playerPrevious)
                     ControlButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 26,
                                   action: { model.togglePlay() })
-                    ControlButton(symbol: "forward.fill", size: 18, action: model.next)
+                    ControlButton(symbol: "forward.fill", size: 18, action: model.playerNext)
                     ControlButton(symbol: track.repeatMode == .one ? "repeat.1" : "repeat", size: 14,
                                   on: track.repeatMode.map { $0 != .off }, action: model.cycleRepeat)
                         .opacity(track.repeatMode == nil || !settings.showRepeat ? 0 : 1)
@@ -237,8 +237,8 @@ struct ProgressRow: View {
                     .contentShape(Rectangle())
                     // Clic ou glissement = avancer / reculer.
                     .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                        model.scrub(to: total * drag.location.x / g.size.width)
-                    }.onEnded { _ in model.endScrub() })
+                        model.playerScrub(to: total * drag.location.x / g.size.width)
+                    }.onEnded { _ in model.playerEndScrub() })
                 }
                 .frame(height: 14)
                 Text("-" + format(total - now)).frame(width: 38, alignment: .trailing)
@@ -319,15 +319,15 @@ struct DeviceMenu: View {
     var body: some View {
         VStack(spacing: 2) {
             row("laptopcomputer", tr("Ce Mac"),
-                detail: track.isPlaying ? "\(track.title) · \(tr("en cours"))" : model.phoneNow.map { _ in tr("Continuer ici") } ?? track.title,
-                on: track.isPlaying) {
-                if !track.isPlaying, let phone = model.phoneNow { model.takeFromPhone?(phone) }
+                detail: !model.showsPhone && track.isPlaying ? "\(track.title) · \(tr("en cours"))" : model.phoneNow.map { _ in tr("Continuer ici") } ?? track.title,
+                on: !model.showsPhone) {
+                if model.showsPhone, let phone = model.phoneNow { model.takeFromPhone?(phone) }
             }
             ForEach(model.phones, id: \.id) { phone in
                 let playing = model.phoneNow?.phone == phone.name
                 row("iphone", phone.name,
                     detail: playing ? "\(model.phoneNow?.title ?? "") · \(tr("en cours"))" : "\(tr("Continuer ici, à")) \(clock)",
-                    on: playing && !track.isPlaying) {
+                    on: model.showsPhone) {
                     if !playing { model.sendToPhone?(phone) }
                 }
             }

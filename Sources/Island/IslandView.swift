@@ -20,7 +20,7 @@ struct IslandView: View {
         let height = screen.adjustedNotch.height
 
         // Pochette et barres : une seule vue chacune, qui glisse d'une place à l'autre.
-        let wide = model.track?.isWide ?? false
+        let wide = model.shownTrack?.isWide ?? false
         // Les pages sont côte à côte : changer de page décale tout vers la gauche.
         let page = open ? model.page : 0
         let slide: CGFloat = 0          // l'agenda ne fait plus glisser le lecteur : l'îlot s'élargit vers la droite
@@ -72,7 +72,7 @@ struct IslandView: View {
                 // Le lecteur est posé comme la pochette (même repère, même décalage) : dans une pile avec l'agenda,
                 // il partait de travers quand l'agenda s'en allait pendant que les notifications arrivaient.
                 Group {
-                        if model.track != nil {
+                        if model.shownTrack != nil {
                             ExpandedContent(model: model, side: screen.sidePad)
                         } else {
                             Text(tr("Rien en lecture")).font(.system(size: 13)).foregroundStyle(.secondary)
@@ -103,7 +103,7 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if open, player, !model.filesShown, let track = model.track, let from = track.from {
+            if open, player, !model.filesShown, let track = model.shownTrack, let from = track.from {
                 // Un album : la simple mention suffit, c'est la pochette qui y mène.
                 let album = from.kind == "l’album"
                 HStack(spacing: 3) {
@@ -125,7 +125,7 @@ struct IslandView: View {
                 .transition(.opacity)
             }
 
-            if !open, notice == nil, banner == nil, model.peeking, model.showsWings, let track = model.track {
+            if !open, notice == nil, banner == nil, model.peeking, model.showsWings, let track = model.shownTrack {
                 Text(track.artist.isEmpty ? track.title : "\(track.title) · \(track.artist)")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
@@ -136,7 +136,7 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if let track = model.track, (open && player) || (!open && model.showsWings && notice == nil && banner == nil) {
+            if let track = model.shownTrack, (open && player) || (!open && model.showsWings && notice == nil && banner == nil) {
                 Button {
                     if open { OpenSource.open(track, .track) } else { expand() }
                 } label: {

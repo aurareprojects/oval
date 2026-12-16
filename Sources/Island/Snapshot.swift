@@ -93,6 +93,17 @@ enum Snapshot {
             model.phones = [Phone(id: 1, name: "Galaxy S25 de Andy")]
             model.devicesOpen = state == "devices"
         }
+        if state == "phone" {      // le Mac en pause, le téléphone joue : c'est son lecteur qu'on voit
+            model.track?.isPlaying = false
+            var there = NowPlaying(sourceName: "Galaxy S25 de Andy", bundleID: "phone:deezer.android.app", title: "Brianstorm",
+                                   artist: "Arctic Monkeys", album: "", duration: 171, isPlaying: true, position: 64)
+            there.artwork = NSImage(size: NSSize(width: 240, height: 240), flipped: false) { rect in
+                NSGradient(colors: [.systemYellow, .systemBrown])?.draw(in: rect, angle: 30)
+                return true
+            }
+            model.phones = [Phone(id: 1, name: "Galaxy S25 de Andy")]
+            model.phoneTrack = there
+        }
         if state == "files" { model.phones = [Phone(id: 1, name: "Galaxy S25")]; model.dropActive = true }
         if state == "multi" { model.phones = [Phone(id: 1, name: "Galaxy S25"), Phone(id: 2, name: "Pixel 9")]; model.dropActive = true; model.dropIndex = 1 }
         if state == "sending" || state == "received" {

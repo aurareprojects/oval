@@ -155,6 +155,7 @@ final class IslandModel: ObservableObject {
         if let was = old?.shuffle, let now = track?.shuffle, was != now, old?.title == track?.title {
             for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
         }
+        if track?.isPlaying == true, old?.isPlaying != true, phoneTrack != nil { phoneTrack = nil }
         if old?.isPlaying != track?.isPlaying {
             idleWork?.cancel()
             idle = false
@@ -176,7 +177,8 @@ final class IslandModel: ObservableObject {
     /// La pochette et les barres dépassent-elles de l'encoche ?
     var showsWings: Bool {
         let settings = Settings.shared
-        guard settings.nowPlaying, let track else { return false }
+        guard settings.nowPlaying, let track = shownTrack else { return false }
+        if showsPhone { return track.isPlaying }
         if settings.hideWhenSourceActive && sourceIsFront { return false }
         return track.isPlaying || settings.idleActivity == "playing" || !idle
     }
@@ -243,6 +245,32 @@ final class IslandModel: ObservableObject {
     /// Ce que joue un téléphone branché (envoyé par lui) ; `nil` s'il ne joue rien.
     struct PhoneNow: Equatable { var phone: String; var title: String; var artist: String; var position: Double }
     @Published var phoneNow: PhoneNow?
+    /// Le morceau du téléphone, pochette comprise. Il reste là en pause, jusqu'à ce que le Mac rejoue.
+    @Published var phoneTrack: NowPlaying?
+    /// Ce que l'îlot montre : toujours l'appareil qui joue.
+    var shownTrack: NowPlaying? { track?.isPlaying != true ? phoneTrack ?? track : track }
+    var showsPhone: Bool { track?.isPlaying != true && phoneTrack != nil }
+    /// Posé par le serveur : un bouton du lecteur, pour le téléphone.
+    var phoneCommand: ((String, Double) -> Void)?
+
+    /// Les boutons du lecteur visent l'appareil montré.
+    func playerToggle() {
+        guard showsPhone else { return togglePlay() }
+        if let t = phoneTrack { phoneTrack?.position = t.position(at: Date()); phoneTrack?.updatedAt = Date(); phoneTrack?.isPlaying.toggle() }
+        phoneCommand?("toggle", 0)
+    }
+    func playerNext() { if showsPhone { phoneCommand?("next", 0) } else { next() } }
+    func playerPrevious() { if showsPhone { phoneCommand?("previous", 0) } else { previous() } }
+    func playerScrub(to time: TimeInterval) {
+        guard showsPhone else { return scrub(to: time) }
+        phoneTrack?.position = min(max(time, 0), phoneTrack?.duration ?? 0)
+        phoneTrack?.updatedAt = Date()
+    }
+    func playerEndScrub() {
+        guard showsPhone, let t = phoneTrack else { return endScrub() }
+        phoneCommand?("seek", t.position)
+    }
+
     /// Posés par le serveur : faire venir ici ce que joue le téléphone, ou envoyer au téléphone ce que joue le Mac.
     var takeFromPhone: ((PhoneNow) -> Void)?
     var sendToPhone: ((Phone) -> Void)?
