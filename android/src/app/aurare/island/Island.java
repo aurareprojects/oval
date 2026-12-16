@@ -177,7 +177,7 @@ final class Island {
     private long toldPosition, toldAt;
     void forgetPhoneKey() { phoneKey = ""; artSent = ""; }
     void tellMac(Now now) {
-        String key = now == null ? "" : now.title + "|" + now.playing + "|" + now.app + "|" + now.duration;
+        String key = now == null ? "" : now.title + "|" + now.playing + "|" + now.app + "|" + now.duration + "|" + now.badge;
         long t = SystemClock.elapsedRealtime();
         boolean jumped = now != null && Math.abs(now.now() - (toldPosition + (now.playing ? t - toldAt : 0))) > 2500;
         if (!key.equals(phoneKey) || jumped) {
@@ -188,21 +188,69 @@ final class Island {
                 RemoteService.sendMac("phone_state", new JSONObject().put("playing", now != null && now.playing)
                         .put("title", now == null ? "" : now.title).put("artist", now == null ? "" : now.artist)
                         .put("position", toldPosition / 1000.0).put("duration", now == null ? 0 : now.duration / 1000.0)
-                        .put("app", now == null ? "" : now.app));
+                        .put("app", now == null ? "" : now.app).put("badge", now == null ? "" : now.badge));
             } catch (Exception ignored) { }
         }
         if (now == null || now.art == null || now.title.equals(artSent) || !RemoteService.linked()) return;
         artSent = now.title;
         try {
-            int side = Math.min(400, Math.max(now.art.getWidth(), now.art.getHeight()));
-            float k = side / (float) Math.max(now.art.getWidth(), now.art.getHeight());
-            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(now.art,
-                    Math.max(1, Math.round(now.art.getWidth() * k)), Math.max(1, Math.round(now.art.getHeight() * k)), true);
-            java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
-            small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, jpeg);
-            RemoteService.sendMac("phone_art", new JSONObject().put("title", now.title)
-                    .put("data", android.util.Base64.encodeToString(jpeg.toByteArray(), android.util.Base64.NO_WRAP)));
+            RemoteService.sendMac("phone_art", new JSONObject().put("title", now.title).put("data", jpeg(now.art, 320, 78)));
         } catch (Exception ignored) { }
+    }
+
+    /** Une pochette réduite, en JPEG base64, pour l'envoyer au Mac. */
+    private static String jpeg(android.graphics.Bitmap art, int max, int quality) {
+        float k = Math.min(1f, max / (float) Math.max(art.getWidth(), art.getHeight()));
+        android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(art,
+                Math.max(1, Math.round(art.getWidth() * k)), Math.max(1, Math.round(art.getHeight() * k)), true);
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        small.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, bytes);
+        return android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP);
+    }
+
+    // --- « À suivre » du Mac, quand c'est ce téléphone qui joue ----------------------------------
+
+    private String macQueueSig = "";
+    private final java.util.Map<String, String> macQueueArt = new java.util.HashMap<>();
+
+    void macQueue(JSONObject m) {
+        String op = m.optString("op");
+        if (op.equals("queue_get")) { tellMacQueue(m.optBoolean("force")); return; }
+        PhoneQueue.handle(op, m, found -> RemoteService.sendMac("phone_search", found));
+        // L'app met un instant à refaire sa file.
+        for (int delay : new int[]{700, 2200}) main.postDelayed(() -> tellMacQueue(false), delay);
+    }
+
+    private void tellMacQueue(boolean force) {
+        try {
+            JSONObject queue = PhoneWatch.queueJson();
+            org.json.JSONArray all = queue.optJSONArray("items"), items = new org.json.JSONArray();
+            for (int i = 0; all != null && i < Math.min(all.length(), 40); i++) {
+                JSONObject row = all.getJSONObject(i);
+                JSONObject out = new JSONObject().put("key", row.optString("key")).put("title", row.optString("title"))
+                        .put("artist", row.optString("artist")).put("manual", row.optBoolean("manual"));
+                String art = row.optString("art");
+                if (art.startsWith("pq:")) {
+                    String known = macQueueArt.get(art);
+                    if (known == null) {
+                        if (macQueueArt.size() > 300) macQueueArt.clear();
+                        macQueueArt.put(art, "");
+                        PhoneWatch.queueArt(ctx, art.substring(3), bitmap -> {
+                            if (bitmap == null) return;
+                            macQueueArt.put(art, jpeg(bitmap, 96, 70));
+                            main.post(() -> tellMacQueue(false));
+                        });
+                    } else if (!known.isEmpty()) out.put("data", known);
+                }
+                items.put(out);
+            }
+            JSONObject message = new JSONObject().put("items", items).put("canPlay", queue.optBoolean("canPlay")).put("canMove", queue.optBoolean("canMove"));
+            String sig = message.toString();
+            if (!force && sig.equals(macQueueSig)) return;
+            macQueueSig = sig;
+            RemoteService.sendMac("phone_queue_state", message);
+        } catch (Exception ignored) {
+        }
     }
 
     /** Un bouton du lecteur, pressé sur le Mac alors que c'est le téléphone qui joue. */

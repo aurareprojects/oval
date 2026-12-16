@@ -160,6 +160,8 @@ extension RemoteServer {
             var t = NowPlaying(sourceName: name, bundleID: "phone:" + String((message["app"] as? String ?? "").prefix(100)),
                                title: title, artist: artist, album: "", duration: message["duration"] as? Double ?? 0,
                                isPlaying: playing, position: position)
+            let badge = message["badge"] as? String ?? ""
+            t.badge = ["lossless", "hires", "atmos"].contains(badge) ? badge : nil
             if let art = phoneArt, art.title == title { t.artwork = art.image }
             else if let old = model.phoneTrack { t.artwork = old.artwork; t.coverOf = old.title == title ? old.coverOf : (old.coverOf ?? old.title) }
             model.phoneTrack = t
@@ -171,6 +173,13 @@ extension RemoteServer {
                 model.phoneTrack?.artwork = image
                 model.phoneTrack?.coverOf = nil
             }
+        case "phone_queue_state":
+            guard phoneShown == id else { return }
+            model.phoneQueueArrived(message["items"] as? [[String: Any]] ?? [],
+                                    canPlay: message["canPlay"] as? Bool ?? false, canMove: message["canMove"] as? Bool ?? false)
+        case "phone_search":
+            guard phoneShown == id else { return }
+            model.phoneSearchArrived(message["q"] as? String ?? "", message["items"] as? [[String: Any]] ?? [])
         case "handoff_to_mac":
             guard let title = message["title"] as? String, !title.isEmpty else { return }
             handoffToMac(title: String(title.prefix(200)), artist: String((message["artist"] as? String ?? "").prefix(200)),

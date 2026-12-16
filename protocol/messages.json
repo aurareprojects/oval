@@ -35,7 +35,7 @@
     },
     {
       "type": "phone_state",
-      "fields": "playing, title, artist, position, duration, app",
+      "fields": "playing, title, artist, position, duration, app, badge",
       "role": "ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre)",
       "android": "send"
     },
@@ -55,6 +55,18 @@
       "type": "phone_art",
       "fields": "title, data",
       "role": "la pochette de ce que joue le téléphone (JPEG en base64), pour le lecteur du Mac",
+      "android": "send"
+    },
+    {
+      "type": "phone_queue_state",
+      "fields": "items, canPlay, canMove",
+      "role": "la file « À suivre » du téléphone, pour la liste du Mac (items : key, title, artist, manual, data = pochette JPEG en base64)",
+      "android": "send"
+    },
+    {
+      "type": "phone_search",
+      "fields": "q, items",
+      "role": "résultats d'une recherche faite dans l'app du téléphone, demandée par le Mac",
       "android": "send"
     },
     {
@@ -183,6 +195,12 @@
       "type": "phone_command",
       "fields": "action, value",
       "role": "commander ce que joue le téléphone depuis le lecteur du Mac : toggle, next, previous, seek (value en secondes)",
+      "android": "handle"
+    },
+    {
+      "type": "phone_queue",
+      "fields": "op, key, after, kind, q, last, force",
+      "role": "la liste « À suivre » du Mac quand c'est le téléphone qui joue : op = queue_get, queue_play, queue_move, queue_remove, queue_clear, queue_add, queue_launch ou search",
       "android": "handle"
     },
     {

@@ -24,6 +24,7 @@ extension IslandModel {
         withAnimation(Theme.open) { searchHits = [] }
         guard !query.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in
+            if self?.showsPhone == true { self?.phoneQueue?("search", ["q": query]); return }
             let found: (@escaping ([Search.Hit]) -> Void) -> Void = { [weak self] done in
                 if self?.piloted == true { self?.players.deezer.search(query, then: done) } else { Search.run(query, then: done) }
             }
@@ -38,6 +39,29 @@ extension IslandModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 
+    func phoneSearchArrived(_ query: String, _ items: [[String: Any]]) {
+        guard showsPhone, searchText.trimmingCharacters(in: .whitespaces) == query else { return }
+        let hits = items.compactMap { row -> Search.Hit? in
+            guard let key = row["key"] as? String, let title = row["title"] as? String else { return nil }
+            return Search.Hit(storeID: key, title: title, artist: row["artist"] as? String ?? "", art: row["art"] as? String ?? "")
+        }
+        withAnimation(Theme.open) { searchLoading = false; searchHits = hits }
+    }
+
+    func phoneQueueArrived(_ items: [[String: Any]], canPlay: Bool, canMove: Bool) {
+        guard showsPhone else { return }
+        queueCanPlay = canPlay
+        queueCanMove = canMove
+        queueCurrentKey = ""        // pour le téléphone, « après rien » veut dire en premier
+        let next = items.compactMap { row -> NowQueue.Item? in
+            guard let key = row["key"] as? String, let title = row["title"] as? String else { return nil }
+            return NowQueue.Item(key: key, title: title, artist: row["artist"] as? String ?? "",
+                                 art: (row["data"] as? String).flatMap { Data(base64Encoded: $0) }, manual: row["manual"] as? Bool ?? false)
+        }
+        if next.count != queue.count { OneAtATime.log("file du téléphone : \(next.count) titres") }
+        if queueDrag == nil { withAnimation(Theme.open) { queue = next } }
+    }
+
     func searchReset() {
         searchWork?.cancel()
         searchText = ""
@@ -48,11 +72,13 @@ extension IslandModel {
 
     /// Lance tout de suite le mix ou l'album d'un résultat : ça remplace ce qui joue.
     func searchLaunch(_ hit: Search.Hit, kind: String) {
+        if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": kind]); return launched(true) }
         if piloted { players.deezer.launch(hit.storeID, kind: kind, then: launched) } else { MusicLaunch.run(hit, kind: kind, then: launched) }
     }
 
     /// Pareil depuis une ligne de la file (repère « place:numéro »).
     func queueLaunch(_ item: NowQueue.Item, kind: String) {
+        if showsPhone { phoneQueue?("queue_launch", ["key": item.key, "kind": kind]); return launched(true) }
         if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: launched) }
         else { MusicLaunch.run(item, kind: kind, then: launched) }
     }
@@ -68,6 +94,7 @@ extension IslandModel {
     func searchAdd(_ hit: Search.Hit, last: Bool) {
         // Coché dès le clic, sans attendre la réponse : un second clic ne doit pas l'ajouter deux fois.
         guard searchAdded.insert(hit.key).inserted else { return }
+        if showsPhone { phoneQueue?("queue_add", last ? ["key": hit.storeID, "last": true] : ["key": hit.storeID]); return }
         let insert = { [weak self] (id: String) in
             let before = Set(self?.queue.map(\.key) ?? []) .union(self?.queueCurrentKey.map { [$0] } ?? [])
             NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
@@ -113,13 +140,14 @@ extension IslandModel {
         queuePoll = nil
         if value {
             queuePoll = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-                guard let self, self.queueOpen, self.piloted, self.queueDrag == nil else { return }
+                guard let self, self.queueOpen, self.piloted || self.showsPhone, self.queueDrag == nil else { return }
                 self.loadQueue()
             }
         }
     }
 
     func loadQueue() {
+        if showsPhone { phoneQueue?("queue_get", ["force": queue.isEmpty]); return }
         guard !queueLoading else { return }
         queueLoading = true
         let read: (@escaping (NowQueue.State) -> Void) -> Void = { [weak self] done in
@@ -143,6 +171,7 @@ extension IslandModel {
     func queueRemove(_ item: NowQueue.Item) {
         guard canShowQueue else { return }
         withAnimation(Theme.open) { queue.removeAll { $0.key == item.key } }
+        if showsPhone { phoneQueue?("queue_remove", ["key": item.key]); return }
         if piloted { return players.deezer.remove(item.key) { [weak self] in self?.loadQueue() } }
         NowQueue.run("remove", item: item.key) { [weak self] _ in self?.loadQueue() }
     }
@@ -153,11 +182,13 @@ extension IslandModel {
         let ours = queue.filter(isMarked).map(\.key)
         guard !ours.isEmpty else { return }
         withAnimation(Theme.open) { queue.removeAll(where: isMarked); queueRevealed = nil }
+        if showsPhone { phoneQueue?("queue_clear", [:]); return }
         if piloted { return players.deezer.clear { [weak self] in self?.loadQueue() } }
         NowQueue.run("clear", item: ours.joined(separator: ",")) { [weak self] _ in self?.loadQueue() }
     }
 
     func queuePlay(_ item: NowQueue.Item) {
+        if showsPhone { phoneQueue?("queue_play", ["key": item.key]); return }
         if piloted {
             players.deezer.play(item.key)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.loadQueue() }
@@ -189,6 +220,7 @@ extension IslandModel {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.queueJustMoved = nil }
         queueMarked.insert(item.key)
+        if showsPhone { phoneQueue?("queue_move", ["key": item.key, "after": after]); return }
         if piloted {
             players.deezer.move(item.key, after: after) { [weak self] in self?.loadQueue() }
             return

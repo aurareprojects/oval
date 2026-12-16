@@ -246,7 +246,23 @@ final class IslandModel: ObservableObject {
     struct PhoneNow: Equatable { var phone: String; var title: String; var artist: String; var position: Double }
     @Published var phoneNow: PhoneNow?
     /// Le morceau du téléphone, pochette comprise. Il reste là en pause, jusqu'à ce que le Mac rejoue.
-    @Published var phoneTrack: NowPlaying?
+    @Published var phoneTrack: NowPlaying? {
+        didSet {
+            // On change d'appareil : la liste n'est plus la même. Même appareil, autre titre : elle se relit.
+            if (oldValue == nil) != (phoneTrack == nil) {
+                queue = []
+                queueCurrentKey = nil
+                searchReset()
+                OneAtATime.log(phoneTrack.map { "lecteur du téléphone : « \($0.title) »" } ?? "lecteur du Mac")
+                if phoneTrack != nil { DispatchQueue.main.async { self.loadQueue() } }     // la liste est prête avant qu'on l'ouvre
+                if queueOpen { DispatchQueue.main.async { self.loadQueue() } }
+            } else if queueOpen, oldValue?.title != phoneTrack?.title {
+                for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
+            }
+        }
+    }
+    /// Posé par le serveur : une demande à la liste « À suivre » du téléphone.
+    var phoneQueue: ((String, [String: Any]) -> Void)?
     /// Ce que l'îlot montre : toujours l'appareil qui joue.
     var shownTrack: NowPlaying? { track?.isPlaying != true ? phoneTrack ?? track : track }
     var showsPhone: Bool { track?.isPlaying != true && phoneTrack != nil }
@@ -371,7 +387,7 @@ final class IslandModel: ObservableObject {
     /// La file existe seulement pour Music (seule app dont on lit la suite).
     /// Deezer a sa propre file, lue et rangée par son pilote : même liste, même recherche, mêmes gestes que Music.
     var piloted: Bool { track?.bundleID == DeezerPilot.bundle && players.deezer.connected }
-    var canShowQueue: Bool { designMode || piloted || (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
+    var canShowQueue: Bool { designMode || (showsPhone ? ["phone:deezer.android.app", "phone:com.apple.android.music"].contains(phoneTrack?.bundleID) : piloted) || !showsPhone && (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
     /// « --snapshot » : l'îlot est dessiné avec de fausses données, sans lecteur ni réseau (voir Snapshot.swift).
     var designMode = false
     @Published var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {

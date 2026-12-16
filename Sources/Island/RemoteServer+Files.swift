@@ -170,6 +170,12 @@ extension RemoteServer {
         send(["type": "phone_command", "action": action, "value": value], to: client)
     }
 
+    /// La liste « À suivre » du Mac, quand elle montre celle du téléphone.
+    func queuePhone(_ op: String, _ fields: [String: Any]) {
+        guard let id = phoneShown, let client = clients[id] else { return }
+        send(["type": "phone_queue", "op": op].merging(fields) { first, _ in first }, to: client)
+    }
+
     /// Fait venir sur le Mac ce que joue ce téléphone : c'est lui qui répond par `handoff_to_mac`.
     func pullFromPhone(named name: String) {
         for (key, client) in clients where names[key] == name { send(["type": "handoff_pull"], to: client) }

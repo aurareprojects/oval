@@ -122,7 +122,7 @@ final class RemoteServer: ObservableObject {
         let parameters = NWParameters(tls: Self.tls(secIdentity))
         let options = NWProtocolWebSocket.Options()
         options.autoReplyPing = true
-        options.maximumMessageSize = 65536      // une notification du téléphone arrive avec sa petite icône
+        options.maximumMessageSize = 1_048_576  // le téléphone envoie des pochettes : celle du titre, celles de sa file
         parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
         socket = listen(Self.port + 2, parameters) { [weak self] in self?.accept($0) }
         socket?.service = NWListener.Service(type: "_island._tcp")

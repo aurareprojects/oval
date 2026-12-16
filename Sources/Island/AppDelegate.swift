@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "capsule.fill", accessibilityDescription: "Mirror")
         let server = RemoteServer(model: island!.model)
         island!.model.phoneCommand = { [weak server] action, value in server?.commandPhone(action, value) }
+        island!.model.phoneQueue = { [weak server] op, fields in server?.queuePhone(op, fields) }
         island!.model.takeFromPhone = { [weak server] phone in server?.pullFromPhone(named: phone.phone) }
         island!.model.sendToPhone = { [weak server] phone in server?.handoffToPhone(phone) }
         self.server = server

@@ -498,6 +498,7 @@ public class RemoteService extends Service {
                         });
                 break;
             case "handoff_pull": island.pullToMac(); break;
+            case "phone_queue": island.macQueue(message); break;
             case "phone_command": island.macAsks(message.optString("action"), message.optDouble("value", 0)); break;
             case "file_offer": receiveFile(message); break;
             case "file_cancel": FileReceiver.cancel(message.optString("id")); break;

@@ -378,6 +378,21 @@ public class PhoneWatch extends NotificationListenerService {
         return b.toString();
     }
 
+    /** La qualité en cours, lue dans ce que l'app publie. Apple Music donne son codec ; Deezer ne dit rien. */
+    private static String badge(MediaController c) {
+        PlaybackState state = c.getPlaybackState();
+        android.os.Bundle extras = state == null || state.getExtras() == null ? c.getExtras() : state.getExtras();
+        if (extras == null || !PhoneQueue.APPLE.equals(c.getPackageName())) return "";
+        String key = "com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_PLAYBACK_FORMAT_";
+        try {
+            String codec = (extras.getString(key + "CODEC_MIME_TYPE", "") + " " + extras.getString(key + "CODECS", "")).toLowerCase();
+            if (codec.contains("alac")) return extras.getInt(key + "SAMPLE_RATE") > 48000 ? "hires" : "lossless";
+            if (codec.contains("eac3") || codec.contains("ec-3") || codec.contains("ec+3")) return "atmos";
+        } catch (RuntimeException ignored) {
+        }
+        return "";
+    }
+
     /** `null` : rien sur le téléphone. */
     static Now phoneNow() {
         MediaController c = phoneController();
@@ -404,6 +419,7 @@ public class PhoneWatch extends NotificationListenerService {
         // Mélange et répétition : des boutons spéciaux de l'app, dont Android ne dit pas l'état (on le suit à la main).
         if (customAction(state, SHUFFLE) != null) now.shuffle = guess.getOrDefault(c.getPackageName() + "#shuffle", 0) == 1;
         if (customAction(state, REPEAT) != null) now.repeat = guess.getOrDefault(c.getPackageName() + "#repeat", 0);
+        now.badge = badge(c);
         android.graphics.Bitmap art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
