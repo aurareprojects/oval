@@ -242,6 +242,10 @@ private struct BatteryPage: View {
             SwitchRow("Cacher le texte", isOn: $settings.batteryHideLabel)
             SwitchRow("Cacher le pourcentage", isOn: $settings.batteryHidePercent)
         }
+        Card {
+            SwitchRow("Notifications dans l'îlot", isOn: $settings.notifications, symbol: "bell.fill", first: true)
+            SwitchRow("Fermer la bannière de macOS", isOn: $settings.closeBanners)
+        }
     }
 }
 

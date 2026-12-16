@@ -293,6 +293,7 @@ public class MainActivity extends Activity {
                         .put("notifications", getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())
                         .put("overlay", IslandService.instance != null || android.provider.Settings.canDrawOverlays(MainActivity.this))
                         .put("access", IslandService.instance != null)
+                        .put("notifIsland", NotifCard.enabled(MainActivity.this))
                         .put("nudgeX", prefs.getFloat("nudge.x", 0)).put("nudgeY", prefs.getFloat("nudge.y", 0))
                         .put("nudgeW", prefs.getFloat("nudge.w", 0))
                         .put("updateNote", prefs.getString("update.note", ""))
@@ -309,6 +310,8 @@ public class MainActivity extends Activity {
                 return "null";
             }
         }
+
+        @JavascriptInterface public void setNotifIsland(boolean on) { prefs.edit().putBoolean("notifs.island", on).apply(); }
 
         @JavascriptInterface public String language() { return Tr.code(); }
         @JavascriptInterface public String languageChoice() { return Tr.choice(); }

@@ -59,6 +59,8 @@ final class Settings: ObservableObject {
     @Published var peekDuration = number("peekDuration", 2) { didSet { save(peekDuration, "peekDuration") } }
 
     // Alertes
+    @Published var notifications = bool("notifications", true) { didSet { save(notifications, "notifications") } }
+    @Published var closeBanners = bool("closeBanners", false) { didSet { save(closeBanners, "closeBanners") } }
     @Published var battery = bool("battery", true) { didSet { save(battery, "battery") } }
     @Published var batteryDuration = number("batteryDuration", 3) { didSet { save(batteryDuration, "batteryDuration") } }
     @Published var lowPowerNotice = bool("lowPowerNotice", true) { didSet { save(lowPowerNotice, "lowPowerNotice") } }

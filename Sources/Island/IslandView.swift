@@ -36,10 +36,20 @@ struct IslandView: View {
             ? CGPoint(x: playerWidth - screen.sidePad - 22 + slide, y: top + 11)     // haut de la pochette
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
-        let notice = open ? nil : model.notice
+        let banner = open ? nil : model.banner
+        let notice = open || banner != nil ? nil : model.notice
 
         ZStack(alignment: .topLeading) {
             shape.fill(.black)
+
+            if let banner {
+                BannerView(banner: banner)
+                    .padding(.horizontal, screen.sidePad)
+                    .frame(width: size.width, height: 50)
+                    .offset(y: height + 1)
+                    .id(banner.id)
+                    .transition(.opacity)
+            }
 
             if let notice {
                 NoticeView(notice: notice, gap: screen.noticeGap, side: side + 2)
@@ -103,7 +113,7 @@ struct IslandView: View {
                 .transition(.opacity)
             }
 
-            if !open, notice == nil, model.peeking, model.showsWings, let track = model.track {
+            if !open, notice == nil, banner == nil, model.peeking, model.showsWings, let track = model.track {
                 Text(track.artist.isEmpty ? track.title : "\(track.title) · \(track.artist)")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
@@ -114,11 +124,11 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if let track = model.track, open || (model.showsWings && notice == nil) {
+            if let track = model.track, open || (model.showsWings && notice == nil && banner == nil) {
                 Button {
                     if open { OpenSource.open(track, .track) } else { expand() }
                 } label: {
-                    Artwork(image: track.artwork)
+                    FlipArtwork(image: track.artwork, key: track.bundleID + "|" + track.title, playing: track.isPlaying || !open)
                         .frame(width: art.width, height: art.height)
                         .clipShape(RoundedRectangle(cornerRadius: open ? 12 : 5, style: .continuous))
                 }
@@ -126,7 +136,7 @@ struct IslandView: View {
                 .offset(x: artOrigin.x, y: artOrigin.y)
 
                 if open || !settings.noCompactWaveform {
-                    Equalizer(playing: track.isPlaying, colors: barColors(track))
+                    SwapEqualizer(playing: track.isPlaying, colors: barColors(track), key: track.bundleID + "|" + track.title)
                         .frame(width: 22, height: 14)
                         .offset(x: barsOrigin.x, y: barsOrigin.y)
                 }
@@ -145,7 +155,7 @@ struct IslandView: View {
         .overlay { if settings.contrastOutline { shape.stroke(.white.opacity(0.18), lineWidth: 1) } }
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
-        .onTapGesture { expand() }
+        .onTapGesture { if !open, model.banner != nil { model.openBanner() } else { expand() } }
         .offset(x: screen.shift(model))          // l'agenda ouvert : l'îlot grandit vers la droite, son bord gauche reste
         .padding(.top, screen.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

@@ -42,6 +42,15 @@ public class PhoneWatch extends NotificationListenerService {
         super.onDestroy();
     }
 
+    // Les notifications des autres apps, montrées dans l'îlot (voir NotifCard).
+    @Override public void onNotificationPosted(android.service.notification.StatusBarNotification sbn, RankingMap map) {
+        if (sbn != null) main.post(() -> NotifCard.posted(this, sbn, map));
+    }
+
+    @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification sbn) {
+        main.post(() -> NotifCard.removed(sbn));
+    }
+
     private void stopWatching() {
         for (Map.Entry<String, MediaController> entry : controllers.entrySet())
             entry.getValue().unregisterCallback(watching.get(entry.getKey()));

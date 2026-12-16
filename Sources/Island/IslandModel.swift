@@ -104,6 +104,9 @@ final class IslandScreen: ObservableObject {
         let wing = model.showsWings ? Theme.wing : 0
         let flare = pill ? 0 : Theme.collapsedCorners.top
         var size = CGSize(width: adjustedNotch.width + 2 * (wing + flare), height: adjustedNotch.height)
+        if model.banner != nil {
+            return CGSize(width: Theme.expandedWidth, height: adjustedNotch.height + 58)
+        }
         if model.notice != nil {
             size.width = noticeGap + 2 * (Theme.noticeWing + flare)
         } else if model.peeking && model.showsWings {
@@ -170,6 +173,10 @@ final class IslandModel: ObservableObject {
     }
 
     @Published var notice: Notice?
+    /// Une notification du Mac, montrée sous l'encoche (voir BannerWatch).
+    @Published var banner: Banner?
+    var bannerWork: DispatchWorkItem?
+    var banners: BannerWatch?
     /// Évènements du jour, relus à chaque ouverture de l'îlot.
     @Published var events: [DayEvent] = []
     var demoCalendar = false
@@ -273,6 +280,7 @@ final class IslandModel: ObservableObject {
         watchOutput()
         agenda = Agenda(model: self)
         hudKeys = HudKeys(model: self)
+        banners = BannerWatch(model: self)
     }
 
     var openIslands = 0
@@ -292,6 +300,7 @@ final class IslandModel: ObservableObject {
     var queuePoll: Timer?
     /// Le titre qu'on vient de placer : il passe au-dessus des autres pendant qu'il glisse.
     @Published var queueJustMoved: String?
+    var queueGlideTimer: Timer?
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
     @Published var searchHits: [Search.Hit] = []
     @Published var searchAdded: Set<String> = []

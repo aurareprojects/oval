@@ -113,7 +113,7 @@ extension IslandModel {
             let next = NowQueue.upcoming(state.items, current: track?.title)
             // Un titre joué ou retiré perd sa pastille (mais une liste vide, pas encore lue, ne doit rien effacer).
             if !next.isEmpty { queueMarked.formIntersection(next.map(\.key)) }
-            if next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
+            if queueDrag == nil, next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
         }
     }
 
@@ -135,7 +135,7 @@ extension IslandModel {
     func isMarked(_ item: NowQueue.Item) -> Bool { item.manual || queueMarked.contains(item.key) }
 
     /// Place `item` à l'indice `to` de la liste affichée (0 : juste après le titre en cours).
-    func queueMove(_ item: NowQueue.Item, to: Int) {
+    func queueMove(_ item: NowQueue.Item, to: Int, animated: Bool = true) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }), let current = queueCurrentKey else { return }
         var list = queue
         list.remove(at: from)
@@ -143,7 +143,10 @@ extension IslandModel {
         // Déjà à cette place : on l'épingle quand même (pastille + ordre envoyé à Music), pour qu'elle y reste.
         let after = to == 0 ? current : list[to - 1].key
         list.insert(item, at: to)
-        if to != from { withAnimation(Theme.open) { queueJustMoved = item.key; queue = list } }
+        if to != from {
+            if animated { withAnimation(Theme.open) { queueJustMoved = item.key; queue = list } }
+            else { queue = list }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.queueJustMoved = nil }
         queueMarked.insert(item.key)
         if piloted {
@@ -155,15 +158,48 @@ extension IslandModel {
         }
     }
 
+    /// La ligne va à sa place comme si un doigt la tirait : elle glisse, les autres s'écartent à son passage.
+    func queueGlide(_ item: NowQueue.Item, to target: Int) {
+        guard queueGlideTimer == nil, queueDrag == nil,
+              let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
+        let to = min(max(target, 0), queue.count - 1)
+        guard to != from else { return queueMove(item, to: to) }
+        queueDrag = (item.key, from, 0)
+        let start = Date().addingTimeInterval(0.2)      // le temps que la ligne balayée revienne
+        let duration = min(0.75, 0.38 + 0.05 * Double(abs(to - from)))
+        let timer = Timer(timeInterval: 1 / 120, repeats: true) { [weak self] timer in
+            guard let self else { return timer.invalidate() }
+            let t = min(max(Date().timeIntervalSince(start) / duration, 0), 1)
+            let eased = t * t * t * (t * (6 * t - 15) + 10)
+            guard self.queueDrag?.key == item.key else {      // liste fermée entre-temps
+                timer.invalidate()
+                self.queueGlideTimer = nil
+                return
+            }
+            self.queueDrag = (item.key, from, CGFloat(Double(to - from) * eased) * UpNextPanel.row)
+            guard t >= 1 else { return }
+            timer.invalidate()
+            self.queueGlideTimer = nil
+            var cut = Transaction()
+            cut.disablesAnimations = true
+            withTransaction(cut) {
+                self.queueDrag = nil
+                self.queueMove(item, to: to, animated: false)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        queueGlideTimer = timer
+    }
+
     /// « En premier » : juste après le titre en cours.
-    func queueMoveFirst(_ item: NowQueue.Item) { queueMove(item, to: 0) }
+    func queueMoveFirst(_ item: NowQueue.Item) { queueGlide(item, to: 0) }
 
     /// « En dernier » : après les titres déjà remontés à la main (avant le reste de la file).
     func queueMoveLast(_ item: NowQueue.Item) {
         let others = queue.filter { $0.key != item.key }
         let block = others.prefix { isMarked($0) }.count
         // Déjà au bout du bloc : rien à faire.
-        queueMove(item, to: block)
+        queueGlide(item, to: block)
     }
 
     // Geste en cours sur la liste : glisser une ligne (poignée) ou la balayer vers la droite.

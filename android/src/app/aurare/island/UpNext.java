@@ -380,17 +380,21 @@ final class UpNext {
 
         if (result) {
             boolean done = added.contains(s.title);
-            TextView plus = text(done ? Tokens.SUBTITLE : 20, done ? colors[0] : Color.WHITE, done ? Tr.t(Tokens.ADDED) : "+");
+            // Le « + » devient une coche une fois le titre ajouté.
+            TextView plus = text(done ? 15 : 20, done ? Color.BLACK : Color.WHITE, done ? "✓" : "+");
             plus.setGravity(Gravity.CENTER);
-            if (done) row.addView(plus, new LinearLayout.LayoutParams(-2, -1));
-            else {
-                GradientDrawable round = new GradientDrawable();
-                round.setShape(GradientDrawable.OVAL);
-                round.setColor(0x1FFFFFFF);
-                plus.setBackground(round);
-                plus.setOnClickListener(v -> add(s, true));
-                row.addView(plus, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+            GradientDrawable round = new GradientDrawable();
+            round.setShape(GradientDrawable.OVAL);
+            round.setColor(done ? colors[0] : 0x1FFFFFFF);
+            plus.setBackground(round);
+            if (!done) plus.setOnClickListener(v -> add(s, true));
+            else if (s.title.equals(justAdded)) {
+                justAdded = null;
+                plus.setScaleX(.3f); plus.setScaleY(.3f); plus.setRotation(-90);
+                plus.animate().scaleX(1).scaleY(1).rotation(0).setDuration(420)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
             }
+            row.addView(plus, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
         }
 
         if (!result && marked(s)) {
@@ -417,10 +421,10 @@ final class UpNext {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
             LinearLayout actions = new LinearLayout(ctx);
             actions.setGravity(Gravity.CENTER_VERTICAL);
-            actions.addView(glyphButton(true, v -> { closeRow(); if (result) add(s, false); else place(s, 0); }), new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+            actions.addView(glyphButton(true, v -> { closeRow(); if (result) add(s, false); else glide(s, 0); }), new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
             second.leftMargin = dp(Tokens.ACTION_GAP);
-            actions.addView(glyphButton(false, v -> { closeRow(); if (result) add(s, true); else place(s, lastIndexFor(s)); }), second);
+            actions.addView(glyphButton(false, v -> { closeRow(); if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
             FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL);
             al.leftMargin = 0;   // aligné sur la pochette ; c'est la ligne qui glisse assez loin pour les laisser libres
             holder.addView(actions, al);
@@ -502,6 +506,50 @@ final class UpNext {
         return n;
     }
 
+    /** La ligne va à sa place comme si un doigt la tirait : elle glisse, les autres s'écartent à son passage. */
+    private void glide(Song s, int target) {
+        if (dragging) return;
+        final int src = queue.indexOf(s), to = Math.max(0, Math.min(target, queue.size() - 1));
+        if (src < 0) return;
+        if (to == src) { place(s, to); return; }
+        final View row = rows.getChildAt(src);
+        if (row == null) { place(s, to); return; }
+        final int rowH = dp(ROW), count = rows.getChildCount();
+        dragging = true;
+        row.setTranslationZ(dp(8));
+        android.animation.ValueAnimator move = android.animation.ValueAnimator.ofFloat(0, (to - src) * rowH);
+        move.setStartDelay(200);                                   // le temps que la ligne balayée revienne
+        move.setDuration(Math.min(750, 380 + 50 * Math.abs(to - src)));
+        move.setInterpolator(new android.view.animation.PathInterpolator(.5f, 0, .2f, 1));
+        final int[] over = {src};
+        move.addUpdateListener(a -> {
+            float dy = (float) a.getAnimatedValue();
+            row.setTranslationY(dy);
+            int now = src + Math.round(dy / rowH);
+            if (now == over[0]) return;
+            over[0] = now;
+            for (int i = 0; i < count; i++) {
+                View other = rows.getChildAt(i);
+                if (other == null || other == row) continue;
+                float shift = 0;
+                if (src < now && i > src && i <= now) shift = -rowH;
+                if (src > now && i < src && i >= now) shift = rowH;
+                other.animate().translationY(shift).setDuration(160).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }
+        });
+        move.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                // Laisser les dernières lignes finir de s'écarter, puis poser la vraie liste.
+                main.postDelayed(() -> {
+                    dragging = false;
+                    for (Song now : queue) if (now.key.equals(s.key)) { place(now, to); slideNext = false; return; }
+                    draw();
+                }, 170);
+            }
+        });
+        move.start();
+    }
+
     /** Place le titre à cet indice, même s'il y est déjà (il est alors épinglé : pastille et ordre renvoyé à Music). */
     private void place(Song s, int to) {
         int from = queue.indexOf(s);
@@ -551,8 +599,11 @@ final class UpNext {
         } catch (Exception ignored) {
         }
         added.add(s.title);
+        justAdded = s.title;
         draw();
     }
+
+    private String justAdded;
 
     // --- Réordonner ----------------------------------------------------------------------
 

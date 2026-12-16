@@ -302,17 +302,21 @@ private struct SearchRow: View {
                     Text(hit.artist).font(.system(size: Tokens.subtitle)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                if added {
-                    Text(tr(Tokens.added)).font(.system(size: Tokens.subtitle, weight: .semibold)).foregroundStyle(tint)
-                } else {
-                    Button { model.searchAdd(hit, last: true); model.queueCloseReveal() } label: {
-                        Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                            .frame(width: Tokens.action, height: Tokens.action)
-                            .background(Color.white.opacity(0.12), in: Circle())
-                            .contentShape(Circle())
+                // Le « + » devient une coche une fois le titre ajouté.
+                Button { if !added { model.searchAdd(hit, last: true); model.queueCloseReveal() } } label: {
+                    ZStack {
+                        Image(systemName: "plus").foregroundStyle(.white)
+                            .opacity(added ? 0 : 1).scaleEffect(added ? 0.3 : 1).rotationEffect(.degrees(added ? 90 : 0))
+                        Image(systemName: "checkmark").foregroundStyle(.black)
+                            .opacity(added ? 1 : 0).scaleEffect(added ? 1 : 0.3).rotationEffect(.degrees(added ? 0 : -90))
                     }
-                    .buttonStyle(.plain).help(tr(Tokens.last))
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: Tokens.action, height: Tokens.action)
+                    .background(added ? tint : Color.white.opacity(0.12), in: Circle())
+                    .contentShape(Circle())
+                    .animation(.spring(response: 0.4, dampingFraction: 0.65), value: added)
                 }
+                .buttonStyle(.plain).help(tr(added ? Tokens.added : Tokens.last))
             }
             .padding(.leading, 2)
             .frame(height: UpNextPanel.row)

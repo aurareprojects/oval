@@ -26,8 +26,8 @@ const icons = {
   quiet: [["M5 9.5v5h3l4.500 4V5.500L8 9.500z", 1.400, true]],
   loud: [["M4 9.500v5h3l4.500 4V5.500L7 9.500z", 1.400, true], ["M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11", 1.800]],
   grip: [["M5 9h14M5 15h14", 1.800]],
-  heart: [["M12 19.500C6.500 15.600 4 12.700 4 9.500A4.200 4.200 0 0 1 12 7.600a4.200 4.200 0 0 1 8 1.900c0 3.200-2.500 6.100-8 10z", 1.800, true]],
-  heartline: [["M12 19.500C6.500 15.600 4 12.700 4 9.500A4.200 4.200 0 0 1 12 7.600a4.200 4.200 0 0 1 8 1.900c0 3.200-2.500 6.100-8 10z", 1.900]],
+  heart: [["M19.963 8.49c-.125-.942-.582-1.73-1.32-2.282a3.553 3.553 0 0 0-2.85-.694c-.756.133-1.472.475-2.115.928A8.405 8.405 0 0 0 12 8.036a8.405 8.405 0 0 0-1.678-1.594c-.643-.453-1.36-.795-2.115-.928a3.553 3.553 0 0 0-2.85.694c-.738.551-1.195 1.34-1.32 2.282-.258 1.947.88 4.185 2.034 5.628a16.74 16.74 0 0 0 2.375 2.437 12.87 12.87 0 0 0 3.034 1.896c.161.071.348.095.52.095.172 0 .359-.024.52-.095a12.957 12.957 0 0 0 3.154-1.997 16.84 16.84 0 0 0 2.255-2.336c1.154-1.443 2.292-3.681 2.034-5.628Z", 1.800, true]],
+  heartline: [["M19.963 8.49c-.125-.942-.582-1.73-1.32-2.282a3.553 3.553 0 0 0-2.85-.694c-.756.133-1.472.475-2.115.928A8.405 8.405 0 0 0 12 8.036a8.405 8.405 0 0 0-1.678-1.594c-.643-.453-1.36-.795-2.115-.928a3.553 3.553 0 0 0-2.85.694c-.738.551-1.195 1.34-1.32 2.282-.258 1.947.88 4.185 2.034 5.628a16.74 16.74 0 0 0 2.375 2.437 12.87 12.87 0 0 0 3.034 1.896c.161.071.348.095.52.095.172 0 .359-.024.52-.095a12.957 12.957 0 0 0 3.154-1.997 16.84 16.84 0 0 0 2.255-2.336c1.154-1.443 2.292-3.681 2.034-5.628Z", 1.900]],
   // Spotify : « + » dans un rond, puis rond plein avec la coche découpée dedans.
   save: [["M12 3.500a8.500 8.500 0 1 0 0 17a8.500 8.500 0 1 0 0-17z", 1.800], ["M12 8.200v7.600M8.200 12h7.600", 1.800]],
   saved: [["M12 2.500a9.500 9.500 0 1 0 0 19a9.500 9.500 0 1 0 0-19zM16.700 8.300l-6.200 6.200-3.200-3.200-1.500 1.500 4.700 4.700 7.700-7.700z", 0, true]],
@@ -787,6 +787,12 @@ function drawSettings() {
   $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour · " + app.build : "";
   for (const axis of ["X", "Y", "W"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
   $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";
+  $("notifIslandState").textContent = app.notifIsland ? "Activé" : "Désactivé";
+  $("notifIslandRow").onclick = () => {
+    const on = !appInfo().notifIsland;
+    OvalApp.setNotifIsland(on);
+    $("notifIslandState").textContent = on ? "Activé" : "Désactivé";
+  };
   $("overlayState").textContent = app.overlay ? "Autorisé ›" : "Refusé ›";
   $("listenerState").textContent = app.listener ? "Autorisé ›" : "Refusé ›";
   $("notifState").textContent = app.notifications ? "Autorisées ›" : "Refusées ›";
@@ -1037,7 +1043,7 @@ const EN = {
   "Voir ce que permet l'app qui joue": "See what the playing app allows", "Diagnostic ›": "Diagnostics ›",
   "Îlot du système": "System island", "Notifications en direct": "Live notifications", "Écran de verrouillage": "Lock screen",
   "Ouvrir ›": "Open ›", "Position de l'îlot": "Island position", "Monter / descendre": "Up / down", "Gauche / droite": "Left / right",
-  "Largeur de la pilule": "Pill width", "Remettre par défaut": "Reset to default", "Autorisations": "Permissions",
+  "Largeur de la pilule": "Pill width", "Remettre par défaut": "Reset to default", "Autorisations": "Permissions", "Notifications dans l'îlot": "Notifications in the island", "Activé": "On", "Désactivé": "Off",
   "Îlot au-dessus de la barre d'état": "Island above the status bar", "Îlot par-dessus les applis": "Island over apps",
   "Lire ce que joue le téléphone": "Read what the phone plays", "Notifications": "Notifications", "Réseau local": "Local network",
   "Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.": "A test pill shows at the top while this screen is open: line it up with the camera.",

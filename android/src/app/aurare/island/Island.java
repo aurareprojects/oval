@@ -453,6 +453,13 @@ final class Island {
         main.removeCallbacks(tightenRun);
         openSpring.stop();
         queueSpring.stop();
+        // La prochaine fenêtre repart de zéro : rien ne doit rester de celle-ci.
+        openSpring.x = openSpring.v = 0;
+        queueSpring.x = queueSpring.v = 0;
+        open = 0;
+        page = 0;
+        pageT = 0;
+        typing = false;
         // Disparition : la pilule rentre dans la caméra avant que la fenêtre ne soit retirée.
         final View gone = host;
         final View pillGone = island;
@@ -556,6 +563,7 @@ final class Island {
     }
 
     private void build() {
+        swap = null;
         host = new FrameLayout(ctx);
         host.setClipChildren(false);
         host.setClipToPadding(false);
@@ -590,7 +598,10 @@ final class Island {
         b.rightMargin = dp(10);
         pill.addView(pillBars, b);
         island.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        pill.setOnClickListener(v -> setExpanded(true));
+        pill.setOnClickListener(v -> {
+            if (expanded && open < 0.05f) expanded = false;     // état resté de travers : un toucher doit toujours ouvrir
+            setExpanded(true);
+        });
 
         // Déplié : le lecteur.
         box = new LinearLayout(ctx);
@@ -833,17 +844,28 @@ final class Island {
         }
     }
 
+    private CoverSwap swap;
+
     private void draw(Now now) {
+        if (swap == null) swap = new CoverSwap(new View[]{art, pillArt}, new View[]{bars, pillBars});
+        swap.update(now.mac + "|" + now.title, () -> { if (shown && last != null) draw(last); });
+        boolean hold = swap.holding;
         int[] colors = colors(now);
-        pillArt.setImageBitmap(now.art);
-        art.setImageBitmap(now.art);
+        if (!hold) {
+            pillArt.setImageBitmap(now.art);
+            art.setImageBitmap(now.art);
+        }
+        float rest = now.playing || now.file ? 1f : .92f;      // en pause, la pochette se retire un peu (comme sur le Mac)
+        if (art.getScaleX() != rest) art.animate().scaleX(rest).scaleY(rest).setDuration(300).start();
         if (now.art == null) {
             pillArt.setBackgroundColor(0x1FFFFFFF);
             art.setBackgroundColor(0x1FFFFFFF);
         }
         upNext.look(colors);
-        pillBars.setLook(colors);
-        bars.setLook(colors);
+        if (!hold) {
+            pillBars.setLook(colors);
+            bars.setLook(colors);
+        }
         pillBars.setVisibility(wave ? View.VISIBLE : View.INVISIBLE);
         pillBars.run(now.playing && wave && !expanded);
         bars.run(now.playing && expanded);
@@ -888,8 +910,15 @@ final class Island {
         feedQueue(now);
         star.setVisibility(showFavorite && now.favorite != null ? View.VISIBLE : View.GONE);
         if (now.favorite != null) {
-            setIcon(star, now.favorite ? "sym_star_fill" : "sym_star", 14);
-            star.setColorFilter(Color.WHITE);
+            boolean deezer = now.mac ? "com.deezer.deezer-desktop".equals(now.appBundle) : "deezer.android.app".equals(now.app);
+            if (deezer) {                       // le coeur de Deezer, comme sur le Mac
+                star.setImageResource(now.favorite ? R.drawable.heart_fill : R.drawable.heart_line);
+                star.setPadding(dp(8.5f), dp(6.5f), dp(8.5f), dp(6.5f));
+                star.setColorFilter(now.favorite ? 0xFFA238FF : Color.WHITE);
+            } else {
+                setIcon(star, now.favorite ? "sym_star_fill" : "sym_star", 14);
+                star.setColorFilter(Color.WHITE);
+            }
         }
         copyB.setVisibility(showCopy ? View.VISIBLE : View.GONE);
         shuffleB.setVisibility(showShuffle && now.shuffle != null ? View.VISIBLE : View.INVISIBLE);

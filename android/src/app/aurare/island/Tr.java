@@ -23,6 +23,8 @@ final class Tr {
         add("Reçu du Mac", "Received from the Mac"); add("Envoi au Mac", "Sending to the Mac"); add("Envoyé au Mac", "Sent to the Mac");
         add("Enregistré dans Téléchargements", "Saved in Downloads"); add("N'est pas arrivé", "Didn't arrive");
         add("Impossible d'ouvrir l'application", "Can't open the app");
+        add("Répondre", "Reply");
+        add("La réponse n'est pas partie", "The reply wasn't sent");
         add("Aucune appli pour ouvrir ce fichier", "No app can open this file");
         add("Rien à envoyer", "Nothing to send"); add("Mirror n'est pas relié au Mac", "Mirror isn't linked to the Mac");
         add("Réglage de la position", "Position setup");
