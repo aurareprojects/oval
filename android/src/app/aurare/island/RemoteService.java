@@ -1,5 +1,9 @@
 package app.aurare.island;
 
+import android.content.Context;
+
+import android.os.Build;
+
 import android.app.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
@@ -266,6 +270,15 @@ public class RemoteService extends Service {
         }
     };
 
+    private final android.content.BroadcastReceiver louder = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            int stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1);
+            if (stream != android.media.AudioManager.STREAM_MUSIC || island == null) return;
+            int now = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1);
+            if (now != intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", now)) island.aside(2500);
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
@@ -297,6 +310,10 @@ public class RemoteService extends Service {
             }
         };
         session.setActive(true);
+        // Les boutons de volume quand c'est le téléphone qui joue : même chose.
+        IntentFilter loud = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(louder, loud, Context.RECEIVER_EXPORTED);
+        else registerReceiver(louder, loud);
         IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_ON);
         screen.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(wake, screen);
@@ -346,7 +363,8 @@ public class RemoteService extends Service {
         images.shutdownNow();
         main.removeCallbacks(lost);
         mic.stop();
-        try { unregisterReceiver(wake); } catch (RuntimeException ignored) { }
+        try { try { unregisterReceiver(louder); } catch (RuntimeException ignored) { }
+        unregisterReceiver(wake); } catch (RuntimeException ignored) { }
         try { getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(network); } catch (RuntimeException ignored) { }
         macIdle = true;
         if (instance == this) instance = null;

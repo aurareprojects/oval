@@ -1,5 +1,7 @@
 package app.aurare.island;
 
+import android.os.Build;
+
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
@@ -546,21 +548,42 @@ final class Island {
         applyCovered();
     }
 
-    /** Le panneau de volume du système s'affiche (derrière l'îlot) : on s'efface un instant pour qu'on le voie. */
+    /**
+     * Le panneau de volume du système s'affiche, et notre fenêtre est au-dessus de lui. L'îlot ne bouge pas et ne se
+     * ferme pas : on découpe la place de la barre de volume dans notre dessin, et on laisse passer les doigts vers elle.
+     */
     void aside(long ms) {
-        asideCovered = true;
-        applyCovered();
+        if (!shown || host == null || !(expanded || notif != null)) return;   // la petite pilule ne la gêne pas
         main.removeCallbacks(asideEnd);
         main.postDelayed(asideEnd, ms);
+        if (asideOn) return;
+        asideOn = true;
+        applyCovered();
+        findHole.run();
+        main.postDelayed(findHole, 120);         // le panneau arrive en glissant
+        main.postDelayed(findHole, 450);
     }
 
-    private final Runnable asideEnd = () -> { asideCovered = false; applyCovered(); };
-    private boolean shadeCovered, asideCovered;
+    private boolean shadeCovered, asideOn;
+    private android.graphics.Rect hole;
+
+    private final Runnable findHole = () -> {
+        if (!asideOn || host == null) return;
+        hole = IslandService.volumeBar();
+        if (hole == null) {
+            // Pas trouvée : là où Android la met, contre le bord droit.
+            android.util.DisplayMetrics m = host.getResources().getDisplayMetrics();
+            hole = new android.graphics.Rect(m.widthPixels - dp(72), 0, m.widthPixels, (int) (m.heightPixels * .6f));
+        } else hole.inset(-dp(10), -dp(10));
+        host.invalidate();
+    };
+
+    private final Runnable asideEnd = () -> { asideOn = false; hole = null; applyCovered(); if (host != null) host.invalidate(); };
 
     private void applyCovered() {
-        boolean covered = shadeCovered || asideCovered;
+        boolean covered = shadeCovered && !asideOn;
         if (!shown || host == null || params == null) return;
-        if (covered) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        if (covered || asideOn) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try {
             wm.updateViewLayout(host, params);
@@ -696,7 +719,20 @@ final class Island {
 
     private void build() {
         swap = null;
-        host = new FrameLayout(ctx);
+        host = new FrameLayout(ctx) {
+            @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
+                if (hole == null) { super.dispatchDraw(canvas); return; }
+                int[] at = new int[2];
+                getLocationOnScreen(at);
+                android.graphics.Path cut = new android.graphics.Path();
+                float r = dp(28);
+                cut.addRoundRect(hole.left - at[0], hole.top - at[1], hole.right - at[0], hole.bottom - at[1], r, r, android.graphics.Path.Direction.CW);
+                canvas.save();
+                if (Build.VERSION.SDK_INT >= 26) canvas.clipOutPath(cut);
+                super.dispatchDraw(canvas);
+                canvas.restore();
+            }
+        };
         host.setClipChildren(false);
         host.setClipToPadding(false);
         island = new FrameLayout(ctx) {
@@ -890,7 +926,7 @@ final class Island {
                 if (e.getAction() == MotionEvent.ACTION_UP) pill.performClick();
                 return e.getAction() != MotionEvent.ACTION_OUTSIDE;
             }
-            if (e.getAction() == MotionEvent.ACTION_OUTSIDE && expanded && !typing) setExpanded(false);
+            if (e.getAction() == MotionEvent.ACTION_OUTSIDE && expanded && !typing && !asideOn) setExpanded(false);
             // Un toucher dans la fenêtre mais à côté de l'îlot referme aussi (pas seulement le glissé vers le haut).
             if (e.getAction() == MotionEvent.ACTION_DOWN && expanded) {
                 int[] at = new int[2];
@@ -1156,7 +1192,7 @@ final class Island {
 
     /** Faux : l'îlot n'est pas à l'écran (la carte s'affichera dans sa propre fenêtre). */
     boolean showNotif(View content) {
-        if (!shown || island == null || shadeCovered || asideCovered || fileNow != null) return false;
+        if (!shown || island == null || shadeCovered || asideOn || fileNow != null) return false;
         if (notif != null) island.removeView(notif);
         if (expanded) setExpanded(false);
         notif = content;
