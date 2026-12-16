@@ -810,6 +810,12 @@ final class Island {
 
         // Un toucher à côté referme ; un glissé vers le haut aussi.
         host.setOnTouchListener((v, e) -> {
+            // Fermé, la fenêtre déborde un peu de la pilule : un doigt posé juste à côté l'ouvre aussi
+            // (sinon ce toucher était avalé sans rien faire, ni ici ni dans l'app derrière).
+            if (!expanded && notif == null && fileNow == null) {
+                if (e.getAction() == MotionEvent.ACTION_UP) pill.performClick();
+                return e.getAction() != MotionEvent.ACTION_OUTSIDE;
+            }
             if (e.getAction() == MotionEvent.ACTION_OUTSIDE && expanded && !typing) setExpanded(false);
             // Un toucher dans la fenêtre mais à côté de l'îlot referme aussi (pas seulement le glissé vers le haut).
             if (e.getAction() == MotionEvent.ACTION_DOWN && expanded) {

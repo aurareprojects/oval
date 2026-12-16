@@ -66,13 +66,14 @@ extension IslandModel {
 
     /// Ajoute un résultat à la file : juste après le titre en cours, ou (`last`) après ceux ajoutés à la main.
     func searchAdd(_ hit: Search.Hit, last: Bool) {
+        // Coché dès le clic, sans attendre la réponse : un second clic ne doit pas l'ajouter deux fois.
+        guard searchAdded.insert(hit.key).inserted else { return }
         let insert = { [weak self] (id: String) in
             let before = Set(self?.queue.map(\.key) ?? []) .union(self?.queueCurrentKey.map { [$0] } ?? [])
             NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
                 DispatchQueue.main.async {
                     guard let self else { return }
                     state.items.filter { !before.contains($0.key) }.forEach { self.mark($0.key) }
-                    self.searchAdded.insert(hit.key)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.loadQueue() }
                 }
             }
@@ -80,12 +81,15 @@ extension IslandModel {
         if piloted {
             return players.deezer.add(hit.storeID, last: last) { [weak self] ok in
                 guard let self else { return }
-                if ok { self.searchAdded.insert(hit.key) }
+                if !ok { self.searchAdded.remove(hit.key) }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.loadQueue() }
             }
         }
         if !hit.storeID.isEmpty { return insert(hit.storeID) }
-        Search.storeID(of: hit) { id in if let id { insert(id) } }
+        Search.storeID(of: hit) { [weak self] id in
+            if let id { return insert(id) }
+            DispatchQueue.main.async { _ = self?.searchAdded.remove(hit.key) }
+        }
     }
 
 

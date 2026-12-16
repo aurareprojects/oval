@@ -385,7 +385,7 @@ private struct SearchRow: View {
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .frame(width: Tokens.action, height: Tokens.action)
-                    .background(added ? tint : Color.white.opacity(0.12), in: Circle())
+                    .background(added ? Color.white : Color.white.opacity(0.12), in: Circle())
                     .contentShape(Circle())
                     .animation(.spring(response: 0.4, dampingFraction: 0.65), value: added)
                 }

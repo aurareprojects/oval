@@ -307,10 +307,17 @@ function closeChoice() {
   }
   return true;
 }
+let sent = { query: "", keys: new Set() };   // les résultats déjà ajoutés depuis cette recherche
 function place(key, last) {
   buzz();
   closeChoice();
-  if (query()) return send({ type: "queue_add", key, last });
+  if (query()) {
+    // Une seule fois par recherche : un second toucher ne l'ajoute pas deux fois.
+    if (sent.query !== query()) sent = { query: query(), keys: new Set() };
+    if (sent.keys.has(key)) return;
+    sent.keys.add(key);
+    return send({ type: "queue_add", key, last });
+  }
   // Déjà dans la file : on le déplace. « En dernier » : après les titres ajoutés à la main.
   let others = queue.items.filter(song => song.key !== key), block = 0;
   while (others[block]?.manual) block++;

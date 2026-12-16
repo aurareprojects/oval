@@ -23,8 +23,9 @@ import org.json.JSONObject;
  * (`queue_play`, `queue_move`, `search`…), servis ici par le lecteur du téléphone.
  *
  * - Apple Music sait tout faire : on lui envoie ses propres commandes de file (ajouter, déplacer, retirer).
- * - Deezer donne sa file et sait « joue celui-là », rien d'autre : l'ordre voulu est tenu ici (`order`), et à
- *   chaque changement de titre on envoie Deezer sur le bon.
+ * - Deezer donne sa file et sait « joue celui-là » (dans sa file, ou par son adresse deezer.com), rien d'autre :
+ *   l'ordre voulu est tenu ici (`order`), titres ajoutés compris, et à chaque changement de titre on envoie
+ *   Deezer sur le bon.
  */
 final class PhoneQueue {
     private PhoneQueue() { }
@@ -35,9 +36,6 @@ final class PhoneQueue {
     private static final String META = "com.apple.android.music.playback.metadata.";
     private static final int AFTER_CURRENT = 3, END_OF_ADDED = 10;   // où Apple insère
     private static final int BEFORE_TARGET = 0, AFTER_TARGET = 1;    // où Apple déplace
-    // L'ajout (et donc la recherche, le mix, l'album) : écrit, mais Apple l'a appliqué une fois puis ignoré.
-    // Éteint tant que ce n'est pas compris, pour ne pas montrer un « + » qui ne fait rien.
-    private static final boolean APPLE_ADD = false;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final java.util.concurrent.ExecutorService net = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -96,14 +94,32 @@ final class PhoneQueue {
         return out;
     }
 
+    /** Une ligne de la liste. */
+    private static final class Row {
+        String key, title, artist;
+        android.graphics.Bitmap icon;
+        Uri iconUri;
+        Long qid;        // son numéro dans la file de l'app ; null : la file de l'app ne le contient pas
+        String track;    // Deezer : le numéro du morceau chez Deezer, quand on le connaît
+    }
+
+    private static Row row(String pkg, MediaSession.QueueItem item) {
+        MediaDescription d = item.getDescription();
+        Row r = new Row();
+        r.key = keyOf(pkg, item);
+        r.title = String.valueOf(d.getTitle());
+        r.artist = d.getSubtitle() == null ? "" : String.valueOf(d.getSubtitle());
+        r.icon = d.getIconBitmap();
+        r.iconUri = d.getIconUri();
+        r.qid = item.getQueueId();
+        return r;
+    }
+
     /** La même, dans l'ordre à montrer. */
-    private static List<MediaSession.QueueItem> upcoming(MediaController c) {
-        if (!DEEZER.equals(c.getPackageName()) || order == null) return natural(c);
-        Map<Long, MediaSession.QueueItem> byId = new HashMap<>();
-        for (MediaSession.QueueItem item : c.getQueue() == null ? Collections.<MediaSession.QueueItem>emptyList() : c.getQueue())
-            byId.put(item.getQueueId(), item);
-        List<MediaSession.QueueItem> out = new ArrayList<>();
-        for (Long id : order) if (byId.containsKey(id)) out.add(byId.get(id));
+    private static List<Row> upcoming(MediaController c) {
+        if (DEEZER.equals(c.getPackageName()) && order != null) return new ArrayList<>(order);
+        List<Row> out = new ArrayList<>();
+        for (MediaSession.QueueItem item : natural(c)) out.add(row(c.getPackageName(), item));
         return out;
     }
 
@@ -114,19 +130,16 @@ final class PhoneQueue {
             String pkg = c == null ? "" : String.valueOf(c.getPackageName());
             artOut.clear();
             uriOut.clear();
-            if (c != null) for (MediaSession.QueueItem item : upcoming(c)) {
-                MediaDescription d = item.getDescription();
-                String key = keyOf(pkg, item);
+            if (c != null) for (Row r : upcoming(c)) {
                 // L'identifiant de la pochette porte le titre : le numéro de file seul est réutilisé d'une file à l'autre.
                 String art = "";
-                if (d.getIconBitmap() != null || d.getIconUri() != null) {
-                    String id = key + "|" + pkg + "|" + d.getTitle();
-                    if (d.getIconBitmap() != null) artOut.put(id, d.getIconBitmap()); else uriOut.put(id, d.getIconUri());
+                if (r.icon != null || r.iconUri != null) {
+                    String id = r.key + "|" + pkg + "|" + r.title;
+                    if (r.icon != null) artOut.put(id, r.icon); else uriOut.put(id, r.iconUri);
                     art = "pq:" + id;
                 }
-                items.put(new JSONObject().put("key", key).put("title", String.valueOf(d.getTitle()))
-                        .put("artist", d.getSubtitle() == null ? "" : String.valueOf(d.getSubtitle()))
-                        .put("art", art).put("manual", mine.contains(key)));
+                items.put(new JSONObject().put("key", r.key).put("title", r.title).put("artist", r.artist)
+                        .put("art", art).put("manual", mine.contains(r.key)));
             }
             PlaybackState st = c == null ? null : c.getPlaybackState();
             long actions = st == null ? 0 : st.getActions();
@@ -134,7 +147,7 @@ final class PhoneQueue {
             // Deezer sait « joue celui-là » sans le déclarer.
             boolean canPlay = isDeezer || (actions & PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM) != 0;
             out.put("app", pkg).put("current", "").put("items", items).put("canPlay", canPlay)
-                    .put("canAdd", isApple && APPLE_ADD).put("canLaunch", isApple && APPLE_ADD)
+                    .put("canAdd", isApple || isDeezer).put("canLaunch", isApple || isDeezer)
                     .put("canMove", isApple || (isDeezer && canPlay)).put("canRemove", isApple || (isDeezer && canPlay));
         } catch (Exception ignored) {
         }
@@ -155,15 +168,21 @@ final class PhoneQueue {
                 case "queue_move": move(c, key, m.optString("after")); break;
                 case "queue_remove": remove(c, key); break;
                 case "queue_clear":
-                    for (MediaSession.QueueItem item : upcoming(c)) {
-                        String k = keyOf(pkg, item);
-                        if (mine.contains(k)) remove(c, k);
-                    }
+                    for (Row r : upcoming(c)) if (mine.contains(r.key)) remove(c, r.key);
                     mine.clear();
                     break;
-                case "search": if (isApple) search(m.optString("q"), found); break;
-                case "queue_add": if (isApple) add(c, new String[]{key}, m.optBoolean("last") ? END_OF_ADDED : AFTER_CURRENT, null); break;
-                case "queue_launch": if (isApple) launch(c, key, m.optString("kind")); break;
+                case "search":
+                    if (isApple) search(m.optString("q"), found);
+                    else if (DEEZER.equals(pkg)) deezerSearch(m.optString("q"), found);
+                    break;
+                case "queue_add":
+                    if (isApple) add(c, new String[]{key}, m.optBoolean("last") ? END_OF_ADDED : AFTER_CURRENT, null);
+                    else if (DEEZER.equals(pkg)) deezerAdd(c, key, m.optBoolean("last"));
+                    break;
+                case "queue_launch":
+                    if (isApple) launch(c, key, m.optString("kind"));
+                    else if (DEEZER.equals(pkg)) deezerLaunch(c, key, m.optString("kind"));
+                    break;
                 default: break;
             }
         } catch (RuntimeException ignored) {
@@ -177,13 +196,18 @@ final class PhoneQueue {
     }
 
     private static void play(MediaController c, String key) {
+        mine.remove(key);
+        if (order != null && DEEZER.equals(c.getPackageName())) {
+            Row r = orderRow(key);
+            if (r != null) {
+                order.remove(r);
+                playRow(c, r);
+                RemoteService.phoneChanged();
+                return;
+            }
+        }
         MediaSession.QueueItem item = find(c, key);
         if (item == null) return;
-        if (order != null && DEEZER.equals(c.getPackageName())) {
-            order.remove(Long.valueOf(item.getQueueId()));
-            expected = item.getQueueId();
-        }
-        mine.remove(key);
         c.getTransportControls().skipToQueueItem(item.getQueueId());
     }
 
@@ -207,10 +231,11 @@ final class PhoneQueue {
             c.sendCommand(CMD + "MOVE_QUEUE_ITEM", args, null);
         } else if (DEEZER.equals(c.getPackageName())) {
             take(c);
-            Long id = Long.valueOf(key);
-            if (!order.remove(id)) return;
-            int at = after.isEmpty() ? 0 : order.indexOf(Long.valueOf(after)) + 1;
-            order.add(at, id);
+            Row r = orderRow(key);
+            if (r == null) return;
+            order.remove(r);
+            Row previous = orderRow(after);
+            order.add(previous == null ? 0 : order.indexOf(previous) + 1, r);
             RemoteService.phoneChanged();
         }
     }
@@ -224,7 +249,7 @@ final class PhoneQueue {
             c.sendCommand(CMD + "REMOVE_QUEUE_ITEM", args, null);
         } else if (DEEZER.equals(c.getPackageName())) {
             take(c);
-            order.remove(Long.valueOf(key));
+            order.remove(orderRow(key));
             RemoteService.phoneChanged();
         }
     }
@@ -313,11 +338,15 @@ final class PhoneQueue {
 
     /** Une question au catalogue public d'Apple, dans le pays du téléphone. `null` : pas de réponse. */
     private static JSONArray results(String query) {
+        String country = Locale.getDefault().getCountry();
+        return fetch("https://itunes.apple.com/" + query + "&country=" + (country.length() == 2 ? country : "US"), "results");
+    }
+
+    /** Lit une liste dans la réponse d'un catalogue public. `null` : pas de réponse. */
+    private static JSONArray fetch(String url, String list) {
         java.net.HttpURLConnection web = null;
         try {
-            String country = Locale.getDefault().getCountry();
-            web = (java.net.HttpURLConnection) new java.net.URL("https://itunes.apple.com/" + query
-                    + "&country=" + (country.length() == 2 ? country : "US")).openConnection();
+            web = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
             web.setConnectTimeout(6000);
             web.setReadTimeout(6000);
             java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
@@ -325,7 +354,7 @@ final class PhoneQueue {
                 byte[] buffer = new byte[16384];
                 for (int n; (n = in.read(buffer)) > 0; ) bytes.write(buffer, 0, n);
             }
-            return new JSONObject(bytes.toString("UTF-8")).optJSONArray("results");
+            return new JSONObject(bytes.toString("UTF-8")).optJSONArray(list);
         } catch (Exception e) {
             return null;
         } finally {
@@ -336,44 +365,182 @@ final class PhoneQueue {
     // --- Deezer : l'ordre tenu par Mirror ---------------------------------------------------------------
 
     /** Ce qui doit passer, dans l'ordre. `null` : on n'a touché à rien, Deezer fait comme il veut. */
-    private static List<Long> order;
-    private static final Set<Long> known = new HashSet<>();   // les titres de la file de Deezer déjà vus
+    private static List<Row> order;
+    private static List<Long> lastIds = new ArrayList<>();   // la file de Deezer, à la dernière nouvelle
     private static long lastActive = -1, expected = -1;
+    private static String loading;      // le morceau qu'on vient de faire lancer par son adresse, pas encore arrivé
+    private static long loadingSince;
+    private static int added;
 
-    /** Premier déplacement ou premier retrait : on part de la file telle qu'elle est. */
+    private static Row orderRow(String key) {
+        if (order != null) for (Row r : order) if (r.key.equals(key)) return r;
+        return null;
+    }
+
+    private static List<Long> idsOf(MediaController c) {
+        List<Long> ids = new ArrayList<>();
+        List<MediaSession.QueueItem> queue = c.getQueue();
+        if (queue != null) for (MediaSession.QueueItem item : queue) ids.add(item.getQueueId());
+        return ids;
+    }
+
+    /** Premier déplacement, retrait ou ajout : on part de la file telle qu'elle est. */
     private static void take(MediaController c) {
         if (order != null) return;
-        order = new ArrayList<>();
-        for (MediaSession.QueueItem item : natural(c)) order.add(item.getQueueId());
-        known.clear();
-        for (MediaSession.QueueItem item : c.getQueue()) known.add(item.getQueueId());
+        order = upcoming(c);
+        lastIds = idsOf(c);
         PlaybackState st = c.getPlaybackState();
         lastActive = st == null ? -1 : st.getActiveQueueItemId();
         expected = -1;
+        loading = null;
     }
 
-    /** À chaque nouvelle du lecteur de Deezer : s'il vient de passer au titre suivant de SA file, on l'envoie sur le nôtre. */
+    private static void release() {
+        order = null;
+        loading = null;
+        expected = -1;
+        mine.clear();
+    }
+
+    /** Fait jouer cette ligne : dans la file de Deezer si elle y est, sinon par l'adresse du morceau. */
+    private static void playRow(MediaController c, Row r) {
+        if (r.qid != null && idsOf(c).contains(r.qid)) {
+            expected = r.qid;
+            c.getTransportControls().skipToQueueItem(r.qid);
+            return;
+        }
+        // Lancer un morceau par son adresse remplace la file de Deezer : les lignes qui restent ne se
+        // retrouveront plus que par leur morceau.
+        if (order != null) for (Row other : order) other.qid = null;
+        loading = r.track == null ? "?" : r.track;
+        loadingSince = System.currentTimeMillis();
+        net.execute(() -> {
+            String track = r.track != null ? r.track : deezerTrack(r.title, r.artist, "id");
+            main.post(() -> {
+                if (track == null) { loading = null; return; }
+                loading = track;
+                loadingSince = System.currentTimeMillis();
+                c.getTransportControls().playFromUri(Uri.parse("https://www.deezer.com/track/" + track), null);
+            });
+        });
+    }
+
+    /** À chaque nouvelle du lecteur de Deezer : s'il vient de passer tout seul au titre suivant, on l'envoie sur le nôtre. */
     static void changed(MediaController c) {
         if (order == null || !DEEZER.equals(c.getPackageName())) return;
-        List<MediaSession.QueueItem> queue = c.getQueue();
         PlaybackState st = c.getPlaybackState();
-        if (queue == null || queue.isEmpty() || st == null) return;
-        List<Long> ids = new ArrayList<>();
-        for (MediaSession.QueueItem item : queue) ids.add(item.getQueueId());
-        int overlap = 0;
-        for (Long id : ids) if (known.contains(id)) overlap++;
-        if (overlap == 0) { order = null; mine.clear(); return; }          // une toute autre file : on lâche
-        for (Long id : ids) if (known.add(id)) order.add(id);               // des titres en plus au bout (Flow)
+        if (st == null) return;
+        List<Long> ids = idsOf(c);
         long active = st.getActiveQueueItemId();
-        if (active == lastActive || active < 0 && !ids.contains(active)) return;
-        int was = ids.indexOf(lastActive);
+        if (loading != null) {                                  // on attend le morceau demandé par son adresse
+            android.media.MediaMetadata meta = c.getMetadata();
+            String now = meta == null ? null : meta.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID);
+            if (("0." + loading).equals(now) && ids.contains(active)) {
+                loading = null;
+                lastActive = active;
+                lastIds = ids;
+                if (order.isEmpty()) release();
+            } else if (System.currentTimeMillis() - loadingSince > 15_000) release();
+            return;
+        }
+        if (ids.isEmpty()) return;
+        if (active == lastActive) {
+            // Des titres en plus au bout de la même file (Flow) : ils suivent les nôtres.
+            if (!lastIds.isEmpty() && ids.size() > lastIds.size() && ids.subList(0, lastIds.size()).equals(lastIds)) {
+                for (MediaSession.QueueItem item : c.getQueue().subList(lastIds.size(), ids.size())) order.add(row(DEEZER, item));
+                lastIds = ids;
+            }
+            return;
+        }
+        int was = lastIds.indexOf(lastActive);
+        boolean wentOn = was >= 0 && was + 1 < lastIds.size() && lastIds.get(was + 1) == active;
+        boolean sameQueue = !Collections.disjoint(ids, lastIds);
+        boolean asked = active == expected;
         lastActive = active;
-        if (active == expected) { expected = -1; order.remove(Long.valueOf(active)); return; }
-        boolean wentOn = was >= 0 && was + 1 < ids.size() && ids.get(was + 1) == active;
-        order.retainAll(ids);
-        if (wentOn && !order.isEmpty() && order.get(0) != active) {
-            expected = order.remove(0);
-            c.getTransportControls().skipToQueueItem(expected);
-        } else order.remove(Long.valueOf(active));
+        lastIds = ids;
+        if (asked) { expected = -1; if (order.isEmpty()) release(); return; }
+        if (!sameQueue) { release(); return; }                  // une autre file, choisie dans Deezer : on lâche
+        if (order.isEmpty()) { release(); return; }
+        Row next = order.get(0);
+        if (wentOn && !Long.valueOf(active).equals(next.qid)) {
+            order.remove(0);
+            mine.remove(next.key);
+            playRow(c, next);
+        } else order.removeIf(r -> Long.valueOf(active).equals(r.qid));
+    }
+
+    // --- Deezer : chercher, ajouter, lancer --------------------------------------------------------------
+
+    private static void deezerAdd(MediaController c, String track, boolean last) {
+        take(c);
+        Row r = new Row();
+        r.key = "x:" + (++added);
+        r.track = track;
+        String[] info = deezerFound.get(track);
+        r.title = info == null ? "" : info[0];
+        r.artist = info == null ? "" : info[1];
+        r.iconUri = info == null || info[2].isEmpty() ? null : Uri.parse(info[2]);
+        int at = 0;
+        if (last) while (at < order.size() && mine.contains(order.get(at).key)) at++;
+        order.add(at, r);
+        mine.add(r.key);
+        RemoteService.phoneChanged();
+    }
+
+    /** « Lancer l'album » ouvre l'album ; « Lancer le mix » lance le morceau, et Deezer compose la suite. */
+    private static void deezerLaunch(MediaController c, String key, String kind) {
+        Row r = orderRow(key);
+        if (r == null) { MediaSession.QueueItem item = find(c, key); if (item != null) r = row(DEEZER, item); }
+        final Row from = r;
+        final boolean album = kind.equals("album");
+        release();
+        net.execute(() -> {
+            String id;
+            if (from == null) {
+                String[] info = deezerFound.get(key);
+                id = album ? (info == null ? null : info[3]) : key;
+            } else if (album) id = deezerTrack(from.title, from.artist, "album");
+            else id = from.track != null ? from.track : deezerTrack(from.title, from.artist, "id");
+            if (id == null || id.isEmpty()) return;
+            Uri uri = Uri.parse(album ? "https://www.deezer.com/album/" + id + "?autoplay=true" : "https://www.deezer.com/track/" + id);
+            main.post(() -> c.getTransportControls().playFromUri(uri, null));
+        });
+    }
+
+    /** Ce qu'on sait des résultats de recherche : numéro du morceau → titre, artiste, pochette, numéro de l'album. */
+    private static final Map<String, String[]> deezerFound = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void deezerSearch(String q, Consumer<JSONObject> found) {
+        net.execute(() -> {
+            JSONArray rows = fetch("https://api.deezer.com/search?limit=25&q=" + Uri.encode(q), "data");
+            JSONArray items = new JSONArray();
+            try {
+                for (int i = 0; rows != null && i < rows.length(); i++) {
+                    JSONObject o = rows.getJSONObject(i), artist = o.optJSONObject("artist"), album = o.optJSONObject("album");
+                    String id = o.optString("id"), by = artist == null ? "" : artist.optString("name");
+                    String art = album == null ? "" : album.optString("cover_medium");
+                    deezerFound.put(id, new String[]{o.optString("title"), by, art, album == null ? "" : album.optString("id")});
+                    items.put(new JSONObject().put("key", id).put("title", o.optString("title")).put("artist", by).put("art", art));
+                }
+                JSONObject out = new JSONObject().put("q", q).put("items", items);
+                main.post(() -> found.accept(out));
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    /** Retrouve un titre de la file chez Deezer : le numéro du morceau (`"id"`) ou de son album (`"album"`). */
+    private static String deezerTrack(String title, String artist, String what) {
+        JSONArray rows = fetch("https://api.deezer.com/search?limit=15&q=" + Uri.encode(title + " " + artist), "data");
+        // Le premier résultat n'est pas toujours le bon (« Aerodynamic » ramène « Aerodynamite ») : le titre exact d'abord.
+        JSONObject o = rows == null ? null : rows.optJSONObject(0);
+        for (int i = rows == null ? -1 : rows.length() - 1; i >= 0; i--) {
+            JSONObject row = rows.optJSONObject(i), by = row.optJSONObject("artist");
+            boolean sameArtist = by != null && artist.toLowerCase().contains(by.optString("name").toLowerCase());
+            if (row.optString("title").equalsIgnoreCase(title) && sameArtist) o = row;
+        }
+        if (o != null && what.equals("album")) o = o.optJSONObject("album");
+        String id = o == null ? "" : o.optString("id");
+        return id.isEmpty() ? null : id;
     }
 }

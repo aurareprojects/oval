@@ -12,7 +12,10 @@ public final class StorePlaybackQueueItemProvider implements Parcelable {
     public StorePlaybackQueueItemProvider(String[] ids) { this.ids = ids; }
     @Override public int describeContents() { return 0; }
     @Override public void writeToParcel(Parcel out, int flags) {
-        out.writeInt(0); out.writeInt(0); out.writeInt(0); out.writeInt(0);
+        // Le premier nombre est le numéro de cet ajout : Apple range les titres sous ce numéro, deux ajouts
+        // avec le même se marchent dessus. Les trois suivants sont ses valeurs par défaut.
+        out.writeInt(java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000, 1_000_000_000));
+        out.writeInt(-1); out.writeInt(0); out.writeInt(-1);
         out.writeString(null); out.writeString(null); out.writeString(null);
         out.writeInt(0); out.writeString(null); out.writeInt(0);
         out.writeInt(ids.length); out.writeStringArray(ids);

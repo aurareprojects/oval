@@ -214,8 +214,8 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `prefs_set` | `key, value` | changer un de ces réglages (liste fermée, côté hôte) |
 
 Quand c'est **le téléphone** qui joue, sa liste « À suivre » emploie ces mêmes messages sans les envoyer au Mac :
-`android/…/PhoneQueue.java` y répond avec le lecteur du téléphone (Apple Music et Deezer : jouer, déplacer, retirer, vider ; chez Deezer
-l'ordre est tenu par Mirror. Ajouter depuis la recherche : pas encore).
+`android/…/PhoneQueue.java` y répond avec le lecteur du téléphone (Apple Music et Deezer : chercher, ajouter, lancer le mix ou l'album, jouer,
+déplacer, retirer, vider ; chez Deezer l'ordre et les titres ajoutés sont tenus par Mirror).
 
 ### Hôte → télécommande
 

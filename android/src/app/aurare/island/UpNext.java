@@ -268,10 +268,8 @@ final class UpNext {
     }
 
     void added(JSONObject m) {
-        if (m.optBoolean("ok")) {
-            added.add(m.optString("title"));
-            draw();
-        }
+        // La ligne est déjà cochée depuis le toucher (voir add) : la réponse ne porte que le titre, et
+        // plusieurs résultats ont souvent le même. On ne coche jamais par le titre.
     }
 
     private java.util.Set<String> keysOf(List<Song> list) {
@@ -434,16 +432,17 @@ final class UpNext {
         row.addView(names, nl);
 
         if (result) {
-            boolean done = added.contains(s.title);
+            boolean done = added.contains(s.key);
             // Le « + » devient une coche une fois le titre ajouté.
-            TextView plus = text(done ? 15 : 20, done ? Color.BLACK : Color.WHITE, done ? "✓" : "+");
+            TextView plus = text(20, Color.WHITE, done ? "" : "+");
             plus.setGravity(Gravity.CENTER);
             GradientDrawable round = new GradientDrawable();
             round.setShape(GradientDrawable.OVAL);
-            round.setColor(done ? colors[0] : 0x1FFFFFFF);
-            plus.setBackground(round);
+            round.setColor(done ? Color.WHITE : 0x1FFFFFFF);
+            plus.setBackground(done ? new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                    round, new GlyphDrawable(GlyphDrawable.CHECK, Color.BLACK, density)}) : round);
             if (!done) plus.setOnClickListener(v -> add(s, true));
-            else if (s.title.equals(justAdded)) {
+            else if (s.key.equals(justAdded)) {
                 justAdded = null;
                 plus.setScaleX(.3f); plus.setScaleY(.3f); plus.setRotation(-90);
                 plus.animate().scaleX(1).scaleY(1).rotation(0).setDuration(420)
@@ -471,7 +470,7 @@ final class UpNext {
             row.addView(grip, new LinearLayout.LayoutParams(dp(Tokens.GRIP), -1));
         }
 
-        final boolean swipeable = result ? !added.contains(s.title) : canMove;
+        final boolean swipeable = result ? !added.contains(s.key) : canMove;
         // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
         final int buttons = canLaunch ? 4 : 2;
         final float reach = buttons * Tokens.ACTION + (buttons - 1) * Tokens.ACTION_GAP + 8;
@@ -770,12 +769,13 @@ final class UpNext {
     }
 
     private void add(Song s, boolean last) {
+        if (added.contains(s.key)) return;      // déjà demandé : un second toucher ne l'ajoute pas deux fois
         try {
             host.send("queue_add", new JSONObject().put("key", s.key).put("last", last));
         } catch (Exception ignored) {
         }
-        added.add(s.title);
-        justAdded = s.title;
+        added.add(s.key);
+        justAdded = s.key;
         draw();
     }
 
@@ -917,7 +917,7 @@ final class UpNext {
 
     /** Dessins faits à la main : les deux de la télécommande (grille de 24) et la poignée à trois traits. */
     static final class GlyphDrawable extends android.graphics.drawable.Drawable {
-        static final int FIRST = 0, LAST = 1, GRIP = 2, MIX = 3, ALBUM = 4, TRASH = 5;
+        static final int FIRST = 0, LAST = 1, GRIP = 2, MIX = 3, ALBUM = 4, TRASH = 5, CHECK = 6;
         private final int kind;
         private final float density;
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -940,7 +940,9 @@ final class UpNext {
             float ox = b.exactCenterX() - size / 2, oy = b.exactCenterY() - size / 2;
             android.graphics.Path p = new android.graphics.Path();
             paint.setStrokeWidth(kind == GRIP ? 2 * density : 2.2f * k);
-            if (kind == TRASH) {
+            if (kind == CHECK) {
+                p.moveTo(ox + 5.5f * k, oy + 12.5f * k); p.lineTo(ox + 9.7f * k, oy + 16.7f * k); p.lineTo(ox + 18.5f * k, oy + 7.3f * k);
+            } else if (kind == TRASH) {
                 p.moveTo(ox + 4 * k, oy + 6 * k); p.lineTo(ox + 20 * k, oy + 6 * k);
                 p.moveTo(ox + 9 * k, oy + 6 * k); p.lineTo(ox + 9 * k, oy + 3 * k); p.lineTo(ox + 15 * k, oy + 3 * k); p.lineTo(ox + 15 * k, oy + 6 * k);
                 p.moveTo(ox + 6 * k, oy + 6 * k); p.lineTo(ox + 7 * k, oy + 21 * k); p.lineTo(ox + 17 * k, oy + 21 * k); p.lineTo(ox + 18 * k, oy + 6 * k);
