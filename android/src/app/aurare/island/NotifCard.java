@@ -147,7 +147,10 @@ final class NotifCard {
         tellMac(service, sbn, content);                  // même écran éteint : le Mac, lui, est peut-être devant toi
         if (!canShow(service)) return;
         if (!stack(content)) return;
-        present(new NotifCard(service, sbn, content, null));
+        NotifCard card = new NotifCard(service, sbn, content, null);
+        NotificationListenerService.Ranking rank = new NotificationListenerService.Ranking();
+        card.quiet = map.getRanking(sbn.getKey(), rank) && rank.getImportance() < android.app.NotificationManager.IMPORTANCE_HIGH;
+        present(card);
     }
 
     /** Une notification du Mac, dans l'îlot du téléphone. */
@@ -209,7 +212,7 @@ final class NotifCard {
     private void update(NotifCard next) {
         sbn = next.sbn != null ? next.sbn : sbn;
         fill(next.content);
-        if (next.sbn != null) {
+        if (next.sbn != null && !next.quiet) {
             taken = true;
             try { listener().cancelNotification(sbn.getKey()); } catch (RuntimeException e) { taken = false; }
         }
@@ -237,9 +240,14 @@ final class NotifCard {
         if (n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return false;
         NotificationListenerService.Ranking rank = new NotificationListenerService.Ranking();
         if (map == null || !map.getRanking(sbn.getKey(), rank)) return false;
-        // Seulement celles qu'Android aurait fait surgir, et jamais en « Ne pas déranger ».
-        return rank.getImportance() >= android.app.NotificationManager.IMPORTANCE_HIGH && rank.matchesInterruptionFilter();
+        // Celles qui sonnent (avec ou sans bannière Android : une banque arrive souvent sans), jamais les silencieuses
+        // ni en « Ne pas déranger ».
+        return rank.getImportance() >= android.app.NotificationManager.IMPORTANCE_DEFAULT && !rank.isAmbient()
+                && rank.matchesInterruptionFilter();
     }
+
+    /** Android ne lui fait pas de bannière : on la montre sans la retirer du volet (il n'y a rien à éviter). */
+    private boolean quiet;
 
     private static boolean canShow(Context ctx) {
         if (!ctx.getSystemService(PowerManager.class).isInteractive()) return false;
@@ -491,7 +499,7 @@ final class NotifCard {
 
     private void show() {
         // Retirée d'Android d'abord : c'est ce qui fait partir sa bannière.
-        taken = sbn != null;
+        taken = sbn != null && !quiet;
         if (taken) try {
             listener().cancelNotification(sbn.getKey());
         } catch (RuntimeException e) {

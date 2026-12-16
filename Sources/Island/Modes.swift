@@ -15,6 +15,8 @@ struct Phone: Equatable {
 
 /// Un transfert de fichier en cours (ou fini), dans un sens ou dans l'autre : ce que la carte « fichiers » montre.
 struct Transfer: Equatable {
+    /// Fini : quand la carte s'en ira (le compte à rebours affiché).
+    var closesAt: Date?
     enum Direction { case out, incoming }
     enum State { case active, done, failed }
     var name: String

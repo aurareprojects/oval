@@ -251,6 +251,7 @@ final class Island {
         }
         fileUri = null;
         main.removeCallbacks(fileEnd);
+        main.removeCallbacks(fileCount);
         main.removeCallbacks(fileStall);
         main.postDelayed(fileStall, 25000);       // plus rien n'avance : on le dit, la carte ne reste jamais coincée
         fileNow.title = name;
@@ -273,6 +274,7 @@ final class Island {
     void fileClose() {
         main.removeCallbacks(fileStall);
         main.removeCallbacks(fileEnd);
+        main.removeCallbacks(fileCount);
         fileNow = null;
         fileCancel = null;
         refresh();
@@ -282,6 +284,20 @@ final class Island {
 
     /** Fini (ou raté) : on le dit (avec « Ouvrir » pour un fichier reçu), puis la pilule retrouve la musique. */
     void fileDone(String name, boolean ok, String text, android.net.Uri uri, String mime) {
+        if (ok && uri != null && fileNow != null) {
+            // Arrivé : la pilule s'ouvre sur un aperçu du fichier, qu'il y ait de la musique ou non.
+            Now card = fileNow;
+            fileNow = null;
+            fileUri = uri;
+            fileMime = mime;
+            if (FilePreview.show(this, ctx, name, uri, mime, this::openFile)) {
+                main.removeCallbacks(fileStall);
+                main.removeCallbacks(fileEnd);
+                fileCancel = null;
+                return;
+            }
+            fileNow = card;
+        }
         long total = fileNow == null ? 0 : fileNow.duration;
         fileState(name, ok ? total : 0, total, text);
         fileNow.artist = ok ? text : Tr.t("N'est pas arrivé");
@@ -291,8 +307,25 @@ final class Island {
         fileUri = ok ? uri : null;
         fileMime = mime;
         draw(fileNow);
-        main.postDelayed(fileEnd, uri != null ? 12000 : 5000);
+        main.removeCallbacks(fileCount);
+        fileEndAt = SystemClock.elapsedRealtime() + (uri != null ? 8000 : 4000);
+        fileText = fileNow.artist;
+        fileCount.run();
     }
+
+    private long fileEndAt;
+    private String fileText = "";
+    /** Fini : « … · 3 s », puis la carte s'en va. */
+    private final Runnable fileCount = new Runnable() {
+        @Override public void run() {
+            if (fileNow == null || fileCancel != null) return;
+            long left = fileEndAt - SystemClock.elapsedRealtime();
+            if (left <= 0) { fileEnd.run(); return; }
+            fileNow.artist = fileText + " · " + (left + 999) / 1000 + " s";
+            draw(fileNow);
+            main.postDelayed(this, 250);
+        }
+    };
 
     /** « Ouvrir » : le fichier reçu s'ouvre dans l'appli du téléphone qui sait le lire. */
     private void openFile() {

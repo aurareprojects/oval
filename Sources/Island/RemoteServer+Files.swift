@@ -149,8 +149,15 @@ extension RemoteServer {
 
     /// Après un moment, la pilule redevient un lecteur.
     private func finishTransfer() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
-            guard let self, self.model.transfer?.state != .active else { return }
+        // Envoyé : on a juste à le lire. Reçu : le temps de cliquer sur « Afficher dans le Finder ».
+        let stay: Double = model.transfer?.direction == .incoming ? 6 : 4
+        let end = Date().addingTimeInterval(stay)
+        // Après l'appelant, qui est peut-être encore en train d'écrire `transfer`.
+        DispatchQueue.main.async { [weak self] in
+            if self?.model.transfer?.state != .active { self?.model.transfer?.closesAt = end }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + stay) { [weak self] in
+            guard let self, let t = self.model.transfer, t.state != .active, t.closesAt.map({ $0 <= Date() }) ?? true else { return }
             self.model.mode = .player
             self.model.transfer = nil
         }

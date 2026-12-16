@@ -23,7 +23,7 @@ final class Tr {
         add("Reçu du Mac", "Received from the Mac"); add("Envoi au Mac", "Sending to the Mac"); add("Envoyé au Mac", "Sent to the Mac");
         add("Enregistré dans Téléchargements", "Saved in Downloads"); add("N'est pas arrivé", "Didn't arrive");
         add("Impossible d'ouvrir l'application", "Can't open the app");
-        add("Répondre", "Reply");
+        add("Répondre", "Reply"); add("Reçu du Mac · toucher pour ouvrir", "From the Mac · tap to open");
         add("Notifications passées par l'îlot", "Notifications shown in the island");
         add("Vider", "Clear");
         add("Confirmer", "Confirm");

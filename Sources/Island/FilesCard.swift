@@ -77,6 +77,12 @@ struct FilesCard: View {
                         Image(systemName: done ? "checkmark.circle.fill" : failed ? "exclamationmark.circle.fill" : (t.direction == .out ? "arrow.up.circle" : "arrow.down.circle"))
                             .foregroundStyle(done ? Color.green : failed ? .red : .white.opacity(0.6))
                         Text(status(t)).foregroundStyle(.secondary).lineLimit(1)
+                        if let end = t.closesAt {
+                            TimelineView(.periodic(from: .now, by: 0.2)) { time in
+                                Text("· \(max(Int(end.timeIntervalSince(time.date).rounded(.up)), 1)) s")
+                                    .foregroundStyle(.secondary).monospacedDigit()
+                            }
+                        }
                     }.font(.system(size: 12))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
