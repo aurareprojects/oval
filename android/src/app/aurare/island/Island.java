@@ -605,7 +605,7 @@ final class Island {
                 RemoteService.sendMac(type, message);
             }
             @Override public void art(String path, java.util.function.Consumer<Bitmap> done) {
-                if (path.startsWith("pq:")) done.accept(PhoneWatch.queueArt(path.substring(3)));
+                if (path.startsWith("pq:")) PhoneWatch.queueArt(ctx, path.substring(3), done);
                 else RemoteService.fetchArt(path, done);
             }
             @Override public void typing(boolean on) { setTyping(on); }

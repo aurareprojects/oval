@@ -215,7 +215,58 @@ public class PhoneWatch extends NotificationListenerService {
 
     private static final Map<String, android.graphics.Bitmap> queueArt = new HashMap<>();
 
-    static android.graphics.Bitmap queueArt(String key) { return queueArt.get(key); }
+    /** Les pochettes que l'app ne donne que par une adresse (content:// ou https://), par identifiant. */
+    private static final Map<String, android.net.Uri> queueUri = new HashMap<>();
+    private static final java.util.concurrent.ExecutorService artLoader = java.util.concurrent.Executors.newFixedThreadPool(3);
+
+    /** La pochette d'un titre de la file : tout de suite si l'app l'a donnée en image, sinon lue à son adresse. */
+    static void queueArt(android.content.Context ctx, String id, java.util.function.Consumer<android.graphics.Bitmap> done) {
+        android.graphics.Bitmap known = queueArt.get(id);
+        if (known != null) { done.accept(known); return; }
+        final android.net.Uri uri = queueUri.get(id);
+        if (uri == null) { done.accept(null); return; }
+        artLoader.execute(() -> {
+            android.graphics.Bitmap bitmap = readArt(ctx, uri);
+            new Handler(Looper.getMainLooper()).post(() -> done.accept(bitmap));
+        });
+    }
+
+    private static android.graphics.Bitmap readArt(android.content.Context ctx, android.net.Uri uri) {
+        String scheme = uri.getScheme();
+        java.net.HttpURLConnection web = null;
+        try {
+            java.io.InputStream in;
+            if ("https".equals(scheme)) {
+                web = (java.net.HttpURLConnection) new java.net.URL(uri.toString()).openConnection();
+                web.setConnectTimeout(6000);
+                web.setReadTimeout(6000);
+                in = web.getInputStream();
+            } else if ("content".equals(scheme) || "android.resource".equals(scheme)) {
+                in = ctx.getContentResolver().openInputStream(uri);
+            } else return null;
+            if (in == null) return null;
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream stream = in) {
+                byte[] buffer = new byte[16384];
+                for (int n; (n = stream.read(buffer)) > 0; ) {
+                    bytes.write(buffer, 0, n);
+                    if (bytes.size() > 8_000_000) return null;
+                }
+            }
+            byte[] data = bytes.toByteArray();
+            android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, options);
+            options.inSampleSize = 1;
+            while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 512) options.inSampleSize *= 2;
+            options.inJustDecodeBounds = false;
+            return android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, options);
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (web != null) web.disconnect();
+        }
+    }
 
     static void playQueueItem(String key) {
         MediaController c = phoneController();
@@ -237,14 +288,21 @@ public class PhoneWatch extends NotificationListenerService {
             long active = st == null ? -1 : st.getActiveQueueItemId();
             boolean after = active < 0;   // on ne sait pas lequel joue : on montre tout
             queueArt.clear();
+            queueUri.clear();
             if (queue != null) for (MediaSession.QueueItem item : queue) {
                 if (!after) { if (item.getQueueId() == active) after = true; continue; }
                 android.media.MediaDescription d = item.getDescription();
                 String key = String.valueOf(item.getQueueId());
-                if (d.getIconBitmap() != null) queueArt.put(key, d.getIconBitmap());
+                // L'identifiant de la pochette porte le titre : le numéro de file seul est réutilisé d'une file à l'autre.
+                String art = "";
+                if (d.getIconBitmap() != null || d.getIconUri() != null) {
+                    String id = key + "|" + c.getPackageName() + "|" + d.getTitle();
+                    if (d.getIconBitmap() != null) queueArt.put(id, d.getIconBitmap()); else queueUri.put(id, d.getIconUri());
+                    art = "pq:" + id;
+                }
                 items.put(new org.json.JSONObject().put("key", key).put("title", String.valueOf(d.getTitle()))
                         .put("artist", d.getSubtitle() == null ? "" : String.valueOf(d.getSubtitle()))
-                        .put("art", d.getIconBitmap() != null ? "pq:" + key : "").put("manual", false));
+                        .put("art", art).put("manual", false));
             }
             long actions = st == null ? 0 : st.getActions();
             out.put("app", c == null ? "" : String.valueOf(c.getPackageName())).put("current", "").put("canAdd", false)
@@ -287,6 +345,19 @@ public class PhoneWatch extends NotificationListenerService {
         }
         List<MediaSession.QueueItem> q = c.getQueue();
         b.append("File : ").append(q == null ? "non fournie" : q.size() + " titres").append("\n");
+        if (q != null) {
+            int images = 0, addresses = 0;
+            String example = "";
+            for (MediaSession.QueueItem item : q) {
+                if (item.getDescription().getIconBitmap() != null) images++;
+                else if (item.getDescription().getIconUri() != null) {
+                    addresses++;
+                    if (example.isEmpty()) example = " (" + item.getDescription().getIconUri().getScheme() + ")";
+                }
+            }
+            b.append("Pochettes de la file : ").append(images).append(" en image, ").append(addresses).append(" par adresse").append(example)
+                    .append(", ").append(q.size() - images - addresses).append(" sans rien\n");
+        }
         return b.toString();
     }
 
