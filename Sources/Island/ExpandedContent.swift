@@ -123,7 +123,12 @@ struct SourceRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if let notice = model.notice, let level = notice.level {
+            if let notice = model.notice, notice.level == nil, notice.symbol == "speaker.slash.fill" {
+                // Volume touché devant Ableton ou DaVinci : à la place de la jauge.
+                Image(systemName: notice.symbol).font(.system(size: 11)).frame(width: 16)
+                Text(notice.title + " · " + notice.detail).font(.system(size: 10, weight: .medium)).lineLimit(1)
+                    .foregroundStyle(notice.tint)
+            } else if let notice = model.notice, let level = notice.level {
                 Image(systemName: notice.symbol).font(.system(size: 11)).frame(width: 16)
                 Capsule().fill(.white.opacity(0.22))
                     .frame(width: 70, height: 4)

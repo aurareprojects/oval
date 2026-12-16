@@ -74,7 +74,8 @@ final class MediaPlayers {
 
     /// Dictée, message vocal, appel : la musique se met en pause, puis repart.
     private func micChanged() {
-        let users = AudioOutputs.recordingApps()
+        // Ableton ou DaVinci ouvrent l'entrée de la carte son en permanence : ce n'est ni un appel ni une dictée.
+        let users = AudioOutputs.recordingApps().filter { !SoundWatch.studio($0) }
         let open = !users.isEmpty && Settings.shared.pauseOnMic
         guard !holding || !open else { return }          // pendant des rebonds, on ne coupe pas pour le micro
         guard open != oneAtATime.micOpen else { return }

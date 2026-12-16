@@ -11,6 +11,8 @@ final class OneAtATime {
     private var active = Set<String>()          // apps qui jouent ici
     private var paused: [String: Date] = [:]    // mises en pause par nous, et quand
     private var waiting: (app: String, work: DispatchWorkItem)?
+    /// Ce qui jouait juste avant l'app qui vient de démarrer, et qu'on s'apprête à mettre en pause.
+    private var displaced = Set<String>()
     private var started = false
     private let outputs: AudioOutputs
 
@@ -64,9 +66,12 @@ final class OneAtATime {
         }
         // Sans son (blanc entre deux titres) : on ne change pas d'avis.
         guard sounds, !active.contains(app) else { return }
+        // Elle jouait déjà et se réannonce pendant qu'une autre prend sa place : ce n'est pas un départ.
+        if waiting != nil, displaced.contains(app) { return }
         if let date = paused[app], Date().timeIntervalSince(date) < Self.quiet { return }
         // Elle seule : une app restée « en train de jouer » sans qu'on l'ait vue s'arrêter
         // (YouTube mis en pause puis Music relancée) ne couperait plus rien en repartant.
+        displaced = active
         active = [app]
         guard !launching else { return }
         cancel()
@@ -205,7 +210,8 @@ final class OneAtATime {
         }
         comeback = work
         // Dans RAW on relance et arrête sans cesse : un court répit suffit.
-        let wait = after ?? (quick ? 0.05 : 4.0)
+        // Dans Ableton on arrête et on relance sans cesse : la musique attend un vrai silence.
+        let wait = SoundWatch.studio(interrupted?.by ?? "") ? 8 : after ?? (quick ? 0.05 : 4.0)
         DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
     }
 

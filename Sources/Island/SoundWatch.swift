@@ -9,6 +9,12 @@ final class SoundWatch {
     private static let ignored = ["app.aurare.island", "com.apple.systemsoundserverd", "systemsoundserverd",
                                   "com.apple.audio", "com.apple.accessibility", "com.apple.CoreSpeech",
                                   "com.apple.siri", "com.apple.assistant", "com.apple.notificationcenterui"]
+    /// Logiciels de musique et de montage. Ils gardent la carte son ouverte (entrée comprise) même sans rien faire,
+    /// et s'arrêtent et repartent sans cesse pendant qu'on travaille.
+    static func studio(_ bundle: String) -> Bool {
+        ["com.ableton.", "com.apple.logic", "com.blackmagic-design."].contains { bundle.lowercased().hasPrefix($0) }
+    }
+
     static func watches(_ bundle: String) -> Bool {
         !bundle.isEmpty && Player(rawValue: bundle) == nil && bundle != DeezerPilot.bundle
             && !PagePause.browsers.contains(bundle) && !ignored.contains { bundle.hasPrefix($0) }
