@@ -13,6 +13,9 @@ final class OneAtATime {
     private var waiting: (app: String, work: DispatchWorkItem)?
     /// Ce qui jouait juste avant l'app qui vient de démarrer, et qu'on s'apprête à mettre en pause.
     private var displaced = Set<String>()
+    private var displacedUntil = Date.distantPast
+    /// Ableton, DaVinci… en train de sortir du son. macOS ne les annonce pas comme lecteurs : on les suit ici.
+    private var studios = Set<String>()
     private var started = false
     private let outputs: AudioOutputs
 
@@ -59,6 +62,7 @@ final class OneAtATime {
         // Une app coupée qui redevient celle qu'on écoute retrouve son son.
         if playing, Date().timeIntervalSince(paused[app] ?? .distantPast) > Self.quiet { AppVolume.shared.mute(app, false) }
         follow(app, playing: playing && here, sounds: sounds)
+        if SoundWatch.studio(app) { if playing { studios.insert(app) } else { studios.remove(app) } }
         guard playing, here else {
             active.remove(app)
             if waiting?.app == app { cancel() }
@@ -67,11 +71,12 @@ final class OneAtATime {
         // Sans son (blanc entre deux titres) : on ne change pas d'avis.
         guard sounds, !active.contains(app) else { return }
         // Elle jouait déjà et se réannonce pendant qu'une autre prend sa place : ce n'est pas un départ.
-        if waiting != nil, displaced.contains(app) { return }
+        if Date() < displacedUntil, displaced.contains(app) { return }
         if let date = paused[app], Date().timeIntervalSince(date) < Self.quiet { return }
         // Elle seule : une app restée « en train de jouer » sans qu'on l'ait vue s'arrêter
         // (YouTube mis en pause puis Music relancée) ne couperait plus rien en repartant.
         displaced = active
+        displacedUntil = Date().addingTimeInterval(2.5)
         active = [app]
         guard !launching else { return }
         cancel()
@@ -225,11 +230,28 @@ final class OneAtATime {
         guard Settings.shared.oneAtATime, active.contains(app), outputs.sounds(app) else { return }
         NowQueue.sources { [weak self] found in
             guard let self else { return }
+            Self.log("\(app) démarre ; en face : \(found.map { "\($0.bundle) \($0.rate)" }.joined(separator: ", ")) \(studios.sorted().joined(separator: ", "))")
+            for studio in studios where studio != app { stopStudio(studio, for: app) }
             for source in found where source.bundle != app && source.bundle != mutedApp && source.rate > 0 && outputs.sounds(source.bundle) {
                 // Déjà en train de s'effacer (tu viens de changer de source).
                 if Date().timeIntervalSince(paused[source.bundle] ?? .distantPast) < 1 { continue }
                 leave(source.bundle, for: app)
             }
+        }
+    }
+
+    /// Ableton ou DaVinci : pas de commande « pause », mais Espace arrête leur lecture, même en arrière-plan.
+    /// Une seule fois par lecture entendue : Espace est une bascule, un second la relancerait.
+    private func stopStudio(_ bundle: String, for app: String) {
+        guard studios.remove(bundle) != nil,
+              let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return }
+        paused[bundle] = Date()
+        active.remove(bundle)
+        Self.log("\(app) démarre : \(bundle) arrêté (Espace)")
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: down)
+            event?.flags = []
+            event?.postToPid(running.processIdentifier)
         }
     }
 

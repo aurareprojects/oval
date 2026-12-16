@@ -182,6 +182,12 @@ static NSDictionary *info(id path) {
   return found;
 }
 
+// Un direct a une durée infinie, que JSON ne sait pas écrire : le pont plantait et plus aucune source n'était connue.
+static NSNumber *finite(id number) {
+  if (![number isKindOfClass:NSNumber.class] || !isfinite([number doubleValue])) return @0;
+  return number;
+}
+
 static void sources(NSString *action, NSDictionary *env) {
   NSDictionary *paths = clients();
   NSMutableArray *list = [NSMutableArray array];
@@ -194,9 +200,9 @@ static void sources(NSString *action, NSDictionary *env) {
       @"bundle" : bundle, @"title" : title,
       @"artist" : i[@"kMRMediaRemoteNowPlayingInfoArtist"] ?: @"",
       @"album" : i[@"kMRMediaRemoteNowPlayingInfoAlbum"] ?: @"",
-      @"duration" : i[@"kMRMediaRemoteNowPlayingInfoDuration"] ?: @0,
-      @"elapsed" : i[@"kMRMediaRemoteNowPlayingInfoElapsedTime"] ?: @0,
-      @"rate" : i[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"] ?: @0,
+      @"duration" : finite(i[@"kMRMediaRemoteNowPlayingInfoDuration"]),
+      @"elapsed" : finite(i[@"kMRMediaRemoteNowPlayingInfoElapsedTime"]),
+      @"rate" : finite(i[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"]),
       @"stamp" : @([stamp isKindOfClass:NSDate.class] ? stamp.timeIntervalSince1970 : 0)
     }];
   }
