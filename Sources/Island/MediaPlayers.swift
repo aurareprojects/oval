@@ -306,6 +306,7 @@ final class MediaPlayers {
     }
 
     private var held: DispatchWorkItem?
+    private var coverWait: (title: String, since: Date)?
     var relaunchTry = 0
     /// Apple Music : cet album est-il joué en entier ? (voir MediaPlayers+Album)
     var albumPlays: [String: Bool] = [:]
@@ -382,6 +383,22 @@ final class MediaPlayers {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.refresh() }
                 }
             }
+        }
+        // Nouveau titre dont la pochette n'est pas encore là : on garde celle d'avant plutôt que l'icône de l'app.
+        // Passé 3 s, c'est qu'il n'y en a pas.
+        if let t = track, t.placeholder, let old = model.track, old.bundleID == t.bundleID, old.artwork != nil,
+           !old.placeholder || old.coverOf != nil {
+            if coverWait?.title != t.title {
+                coverWait = (t.title, Date())
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.1) { [weak self] in self?.refresh() }
+            }
+            if let wait = coverWait, Date().timeIntervalSince(wait.since) < 3 {
+                track?.artwork = old.artwork
+                track?.tint = old.tint
+                if old.title != t.title || old.coverOf != nil { track?.coverOf = old.coverOf ?? old.title }
+            }
+        } else if track?.placeholder != true {
+            coverWait = nil
         }
         // Retenu pour le relancer après qu'Apple Music a été quitté (voir Sources.playMusic).
         if let track, track.bundleID == Player.music.rawValue, !track.placeholder, !track.title.isEmpty {

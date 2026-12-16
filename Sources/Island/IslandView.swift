@@ -140,14 +140,14 @@ struct IslandView: View {
                 Button {
                     if open { OpenSource.open(track, .track) } else { expand() }
                 } label: {
-                    FlipArtwork(image: track.artwork, key: track.bundleID + "|" + track.title, playing: track.isPlaying || !open, radius: open ? 12 : 5)
+                    FlipArtwork(image: track.artwork, key: track.coverKey, playing: track.isPlaying || !open, radius: open ? 12 : 5)
                         .frame(width: art.width, height: art.height)
                 }
                 .buttonStyle(PressStyle(scale: open ? 0.94 : 0.88))
                 .offset(x: artOrigin.x, y: artOrigin.y)
 
                 if open || !settings.noCompactWaveform {
-                    SwapEqualizer(playing: track.isPlaying, colors: barColors(track), key: track.bundleID + "|" + track.title)
+                    SwapEqualizer(playing: track.isPlaying, colors: barColors(track), key: track.coverKey)
                         .frame(width: 22, height: 14)
                         .offset(x: barsOrigin.x, y: barsOrigin.y)
                 }

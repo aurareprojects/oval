@@ -73,8 +73,55 @@ extension IslandModel {
     }
 }
 
+/// Où en est le défilement de la liste : reste-t-il des lignes au-dessus, en dessous ?
+private final class NotifEdges: ObservableObject {
+    @Published var above = false
+    @Published var below = false
+}
+
+private struct EdgeSpy: NSViewRepresentable {
+    let edges: NotifEdges
+
+    func makeNSView(context: Context) -> NSView { Spy(edges) }
+    func updateNSView(_ view: NSView, context: Context) { (view as? Spy)?.read() }
+
+    final class Spy: NSView {
+        private let edges: NotifEdges
+        private var observers: [NSObjectProtocol] = []
+        init(_ edges: NotifEdges) { self.edges = edges; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let scroll = enclosingScrollView, observers.isEmpty else { return }
+            scroll.contentView.postsBoundsChangedNotifications = true
+            scroll.contentView.postsFrameChangedNotifications = true
+            scroll.documentView?.postsFrameChangedNotifications = true
+            func watch(_ name: Notification.Name, _ object: Any?) {
+                observers.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in self?.read() })
+            }
+            watch(NSView.boundsDidChangeNotification, scroll.contentView)
+            watch(NSView.frameDidChangeNotification, scroll.contentView)
+            watch(NSView.frameDidChangeNotification, scroll.documentView)
+            read()
+        }
+        override func layout() { super.layout(); read() }
+        func read() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let scroll = enclosingScrollView, let content = scroll.documentView else { return }
+                let y = scroll.contentView.bounds.origin.y
+                let above = y > 2, below = y < content.frame.height - scroll.contentView.bounds.height - 2
+                if edges.above != above { edges.above = above }
+                if edges.below != below { edges.below = below }
+            }
+        }
+        deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+    }
+}
+
 struct NotifColumn: View {
     @ObservedObject var model: IslandModel
+    @StateObject private var edges = NotifEdges()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -94,7 +141,21 @@ struct NotifColumn: View {
                     VStack(spacing: 6) {
                         ForEach(model.notifs) { entry in NotifRow(model: model, entry: entry) }
                     }
+                    .background(EdgeSpy(edges: edges))
                 }
+                // Dégradés noirs sur les bords, selon le défilement : les mêmes que dans « À suivre ».
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Tokens.fadeTop).allowsHitTesting(false)
+                        .opacity(edges.above ? 1 : 0)
+                }
+                .overlay(alignment: .bottom) {
+                    LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Tokens.fadeBottom).allowsHitTesting(false)
+                        .opacity(edges.below ? 1 : 0)
+                }
+                .animation(.easeInOut(duration: 0.2), value: edges.above)
+                .animation(.easeInOut(duration: 0.2), value: edges.below)
             }
         }
     }

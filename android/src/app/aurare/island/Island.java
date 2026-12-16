@@ -937,7 +937,7 @@ final class Island {
 
     private void draw(Now now) {
         if (swap == null) swap = new CoverSwap(new View[]{art, pillArt}, new View[]{bars, pillBars});
-        swap.update(now.mac + "|" + now.title, () -> { if (shown && last != null) draw(last); });
+        swap.update(now.mac + "|" + (now.coverOf.isEmpty() ? now.title : now.coverOf), () -> { if (shown && last != null) draw(last); });
         boolean hold = swap.holding;
         int[] colors = colors(now);
         if (!hold) {

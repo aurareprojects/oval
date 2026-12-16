@@ -26,6 +26,11 @@ final class NotifsView {
         density = context.getResources().getDisplayMetrics().density;
         view = new ScrollView(context);
         view.setVerticalScrollBarEnabled(false);
+        // Fondu en haut et en bas selon le défilement, comme la liste d'attente.
+        view.setVerticalFadingEdgeEnabled(true);
+        view.setFadingEdgeLength(dp(Tokens.FADE_BOTTOM));
+        view.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);      // rien ne dépasse sous la liste
+        view.setClipToOutline(true);
         list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(0, dp(6), 0, dp(10));

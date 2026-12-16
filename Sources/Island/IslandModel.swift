@@ -10,6 +10,10 @@ struct NowPlaying {
     var detached = false
     /// La pochette n'est pas encore là : `artwork` est l'icône de l'app.
     var placeholder = false
+    /// La pochette du nouveau titre n'est pas arrivée : `artwork` est encore celle de ce titre-là, et la bascule attend.
+    var coverOf: String?
+    /// Ce qui déclenche la bascule de la pochette.
+    var coverKey: String { bundleID + "|" + (coverOf ?? title) }
     /// Plus rien ne joue : c'est le dernier morceau, gardé (voir LastPlayed).
     var remembered = false
     var sourceName: String
@@ -43,7 +47,7 @@ struct NowPlaying {
 
     /// Rien de visible n'a changé : inutile de redessiner.
     func looksLike(_ o: NowPlaying) -> Bool {
-        remembered == o.remembered && title == o.title && artist == o.artist && sourceName == o.sourceName && isPlaying == o.isPlaying
+        remembered == o.remembered && coverOf == o.coverOf && title == o.title && artist == o.artist && sourceName == o.sourceName && isPlaying == o.isPlaying
             && duration == o.duration && shuffle == o.shuffle && repeatMode == o.repeatMode
             && favorite == o.favorite && favoritePending == o.favoritePending && from == o.from && albumPath == o.albumPath && artistPath == o.artistPath && quality == o.quality && badge == o.badge && artwork === o.artwork
             && abs(position(at: Date()) - o.position(at: Date())) < 1.5

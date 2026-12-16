@@ -7,11 +7,18 @@ final class IslandPanel: NSPanel {
     /// Faux sauf quand la liste « À suivre » est ouverte : sa barre de recherche a besoin du clavier
     /// (la fenêtre ne rend pas l'app active, Music garde le focus).
     var allowKey = false
+    /// Appelé à chaque clic, avec « est-ce tombé dans un champ de texte ? ».
+    var onClick: ((Bool) -> Void)?
     override var canBecomeKey: Bool { allowKey }
     /// Le premier clic dans la fenêtre la rend clé en plein milieu du geste : SwiftUI perdait alors ce premier glissé
     /// (il fallait recommencer). On la rend clé AVANT de lui donner le clic.
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown, allowKey, !isKeyWindow { makeKey() }
+        if event.type == .leftMouseDown {
+            if allowKey, !isKeyWindow { makeKey() }
+            var view = contentView?.hitTest(event.locationInWindow)
+            while let v = view, !(v is NSTextField || v is NSTextView) { view = v.superview }
+            onClick?(allowKey && view != nil)
+        }
         super.sendEvent(event)
     }
     // Sans ça, macOS peut repousser la fenêtre sous la barre des menus.
@@ -97,9 +104,12 @@ final class IslandWindow {
         keyWatch = model.$queueOpen.combineLatest(model.$page).sink { [weak self] open, page in
             guard let self else { return }
             panel.allowKey = open || page < 0
+            if !panel.allowKey, model.searchActive { model.searchActive = false }
         }
-        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
-            self?.model.searchActive = true
+        // « On écrit » : seulement après un clic dans un champ de texte. Un clic ailleurs dans l'îlot laisse les bords réagir.
+        panel.onClick = { [weak self] inText in
+            guard let self, model.searchActive != inText else { return }
+            model.searchActive = inText
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             guard let self else { return }

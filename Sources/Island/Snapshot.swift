@@ -83,6 +83,9 @@ enum Snapshot {
             one.key = "a"; one.canReply = true
             model.keep(Banner(app: "N26", conv: "Paiement accepté", lines: [.init(from: "", text: "12,40 € chez Carrefour City")], icon: nil))
             model.keep(Banner(app: "Instagram", conv: "max.prod", lines: [.init(from: "", text: "t'as écouté le mix ?")], icon: nil))
+            if ProcessInfo.processInfo.environment["ISLAND_MANY"] != nil {      // test : une liste qui défile
+                for i in 1...6 { model.keep(Banner(app: "Messages", conv: "Contact \(i)", lines: [.init(from: "", text: "un message")], icon: nil)) }
+            }
             model.keep(one)
             model.page = state == "notifs" ? -1 : -2
         }
@@ -170,6 +173,13 @@ enum Probe {
                          model.queueRevealed ?? "non", model.queueSwipe == nil ? "fini" : "en cours"))
             spin(0.8)
         }
+        var clicks: [Bool] = []
+        panel.onClick = { clicks.append($0) }
+        for (name, x, y) in [("titre de la liste", CGFloat(300), CGFloat(190)), ("champ de recherche", 390, 222), ("une ligne", 390, 264), ("le lecteur", 500, 70)] {
+            post(.leftMouseDown, x, y); spin(0.05); post(.leftMouseUp, x, y); spin(0.2)
+            print("clic sur \(name) (\(Int(x)),\(Int(y))) -> on écrit : \(clicks.last.map(String.init) ?? "rien")")
+        }
+        panel.onClick = nil
         let rowY: CGFloat = 264
         print("1) premier glissé lent (fenêtre pas encore clé) :"); swipe(from: 300, to: 380, y: rowY, steps: 16, pause: 0.02)
         print("   fenêtre clé ? \(panel.isKeyWindow)")

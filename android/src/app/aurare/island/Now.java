@@ -23,6 +23,8 @@ final class Now {
     Boolean favorite, shuffle;           // null : l'app ne le dit pas
     int repeat = -1;                     // -1 : inconnu, 0 off, 1 all, 2 one
     int tint = Color.WHITE;
+    /** Le Mac montre encore la pochette de ce titre-là (la nouvelle n'est pas arrivée) : la bascule attend. */
+    String coverOf = "";
 
     /** Position maintenant, calculée depuis la dernière annonce. */
     long now() {
