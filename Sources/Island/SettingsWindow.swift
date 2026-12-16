@@ -22,6 +22,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             w.title = "Préférences de Mirror"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
+            w.titlebarSeparatorStyle = .none  // sinon macOS tire un trait en haut dès que la page défile
             w.toolbar = NSToolbar()          // descend les boutons rouge / jaune / vert
             w.toolbarStyle = .unified
             w.appearance = NSAppearance(named: .darkAqua)
@@ -302,7 +303,7 @@ private struct HudAccess: View {
             }), first: true)
         }
         if settings.replaceHud && !HudKeys.allowed {
-            Note(text: "Autorise Mirror dans Réglages Système → Confidentialité et sécurité → Accessibilité. Après une mise à jour d'Oval, il faut retirer puis remettre Oval dans cette liste.")
+            Note(text: "Autorise Mirror dans Réglages Système → Confidentialité et sécurité → Accessibilité. Après une mise à jour, il faut parfois retirer puis remettre Mirror dans cette liste.")
         } else {
             Note(text: "Attrape les touches de volume et de luminosité. La luminosité ne concerne que l'écran du MacBook. Avec une carte son à molette, les touches de volume règlent l'application qui joue.")
         }

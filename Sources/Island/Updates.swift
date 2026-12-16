@@ -22,7 +22,7 @@ enum Updates {
             }
         }
         var request = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.setValue("Oval", forHTTPHeaderField: "User-Agent")
+        request.setValue("Mirror", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: request) { data, _, _ in
             guard let data, let release = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let tag = release["tag_name"] as? String else { return end("Impossible de vérifier pour l'instant.") }
@@ -65,6 +65,7 @@ enum Updates {
               let folder = try? files.url(for: .itemReplacementDirectory, in: .userDomainMask,
                                           appropriateFor: target, create: true) else { return false }
         defer { try? files.removeItem(at: folder) }
+        // Dans l'archive, l'app garde son ancien nom « Oval.app » : les versions déjà installées la cherchent ainsi.
         let app = folder.appendingPathComponent("Oval.app")
         guard run("/usr/bin/ditto", ["-x", "-k", archive.path, folder.path]), sameSigner(app),
               let version = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String,

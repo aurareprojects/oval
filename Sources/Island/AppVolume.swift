@@ -350,12 +350,12 @@ final class Tap {
             : CATapDescription(processes: processes, deviceUID: uid, stream: 0)
         let pair = Self.stereoPair(output)
         self.description = description
-        description.name = "Oval"
+        description.name = "Mirror"
         description.isPrivate = true
         description.muteBehavior = mute ? .mutedWhenTapped : .unmuted   // muette tant qu'on lit
         guard AudioHardwareCreateProcessTap(description, &tap) == noErr else { return nil }
         var aggregate: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Oval",
+            kAudioAggregateDeviceNameKey: "Mirror",
             kAudioAggregateDeviceUIDKey: "app.aurare.island." + description.uuid.uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString,

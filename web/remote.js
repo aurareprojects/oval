@@ -1083,7 +1083,7 @@ function translateNodes() {
   for (const element of document.querySelectorAll("[placeholder],[aria-label]")) {
     for (const attribute of ["placeholder", "aria-label"]) {
       if (!element.hasAttribute(attribute)) continue;
-      const key = "fr" + attribute;
+      const key = attribute === "placeholder" ? "frPlaceholder" : "frLabel";      // pas de tiret : « dataset » le refuse
       element.dataset[key] ??= element.getAttribute(attribute);
       const fr = element.dataset[key];
       element.setAttribute(attribute, en ? (EN[fr] ?? fr) : fr);

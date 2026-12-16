@@ -1,5 +1,5 @@
 #!/bin/sh
-# Publie une version : « ./release.sh 1.0.1 ». Les Oval déjà installés se mettent à jour seuls.
+# Publie une version : « ./release.sh 1.0.1 ». Les Mirror déjà installés se mettent à jour seuls.
 set -e
 cd "$(dirname "$0")"
 VERSION="$1"
@@ -14,9 +14,12 @@ if [ -n "$LAST" ] && ! git diff --quiet "$LAST" -- android/src android/res andro
   echo $(($(cat android/VERSION) + 1)) > android/VERSION
 fi
 ./package.sh
-ditto -c -k --keepParent /Applications/Oval.app dist/Oval.zip
+# L'archive de mise à jour garde l'ancien nom : les versions déjà installées cherchent « Oval.app » dedans.
+ditto /Applications/Mirror.app dist/zip/Oval.app
+ditto -c -k --keepParent dist/zip/Oval.app dist/Oval.zip
+rm -rf dist/zip
 git diff --quiet || git commit -qam "Version $VERSION"
 git tag "v$VERSION"
 gh release create "v$VERSION" --repo aurareprojects/oval --title "Mirror $VERSION" --notes "Mirror $VERSION" \
-  dist/Oval.zip dist/Oval.dmg dist/Oval.apk
+  dist/Oval.zip dist/Mirror.dmg dist/Mirror.apk
 echo "Version $VERSION publiée."

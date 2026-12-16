@@ -1,14 +1,12 @@
-<!-- Le mot « Oval » (le O est une pilule couchée), rendu en PNG transparent par render.sh.
-     Les mesures viennent de la police : « v » monte à 50,5 et descend de 1,6 pour un corps de 100. -->
+<!-- Le mot « mirror » (le « o » est une pilule couchée), rendu en PNG transparent par render.sh. -->
 <!doctype html><meta charset="utf-8">
 <style>
   @font-face { font-family: G; src: url(space-grotesk-latin-400-normal.woff2); }
   html, body { margin: 0; width: 714px; height: 234px; overflow: hidden; }
-  svg { display: block; }
-  text { font: 700 100px G; letter-spacing: -2px; fill: #f4f1ff; }
+  div { display: flex; justify-content: center; align-items: baseline; padding-top: 30px;
+        font: 700 176px/1 G; letter-spacing: -4px; color: #f4f1ff; }
+  /* Le « o » : posé sur la ligne de base, à la hauteur des minuscules. */
+  i { box-sizing: border-box; width: 156px; height: 92px; margin: 0 8px; border: 25px solid #f4f1ff;
+      border-radius: 99px; align-self: baseline; }
 </style>
-<svg width="714" height="234" viewBox="0 0 238 78">
-  <!-- Le O : même ligne de base et même hauteur que « va » (74 = ligne de base). -->
-  <rect x="6.5" y="29" width="91" height="39.8" rx="19.9" fill="none" stroke="#f4f1ff" stroke-width="13"/>
-  <text x="103" y="74">val</text>
-</svg>
+<div>mirr<i></i>r</div>

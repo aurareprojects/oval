@@ -33,7 +33,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// L'app s'appelait « Oval.app » : après sa mise à jour, elle prend son nouveau nom toute seule et se rouvre.
+    private func takeNewName() -> Bool {
+        let old = Bundle.main.bundleURL
+        let new = old.deletingLastPathComponent().appendingPathComponent("Mirror.app")
+        let files = FileManager.default
+        if UserDefaults.standard.bool(forKey: "loginAfterRename") {
+            UserDefaults.standard.removeObject(forKey: "loginAfterRename")
+            Settings.shared.launchAtLogin = true
+        }
+        guard old.lastPathComponent == "Oval.app", !files.fileExists(atPath: new.path),
+              !old.path.contains("/AppTranslocation/") else { return false }
+        if Settings.shared.launchAtLogin { UserDefaults.standard.set(true, forKey: "loginAfterRename") }
+        guard (try? files.moveItem(at: old, to: new)) != nil else { return false }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$2\"", "sh", "\(getpid())", new.path]
+        try? process.run()
+        NSApp.terminate(nil)
+        return true
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if takeNewName() { return }
         island = IslandController()
 
         // « pkill Island » (build.sh) doit quitter proprement, comme le menu.
@@ -44,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Petite icône dans la barre des menus : sert surtout à quitter.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "capsule.fill", accessibilityDescription: "Oval")
+        item.button?.image = NSImage(systemSymbolName: "capsule.fill", accessibilityDescription: "Mirror")
         let server = RemoteServer(model: island!.model)
         island!.model.takeFromPhone = { [weak server] phone in server?.handoffToMac(title: phone.title, artist: phone.artist, position: phone.position) }
         self.server = server
