@@ -118,8 +118,26 @@ final class AudioWatch {
         AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
     }
 
+    /// Les logiciels de son et de montage règlent leur sortie eux-mêmes : notre volume ne les touche pas.
+    private static let ownVolume = ["com.ableton.", "com.apple.logic", "com.blackmagic-design."]
+
+    /// Le nom du logiciel devant toi, s'il sort du son sans passer par le volume qu'on règle.
+    private var unaffected: String? {
+        guard !AppVolume.macHasVolume, let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier,
+              Self.ownVolume.contains(where: { bundle.lowercased().hasPrefix($0) }),
+              AudioOutputs.playingApps().contains(where: { $0.caseInsensitiveCompare(bundle) == .orderedSame }) else { return nil }
+        if bundle.lowercased().hasPrefix("com.ableton.") { return "Ableton" }
+        if bundle.lowercased().hasPrefix("com.blackmagic-design.") { return "DaVinci" }
+        return "Logic"
+    }
+
     func showVolume(_ shown: Double) {
         let s = Settings.shared
+        // Une jauge qui bouge ferait croire que ça baisse : on le dit à la place.
+        if let name = unaffected {
+            return model.show(Notice(symbol: "speaker.slash.fill", title: name, detail: tr("Pas concerné"), tint: .orange),
+                              for: max(s.soundDuration, 1.8), sound: false)
+        }
         // « Décibel » : blanc, puis orange quand c'est fort, rouge tout en haut.
         let levels: Color = shown > 0.9 ? .red : shown > 0.7 ? .orange : .white
         let tint: Color = s.soundStyle == "glow" ? levels : s.soundStyle == "accent" ? Look.accent : .white

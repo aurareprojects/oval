@@ -39,6 +39,10 @@ enum Snapshot {
                               open: true)
         }
         if state == "search" { model.searchText = "justice" }
+        if state == "daw" {     // volume touché alors qu'Ableton est devant
+            screen.expanded = false
+            model.notice = Notice(symbol: "speaker.slash.fill", title: "Ableton", detail: "Pas concerné", tint: .orange)
+        }
         if state == "notif" {   // une conversation avec deux personnes, empilée
             screen.expanded = false
             model.banner = Banner(app: "Beeper", conv: "Les potes", lines: [.init(from: "Léa", text: "on se voit ce soir ?"),

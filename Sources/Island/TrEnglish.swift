@@ -54,6 +54,7 @@ extension Tr {
         "Rien de prévu aujourd'hui": "Nothing planned today", "Rien de prévu": "Nothing planned",
         "Vider": "Clear",
         "Confirmer": "Confirm",
+        "Pas concerné": "Not affected",
         "Dans l’îlot ouvert, la souris collée au bord droit élargit l’îlot vers la droite et montre les évènements du jour ; revenir sur le lecteur le referme.":
             "In the open island, keeping the mouse on the right edge widens the island to the right and shows today's events; moving back over the player closes it.",
         "Mirror n'a pas accès au Calendrier : Réglages Système → Confidentialité et sécurité → Calendriers.":
