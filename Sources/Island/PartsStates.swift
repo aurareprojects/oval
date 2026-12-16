@@ -90,6 +90,15 @@ enum PartsStates {
                     model.banner = nil; screen.expanded = true; model.page = -1
                     model.track = track("getlucky", false, false, true, 72)
                 }
+                shot(p + "notif-reply") {
+                    model.page = 0; screen.expanded = false
+                    model.notifs = []
+                    var long = Banner(app: "WhatsApp", conv: "Max", lines: (1...9).map { .init(from: "", text: "message numéro \($0)") }, icon: image("whatsapp.png"))
+                    long.key = "demo"; long.canReply = true
+                    model.keep(long)
+                    model.notifFocus = long.group
+                    screen.expanded = true; model.page = -2
+                }
                 model.notifs = []; model.page = 0; screen.expanded = false; model.track = nil
             }
             shot(p + "airpods") { model.banner = nil; model.notice = Notice(symbol: "airpodspro", title: "AirPods Pro", detail: "82 %", tint: .green) }

@@ -389,6 +389,12 @@ final class IslandWindow {
         }
         // Sur la liste « À suivre » : les doigts qui montent ou descendent la font défiler, rien d'autre (sinon l'îlot se refermait).
         if state.expanded, model.queueOpen, overQueue(event.locationInWindow) { swipe = .zero; return }
+        // Même chose sur les notifications : les doigts font défiler la liste (pour atteindre « Répondre »), ils ne ferment pas.
+        if state.expanded, model.notifsOnly
+            || (model.notifsSide && event.locationInWindow.x < panel.frame.width / 2 - Theme.expandedWidth / 2) {
+            swipe = .zero
+            return
+        }
         guard event.momentumPhase == [] else { return }
         if event.phase == .began { swipe = .zero; swiped = false }
         // Ramené au mouvement des doigts, quel que soit le réglage de défilement du Mac.

@@ -137,9 +137,17 @@ struct NotifColumn: View {
                 Text(tr("Rien de neuf")).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                ScrollViewReader { list in
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 6) {
-                        ForEach(model.notifs) { entry in NotifRow(model: model, entry: entry) }
+                        ForEach(model.notifs) { entry in
+                            NotifRow(model: model, entry: entry) {
+                                // Le temps que la ligne ait grandi, puis on descend jusqu'à « Répondre ».
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                    withAnimation(Theme.open) { list.scrollTo(entry.id, anchor: .bottom) }
+                                }
+                            }
+                        }
                     }
                     .background(EdgeSpy(edges: edges))
                 }
@@ -156,6 +164,7 @@ struct NotifColumn: View {
                 }
                 .animation(.easeInOut(duration: 0.2), value: edges.above)
                 .animation(.easeInOut(duration: 0.2), value: edges.below)
+                }
             }
         }
     }
@@ -164,6 +173,8 @@ struct NotifColumn: View {
 private struct NotifRow: View {
     @ObservedObject var model: IslandModel
     let entry: NotifEntry
+    /// La ligne vient de s'ouvrir ou de s'allonger : la liste montre son bas.
+    let reveal: () -> Void
     @StateObject private var state = RowState()
     @FocusState private var typing: Bool
 
@@ -229,7 +240,11 @@ private struct NotifRow: View {
         .padding(9)
         .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle())
-        .onTapGesture { withAnimation(Theme.open) { state.open.toggle() } }
+        .onTapGesture {
+            withAnimation(Theme.open) { state.open.toggle() }
+            if state.open { reveal() }
+        }
+        .onChange(of: entry.lines.count) { _, _ in if state.open { reveal() } }
         .onChange(of: state.text) { _, text in model.replying = typing || !text.isEmpty }
         .onChange(of: typing) { _, on in model.replying = on || !state.text.isEmpty }
         .onDisappear { if typing || !state.text.isEmpty { model.replying = false } }
@@ -237,6 +252,7 @@ private struct NotifRow: View {
             guard model.notifFocus == entry.id else { return }
             model.notifFocus = nil
             state.open = true
+            reveal()
         }
     }
 
