@@ -10,6 +10,8 @@ struct NowPlaying {
     var detached = false
     /// La pochette n'est pas encore là : `artwork` est l'icône de l'app.
     var placeholder = false
+    /// Plus rien ne joue : c'est le dernier morceau, gardé (voir LastPlayed).
+    var remembered = false
     var sourceName: String
     var bundleID = ""
     var title: String
@@ -41,7 +43,7 @@ struct NowPlaying {
 
     /// Rien de visible n'a changé : inutile de redessiner.
     func looksLike(_ o: NowPlaying) -> Bool {
-        title == o.title && artist == o.artist && sourceName == o.sourceName && isPlaying == o.isPlaying
+        remembered == o.remembered && title == o.title && artist == o.artist && sourceName == o.sourceName && isPlaying == o.isPlaying
             && duration == o.duration && shuffle == o.shuffle && repeatMode == o.repeatMode
             && favorite == o.favorite && favoritePending == o.favoritePending && from == o.from && albumPath == o.albumPath && artistPath == o.artistPath && quality == o.quality && badge == o.badge && artwork === o.artwork
             && abs(position(at: Date()) - o.position(at: Date())) < 1.5
@@ -336,7 +338,7 @@ final class IslandModel: ObservableObject {
     /// Change l'affichage tout de suite, puis envoie la commande : par script à
     /// Music / Spotify, sinon par le système (`code` : voir SystemSource).
     func command(_ script: String, code: Int? = nil, _ change: (inout NowPlaying) -> Void = { _ in }) {
-        guard var t = track else { return }
+        guard var t = track, !t.remembered else { return }
         if t.detached && t.bundleID != DeezerPilot.bundle { return }
         t.position = t.position(at: Date())
         t.updatedAt = Date()
@@ -368,6 +370,7 @@ final class IslandModel: ObservableObject {
     /// Lecture ou pause, en fondu (le Mac, le clavier à 0 % et le téléphone passent ici).
     func togglePlay(fadeOut: Double = 0.3) {
         guard let t = track else { return }
+        if t.remembered { return players.relaunch(t) }
         // Source dont on ne connaît que le son : rien à fondre.
         guard !t.detached else {
             return command("playpause", code: 2) {
@@ -407,12 +410,14 @@ final class IslandModel: ObservableObject {
     }
     /// Suivant ou précédent : si c'était en pause, la lecture démarre (plus besoin d'un second clic).
     func next() {
+        if let t = track, t.remembered { return players.relaunch(t) }
         let wasPaused = track?.isPlaying == false
         command("next track", code: 4)
         if wasPaused { resumeSoon() }
     }
 
     func previous() {
+        if let t = track, t.remembered { return players.relaunch(t) }
         let wasPaused = track?.isPlaying == false
         command(track?.player == .music ? "back track" : "previous track", code: 5)
         if wasPaused { resumeSoon() }
@@ -471,7 +476,7 @@ final class IslandModel: ObservableObject {
     /// Au relâchement : on envoie la position.
     func endScrub() {
         scrubbing = false
-        guard let t = track else { return }
+        guard let t = track, !t.remembered else { return }
         if let player = t.player { players.send("set player position to \(Int(t.position))", to: player) }
         else { send(24, for: t, at: t.position) }
     }

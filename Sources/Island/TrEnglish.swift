@@ -43,6 +43,8 @@ extension Tr {
         "Favori": "Favorite", "Aléatoire": "Shuffle", "Répéter": "Repeat", "Copier": "Copy", "Extension": "Extension",
         "Aperçu rapide au changement de titre": "Quick peek on track change", "Durée de l'aperçu": "Peek duration",
         "Rien en lecture": "Nothing playing", "Lecture depuis %@": "Playing from %@",
+        "la playlist": "playlist", "l’album": "album", "l’artiste": "artist", "ta": "your", "tes": "your",
+        "bibliothèque": "library", "titres likés": "liked songs", "coups de cœur": "favorites",
         // Calendrier
         "Agendas": "Calendars", "Couleur de l'agenda dans l'alerte": "Calendar color in the alert", "Météo les jours vides": "Weather on empty days",
         "Prévenir avant l'évènement": "Alert before the event", "Prévenir quand il faut partir": "Alert when it's time to leave",

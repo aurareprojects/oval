@@ -81,6 +81,7 @@ static NSDictionary *list(id path, id request, BOOL pictures) {
     BOOL manual = [[key componentsSeparatedByString:@"::"].firstObject containsString:@"+"];
     [items addObject:@{@"key" : key, @"manual" : @(manual), @"title" : title,
                        @"artist" : value(item, @"metadata.trackArtistName") ?: @"",
+                       @"album" : value(item, @"metadata.albumName") ?: @"",
                        @"art" : [art isKindOfClass:NSData.class] ? [art base64EncodedStringWithOptions:0] : @""}];
   }
   NSArray *codes = supported(request);

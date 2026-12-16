@@ -302,6 +302,9 @@ final class MediaPlayers {
     }
 
     private var held: DispatchWorkItem?
+    var relaunchTry = 0
+    /// Apple Music : cet album est-il joué en entier ? (voir MediaPlayers+Album)
+    var albumPlays: [String: Bool] = [:]
 
     /// Entre deux titres, l'app se tait un instant et macOS met en avant autre chose
     /// (une vidéo en pause, rien, un titre sans sa pochette). On laisse passer.
@@ -380,7 +383,12 @@ final class MediaPlayers {
         if let track, track.bundleID == Player.music.rawValue, !track.placeholder, !track.title.isEmpty {
             UserDefaults.standard.set([track.title, track.artist], forKey: "lastMusic")
         }
-        if let track {
+        if let t = track, t.from == nil, t.player == .music, isAlbum(t) {
+            track?.from = .init(kind: "l’album", name: t.album)
+        }
+        // Plus rien nulle part : on garde le dernier morceau, en pause.
+        if let t = track { LastPlayed.save(t) } else { track = LastPlayed.load() }
+        if let track, !track.remembered {
             shownApp = track.bundleID
             if let image = track.artwork {
                 if artworks.count > 20 { artworks = [:] }

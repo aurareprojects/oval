@@ -227,7 +227,10 @@ final class Island {
                 expanded, pausedSince, SystemClock.elapsedRealtime());
         if (p == SourceChooser.Pick.MAC) return mac;
         if (p == SourceChooser.Pick.PHONE) return phone;
-        return calibrating && mac == null && phone == null ? calibrationNow() : null;
+        if (calibrating && mac == null && phone == null) return calibrationNow();
+        // Tout est en pause depuis un moment, ou plus rien n'est ouvert : l'îlot garde le dernier morceau.
+        if (mac != null || phone != null) return source.focusIsMac() ? (mac != null ? mac : phone) : (phone != null ? phone : mac);
+        return LastPlayed.load(ctx);
     }
 
     private Now last;
@@ -316,10 +319,13 @@ final class Island {
             return;
         }
         last = now;
+        if (!now.file && !calibrating) LastPlayed.save(ctx, now);
         if (!shown) show();
         draw(now);
         main.removeCallbacks(idle);
-        if (!playing || (now != null && !now.playing)) main.postDelayed(idle, IDLE_MS + 200);
+        // Une relecture après la pause, pour changer de source s'il le faut ; rien ne tourne ensuite.
+        boolean justPaused = !playing && SystemClock.elapsedRealtime() - pausedSince < IDLE_MS;
+        if (justPaused || (playing && !now.playing)) main.postDelayed(idle, IDLE_MS + 200);
     }
 
     private final Runnable idle = this::refresh;
@@ -1193,6 +1199,10 @@ final class Island {
     private void command(String action) {
         Now now = last;
         if (now == null) return;
+        if (now.remembered) {
+            if (action.equals("toggle") || action.equals("next") || action.equals("previous")) LastPlayed.play(ctx, now);
+            return;
+        }
         final boolean wasPlaying = now.playing;
         if (action.equals("toggle")) {
             // Réponse tout de suite : l'icône et la barre changent avant que le lecteur ne réponde.
@@ -1230,7 +1240,7 @@ final class Island {
 
     private void seek(float fraction, boolean done) {
         Now now = last;
-        if (now == null || now.duration <= 0) return;
+        if (now == null || now.duration <= 0 || now.remembered) return;
         long ms = (long) (now.duration * fraction);
         if (!done) {
             now.position = ms;

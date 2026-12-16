@@ -2,7 +2,7 @@ import Foundation
 
 /// Lit et réordonne la file de l'app qui joue (voir queue/QueueBridge.m).
 enum NowQueue {
-    struct Item { let key, title, artist: String; let art: Data?; let manual: Bool; var artURL: String = "" }
+    struct Item { let key, title, artist: String; let art: Data?; let manual: Bool; var artURL: String = ""; var album = "" }
     struct State { var items: [Item] = [], canMove = false, canPlay = false }
 
     private static let queue = DispatchQueue(label: "island.nowqueue")
@@ -51,7 +51,7 @@ enum NowQueue {
                 guard let key = $0["key"] as? String, let title = $0["title"] as? String else { return nil }
                 let art = Data(base64Encoded: $0["art"] as? String ?? "") ?? Data()
                 return Item(key: key, title: title, artist: $0["artist"] as? String ?? "",
-                            art: art.isEmpty ? nil : art, manual: $0["manual"] as? Bool ?? false)
+                            art: art.isEmpty ? nil : art, manual: $0["manual"] as? Bool ?? false, album: $0["album"] as? String ?? "")
             }
             then(state)
         }

@@ -127,7 +127,7 @@ extension RemoteServer {
     }
 
     func remember() {
-        guard let t = model.track, !t.placeholder else { return }
+        guard let t = model.track, !t.placeholder, !t.remembered else { return }
         let new = Played(bundle: t.bundleID, title: t.title, artist: t.artist, art: t.artwork)
         if let old = nowPlayed, old.bundle != new.bundle {
             history = []

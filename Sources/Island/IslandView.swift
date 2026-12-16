@@ -82,16 +82,21 @@ struct IslandView: View {
             }
 
             if open, !model.filesShown, let track = model.track, let from = track.from {
+                // Un album : la simple mention suffit, c'est la pochette qui y mène.
+                let album = from.kind == "l’album"
                 HStack(spacing: 3) {
-                    Text("Lecture depuis \(from.kind)").foregroundStyle(.secondary)
-                    Text(from.name).fontWeight(.semibold).foregroundStyle(.white.opacity(0.9))
-                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                    Text("Lecture depuis \(tr(from.kind))").foregroundStyle(.secondary)
+                    if !album {
+                        Text(from.kind == "ta" || from.kind == "tes" ? tr(from.name) : from.name)
+                            .fontWeight(.semibold).foregroundStyle(.white.opacity(0.9))
+                        Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .font(.system(size: 11))
                 .lineLimit(1)
                 .contentShape(Rectangle())
-                .onTapGesture { OpenSource.open(track, .origin) }
+                .onTapGesture { if !album { OpenSource.open(track, .origin) } }
                 .padding(.horizontal, screen.sidePad)
                 .frame(width: playerWidth, height: 18)
                 .offset(x: slide, y: screen.topInset + 4)
