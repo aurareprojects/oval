@@ -348,6 +348,7 @@ final class UpNext {
         final boolean slide = slideNext && !searching();
         slideNext = false;
         keepOpen = revealed != null ? revealedTrack : null;
+        keepBin = revealedBin;
         revealed = null;
         drawLater = false;
         rows.removeAllViews();
@@ -399,6 +400,7 @@ final class UpNext {
     // La liste est redessinée à chaque message du Mac : on retient quelle ligne était ouverte pour la rouvrir,
     // et on ne redessine pas sous un doigt en train de balayer.
     private String revealedTrack, keepOpen;
+    private boolean revealedBin, keepBin;    // ouverte sur sa corbeille plutôt que sur ses boutons
     private boolean swipingNow, drawLater;
 
     /** Le titre sans sa place dans la file (chez Deezer la clé est « place:numéro »). */
@@ -499,7 +501,9 @@ final class UpNext {
         if (removable) {
             bin.setImageDrawable(new GlyphDrawable(GlyphDrawable.TRASH, Color.WHITE, density));
             bin.setScaleType(ImageView.ScaleType.CENTER);
-            binBg.setShape(GradientDrawable.OVAL);
+            binBg.setShape(GradientDrawable.RECTANGLE);
+            binBg.setCornerRadius(dp(Tokens.ACTION) / 2f);
+            binBg.setColor(0x40FFFFFF);
             bin.setBackground(binBg);
             bin.setVisibility(View.INVISIBLE);
             FrameLayout.LayoutParams binAt = new FrameLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION), Gravity.CENTER_VERTICAL | Gravity.END);
@@ -507,10 +511,18 @@ final class UpNext {
             holder.addView(bin, binAt);
         }
         holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        final float stop = dp(Tokens.ACTION + 8);      // là où la ligne se pose, corbeille ouverte
         if (swipeable && revealed == null && trackOf(s.key).equals(keepOpen)) {
-            row.setTranslationX(dp(reach));
+            row.setTranslationX(keepBin && removable ? -stop : dp(reach));
             revealed = row;
+            if (keepBin && removable) bin.setVisibility(View.VISIBLE);
         }
+        if (removable) bin.setOnClickListener(v -> {
+            if (row.getTranslationX() > -stop / 2) return;
+            revealed = null;
+            revealedTrack = null;
+            remove(s);
+        });
         row.setOnTouchListener(new View.OnTouchListener() {
             float sx, sy, base;
             boolean swiping;
@@ -528,13 +540,14 @@ final class UpNext {
                             v.getParent().requestDisallowInterceptTouchEvent(true);
                         }
                         if (swiping) {
-                            float x = Math.max(removable ? -dp(Tokens.ACTION + 8) : 0, Math.min(base + dx, dp(reach)));
+                            float x = base + dx, open = dp(reach);
+                            // Une ligne ouverte d'un côté se referme d'abord : elle ne passe pas de l'autre dans le même geste.
+                            if (base > 0 || !removable) x = Math.max(x, 0);
+                            if (base < 0) x = Math.min(x, 0);
+                            // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
+                            if (x > open) { float over = x - open; x = open + dp(26) * over / (over + dp(70)); }
                             row.setTranslationX(x);
-                            if (removable) {
-                                bin.setVisibility(x < 0 ? View.VISIBLE : View.INVISIBLE);
-                                bin.setAlpha(Math.min(-x / dp(40), 1));
-                                binBg.setColor(x <= -dp(Tokens.ACTION + 4) ? 0xFFFF453A : 0x40FFFFFF);
-                            }
+                            if (removable) stretch(bin, binBg, x, row.getWidth());
                         }
                         return true;
                     }
@@ -543,17 +556,19 @@ final class UpNext {
                         if (swiping) {
                             swiping = false;
                             swipingNow = false;
-                            if (removable && e.getActionMasked() == MotionEvent.ACTION_UP && row.getTranslationX() <= -dp(Tokens.ACTION + 4)) {
+                            float x = row.getTranslationX();
+                            if (removable && e.getActionMasked() == MotionEvent.ACTION_UP && x <= -row.getWidth() * 0.55f) {
                                 revealed = null;
                                 revealedTrack = null;
                                 remove(s);
                                 return true;
                             }
-                            if (removable) bin.animate().alpha(0).setDuration(180).start();
-                            boolean open = row.getTranslationX() > dp(reach) * 0.4f;
-                            slide(row, open ? dp(reach) : 0);
-                            revealed = open ? row : null;
-                            revealedTrack = open ? trackOf(s.key) : null;
+                            boolean open = x > dp(reach) * 0.4f, trash = removable && x < -stop * 0.5f;
+                            slide(row, open ? dp(reach) : trash ? -stop : 0);
+                            if (removable) stretch(bin, binBg, trash ? -stop : 0, row.getWidth());
+                            revealed = open || trash ? row : null;
+                            revealedTrack = open || trash ? trackOf(s.key) : null;
+                            revealedBin = trash;
                             if (drawLater) main.post(UpNext.this::draw);
                         } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
                             if (revealed != null) closeRow();
@@ -574,6 +589,18 @@ final class UpNext {
         return holder;
     }
 
+    /** La corbeille derrière une ligne balayée de `x` : elle s'étire avec le doigt, et rougit quand lâcher suffit. */
+    private void stretch(ImageView bin, GradientDrawable bg, float x, int rowWidth) {
+        bin.setVisibility(x < 0 ? View.VISIBLE : View.INVISIBLE);
+        bin.setAlpha(Math.min(-x / dp(30), 1));
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(dp(Tokens.ACTION) / 2f);
+        bg.setColor(x <= -rowWidth * 0.55f ? 0xFFFF453A : 0x40FFFFFF);
+        ViewGroup.LayoutParams lp = bin.getLayoutParams();
+        int w = Math.max(dp(Tokens.ACTION), (int) -x - dp(8));
+        if (lp.width != w) { lp.width = w; bin.setLayoutParams(lp); }
+    }
+
     private void remove(Song s) {
         try {
             host.send("queue_remove", new JSONObject().put("key", s.key));
@@ -584,7 +611,8 @@ final class UpNext {
     }
 
     private void slide(View row, float x) {
-        row.animate().translationX(x).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        // Le même petit rebond que la pilule qui s'ouvre.
+        row.animate().translationX(x).setDuration(360).setInterpolator(new android.view.animation.OvershootInterpolator(1.3f)).start();
     }
 
     private void closeRow() {

@@ -240,10 +240,21 @@ extension IslandModel {
 
     // Geste en cours sur la liste : glisser une ligne (poignée) ou la balayer vers la droite.
     static let swipeWidth: CGFloat = Tokens.swipe
-    /// Balayée à gauche au-delà de cette distance puis lâchée, la ligne est retirée.
-    static let removeAt: CGFloat = Tokens.action + 4
-    /// La ligne s'arrête là : juste la place de la corbeille.
-    static let removeStop: CGFloat = Tokens.action + 8
+    /// Balayée à gauche comme sur iPhone : un petit balayage ouvre la corbeille, qui attend un clic ;
+    /// tirée au-delà de cette distance puis lâchée, la ligne est retirée directement.
+    static let removeAt: CGFloat = 165
+    /// Là où la ligne se pose quand la corbeille est ouverte.
+    static let removeStop: CGFloat = Tokens.action + UpNextPanel.rowPad
+    /// `queueRevealed` d'une ligne ouverte sur sa corbeille (à droite), et non sur ses boutons (à gauche).
+    static func bin(_ key: String) -> String { "bin:" + key }
+
+    /// Où est la ligne : sous le doigt, ouverte d'un côté, ou à sa place. `width` : ouverte sur ses boutons.
+    func queueRowX(_ key: String, width: CGFloat) -> CGFloat {
+        if let swipe = queueSwipe, swipe.key == key { return swipe.x }
+        if queueRevealed == key { return width }
+        if queueRevealed == Self.bin(key) { return -Self.removeStop }
+        return 0
+    }
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
@@ -263,33 +274,40 @@ extension IslandModel {
         if to != drag.from { queueMove(item, to: to) }
     }
 
-    func queueSwipeChanged(_ key: String, x: CGFloat, width: CGFloat = IslandModel.swipeWidth) {
+    /// `drag` : de combien le doigt a bougé depuis le début du geste.
+    func queueSwipeChanged(_ key: String, drag: CGFloat, width: CGFloat) {
         queueSwipeLimit = width
         // Une seule ligne découverte à la fois : en balayer une autre referme la première.
-        if let open = queueRevealed, open != key { withAnimation(Theme.close) { queueRevealed = nil } }
-        // Au-delà des deux boutons, la ligne résiste (élastique) au lieu de se bloquer net : tirée très vite,
-        // elle revenait en arrière d'un coup de ressort une fois lâchée.
-        let limit = width
+        if let open = queueRevealed, open != key, open != Self.bin(key) { withAnimation(Theme.close) { queueRevealed = nil } }
+        let start: CGFloat = queueRevealed == key ? width : queueRevealed == Self.bin(key) ? -Self.removeStop : 0
         // Vers la gauche (la corbeille) : seulement pour un titre de la file, pas pour un résultat de recherche.
+        // Une ligne ouverte d'un côté se referme d'abord : elle ne passe pas de l'autre dans le même geste.
         let removable = canShowQueue && !searching && queue.contains { $0.key == key }
-        let shown = min(max(x, removable ? -Self.removeStop : 0), limit)
-        queueSwipe = (key, shown)
+        var x = start + drag
+        if start > 0 || !removable { x = max(x, 0) }
+        if start < 0 { x = min(x, 0) }
+        // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
+        if x > width { let over = x - width; x = width + 26 * over / (over + 70) }
+        queueSwipe = (key, x)
     }
 
     func queueSwipeEnded() {
         guard let swipe = queueSwipe else { return }
         if swipe.x <= -Self.removeAt, let item = queue.first(where: { $0.key == swipe.key }) {
             queueSwipe = nil
+            queueRevealed = nil
             return queueRemove(item)
         }
-        // Sans rebond : la ligne se pose sur les boutons (ou revient), sans aller-retour.
-        withAnimation(.smooth(duration: 0.22)) {
-            queueRevealed = swipe.x > queueSwipeLimit * 0.4 ? swipe.key : nil
+        // Le même petit rebond que la pilule qui s'ouvre.
+        withAnimation(Theme.open) {
+            if swipe.x > queueSwipeLimit * 0.4 { queueRevealed = swipe.key }
+            else if swipe.x < -Self.removeStop * 0.5 { queueRevealed = Self.bin(swipe.key) }
+            else { queueRevealed = nil }
             queueSwipe = nil
         }
     }
 
-    func queueCloseReveal() { withAnimation(Theme.close) { queueRevealed = nil } }
+    func queueCloseReveal() { withAnimation(Theme.open) { queueRevealed = nil } }
 
 
 }

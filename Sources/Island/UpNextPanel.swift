@@ -195,7 +195,7 @@ private struct UpNextRow: View {
         let dragging = model.queueDrag?.key == item.key
         let buttons: CGFloat = model.canShowQueue ? 4 : 2
         let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap + UpNextPanel.rowPad
-        let x = model.queueSwipe?.key == item.key ? model.queueSwipe!.x : (model.queueRevealed == item.key ? width : 0)
+        let x = model.queueRowX(item.key, width: width)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
 
         ZStack(alignment: .leading) {
@@ -211,12 +211,16 @@ private struct UpNextRow: View {
             .padding(.leading, UpNextPanel.rowPad)   // alignés sur la pochette
             .opacity(min(max(x, 0) / 40, 1))
 
-            // Balayée vers la gauche : la corbeille, qui rougit quand lâcher suffit à retirer le titre.
+            // Balayée vers la gauche : la corbeille. Elle s'étire avec le doigt, et rougit quand lâcher suffit à retirer le titre.
             if x < 0 {
+                let armed = -x >= IslandModel.removeAt
                 Image(systemName: "trash.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
                     .frame(width: Tokens.action, height: Tokens.action)
-                    .background(-x >= IslandModel.removeAt ? Color.red : Color.white.opacity(0.25), in: Circle())
-                    .opacity(min(-x / 40, 1))
+                    .frame(width: max(Tokens.action, -x - UpNextPanel.rowPad), alignment: armed ? .leading : .center)
+                    .background(armed ? Color.red : Color.white.opacity(0.25), in: Capsule())
+                    .contentShape(Capsule())
+                    .onTapGesture { model.queueCloseReveal(); model.queueRemove(item) }
+                    .opacity(min(-x / 30, 1))
                     .animation(.spring(response: 0.3, dampingFraction: 0.7), value: -x >= IslandModel.removeAt)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, UpNextPanel.rowPad)
@@ -257,8 +261,7 @@ private struct UpNextRow: View {
             .gesture(DragGesture(minimumDistance: 10)
                 .onChanged { drag in
                     guard model.queueCanMove, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
-                    let start: CGFloat = model.queueRevealed == item.key ? width : 0
-                    model.queueSwipeChanged(item.key, x: start + drag.translation.width, width: width)
+                    model.queueSwipeChanged(item.key, drag: drag.translation.width, width: width)
                 }
                 .onEnded { _ in model.queueSwipeEnded() })
         }
@@ -345,7 +348,7 @@ private struct SearchRow: View {
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
         let buttons: CGFloat = model.canShowQueue ? 4 : 2
         let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap + UpNextPanel.rowPad
-        let x = model.queueSwipe?.key == hit.key ? model.queueSwipe!.x : (model.queueRevealed == hit.key ? width : 0)
+        let x = model.queueRowX(hit.key, width: width)
 
         ZStack(alignment: .leading) {
             HStack(spacing: Tokens.actionGap) {
@@ -397,8 +400,7 @@ private struct SearchRow: View {
             .gesture(DragGesture(minimumDistance: 10)
                 .onChanged { drag in
                     guard !added, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
-                    let start: CGFloat = model.queueRevealed == hit.key ? width : 0
-                    model.queueSwipeChanged(hit.key, x: start + drag.translation.width, width: width)
+                    model.queueSwipeChanged(hit.key, drag: drag.translation.width, width: width)
                 }
                 .onEnded { _ in model.queueSwipeEnded() })
         }
