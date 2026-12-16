@@ -71,6 +71,7 @@ final class AppVolume {
     private var idle: [String: DispatchWorkItem] = [:]  // débrancher une app, après un moment de calme
     private var release: DispatchWorkItem?          // le débrancher, après un moment de calme
     private var checking = false                    // on attend qu'un branchement soit prêt
+    private var sweeper: Timer?                     // débranche les apps silencieuses, voir `sweep`
     private let outputs = AudioOutputs()            // prévient quand une app joue ou se tait
 
     private init() {
@@ -149,8 +150,34 @@ final class AppVolume {
     }
     private var unplugged = false
 
+    /// Une app en pause garde souvent sa sortie ouverte (Deezer, un onglet de navigateur) : sans ceci
+    /// son branchement restait pour toujours, et chacun coûte ~10 % d'un cœur à coreaudiod.
+    /// Silencieuse depuis 15 s et sans fondu en cours : on la rend au branchement général.
+    @available(macOS 14.2, *)
+    private func sweep() {
+        var freed = false
+        for (bundle, value) in taps {
+            guard let tap = value as? Tap, faded[bundle] == nil, !holding.contains(bundle),
+                  waitingIn[bundle] == nil, ramps[bundle]?.isValid != true, tap.silence > 15 else { continue }
+            taps[bundle] = nil
+            joining[bundle] = nil
+            freed = true
+        }
+        if freed { apply() }
+    }
+
     private func apply() {
         guard #available(macOS 14.2, *), !unplugged else { return }
+        // On ne regarde que tant qu'il y a des branchements : au repos, aucun minuteur.
+        defer {
+            if taps.isEmpty {
+                sweeper?.invalidate()
+                sweeper = nil
+            } else if sweeper == nil {
+                sweeper = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.sweep() }
+                sweeper?.tolerance = 2
+            }
+        }
         if audiophile {                      // on se retire du chemin du son : plus aucun branchement
             if touching { taps = [:]; everyone = nil; faded = [:]; joining = [:] }
             return
@@ -216,8 +243,9 @@ final class AppVolume {
         release = nil
         guard !Self.macHasVolume else { everyone = nil; return }
         // Sous 100 %, branché en permanence : sinon un son qui démarre passerait à plein volume.
-        if general > 0.995 && !AudioOutputs.anyPlaying(except: apart) {
-            guard everyone != nil else { return }
+        if general > 0.995 {
+            // À 100 %, rien à rejouer : on ne se branche pas. Déjà branché : on attend le silence pour partir.
+            guard everyone != nil, !AudioOutputs.anyPlaying(except: apart) else { return }
             let work = DispatchWorkItem { [weak self] in self?.everyone = nil }
             release = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: work)
