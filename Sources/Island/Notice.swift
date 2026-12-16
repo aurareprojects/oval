@@ -36,7 +36,7 @@ struct NoticeView: View {
                 Spacer(minLength: 0)
                 if let level = notice.level {
                     let motion: Animation? = notice.speed == "instant" ? nil
-                        : .smooth(duration: notice.speed == "smooth" ? 0.35 : 0.15).speed(Theme.speed)
+                        : .smooth(duration: notice.speed == "smooth" ? 0.35 : 0.15)
                     Capsule().fill(.white.opacity(0.22))
                         .frame(width: 46, height: 5)
                         .overlay(alignment: .leading) {

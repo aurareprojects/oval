@@ -36,3 +36,7 @@ Version installée : 1.0.11. Cette liste est celle d'Oval seulement ; celle de R
 - Priorité actuelle : finir le lecteur (recherche sur le Mac, bascule Mac ↔ téléphone), puis l'audit, puis ça.
 
 - (16/12) AirDrop Mac → téléphone construit (voir docs/AUDIT.md §9) ; reste : téléphone → Mac, bouton « Ouvrir », plusieurs téléphones au choix.
+
+## Plus tard
+
+- [ ] Android : à l’ouverture de l’appli Mirror, la vraie pilule glisse depuis le haut de l’écran pour se poser sous le nom « Mirror » ; quand on quitte l’appli, elle repart de sous « Mirror » vers sa place en haut du téléphone. La pilule elle-même, pas une copie (demandé le 16/12).

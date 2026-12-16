@@ -57,8 +57,7 @@ struct NowPlaying {
     var isWide: Bool { artwork.map { $0.size.width > $0.size.height * 1.3 } ?? false }
 
     func position(at date: Date) -> TimeInterval {
-        let now = Theme.clock.map { Date(timeIntervalSinceReferenceDate: $0) } ?? date
-        let p = isPlaying ? position + now.timeIntervalSince(updatedAt) : position
+        let p = isPlaying ? position + date.timeIntervalSince(updatedAt) : position
         return min(max(p, 0), duration)
     }
 }

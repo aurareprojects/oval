@@ -27,11 +27,7 @@ enum Theme {
     static let pillExpandedCorner: CGFloat = 42
 
     // Ressorts. response = durée ressentie, damping = 1 sans rebond.
-    static var open: Animation { Animation.spring(response: 0.42, dampingFraction: 0.76).speed(speed) }
-    static var close: Animation { Animation.spring(response: 0.36, dampingFraction: 0.9).speed(speed) }
-    static var hover: Animation { Animation.spring(response: 0.3, dampingFraction: 0.65).speed(speed) }
-
-    // Pour filmer la démo du site (voir Demo.swift) : 1 et nil dans l'app.
-    static var speed = 1.0
-    static var clock: Double?
+    static let open = Animation.spring(response: 0.42, dampingFraction: 0.76)
+    static let close = Animation.spring(response: 0.36, dampingFraction: 0.9)
+    static let hover = Animation.spring(response: 0.3, dampingFraction: 0.65)
 }

@@ -15,14 +15,14 @@ final class SwapMotion<Value>: ObservableObject {
         let mine = turn
         if !holding { held = old }
         holding = true
-        withAnimation(.easeIn(duration: 0.17).speed(Theme.speed)) { amount = 1 }
+        withAnimation(.easeIn(duration: 0.17)) { amount = 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
             guard let self, mine == turn else { return }
             var cut = Transaction()
             cut.disablesAnimations = true
             withTransaction(cut) { self.holding = false; self.amount = -1 }
             DispatchQueue.main.async {
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.68).speed(Theme.speed)) { self.amount = 0 }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) { self.amount = 0 }
             }
         }
     }
@@ -42,7 +42,7 @@ struct FlipArtwork: View {
             .blur(radius: abs(motion.amount) * 6)
             .rotation3DEffect(.degrees(Double(motion.amount) * 90), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             .scaleEffect(playing ? 1 : 0.92)
-            .animation(.spring(response: 0.35, dampingFraction: 0.6).speed(Theme.speed), value: playing)
+            .animation(.spring(response: 0.35, dampingFraction: 0.6), value: playing)
             // `image` vaut encore l'ancienne pochette dans cette fermeture.
             .onChange(of: key) { [image] _ in motion.run(from: image) }
     }
@@ -55,10 +55,7 @@ struct SwapEqualizer: View {
     @StateObject private var motion = SwapMotion<[NSColor]>()
 
     var body: some View {
-        Group {
-            let shown = motion.holding ? (motion.held ?? colors) : colors
-            if Theme.clock != nil { DemoBars(playing: playing, colors: shown) } else { Equalizer(playing: playing, colors: shown) }
-        }
+        Equalizer(playing: playing, colors: motion.holding ? (motion.held ?? colors) : colors)
             .scaleEffect(x: 1, y: max(1 - 0.88 * abs(motion.amount), 0.08))
             .onChange(of: key) { [colors] _ in motion.run(from: colors) }
     }
