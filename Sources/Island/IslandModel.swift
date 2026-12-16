@@ -288,7 +288,7 @@ final class IslandModel: ObservableObject {
     }
 
     /// Posés par le serveur : faire venir ici ce que joue le téléphone, ou envoyer au téléphone ce que joue le Mac.
-    var takeFromPhone: ((PhoneNow) -> Void)?
+    var takeFromPhone: ((String) -> Void)?       // le nom du téléphone
     var sendToPhone: ((Phone) -> Void)?
     /// Le menu « sur quel appareil » du lecteur est ouvert.
     @Published var devicesOpen = false

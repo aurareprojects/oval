@@ -185,7 +185,10 @@ extension RemoteServer {
             handoffToMac(title: String(title.prefix(200)), artist: String((message["artist"] as? String ?? "").prefix(200)),
                          position: message["position"] as? Double ?? 0, app: message["app"] as? String ?? "")
         case "handoff_result":
-            if message["ok"] as? Bool != true, handoffResume, model.track?.isPlaying == false { model.togglePlay() }
+            if message["ok"] as? Bool != true {
+                handoffFailed(model.track?.title ?? "", tr("Introuvable sur le téléphone"))
+                if handoffResume, model.track?.isPlaying == false { model.togglePlay() }
+            }
             handoffResume = false
         case "handoff_ask":
             handoffToPhone(connection)

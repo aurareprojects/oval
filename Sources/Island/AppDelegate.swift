@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let server = RemoteServer(model: island!.model)
         island!.model.phoneCommand = { [weak server] action, value in server?.commandPhone(action, value) }
         island!.model.phoneQueue = { [weak server] op, fields in server?.queuePhone(op, fields) }
-        island!.model.takeFromPhone = { [weak server] phone in server?.pullFromPhone(named: phone.phone) }
+        island!.model.takeFromPhone = { [weak server] phone in server?.pullFromPhone(named: phone) }
         island!.model.sendToPhone = { [weak server] phone in server?.handoffToPhone(phone) }
         self.server = server
         // Une pochette de Deezer arrive : l'îlot se redessine, les téléphones reçoivent la liste avec ses pochettes.

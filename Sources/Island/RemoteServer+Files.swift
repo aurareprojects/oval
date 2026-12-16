@@ -84,7 +84,21 @@ extension RemoteServer {
 
     /// « Reprendre sur le Mac » : le téléphone passe un titre ; Music le cherche, le joue juste après le titre en cours,
     /// saute dessus et se cale sur la même seconde. Un titre de la bibliothèque se lance directement.
+    /// Vrai si une bascule dans ce sens vient déjà de partir (double clic) : la seconde est ignorée.
+    private func handoffBusy(_ way: String) -> Bool {
+        if let last = handoffAt[way], Date().timeIntervalSince(last) < 3 { return true }
+        handoffAt[way] = Date()
+        return false
+    }
+
+    /// Une bascule n'a pas abouti : on le dit, plutôt que de ne rien faire en silence.
+    func handoffFailed(_ title: String, _ why: String) {
+        OneAtATime.log("bascule ratée : « \(title) », \(why)")
+        model.show(Notice(symbol: "exclamationmark.triangle", title: title.isEmpty ? "Mirror" : title, detail: why, tint: .red), for: 4, sound: false)
+    }
+
     func handoffToMac(title: String, artist: String, position: Double, app: String = "") {
+        guard !handoffBusy("mac") else { return }
         OneAtATime.log("reprise sur le Mac : « \(title) »")
         // Ça jouait dans Deezer sur le téléphone : on reprend dans Deezer sur le Mac, en l'ouvrant au besoin.
         // Apple Music seulement si Deezer n'est pas installé (ou sa liaison coupée dans les réglages).
@@ -103,6 +117,7 @@ extension RemoteServer {
                         guard !ok else { return }
                         OneAtATime.log("reprise dans Deezer ratée : \(why)")
                         landing.cancel()
+                        self.handoffFailed(title, tr("Introuvable dans Deezer"))
                     }
                 }
             }
@@ -111,12 +126,17 @@ extension RemoteServer {
             guard let self else { return }
             DispatchQueue.main.async {
                 let music = Player.music.rawValue
-                guard let id else {
-                    self.model.players.play(music)       // à défaut : Music, avec ce qu'il connaît
-                    return
-                }
-                NowQueue.run("add", item: id, after: "0") { _ in
+                // Introuvable : on ne lance rien, surtout pas un autre morceau.
+                guard let id else { return self.handoffFailed(title, tr("Introuvable dans Apple Music")) }
+                NowQueue.run("add", item: id, after: "0") { state in
                     DispatchQueue.main.async {
+                        // Music n'a pas pris le titre : « suivant » lancerait n'importe quoi.
+                        let wanted = Text_.plain(title)
+                        let taken = state.items.isEmpty || state.items.contains {
+                            let name = Text_.plain($0.title)
+                            return name == wanted || name.hasPrefix(wanted) || wanted.hasPrefix(name)
+                        }
+                        guard taken else { return self.handoffFailed(title, tr("Apple Music n'a pas pris le titre")) }
                         _ = self.land(music, title: title, position: position)
                         AppleScript.run("""
                         tell application id "com.apple.Music"
@@ -179,7 +199,7 @@ extension RemoteServer {
     }
 
     func handoffToPhone(_ client: NWConnection) {
-        guard let track = model.track, !track.title.isEmpty else { return }
+        guard let track = model.track, !track.title.isEmpty, !handoffBusy("phone") else { return }
         let deezer = track.bundleID == DeezerPilot.bundle
         let position = track.position(at: Date())
         handoffResume = track.isPlaying

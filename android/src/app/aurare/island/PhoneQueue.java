@@ -562,6 +562,7 @@ final class PhoneQueue {
      * que ça joue, faux sinon.
      */
     static void takeOver(Context ctx, String title, String artist, long positionMs, boolean wasPlaying, String app, String known, Consumer<Boolean> done) {
+        turn++;
         hush(ctx);
         take(ctx, title, artist, positionMs, wasPlaying, app, known, ok -> {
             if (ok) unhush(); else main.postDelayed(PhoneQueue::unhush, 400);     // raté : le temps que la pause prenne
@@ -569,6 +570,7 @@ final class PhoneQueue {
         });
     }
 
+    private static int turn;        // la bascule en cours : une plus récente fait abandonner la précédente
     private static android.media.AudioManager hushed;
     private static final Runnable unhushLater = PhoneQueue::unhush;
 
@@ -601,6 +603,8 @@ final class PhoneQueue {
         final MediaController c = found;
         final boolean deezer = DEEZER.equals(c.getPackageName());
         final long started = android.os.SystemClock.elapsedRealtime();
+        final int mine = turn;
+        final boolean[] missing = {false};      // pas au catalogue : inutile d'attendre 15 s en sourdine
         android.media.MediaMetadata m = c.getMetadata();
         if (m != null && sameTitle(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title)) {
             c.getTransportControls().seekTo(positionMs);        // il y est déjà : on le cale avant de le lancer
@@ -610,7 +614,8 @@ final class PhoneQueue {
             net.execute(() -> {
                 String id = deezer ? handoffTrack(title, artist, true) : !known.isEmpty() ? known : handoffTrack(title, artist, false);
                 main.post(() -> {
-                    if (id == null) return;
+                    if (id == null) { missing[0] = true; return; }
+                    if (mine != turn) return;
                     if (deezer) { c.getTransportControls().playFromUri(Uri.parse("https://www.deezer.com/track/" + id), null); return; }
                     if (skipTo(c, id)) return;                  // déjà dans la file
                     add(c, new String[]{id}, AFTER_CURRENT, () -> skipTo(c, id));
@@ -620,6 +625,8 @@ final class PhoneQueue {
         main.postDelayed(new Runnable() {
             long sought, landed;
             @Override public void run() {
+                if (mine != turn) return;
+                if (missing[0]) { done.accept(false); return; }
                 long t = android.os.SystemClock.elapsedRealtime(), waited = t - started;
                 android.media.MediaMetadata meta = c.getMetadata();
                 PlaybackState st = c.getPlaybackState();

@@ -25,6 +25,7 @@ final class RemoteServer: ObservableObject {
     var names: [ObjectIdentifier: String] = [:]           // nom de chaque téléphone (pair / auth)
     var phoneShown: ObjectIdentifier?                     // le téléphone dont le lecteur du Mac montre le morceau
     var phoneArt: (title: String, image: NSImage)?        // la dernière pochette reçue d'un téléphone
+    var handoffAt: [String: Date] = [:]     // dernière bascule dans chaque sens : un double clic n'en fait qu'une
     var handoffResume = false       // on a coupé le Mac pour passer au téléphone : à relancer si ça rate
     var micPhones: Set<ObjectIdentifier> = []             // ceux dont le micro est ouvert
     var modeWatch: AnyCancellable?

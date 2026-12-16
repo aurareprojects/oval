@@ -1449,6 +1449,7 @@ final class Island {
     }
     /** Le titre du téléphone continue sur le Mac, à la même seconde ; le téléphone se met en pause. */
     private void toMac(Now now) {
+        if (!RemoteService.linked()) { toast(Tr.t("Ordinateur injoignable")); return; }     // sinon on se tairait pour rien
         if (now.playing) PhoneWatch.control(ctx, "toggle", true);     // se taire d'abord : un seul appareil par compte
         try {
             RemoteService.sendMac("handoff_to_mac", new JSONObject().put("title", now.title).put("artist", now.artist)

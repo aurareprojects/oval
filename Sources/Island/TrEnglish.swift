@@ -4,6 +4,9 @@ extension Tr {
     /// Français → English. Une phrase absente reste en français. Les clés d'interpolation suivent
     /// la forme de SwiftUI (`%@` pour un texte, `%lld` pour un nombre).
     static let english: [String: String] = [
+        // Bascule entre appareils, quand elle rate
+        "Introuvable sur le téléphone": "Not found on the phone", "Introuvable dans Deezer": "Not found in Deezer",
+        "Introuvable dans Apple Music": "Not found in Apple Music", "Apple Music n'a pas pris le titre": "Apple Music didn't take the song",
         // Réglages : pages
         "Général": "General", "Batterie": "Battery", "Connectivité": "Connectivity", "Concentration": "Focus",
         "Écran": "Display", "Son": "Sound", "Lecture en cours": "Now Playing", "Calendrier": "Calendar",

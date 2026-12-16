@@ -7,6 +7,11 @@ VERSION="$1"
 # Sans ce certificat, les apps installées refuseraient la mise à jour.
 security find-identity -p codesigning | grep -q "Island (signature locale)" || { echo "Certificat de signature absent : ne rien publier."; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Des changements ne sont pas enregistrés (git)."; exit 1; }
+# Une phrase en double dans les traductions fait planter l'app en anglais : ne rien publier.
+python3 -I -c 'import re, sys
+keys = re.findall(r"\"((?:[^\"\\]|\\.)*)\"\s*:\s*\"(?:[^\"\\]|\\.)*\"", open("Sources/Island/TrEnglish.swift").read())
+twice = sorted({k for k in keys if keys.count(k) > 1})
+sys.exit("Traductions en double : " + ", ".join(twice) if twice else 0)'
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Info.plist
 # L'appli Android ne change de numéro que si elle a changé.
 LAST="$(git describe --tags --match 'v*' --abbrev=0 2>/dev/null || true)"

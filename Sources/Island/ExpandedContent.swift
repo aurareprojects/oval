@@ -319,16 +319,19 @@ struct DeviceMenu: View {
     var body: some View {
         VStack(spacing: 2) {
             row("laptopcomputer", tr("Ce Mac"),
-                detail: !model.showsPhone && track.isPlaying ? "\(track.title) · \(tr("en cours"))" : model.phoneNow.map { _ in tr("Continuer ici") } ?? track.title,
+                detail: model.showsPhone ? tr("Continuer ici") : track.isPlaying ? "\(track.title) · \(tr("en cours"))" : track.title,
                 on: !model.showsPhone) {
-                if model.showsPhone, let phone = model.phoneNow { model.takeFromPhone?(phone) }
+                // En lecture ou en pause sur le téléphone, c'est le même geste : ça vient ici.
+                if model.showsPhone, let shown = model.phoneTrack { model.takeFromPhone?(shown.sourceName) }
             }
             ForEach(model.phones, id: \.id) { phone in
                 let playing = model.phoneNow?.phone == phone.name
+                // Le téléphone dont on montre le morceau, même en pause : il n'y a rien à lui envoyer.
+                let here = model.showsPhone && model.phoneTrack?.sourceName == phone.name
                 row("iphone", phone.name,
-                    detail: playing ? "\(model.phoneNow?.title ?? "") · \(tr("en cours"))" : "\(tr("Continuer ici, à")) \(clock)",
-                    on: model.showsPhone) {
-                    if !playing { model.sendToPhone?(phone) }
+                    detail: playing ? "\(model.phoneNow?.title ?? "") · \(tr("en cours"))" : here ? track.title : "\(tr("Continuer ici, à")) \(clock)",
+                    on: here) {
+                    if !playing, !model.showsPhone { model.sendToPhone?(phone) }
                 }
             }
         }
