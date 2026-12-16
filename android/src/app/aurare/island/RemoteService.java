@@ -187,9 +187,19 @@ public class RemoteService extends Service {
         return demoOn || (service != null && service.link != null);
     }
 
+    /** Le Mac s'est mis à jour ? On le lui demande toutes les 3 minutes, sans attendre que Mirror soit ouverte. */
+    private final Runnable updates = new Runnable() {
+        @Override public void run() {
+            android.content.SharedPreferences p = getSharedPreferences("island", MODE_PRIVATE);
+            Updater.check(getApplicationContext(), p.getString("host", ""), p.getString("key", ""));
+            main.postDelayed(this, 3 * 60_000);
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
+        main.postDelayed(updates, 20_000);
         Updater.watchCrashes(this);
         island = new Island(this, IslandService.instance);
         main.post(() -> island.calibrationChanged());   // les réglages étaient peut-être déjà ouverts

@@ -788,6 +788,7 @@ function drawSettings() {
   for (const axis of ["X", "Y", "W"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
   $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";
   $("notifIslandState").textContent = app.notifIsland ? "Activé" : "Désactivé";
+  $("notifTest").onclick = () => OvalApp.testNotif();
   $("notifIslandRow").onclick = () => {
     const on = !appInfo().notifIsland;
     OvalApp.setNotifIsland(on);
@@ -1043,7 +1044,7 @@ const EN = {
   "Voir ce que permet l'app qui joue": "See what the playing app allows", "Diagnostic ›": "Diagnostics ›",
   "Îlot du système": "System island", "Notifications en direct": "Live notifications", "Écran de verrouillage": "Lock screen",
   "Ouvrir ›": "Open ›", "Position de l'îlot": "Island position", "Monter / descendre": "Up / down", "Gauche / droite": "Left / right",
-  "Largeur de la pilule": "Pill width", "Remettre par défaut": "Reset to default", "Autorisations": "Permissions", "Notifications dans l'îlot": "Notifications in the island", "Activé": "On", "Désactivé": "Off",
+  "Largeur de la pilule": "Pill width", "Remettre par défaut": "Reset to default", "Autorisations": "Permissions", "Notifications dans l'îlot": "Notifications in the island", "M'envoyer une notif test": "Send me a test notification", "Activé": "On", "Désactivé": "Off",
   "Îlot au-dessus de la barre d'état": "Island above the status bar", "Îlot par-dessus les applis": "Island over apps",
   "Lire ce que joue le téléphone": "Read what the phone plays", "Notifications": "Notifications", "Réseau local": "Local network",
   "Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.": "A test pill shows at the top while this screen is open: line it up with the camera.",

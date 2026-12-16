@@ -43,6 +43,7 @@ extension Tr {
         "Favori": "Favorite", "Aléatoire": "Shuffle", "Répéter": "Repeat", "Copier": "Copy", "Extension": "Extension",
         "Aperçu rapide au changement de titre": "Quick peek on track change", "Durée de l'aperçu": "Peek duration",
         "Rien en lecture": "Nothing playing", "Lecture depuis %@": "Playing from %@",
+        "Lancer le mix": "Start the mix", "Lancer l’album": "Play the album",
         "Notifications dans l'îlot": "Notifications in the island", "Fermer la bannière de macOS": "Dismiss the macOS banner",
         "la playlist": "playlist", "l’album": "album", "l’artiste": "artist", "ta": "your", "tes": "your",
         "bibliothèque": "library", "titres likés": "liked songs", "coups de cœur": "favorites",

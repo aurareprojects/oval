@@ -313,6 +313,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void setNotifIsland(boolean on) { prefs.edit().putBoolean("notifs.island", on).apply(); }
 
+        /** La notification d'essai, deux secondes après le toucher. */
+        @JavascriptInterface public void testNotif() {
+            new android.os.Handler(getMainLooper()).postDelayed(() -> SystemReceiver.test(getApplicationContext()), 2000);
+        }
+
         @JavascriptInterface public String language() { return Tr.code(); }
         @JavascriptInterface public String languageChoice() { return Tr.choice(); }
         @JavascriptInterface public void setLanguage(String choice) { Tr.setChoice(choice); }

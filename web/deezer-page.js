@@ -195,6 +195,26 @@
       await player.playTrackAtIndex(index);
       return true;
     },
+    /** Remplace ce qui joue, tout de suite : le mix d'un titre, ou son album (en partant de ce titre). */
+    async launch(song, kind) {
+      const key = await token();
+      let tracks = [], context = { ID: song, TYPE: "track_mix" };
+      if (kind === "album") {
+        const found = await gateway("song.getListData", { sng_ids: [song] }, key);
+        const album = found && found.data && found.data[0] && found.data[0].ALB_ID;
+        const all = album && await gateway("song.getListByAlbum", { alb_id: album, nb: 500 }, key);
+        tracks = (all && all.data) || [];
+        context = { ID: String(album), TYPE: "album_page" };
+      } else {
+        const mix = await gateway("song.getSearchTrackMix", { sng_id: song, start_with_input_track: "true" }, key);
+        tracks = (mix && mix.data) || [];
+      }
+      if (!tracks.length) return false;
+      const index = Math.max(tracks.findIndex(t => id(t) === song), 0);
+      if (!player.setTrackList({ data: tracks, index, context, autoplay: true, offset: 0 }, false, false)) return false;
+      setTimeout(() => { if (!player.isPlaying()) player.control.play(); }, 700);
+      return true;
+    },
     /** La recherche de l'app elle-même : ordre des mots libre, fautes pardonnées. */
     async find(query) {
       const found = await gateway("deezer.pageSearch",

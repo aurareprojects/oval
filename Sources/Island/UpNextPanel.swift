@@ -280,12 +280,17 @@ private struct SearchRow: View {
     var body: some View {
         let added = model.searchAdded.contains(hit.key)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
-        let x = model.queueSwipe?.key == hit.key ? model.queueSwipe!.x : (model.queueRevealed == hit.key ? IslandModel.swipeWidth : 0)
+        let width = IslandModel.swipeWidth + (model.piloted ? 2 * (Tokens.action + Tokens.actionGap) : 0)
+        let x = model.queueSwipe?.key == hit.key ? model.queueSwipe!.x : (model.queueRevealed == hit.key ? width : 0)
 
         ZStack(alignment: .leading) {
             HStack(spacing: Tokens.actionGap) {
                 QueueAction(next: true, help: tr(Tokens.first)) { model.searchAdd(hit, last: false); model.queueCloseReveal() }
                 QueueAction(next: false, help: tr(Tokens.last)) { model.searchAdd(hit, last: true); model.queueCloseReveal() }
+                if model.piloted {
+                    LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.searchLaunch(hit, kind: "mix") }
+                    LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.searchLaunch(hit, kind: "album") }
+                }
             }
             .opacity(min(x / 40, 1))
 
@@ -327,12 +332,51 @@ private struct SearchRow: View {
             .gesture(DragGesture(minimumDistance: 10)
                 .onChanged { drag in
                     guard !added, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
-                    let start: CGFloat = model.queueRevealed == hit.key ? IslandModel.swipeWidth : 0
-                    model.queueSwipeChanged(hit.key, x: start + drag.translation.width)
+                    let start: CGFloat = model.queueRevealed == hit.key ? width : 0
+                    model.queueSwipeChanged(hit.key, x: start + drag.translation.width, width: width)
                 }
                 .onEnded { _ in model.queueSwipeEnded() })
         }
         .frame(height: UpNextPanel.row)
+    }
+}
+
+/// « Lancer le mix » (des ondes) et « Lancer l’album » (une pile de disques), sur une grille de 24 points.
+private struct LaunchAction: View {
+    let kind, help: String, run: () -> Void
+
+    var body: some View {
+        LaunchGlyph(kind: kind)
+            .stroke(Color.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            .frame(width: 24, height: 24)
+            .scaleEffect(0.66)
+            .frame(width: Tokens.action, height: Tokens.action)
+            .background(Color.white.opacity(0.25), in: Circle())
+            .contentShape(Circle())
+            .help(help)
+            .onTapGesture(perform: run)
+    }
+}
+
+private struct LaunchGlyph: Shape {
+    let kind: String
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        if kind == "album" {
+            path.addRoundedRect(in: CGRect(x: 4, y: 9, width: 16, height: 12), cornerSize: CGSize(width: 3, height: 3))
+            path.move(to: CGPoint(x: 6.5, y: 5.75)); path.addLine(to: CGPoint(x: 17.5, y: 5.75))
+            path.move(to: CGPoint(x: 9, y: 2.5)); path.addLine(to: CGPoint(x: 15, y: 2.5))
+        } else {
+            path.addEllipse(in: CGRect(x: 10.5, y: 10.5, width: 3, height: 3))
+            for radius in [6.0, 10.5] {
+                for middle in [0.0, 180.0] {
+                    let start = Angle.degrees(middle - 45)
+                    path.move(to: CGPoint(x: 12 + radius * cos(start.radians), y: 12 + radius * sin(start.radians)))
+                    path.addArc(center: CGPoint(x: 12, y: 12), radius: radius, startAngle: start, endAngle: .degrees(middle + 45), clockwise: false)
+                }
+            }
+        }
+        return path
     }
 }
 

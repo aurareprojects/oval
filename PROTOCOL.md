@@ -192,10 +192,12 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `command` | `id, action, value?` | agir sur la lecture (voir les actions) |
 | `artwork_get` | `artworkId` | demander une pochette |
 | `ping` |  | toutes les 15 s |
+| `phone_state` | `playing, title, artist, position` | ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre) |
 | `handoff_to_mac` | `title, artist, position` | Reprendre sur le Mac : le titre du téléphone continue sur le Mac, à la même seconde |
 | `queue_get` |  | relire la file |
 | `queue_play` | `key` | jouer ce titre |
 | `queue_move` | `key, after` | placer key juste après after |
+| `queue_launch` | `key, kind` | lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche (Deezer) |
 | `queue_add` | `key, last` | ajouter un résultat de recherche |
 | `search` | `q` | chercher dans Apple Music |
 | `volume_get` |  | valeurs fraîches (volume, file) |

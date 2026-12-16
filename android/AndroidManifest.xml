@@ -51,6 +51,11 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <receiver android:name=".SystemReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service android:name=".RemoteService" android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <!-- L'îlot flottant, au-dessus de la barre d'état. -->

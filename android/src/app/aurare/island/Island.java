@@ -881,6 +881,22 @@ final class Island {
         handoffB.setText(Tr.t(toMac ? "Reprendre sur le Mac" : "Reprendre ici"));
         handoffB.setVisibility(HANDOFF && ((now.mac && now.playing && handoff.idle()) || toMac) ? View.VISIBLE : View.GONE);
         showSourceIcon(now);
+        // Deezer : « HiFi » dans un petit cadre, sans l'icône de l'app ; « 320 kbit/s » en texte seul (comme sur le Mac).
+        if (now.badge.equals("hifi")) {
+            tag.setCompoundDrawablesRelative(null, null, null, null);
+            GradientDrawable frame = new GradientDrawable();
+            frame.setCornerRadius(dp(3.5f));
+            frame.setStroke(dp(1), 0x8CFFFFFF);
+            tag.setBackground(frame);
+            tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+            tag.setTextColor(0x8CFFFFFF);
+            tag.setPadding(dp(4), dp(1.5f), dp(4), dp(1.5f));
+        } else {
+            tag.setBackground(null);
+            tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            tag.setTextColor(0xB0FFFFFF);
+            if (now.badge.startsWith("kbps:")) tag.setCompoundDrawablesRelative(null, null, null, null);
+        }
         // Qualité connue : la vague Apple Lossless remplace l'icône de l'app, à gauche du texte (comme sur le Mac).
         if (!grade.isEmpty() && !now.badge.equals("hifi") && !now.badge.startsWith("kbps:")) {
             Drawable wave = ctx.getDrawable(R.drawable.lossless_wave);

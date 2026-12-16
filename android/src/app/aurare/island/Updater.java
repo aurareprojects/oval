@@ -28,7 +28,7 @@ final class Updater {
         check(activity, host, key);
     }
 
-    static void check(Activity activity, String host, String key) {
+    static void check(Context activity, String host, String key) {
         if (busy || host.isEmpty()) return;
         // Une installation attend la réponse de la personne : relancer une vérification refermerait sa fenêtre
         // (on abandonne les sessions en cours) et en rouvrirait une autre, d'où le clignotement. On attend 3 minutes.
@@ -42,10 +42,10 @@ final class Updater {
                 long mine = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).getLongVersionCode();
                 note(activity, "");      // plus de ligne « Mac : 80, téléphone : 80 » : la page dit seulement « À jour »
                 if (latest > mine) {
-                    activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, "Installation de la version " + latest + "…", android.widget.Toast.LENGTH_LONG).show());
+                    if (activity instanceof Activity) onMain(() -> android.widget.Toast.makeText(activity, "Installation de la version " + latest + "…", android.widget.Toast.LENGTH_LONG).show());
                     install(activity, base + "/island.apk", pin);
                 } else if (loud) {
-                    activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, Tr.t("Déjà à jour (") + mine + ")", android.widget.Toast.LENGTH_SHORT).show());
+                    onMain(() -> android.widget.Toast.makeText(activity, Tr.t("Déjà à jour (") + mine + ")", android.widget.Toast.LENGTH_SHORT).show());
                 }
             } catch (Exception e) {
                 // Mac éteint ou pas de paquet : on réessaiera à la prochaine ouverture (et on le dit dans les réglages).
@@ -53,7 +53,7 @@ final class Updater {
                 boolean away = e instanceof java.net.SocketTimeoutException || e instanceof java.net.ConnectException
                         || e instanceof java.net.UnknownHostException || e instanceof java.net.NoRouteToHostException;
                 note(activity, away ? "" : "Échec de la vérification : " + e);
-                if (loud) activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, Tr.t("Mise à jour impossible : ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show());
+                if (loud) onMain(() -> android.widget.Toast.makeText(activity, Tr.t("Mise à jour impossible : ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show());
             } finally {
                 busy = false;
                 loud = false;
@@ -107,7 +107,11 @@ final class Updater {
         }
     }
 
-    private static void install(Activity activity, String url, Pin pin) throws IOException {
+    private static void onMain(Runnable work) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(work);
+    }
+
+    private static void install(Context activity, String url, Pin pin) throws IOException {
         PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(activity.getPackageName());
@@ -124,9 +128,12 @@ final class Updater {
                 for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
                 session.fsync(out);
             }
-            Intent result = new Intent(activity, MainActivity.class).setAction(RESULT);
-            session.commit(PendingIntent.getActivity(activity, 2, result,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender());
+            // Ouverte : la réponse va à l'écran (qui montre la confirmation s'il en faut une). En fond : au récepteur.
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE;
+            PendingIntent result = activity instanceof Activity
+                    ? PendingIntent.getActivity(activity, 2, new Intent(activity, MainActivity.class).setAction(RESULT), flags)
+                    : PendingIntent.getBroadcast(activity, 3, new Intent(activity, SystemReceiver.class).setAction(RESULT), flags);
+            session.commit(result.getIntentSender());
         }
     }
 

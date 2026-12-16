@@ -46,6 +46,16 @@ extension IslandModel {
         searchAdded = []
     }
 
+    /// Lance tout de suite le mix ou l'album d'un résultat : ça remplace ce qui joue.
+    func searchLaunch(_ hit: Search.Hit, kind: String) {
+        players.deezer.launch(hit.storeID, kind: kind) { [weak self] ok in
+            guard let self, ok else { return }
+            searchReset()
+            NSApp.keyWindow?.makeFirstResponder(nil)
+            for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self.loadQueue() } }
+        }
+    }
+
     /// Ajoute un résultat à la file : juste après le titre en cours, ou (`last`) après ceux ajoutés à la main.
     func searchAdd(_ hit: Search.Hit, last: Bool) {
         let insert = { [weak self] (id: String) in
@@ -223,12 +233,13 @@ extension IslandModel {
         if to != drag.from { queueMove(item, to: to) }
     }
 
-    func queueSwipeChanged(_ key: String, x: CGFloat) {
+    func queueSwipeChanged(_ key: String, x: CGFloat, width: CGFloat = IslandModel.swipeWidth) {
+        queueSwipeLimit = width
         // Une seule ligne découverte à la fois : en balayer une autre referme la première.
         if let open = queueRevealed, open != key { withAnimation(Theme.close) { queueRevealed = nil } }
         // Au-delà des deux boutons, la ligne résiste (élastique) au lieu de se bloquer net : tirée très vite,
         // elle revenait en arrière d'un coup de ressort une fois lâchée.
-        let limit = Self.swipeWidth
+        let limit = width
         let shown = x <= limit ? max(x, 0) : limit + min((x - limit) * 0.2, 14)
         queueSwipe = (key, shown)
     }
@@ -237,7 +248,7 @@ extension IslandModel {
         guard let swipe = queueSwipe else { return }
         // Sans rebond : la ligne se pose sur les boutons (ou revient), sans aller-retour.
         withAnimation(.smooth(duration: 0.22)) {
-            queueRevealed = swipe.x > Self.swipeWidth * 0.4 ? swipe.key : nil
+            queueRevealed = swipe.x > queueSwipeLimit * 0.4 ? swipe.key : nil
             queueSwipe = nil
         }
     }

@@ -64,6 +64,12 @@
       "android": "send"
     },
     {
+      "type": "queue_launch",
+      "fields": "key, kind",
+      "role": "lancer tout de suite le mix (kind = mix) ou l'album (kind = album) d'un résultat de recherche (Deezer)",
+      "android": "send"
+    },
+    {
       "type": "queue_add",
       "fields": "key, last",
       "role": "ajouter un résultat de recherche",

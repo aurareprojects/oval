@@ -70,7 +70,8 @@ final class NotifCard {
 
     private static boolean worth(NotificationListenerService service, StatusBarNotification sbn, NotificationListenerService.RankingMap map) {
         Notification n = sbn.getNotification();
-        if (sbn.getPackageName().equals(service.getPackageName()) || sbn.isOngoing() || !sbn.isClearable()) return false;
+        boolean ours = sbn.getPackageName().equals(service.getPackageName()) && sbn.getId() != SystemReceiver.TEST_ID;
+        if (ours || sbn.isOngoing() || !sbn.isClearable()) return false;
         if ((n.flags & (Notification.FLAG_GROUP_SUMMARY | Notification.FLAG_FOREGROUND_SERVICE)) != 0 || n.fullScreenIntent != null) return false;
         String kind = n.category == null ? "" : n.category;
         switch (kind) {

@@ -289,6 +289,12 @@ final class DeezerPilot {
         call("add", ["\(number)", last]) { then($0 as? Bool ?? false) }
     }
 
+    /// Lance tout de suite le mix d'un titre (« mix ») ou son album (« album »).
+    func launch(_ id: String, kind: String, then: @escaping (Bool) -> Void) {
+        guard let number = Int(id), ["mix", "album"].contains(kind) else { return then(false) }
+        call("launch", ["\(number)", kind]) { then($0 as? Bool ?? false) }
+    }
+
     /// Tes likes qui contiennent les mots tapés, puis la recherche de l'app Deezer elle-même
     /// (ordre libre, fautes pardonnées) : les titres qui ont tous les mots passent devant.
     func search(_ query: String, then: @escaping ([Search.Hit]) -> Void) {

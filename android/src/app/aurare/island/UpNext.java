@@ -67,7 +67,7 @@ final class UpNext {
 
     private final List<Song> queue = new ArrayList<>(), found = new ArrayList<>();
     private String current = "";
-    private boolean canAdd, canMove, canPlay;
+    private boolean canAdd, canMove, canPlay, canLaunch;
     private String app = "";
     private final java.util.Set<String> added = new java.util.HashSet<>();
     private Runnable pending;
@@ -211,6 +211,7 @@ final class UpNext {
         canAdd = m.optBoolean("canAdd");
         canMove = m.optBoolean("canMove");
         canPlay = m.optBoolean("canPlay");
+        canLaunch = m.optBoolean("canLaunch");
         queue.clear();
         JSONArray items = m.optJSONArray("items");
         for (int i = 0; items != null && i < items.length(); i++) queue.add(song(items.optJSONObject(i)));
@@ -417,6 +418,8 @@ final class UpNext {
         }
 
         final boolean swipeable = result ? !added.contains(s.title) : canMove;
+        // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
+        final float reach = ACTIONS + (result && canLaunch ? 2 * (Tokens.ACTION + Tokens.ACTION_GAP) : 0);
         if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
             LinearLayout actions = new LinearLayout(ctx);
@@ -425,6 +428,13 @@ final class UpNext {
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
             second.leftMargin = dp(Tokens.ACTION_GAP);
             actions.addView(glyphButton(false, v -> { closeRow(); if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
+            if (result && canLaunch) {
+                for (String kind : new String[]{"mix", "album"}) {
+                    LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
+                    more.leftMargin = dp(Tokens.ACTION_GAP);
+                    actions.addView(launchButton(kind, s), more);
+                }
+            }
             FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL);
             al.leftMargin = 0;   // aligné sur la pochette ; c'est la ligne qui glisse assez loin pour les laisser libres
             holder.addView(actions, al);
@@ -445,13 +455,13 @@ final class UpNext {
                             if (revealed != null && revealed != row) slide(revealed, 0);
                             v.getParent().requestDisallowInterceptTouchEvent(true);
                         }
-                        if (swiping) row.setTranslationX(Math.max(0, Math.min(base + dx, dp(ACTIONS) + dp(16))));
+                        if (swiping) row.setTranslationX(Math.max(0, Math.min(base + dx, dp(reach) + dp(16))));
                         return true;
                     }
                     case MotionEvent.ACTION_UP: {
                         if (swiping) {
-                            boolean open = row.getTranslationX() > dp(ACTIONS) * 0.4f;
-                            slide(row, open ? dp(ACTIONS) : 0);
+                            boolean open = row.getTranslationX() > dp(reach) * 0.4f;
+                            slide(row, open ? dp(reach) : 0);
                             revealed = open ? row : null;
                         } else if (Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
                             if (revealed != null) closeRow();
@@ -492,6 +502,28 @@ final class UpNext {
         bg.setColor(first ? 0xFFFFFFFF : 0x40FFFFFF);
         v.setBackground(bg);
         v.setOnClickListener(click);
+        return v;
+    }
+
+    /** « Lancer le mix » ou « Lancer l'album » : remplace tout de suite ce qui joue. */
+    private View launchButton(String kind, Song s) {
+        ImageView v = new ImageView(ctx);
+        v.setImageDrawable(new GlyphDrawable(kind.equals("album") ? GlyphDrawable.ALBUM : GlyphDrawable.MIX, Color.WHITE, density));
+        v.setScaleType(ImageView.ScaleType.CENTER);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(0x40FFFFFF);
+        v.setBackground(bg);
+        v.setContentDescription(Tr.t(kind.equals("album") ? "Lancer l’album" : "Lancer le mix"));
+        v.setOnClickListener(x -> {
+            closeRow();
+            try {
+                host.send("queue_launch", new JSONObject().put("key", s.key).put("kind", kind));
+            } catch (Exception ignored) {
+            }
+            hideKeyboard();
+            field.setText("");
+        });
         return v;
     }
 
@@ -741,7 +773,7 @@ final class UpNext {
 
     /** Dessins faits à la main : les deux de la télécommande (grille de 24) et la poignée à trois traits. */
     static final class GlyphDrawable extends android.graphics.drawable.Drawable {
-        static final int FIRST = 0, LAST = 1, GRIP = 2;
+        static final int FIRST = 0, LAST = 1, GRIP = 2, MIX = 3, ALBUM = 4;
         private final int kind;
         private final float density;
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -764,7 +796,15 @@ final class UpNext {
             float ox = b.exactCenterX() - size / 2, oy = b.exactCenterY() - size / 2;
             android.graphics.Path p = new android.graphics.Path();
             paint.setStrokeWidth(kind == GRIP ? 2 * density : 2.2f * k);
-            if (kind == GRIP) {
+            if (kind == ALBUM) {
+                p.addRoundRect(ox + 4 * k, oy + 9 * k, ox + 20 * k, oy + 21 * k, 3 * k, 3 * k, android.graphics.Path.Direction.CW);
+                p.moveTo(ox + 6.5f * k, oy + 5.75f * k); p.lineTo(ox + 17.5f * k, oy + 5.75f * k);
+                p.moveTo(ox + 9 * k, oy + 2.5f * k); p.lineTo(ox + 15 * k, oy + 2.5f * k);
+            } else if (kind == MIX) {
+                p.addCircle(ox + 12 * k, oy + 12 * k, 1.5f * k, android.graphics.Path.Direction.CW);
+                for (float r : new float[]{6, 10.5f}) for (float middle : new float[]{0, 180})
+                    p.addArc(ox + (12 - r) * k, oy + (12 - r) * k, ox + (12 + r) * k, oy + (12 + r) * k, middle - 45, 90);
+            } else if (kind == GRIP) {
                 float w = 14 * density;
                 for (int i = -1; i <= 1; i++) {
                     p.moveTo(b.exactCenterX() - w / 2, b.exactCenterY() + i * 4.5f * density);

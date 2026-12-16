@@ -301,6 +301,8 @@ final class IslandModel: ObservableObject {
     /// Le titre qu'on vient de placer : il passe au-dessus des autres pendant qu'il glisse.
     @Published var queueJustMoved: String?
     var queueGlideTimer: Timer?
+    /// Largeur des boutons que découvre la ligne balayée (deux dans la file, quatre sur un résultat Deezer).
+    var queueSwipeLimit: CGFloat = IslandModel.swipeWidth
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
     @Published var searchHits: [Search.Hit] = []
     @Published var searchAdded: Set<String> = []

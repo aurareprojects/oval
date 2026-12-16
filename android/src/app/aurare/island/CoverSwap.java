@@ -48,6 +48,18 @@ final class CoverSwap {
             }
         });
         running.start();
+        // Filet : si Android ne joue pas l'animation (écran éteint…), la nouvelle pochette se pose quand même.
+        View any = covers[0];
+        ValueAnimator mine = running;
+        any.postDelayed(() -> {
+            if (running != mine || !holding) return;
+            running.removeAllListeners();
+            running.cancel();
+            holding = false;
+            for (View v : covers) { v.setRotationY(0); blur(v, 0); }
+            for (View v : waves) v.setScaleY(1);
+            redraw.run();
+        }, 600);
     }
 
     private void open() {
