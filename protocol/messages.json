@@ -70,6 +70,18 @@
       "android": "send"
     },
     {
+      "type": "queue_remove",
+      "fields": "key",
+      "role": "retirer ce titre de la file (Deezer)",
+      "android": "send"
+    },
+    {
+      "type": "queue_clear",
+      "fields": "",
+      "role": "vider la suite de la file (Deezer)",
+      "android": "send"
+    },
+    {
       "type": "queue_add",
       "fields": "key, last",
       "role": "ajouter un résultat de recherche",

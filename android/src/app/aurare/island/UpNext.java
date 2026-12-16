@@ -67,7 +67,9 @@ final class UpNext {
 
     private final List<Song> queue = new ArrayList<>(), found = new ArrayList<>();
     private String current = "";
-    private boolean canAdd, canMove, canPlay, canLaunch;
+    private boolean canAdd, canMove, canPlay, canLaunch, canRemove;
+    private final TextView empties;          // « Vider », à droite du titre
+    private final Runnable disarm = this::disarmClear;
     private String app = "";
     private final java.util.Set<String> added = new java.util.HashSet<>();
     private Runnable pending;
@@ -87,7 +89,31 @@ final class UpNext {
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setTextColor(0x99FFFFFF);
         title.setText(Tr.t(Tokens.QUEUE_TITLE));
-        view.addView(title, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
+        FrameLayout head = new FrameLayout(ctx);
+        head.addView(title, new FrameLayout.LayoutParams(-1, -1));
+        empties = new TextView(ctx);
+        empties.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.SECTION);
+        empties.setGravity(Gravity.CENTER_VERTICAL);
+        empties.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        empties.setPadding(dp(16), 0, 0, 0);
+        empties.setVisibility(View.GONE);
+        empties.setOnClickListener(v -> {
+            main.removeCallbacks(disarm);
+            if (!Boolean.TRUE.equals(v.getTag())) {           // premier toucher : on demande confirmation
+                v.setTag(true);
+                empties.setText(Tr.t("Confirmer"));
+                empties.setTextColor(0xFFFF453A);
+                main.postDelayed(disarm, 2500);
+                return;
+            }
+            disarmClear();
+            host.send("queue_clear", new JSONObject());
+            queue.clear();
+            closeRow();
+            draw();
+        });
+        head.addView(empties, new FrameLayout.LayoutParams(-2, -1, Gravity.END));
+        view.addView(head, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
 
         field = new EditText(ctx);
         field.setHint(Tr.t(Tokens.SEARCH_PLACEHOLDER));
@@ -173,6 +199,13 @@ final class UpNext {
         empty.setPadding(0, 0, 0, 0);
     }
 
+    private void disarmClear() {
+        main.removeCallbacks(disarm);
+        empties.setTag(false);
+        empties.setText(Tr.t("Vider"));
+        empties.setTextColor(0x66FFFFFF);
+    }
+
     private View fadeTop, fadeBottom;
     private ImageView toTop;
 
@@ -212,6 +245,7 @@ final class UpNext {
         canMove = m.optBoolean("canMove");
         canPlay = m.optBoolean("canPlay");
         canLaunch = m.optBoolean("canLaunch");
+        canRemove = m.optBoolean("canRemove");
         queue.clear();
         JSONArray items = m.optJSONArray("items");
         for (int i = 0; items != null && i < items.length(); i++) queue.add(song(items.optJSONObject(i)));
@@ -322,6 +356,9 @@ final class UpNext {
         });
         List<Song> list = searching() ? found : queue;
         title.setText(searching() ? Tr.t(Tokens.SEARCH_TITLE) : Tr.t(Tokens.QUEUE_TITLE));
+        boolean clearable = canRemove && !searching() && !queue.isEmpty();
+        if (clearable && empties.getVisibility() != View.VISIBLE) disarmClear();
+        empties.setVisibility(clearable ? View.VISIBLE : View.GONE);
         if (searching() && loading) {
             for (int i = 0; i < 3; i++) rows.addView(new SearchSkeleton(ctx, i), new LinearLayout.LayoutParams(-1, dp(ROW)));
             drawnKeys = new ArrayList<>();
@@ -450,6 +487,18 @@ final class UpNext {
             al.leftMargin = 0;   // aligné sur la pochette ; c'est la ligne qui glisse assez loin pour les laisser libres
             holder.addView(actions, al);
         }
+        final boolean removable = !result && canRemove && swipeable;
+        // Balayée vers la gauche : la corbeille, qui rougit quand lâcher suffit à retirer le titre.
+        final ImageView bin = new ImageView(ctx);
+        final GradientDrawable binBg = new GradientDrawable();
+        if (removable) {
+            bin.setImageDrawable(new GlyphDrawable(GlyphDrawable.TRASH, Color.WHITE, density));
+            bin.setScaleType(ImageView.ScaleType.CENTER);
+            binBg.setShape(GradientDrawable.OVAL);
+            bin.setBackground(binBg);
+            bin.setVisibility(View.INVISIBLE);
+            holder.addView(bin, new FrameLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION), Gravity.CENTER_VERTICAL | Gravity.END));
+        }
         holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
         if (swipeable && revealed == null && trackOf(s.key).equals(keepOpen)) {
             row.setTranslationX(dp(reach));
@@ -471,7 +520,15 @@ final class UpNext {
                             if (revealed != null && revealed != row) slide(revealed, 0);
                             v.getParent().requestDisallowInterceptTouchEvent(true);
                         }
-                        if (swiping) row.setTranslationX(Math.max(0, Math.min(base + dx, dp(reach) + dp(16))));
+                        if (swiping) {
+                            float x = Math.max(removable ? -dp(160) : 0, Math.min(base + dx, dp(reach) + dp(16)));
+                            row.setTranslationX(x);
+                            if (removable) {
+                                bin.setVisibility(x < 0 ? View.VISIBLE : View.INVISIBLE);
+                                bin.setAlpha(Math.min(-x / dp(40), 1));
+                                binBg.setColor(x <= -dp(96) ? 0xFFFF453A : 0x40FFFFFF);
+                            }
+                        }
                         return true;
                     }
                     case MotionEvent.ACTION_CANCEL:
@@ -479,6 +536,13 @@ final class UpNext {
                         if (swiping) {
                             swiping = false;
                             swipingNow = false;
+                            if (removable && e.getActionMasked() == MotionEvent.ACTION_UP && row.getTranslationX() <= -dp(96)) {
+                                revealed = null;
+                                revealedTrack = null;
+                                remove(s);
+                                return true;
+                            }
+                            if (removable) bin.animate().alpha(0).setDuration(180).start();
                             boolean open = row.getTranslationX() > dp(reach) * 0.4f;
                             slide(row, open ? dp(reach) : 0);
                             revealed = open ? row : null;
@@ -501,6 +565,15 @@ final class UpNext {
             }
         });
         return holder;
+    }
+
+    private void remove(Song s) {
+        try {
+            host.send("queue_remove", new JSONObject().put("key", s.key));
+        } catch (Exception ignored) {
+        }
+        queue.remove(s);
+        main.post(this::draw);           // pas pendant le geste : retirer la vue qu'on touche fait planter Android
     }
 
     private void slide(View row, float x) {
@@ -794,7 +867,7 @@ final class UpNext {
 
     /** Dessins faits à la main : les deux de la télécommande (grille de 24) et la poignée à trois traits. */
     static final class GlyphDrawable extends android.graphics.drawable.Drawable {
-        static final int FIRST = 0, LAST = 1, GRIP = 2, MIX = 3, ALBUM = 4;
+        static final int FIRST = 0, LAST = 1, GRIP = 2, MIX = 3, ALBUM = 4, TRASH = 5;
         private final int kind;
         private final float density;
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -817,7 +890,11 @@ final class UpNext {
             float ox = b.exactCenterX() - size / 2, oy = b.exactCenterY() - size / 2;
             android.graphics.Path p = new android.graphics.Path();
             paint.setStrokeWidth(kind == GRIP ? 2 * density : 2.2f * k);
-            if (kind == ALBUM) {
+            if (kind == TRASH) {
+                p.moveTo(ox + 4 * k, oy + 6 * k); p.lineTo(ox + 20 * k, oy + 6 * k);
+                p.moveTo(ox + 9 * k, oy + 6 * k); p.lineTo(ox + 9 * k, oy + 3 * k); p.lineTo(ox + 15 * k, oy + 3 * k); p.lineTo(ox + 15 * k, oy + 6 * k);
+                p.moveTo(ox + 6 * k, oy + 6 * k); p.lineTo(ox + 7 * k, oy + 21 * k); p.lineTo(ox + 17 * k, oy + 21 * k); p.lineTo(ox + 18 * k, oy + 6 * k);
+            } else if (kind == ALBUM) {
                 p.addRoundRect(ox + 4 * k, oy + 9 * k, ox + 20 * k, oy + 21 * k, 3 * k, 3 * k, android.graphics.Path.Direction.CW);
                 p.moveTo(ox + 6.5f * k, oy + 5.75f * k); p.lineTo(ox + 17.5f * k, oy + 5.75f * k);
                 p.moveTo(ox + 9 * k, oy + 2.5f * k); p.lineTo(ox + 15 * k, oy + 2.5f * k);

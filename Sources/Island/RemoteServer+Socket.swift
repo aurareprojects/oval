@@ -153,6 +153,12 @@ extension RemoteServer {
             model.players.deezer.launch(id, kind: kind) { [weak self] _ in
                 for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.readQueue() } }
             }
+        case "queue_remove":
+            guard piloted, let key = message["key"] as? String, upNext.items.contains(where: { $0.key == key }) else { return }
+            model.players.deezer.remove(key) { [weak self] in self?.readQueue() }
+        case "queue_clear":
+            guard piloted else { return }
+            model.players.deezer.clear { [weak self] in self?.readQueue() }
         case "queue_play", "queue_move":
             // On n'accepte que des repères de la file qu'on vient d'envoyer.
             let keys = Set(upNext.items.map(\.key))

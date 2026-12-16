@@ -25,8 +25,12 @@ struct UpNextPanel: View {
         let atTop = scroll < 2
         let atBottom = count <= Self.visibleRows || scroll > content - Self.row * CGFloat(shown) - 2
         VStack(alignment: .leading, spacing: 0) {
-            Text(tr(searching ? Tokens.searchTitle : Tokens.queueTitle)).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
-                .frame(height: Tokens.sectionHeight, alignment: .center)
+            HStack {
+                Text(tr(searching ? Tokens.searchTitle : Tokens.queueTitle)).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+                Spacer()
+                if !searching, model.piloted, !rows.isEmpty { ClearQueue { model.queueClear() } }
+            }
+            .frame(height: Tokens.sectionHeight, alignment: .center)
             QueueSearchField(model: model)
                 .frame(height: Self.field)
                 .padding(.bottom, Tokens.fieldGap)
@@ -111,6 +115,32 @@ struct UpNextPanel: View {
     }
 }
 
+/// « Vider », à droite du titre de la liste. Deux clics : le premier demande confirmation.
+private struct ClearQueue: View {
+    let run: () -> Void
+    @StateObject private var state = Armed()
+
+    final class Armed: ObservableObject {
+        @Published var on = false
+        var work: DispatchWorkItem?
+    }
+
+    var body: some View {
+        Text(tr(state.on ? "Confirmer" : "Vider"))
+            .font(.system(size: Tokens.section, weight: .medium))
+            .foregroundStyle(state.on ? Color.red : Color.white.opacity(0.4))
+            .frame(height: Tokens.sectionHeight).padding(.leading, 12).contentShape(Rectangle())
+            .onTapGesture {
+                state.work?.cancel()
+                if state.on { state.on = false; return run() }
+                withAnimation(Theme.open) { state.on = true }
+                let work = DispatchWorkItem { [weak state] in withAnimation(Theme.close) { state?.on = false } }
+                state.work = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
+            }
+    }
+}
+
 /// Lit le défilement réel de la liste (la vue AppKit qui défile) : sûr, contrairement aux préférences.
 private struct ScrollSpy: NSViewRepresentable {
     let changed: (CGFloat) -> Void
@@ -174,7 +204,18 @@ private struct UpNextRow: View {
                 }
             }
             .padding(.leading, 0)   // alignés sur la pochette : c'est la ligne qui glisse assez loin pour les laisser libres
-            .opacity(min(x / 40, 1))
+            .opacity(min(max(x, 0) / 40, 1))
+
+            // Balayée vers la gauche : la corbeille, qui rougit quand lâcher suffit à retirer le titre.
+            if x < 0 {
+                Image(systemName: "trash.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+                    .frame(width: Tokens.action, height: Tokens.action)
+                    .background(-x >= IslandModel.removeAt ? Color.red : Color.white.opacity(0.25), in: Circle())
+                    .scaleEffect(-x >= IslandModel.removeAt ? 1.12 : 1)
+                    .opacity(min(-x / 40, 1))
+                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: -x >= IslandModel.removeAt)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
 
             HStack(spacing: 10) {
                 // Même image à chaque dessin (sinon SwiftUI la prend pour une nouvelle et la fond en fondu : les

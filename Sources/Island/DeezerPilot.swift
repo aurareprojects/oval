@@ -284,6 +284,16 @@ final class DeezerPilot {
         call("move", [song.at, song.id, target.at, target.id]) { _ in then() }
     }
 
+    func remove(_ key: String, then: @escaping () -> Void) {
+        guard let song = parse(key) else { return }
+        call("remove", [song.at, song.id]) { _ in then() }
+    }
+
+    /// Vide la suite de la file.
+    func clear(then: @escaping () -> Void) {
+        call("clear", []) { _ in then() }
+    }
+
     func add(_ id: String, last: Bool, then: @escaping (Bool) -> Void) {
         guard let number = Int(id) else { return then(false) }
         call("add", ["\(number)", last]) { then($0 as? Bool ?? false) }

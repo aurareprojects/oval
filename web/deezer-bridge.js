@@ -5,7 +5,7 @@
   if (process.pid !== pid) return "autre programme";
   const load = process.mainModule.require;
   const net = load("net"), fs = load("fs"), { webContents } = load("electron");
-  const calls = new Set(["state", "queue", "play", "pause", "resume", "press", "move", "add", "mine", "find", "go", "handoff", "launch"]);
+  const calls = new Set(["state", "queue", "play", "pause", "resume", "press", "move", "add", "mine", "find", "go", "handoff", "launch", "remove", "clear"]);
   const open = new Set();
 
   const target = () => webContents.getAllWebContents().find(w => {

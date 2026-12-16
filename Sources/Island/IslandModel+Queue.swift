@@ -134,6 +134,19 @@ extension IslandModel {
         }
     }
 
+    /// Retire un titre de la file (balayé vers la gauche).
+    func queueRemove(_ item: NowQueue.Item) {
+        guard piloted else { return }
+        withAnimation(Theme.open) { queue.removeAll { $0.key == item.key } }
+        players.deezer.remove(item.key) { [weak self] in self?.loadQueue() }
+    }
+
+    func queueClear() {
+        guard piloted else { return }
+        withAnimation(Theme.open) { queue = []; queueRevealed = nil }
+        players.deezer.clear { [weak self] in self?.loadQueue() }
+    }
+
     func queuePlay(_ item: NowQueue.Item) {
         if piloted {
             players.deezer.play(item.key)
@@ -221,6 +234,8 @@ extension IslandModel {
 
     // Geste en cours sur la liste : glisser une ligne (poignée) ou la balayer vers la droite.
     static let swipeWidth: CGFloat = Tokens.swipe
+    /// Balayée à gauche au-delà de cette distance puis lâchée, la ligne est retirée.
+    static let removeAt: CGFloat = 96
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
@@ -247,12 +262,16 @@ extension IslandModel {
         // Au-delà des deux boutons, la ligne résiste (élastique) au lieu de se bloquer net : tirée très vite,
         // elle revenait en arrière d'un coup de ressort une fois lâchée.
         let limit = width
-        let shown = x <= limit ? max(x, 0) : limit + min((x - limit) * 0.2, 14)
+        let shown = x <= limit ? max(x, piloted ? -160 : 0) : limit + min((x - limit) * 0.2, 14)
         queueSwipe = (key, shown)
     }
 
     func queueSwipeEnded() {
         guard let swipe = queueSwipe else { return }
+        if swipe.x <= -Self.removeAt, let item = queue.first(where: { $0.key == swipe.key }) {
+            queueSwipe = nil
+            return queueRemove(item)
+        }
         // Sans rebond : la ligne se pose sur les boutons (ou revient), sans aller-retour.
         withAnimation(.smooth(duration: 0.22)) {
             queueRevealed = swipe.x > queueSwipeLimit * 0.4 ? swipe.key : nil

@@ -137,6 +137,20 @@
       mine.add(song);
       move(from, after);
     },
+    /** Retire un titre de la suite (jamais celui qui joue). */
+    remove(index, song) {
+      if (index <= at() || !list()[index] || id(list()[index]) !== song) return false;
+      mine.delete(song);
+      player.removeTracks(index, 1);
+      return true;
+    },
+    /** Vide la suite : il ne reste que ce qui joue. */
+    clear() {
+      const count = list().length - at() - 1;
+      mine.clear();
+      if (count > 0) player.removeTracks(at() + 1, count);
+      return true;
+    },
     /** Juste après le titre en cours, ou (`last`) après les titres déjà ajoutés à la main. */
     async add(song, last) {
       const found = await gateway("song.getListData", { sng_ids: [song] }, await token());
