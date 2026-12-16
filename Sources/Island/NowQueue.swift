@@ -2,7 +2,11 @@ import Foundation
 
 /// Lit et réordonne la file de l'app qui joue (voir queue/QueueBridge.m).
 enum NowQueue {
-    struct Item { let key, title, artist: String; let art: Data?; let manual: Bool; var artURL: String = ""; var album = "" }
+    struct Item {
+        let key, title, artist: String; let art: Data?; let manual: Bool; var artURL: String = ""; var album = ""
+        /// La clé sans la place dans la file (Deezer envoie « place:numéro » ; Music, une clé déjà stable).
+        var track: String { key.replacingOccurrences(of: "^[0-9]+:", with: "", options: .regularExpression) }
+    }
     struct State { var items: [Item] = [], canMove = false, canPlay = false }
 
     private static let queue = DispatchQueue(label: "island.nowqueue")

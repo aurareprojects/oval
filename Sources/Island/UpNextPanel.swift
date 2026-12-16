@@ -43,10 +43,10 @@ struct UpNextPanel: View {
                     SearchRow(model: model, hit: hit)
                         .offset(y: CGFloat(hits.firstIndex { $0.key == hit.key } ?? 0) * Self.row)
                 }
-                ForEach(Array(rows.enumerated()), id: \.element.key) { index, item in
-                    UpNextRow(model: model, item: item)
-                        .offset(y: place(index, count: rows.count, key: item.key))
-                        .zIndex(model.queueDrag?.key == item.key || model.queueJustMoved == item.key ? 1 : 0)
+                ForEach(Self.identified(rows), id: \.id) { row in
+                    UpNextRow(model: model, item: row.item)
+                        .offset(y: place(row.index, count: rows.count, key: row.item.key))
+                        .zIndex(model.queueDrag?.key == row.item.key || model.queueJustMoved == row.item.key ? 1 : 0)
                 }
             }
             .frame(height: content, alignment: .topLeading)
@@ -97,6 +97,18 @@ struct UpNextPanel: View {
         if drag.from > target, index < drag.from, index >= target { return base + Self.row }
         return base
     }
+
+    /// L'identité de chaque ligne pour SwiftUI : le titre sans sa place (chez Deezer la clé est « place:numéro » et
+    /// change à chaque déplacement, les lignes réapparaissaient en fondu). Un titre présent deux fois est numéroté.
+    static func identified(_ rows: [NowQueue.Item]) -> [(id: String, index: Int, item: NowQueue.Item)] {
+        var seen: [String: Int] = [:]
+        return rows.enumerated().map { index, item in
+            let track = item.track
+            let n = seen[track, default: 0]
+            seen[track] = n + 1
+            return ("\(track)#\(n)", index, item)
+        }
+    }
 }
 
 /// Lit le défilement réel de la liste (la vue AppKit qui défile) : sûr, contrairement aux préférences.
@@ -132,7 +144,7 @@ private enum QueueArt {
 
     static func image(_ item: NowQueue.Item) -> NSImage? {
         guard let data = item.art ?? ArtFetch.data(item.artURL) else { return nil }
-        let key = "\(item.key)|\(data.count)"
+        let key = "\(item.track)|\(data.count)"
         if let image = cache[key] { return image }
         guard let image = NSImage(data: data) else { return nil }
         if cache.count > 200 { cache = [:] }
