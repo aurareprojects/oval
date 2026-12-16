@@ -602,23 +602,15 @@ final class NotifCard {
     private NotificationListenerService listener() { return (NotificationListenerService) service; }
 
     /** La repose dans le volet des notifications, sans son ni bannière. */
+    /**
+     * La carte s'en va sans qu'on y ait touché. Mirror ne republie rien dans le volet : une copie à son nom faisait
+     * doublon avec l'app d'origine. La notification reste dans la page « Notifications » de l'îlot.
+     */
     private void keep() {
-        if (!taken || sbn == null) return;
         taken = false;
-        if (sbn.getId() == SystemReceiver.TEST_ID && sbn.getPackageName().equals(service.getPackageName())) return;   // un essai ne reste pas dans le volet
-        Notification from = sbn.getNotification();
-        android.app.NotificationManager manager = service.getSystemService(android.app.NotificationManager.class);
-        manager.createNotificationChannel(new android.app.NotificationChannel("kept", Tr.t("Notifications passées par l'îlot"),
-                android.app.NotificationManager.IMPORTANCE_LOW));
-        Notification.Builder copy = new Notification.Builder(service, "kept").setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(from.extras.getCharSequence(Notification.EXTRA_TITLE))
-                .setContentText(from.extras.getCharSequence(Notification.EXTRA_TEXT))
-                .setWhen(from.when).setShowWhen(true).setAutoCancel(true)
-                .setContentIntent(from.contentIntent);
-        if (from.getLargeIcon() != null) copy.setLargeIcon(from.getLargeIcon());
-        if (from.actions != null) for (Notification.Action a : from.actions) copy.addAction(a);
+        // Les copies posées par les anciennes versions partent avec leur canal.
         try {
-            manager.notify(sbn.getKey(), 1, copy.build());
+            service.getSystemService(android.app.NotificationManager.class).deleteNotificationChannel("kept");
         } catch (RuntimeException ignored) {
         }
     }
