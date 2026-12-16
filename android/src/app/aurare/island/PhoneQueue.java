@@ -558,12 +558,17 @@ final class PhoneQueue {
 
     /**
      * Fait jouer ce titre sur le téléphone, à cette seconde : dans l'app demandée (« deezer » ou « apple ») si elle
-     * est ouverte, sinon dans l'autre. `done` reçoit vrai une fois que ça joue, faux au bout de 15 s.
+     * est installée (on l'ouvre au besoin), dans l'autre seulement si elle ne l'est pas. `done` reçoit vrai une fois
+     * que ça joue, faux sinon.
      */
-    static void takeOver(String title, String artist, long positionMs, boolean wasPlaying, String app, String known, Consumer<Boolean> done) {
+    static void takeOver(Context ctx, String title, String artist, long positionMs, boolean wasPlaying, String app, String known, Consumer<Boolean> done) {
         String first = "deezer".equals(app) ? DEEZER : APPLE, second = DEEZER.equals(first) ? APPLE : DEEZER;
         MediaController found = PhoneWatch.controllerFor(first);
-        if (found == null) found = PhoneWatch.controllerFor(second);
+        if (found == null && ctx != null && ctx.getPackageManager().getLaunchIntentForPackage(first) != null) {
+            wake(ctx, first, title, artist, known, () -> takeOver(null, title, artist, positionMs, wasPlaying, app, known, done), () -> done.accept(false));
+            return;
+        }
+        if (found == null && ctx != null) found = PhoneWatch.controllerFor(second);
         if (found == null) { done.accept(false); return; }
         final MediaController c = found;
         final boolean deezer = DEEZER.equals(c.getPackageName());
@@ -598,6 +603,32 @@ final class PhoneQueue {
                 } else main.postDelayed(this, 400);
             }
         }, 600);
+    }
+
+    /** L'app est fermée : on l'ouvre sur ce morceau, et `ready` dès que son lecteur est là (15 s au plus). */
+    private static void wake(Context ctx, String pkg, String title, String artist, String known, Runnable ready, Runnable failed) {
+        boolean deezer = DEEZER.equals(pkg);
+        net.execute(() -> {
+            String id = !deezer && !known.isEmpty() ? known : handoffTrack(title, artist, deezer);
+            main.post(() -> {
+                if (id == null) { failed.run(); return; }
+                String url = deezer ? "https://www.deezer.com/track/" + id + "?autoplay=true" : "https://music.apple.com/song/" + id;
+                try {
+                    ctx.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (RuntimeException e) {
+                    failed.run();
+                    return;
+                }
+                final int[] tries = {0};
+                main.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (PhoneWatch.controllerFor(pkg) != null) ready.run();
+                        else if (++tries[0] < 30) main.postDelayed(this, 500);
+                        else failed.run();
+                    }
+                }, 1500);
+            });
+        });
     }
 
     /** Va sur ce morceau (par son numéro Apple) s'il est dans la suite de la file. Jamais « suivant » à l'aveugle. */

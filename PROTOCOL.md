@@ -113,7 +113,7 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 
 - `GET https://<mac>:8766/art/<art>?k=<jeton>` : pochette JPEG (300 px) d'un titre de la file, 404 sinon.
 - Passer d'un appareil à l'autre (bouton à droite des commandes, sur les deux lecteurs) : Mac → téléphone par
-  le Mac se tait d'abord (un seul appareil par compte de musique), envoie `handoff_to_phone` (avec le numéro Apple du titre dans `id`), le téléphone lance le titre puis répond `handoff_result` (raté : le Mac reprend). Depuis le téléphone, `handoff_ask` demande la même chose ;
+  le Mac se tait d'abord (un seul appareil par compte de musique), envoie `handoff_to_phone` (avec le numéro Apple du titre dans `id`), le téléphone lance le titre puis répond `handoff_result` (raté : le Mac reprend). Depuis le téléphone, `handoff_ask` demande la même chose. Dans les deux sens on reste dans la même app (Deezer → Deezer), ouverte au besoin ; l'autre seulement si elle n'est pas installée ;
   téléphone → Mac par `handoff_to_mac`, que le Mac peut réclamer avec `handoff_pull`.
 - `handoff_to_mac` (téléphone → Mac) : `title`, `artist`, `position` (s). Le Mac cherche le titre chez Apple, le joue juste après le titre en cours et se cale.
 - `phone_state` (téléphone → Mac) : `playing`, `title`, `artist`, `position` (s). Envoyé à la connexion et à chaque changement de titre ou de lecture/pause. Le Mac montre « <téléphone> joue : titre » à côté de la qualité ; un clic le reprend (comme `handoff_to_mac`).

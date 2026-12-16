@@ -93,11 +93,20 @@ extension RemoteServer {
                 self.model.scrub(to: position + Date().timeIntervalSince(asked)); self.model.endScrub()
             }
         }
-        // Ça jouait dans Deezer sur le téléphone : on reprend dans Deezer sur le Mac, s'il est là.
-        if app == "deezer" {
-            return model.players.deezer.handoff(title: title, artist: artist, duration: 0) { [weak self] ok, _ in
-                DispatchQueue.main.async {
-                    if ok { seek() } else { self?.handoffToMac(title: title, artist: artist, position: position) }
+        // Ça jouait dans Deezer sur le téléphone : on reprend dans Deezer sur le Mac, en l'ouvrant au besoin.
+        // Apple Music seulement si Deezer n'est pas installé (ou sa liaison coupée dans les réglages).
+        if app == "deezer", Settings.shared.deezerLink,
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: DeezerPilot.bundle) {
+            if NSRunningApplication.runningApplications(withBundleIdentifier: DeezerPilot.bundle).isEmpty {
+                let config = NSWorkspace.OpenConfiguration()
+                config.activates = false
+                NSWorkspace.shared.openApplication(at: url, configuration: config)
+            }
+            return deezerWhenReady(left: 25) { [weak self] in
+                self?.model.players.deezer.handoff(title: title, artist: artist, duration: 0) { ok, why in
+                    DispatchQueue.main.async {
+                        if ok { seek() } else { OneAtATime.log("reprise dans Deezer ratée : \(why)") }
+                    }
                 }
             }
         }
@@ -114,6 +123,15 @@ extension RemoteServer {
                 }
             }
         }
+    }
+
+    /// Deezer met une dizaine de secondes à s'ouvrir et à se relier : on attend, une seconde à la fois.
+    private func deezerWhenReady(left: Int, then: @escaping () -> Void) {
+        let deezer = model.players.deezer
+        if deezer.connected { return then() }
+        guard left > 0 else { return OneAtATime.log("reprise dans Deezer ratée : pas relié") }
+        deezer.refresh()        // retente la liaison
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.deezerWhenReady(left: left - 1, then: then) }
     }
 
     /// « Continuer sur le téléphone ». Le Mac se tait d'abord : Apple Music et Deezer n'autorisent qu'un
