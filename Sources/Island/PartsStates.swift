@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Les états que la démo du site montre. Ajouter un état ici = une image de plus pour la page
-/// (rawbyaurare/components/landing/mirror/ choisit laquelle afficher, et quand).
+/// (raw/components/landing/mirror/ choisit laquelle afficher, et quand).
 enum PartsStates {
     static func all(model: IslandModel, screen: IslandScreen, shot: @escaping (String, () -> Void) -> Void,
                     track: @escaping (String, Bool, Bool, Bool, Double) -> NowPlaying, items: @escaping ([String]) -> [NowQueue.Item],

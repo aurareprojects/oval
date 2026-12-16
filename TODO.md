@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. La to-do de RAW est dans `rawbyaurare/TODO.md`.
+Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -14,10 +14,9 @@ Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 1. **Android : le geste retour** (glisser depuis le bord gauche ou droit de l'écran) doit fermer l'îlot ; aujourd'hui il est ignoré. (17/12)
 2. **Deezer sur le téléphone : pas de « HiFi »**, seulement le cœur Deezer, et rien non plus sur le Mac quand ça joue sur le téléphone. Cause : `PhoneWatch.badge()` ne lit la qualité que d'Apple Music, Deezer ne la publie pas dans sa session média. Chercher une autre source (réglages ou notification de Deezer, Accessibilité, qualité du Deezer du Mac). (17/12)
 3. **Notifications de messages** (Beeper, WhatsApp, Insta…) : cliquer ouvre la bonne application, sur le Mac comme sur le téléphone ; détecter si l'app est installée sur le Mac. Ou bien la conversation en grand dans l'îlot, pour lire et répondre sans changer d'app. À réfléchir puis proposer. (16/12)
-4. Renommer le dossier `rawbyaurare` en `aurare` (le studio, avec RAW et Mirror dedans). Touche : `web-demo.sh`, la mémoire de Claude, les worktrees. (16/12)
-5. Télécommande : lancer un album ou une playlist depuis la recherche, pas seulement des titres.
-6. « AirDrop » : Mac → téléphone est fait ; reste téléphone → Mac, bouton « Ouvrir », choix entre plusieurs téléphones (`docs/AUDIT.md` §9).
-7. Spotify, puis Tidal et YouTube Music (grisés « Bientôt » sur aurare.app/mirror).
+4. Télécommande : lancer un album ou une playlist depuis la recherche, pas seulement des titres.
+5. « AirDrop » : Mac → téléphone est fait ; reste téléphone → Mac, bouton « Ouvrir », choix entre plusieurs téléphones (`docs/AUDIT.md` §9).
+6. Spotify, puis Tidal et YouTube Music (grisés « Bientôt » sur aurare.app/mirror).
 
 ### Plus tard
 - Page aurare.app/mirror : l'îlot Android dans la démo, avec le vrai code.
