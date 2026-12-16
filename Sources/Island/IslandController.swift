@@ -150,8 +150,13 @@ final class IslandWindow {
 
     // La fenêtre laisse passer les clics partout, sauf quand la souris est sur l'îlot.
     func mouseMoved() {
-        let inside = islandRect.contains(NSEvent.mouseLocation)
-        panel.ignoresMouseEvents = !inside
+        let onIsland = islandRect.contains(NSEvent.mouseLocation)
+        panel.ignoresMouseEvents = !onIsland
+        // Ouvert, on peut dépasser un peu à droite (agenda) ou en bas (« À suivre ») : ça compte encore comme dedans,
+        // sinon les deux bords sont durs à viser. Les clics, eux, ne sont pris que sur l'îlot.
+        let rect = islandRect
+        let inside = onIsland || (state.expanded && NSRect(x: rect.minX, y: rect.minY - Self.overshoot,
+            width: rect.width + Self.overshoot, height: rect.height + Self.overshoot).contains(NSEvent.mouseLocation))
         updateQueue(inside: inside)
         updateEdge(inside: inside)
         guard inside != state.hovering else { return }
@@ -176,6 +181,9 @@ final class IslandWindow {
         }
     }
 
+    /// De combien la souris peut dépasser de l'îlot ouvert, à droite et en bas, sans en sortir.
+    private static let overshoot: CGFloat = 24
+
     /// La souris collée au bord droit de l'îlot ouvert amène l'agenda ; collée au bord gauche, elle ramène le lecteur.
     private var edgeWork: DispatchWorkItem?
     private func updateEdge(inside: Bool) {
@@ -185,7 +193,7 @@ final class IslandWindow {
         let rect = islandRect
         let x = NSEvent.mouseLocation.x
         // Fermé : le bord droit ouvre l'agenda (l'îlot s'élargit). Ouvert : revenir sur le lecteur le referme.
-        let target: Int? = model.page == 0 ? (x > rect.maxX - 20 ? 1 : nil) : (x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil)
+        let target: Int? = model.page == 0 ? (x > rect.maxX - state.sidePad - 4 ? 1 : nil) : (x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil)
         guard let target, target != model.page else { edgeWork?.cancel(); return }
         edgeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.model.show(page: target) }
@@ -205,7 +213,7 @@ final class IslandWindow {
         // Le lecteur sans la liste : sa dernière bande (sous les boutons) déclenche l'ouverture.
         let base = state.size(model).height - model.queueHeight
         let fromTop = panel.frame.maxY - state.margin - NSEvent.mouseLocation.y
-        let wants = model.queueOpen ? fromTop > base - 70 : fromTop > base - 34
+        let wants = model.queueOpen ? fromTop > base - 70 : fromTop > base - 38
         guard wants != model.queueOpen else { queueWork?.cancel(); return }
         queueWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.model.setQueue(open: wants) }
