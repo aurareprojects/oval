@@ -17,7 +17,7 @@ for f in remote.html remote.css remote.js wordmark.png halo.png icon-192.png man
 "$TOOLS/aapt2" link -o "$OUT/base.apk" -I "$JAR" -A "$OUT/assets" --manifest AndroidManifest.xml "$OUT/res.zip" \
   --java "$OUT/gen" --version-code "$(cat VERSION)" --version-name "0.$(cat VERSION)" --replace-version --min-sdk-version 30 --target-sdk-version 36
 javac -nowarn -source 11 -target 11 -classpath "$JAR" -d "$OUT/classes" \
-  src/app/aurare/island/*.java "$OUT/gen/app/aurare/island/R.java"
+  src/app/aurare/island/*.java src/com/apple/android/music/playback/queue/*.java "$OUT/gen/app/aurare/island/R.java"
 "$TOOLS/d8" --lib "$JAR" --min-api 30 --output "$OUT" $(find "$OUT/classes" -name '*.class')
 (cd "$OUT" && zip -q base.apk classes.dex)
 "$TOOLS/zipalign" -f 4 "$OUT/base.apk" "$OUT/aligned.apk"

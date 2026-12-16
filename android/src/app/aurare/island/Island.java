@@ -680,13 +680,14 @@ final class Island {
             @Override public void send(String type, JSONObject message) {
                 // Même liste des deux côtés : quand c'est le téléphone qui joue, elle parle à son lecteur, pas au Mac.
                 if (last != null && !last.mac) {
-                    if (type.equals("queue_play")) PhoneWatch.playQueueItem(message.optString("key"));
+                    PhoneQueue.handle(type, message, upNext::found);
                     return;
                 }
                 RemoteService.sendMac(type, message);
             }
             @Override public void art(String path, java.util.function.Consumer<Bitmap> done) {
                 if (path.startsWith("pq:")) PhoneWatch.queueArt(ctx, path.substring(3), done);
+                else if (path.startsWith("https://") && last != null && !last.mac) PhoneWatch.webArt(ctx, path, done);
                 else RemoteService.fetchArt(path, done);
             }
             @Override public void typing(boolean on) { setTyping(on); }

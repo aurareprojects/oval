@@ -33,6 +33,7 @@ public class PhoneWatch extends NotificationListenerService {
 
     @Override public void onListenerDisconnected() {
         stopWatching();
+        PhoneQueue.sessions(this, Collections.emptyList());
         instance = null;
     }
 
@@ -78,15 +79,16 @@ public class PhoneWatch extends NotificationListenerService {
                 if (getPackageName().equals(controller.getPackageName())) continue;
                 sessions.add(controller);
                 MediaController.Callback callback = new MediaController.Callback() {
-                    @Override public void onPlaybackStateChanged(PlaybackState state) { changed(); }
-                    @Override public void onMetadataChanged(MediaMetadata metadata) { changed(); }
-                    @Override public void onQueueChanged(List<MediaSession.QueueItem> queue) { changed(); }
+                    @Override public void onPlaybackStateChanged(PlaybackState state) { PhoneQueue.changed(controller); changed(); }
+                    @Override public void onMetadataChanged(MediaMetadata metadata) { PhoneQueue.changed(controller); changed(); }
+                    @Override public void onQueueChanged(List<MediaSession.QueueItem> queue) { PhoneQueue.changed(controller); changed(); }
                 };
                 controller.registerCallback(callback, main);
                 controllers.put(controller.getPackageName(), controller);
                 watching.put(controller.getPackageName(), callback);
             }
         }
+        PhoneQueue.sessions(this, sessions);
         changed();
     }
 
@@ -288,48 +290,17 @@ public class PhoneWatch extends NotificationListenerService {
         }
     }
 
-    static void playQueueItem(String key) {
-        MediaController c = phoneController();
-        if (c == null) return;
-        try {
-            c.getTransportControls().skipToQueueItem(Long.parseLong(key));
-        } catch (RuntimeException ignored) {
-        }
+    /** « À suivre » du téléphone, dans la même forme que celle du Mac (voir PhoneQueue). */
+    static org.json.JSONObject queueJson() {
+        return PhoneQueue.json(phoneController(), queueArt, queueUri);
     }
 
-    /** « À suivre » du téléphone : les titres après celui qui joue. */
-    static org.json.JSONObject queueJson() {
-        MediaController c = phoneController();
-        org.json.JSONObject out = new org.json.JSONObject();
-        try {
-            org.json.JSONArray items = new org.json.JSONArray();
-            List<MediaSession.QueueItem> queue = c == null ? null : c.getQueue();
-            PlaybackState st = c == null ? null : c.getPlaybackState();
-            long active = st == null ? -1 : st.getActiveQueueItemId();
-            boolean after = active < 0;   // on ne sait pas lequel joue : on montre tout
-            queueArt.clear();
-            queueUri.clear();
-            if (queue != null) for (MediaSession.QueueItem item : queue) {
-                if (!after) { if (item.getQueueId() == active) after = true; continue; }
-                android.media.MediaDescription d = item.getDescription();
-                String key = String.valueOf(item.getQueueId());
-                // L'identifiant de la pochette porte le titre : le numéro de file seul est réutilisé d'une file à l'autre.
-                String art = "";
-                if (d.getIconBitmap() != null || d.getIconUri() != null) {
-                    String id = key + "|" + c.getPackageName() + "|" + d.getTitle();
-                    if (d.getIconBitmap() != null) queueArt.put(id, d.getIconBitmap()); else queueUri.put(id, d.getIconUri());
-                    art = "pq:" + id;
-                }
-                items.put(new org.json.JSONObject().put("key", key).put("title", String.valueOf(d.getTitle()))
-                        .put("artist", d.getSubtitle() == null ? "" : String.valueOf(d.getSubtitle()))
-                        .put("art", art).put("manual", false));
-            }
-            long actions = st == null ? 0 : st.getActions();
-            out.put("app", c == null ? "" : String.valueOf(c.getPackageName())).put("current", "").put("canAdd", false)
-                    .put("canMove", false).put("canPlay", (actions & PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM) != 0).put("items", items);
-        } catch (Exception ignored) {
-        }
-        return out;
+    /** Une pochette donnée par une adresse web (les résultats de recherche). */
+    static void webArt(android.content.Context ctx, String url, java.util.function.Consumer<android.graphics.Bitmap> done) {
+        artLoader.execute(() -> {
+            android.graphics.Bitmap bitmap = readArt(ctx, android.net.Uri.parse(url));
+            new Handler(Looper.getMainLooper()).post(() -> done.accept(bitmap));
+        });
     }
 
     /** Tout ce qu'Android sait du lecteur : à lire pour comprendre ce que l'app permet (réglages de Mirror). */
