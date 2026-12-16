@@ -612,7 +612,9 @@ public class RemoteService extends Service {
         now.badge = media.isNull("badge") ? "" : media.optString("badge");
         now.coverOf = media.isNull("cover") ? "" : media.optString("cover");
         JSONObject origin = media.optJSONObject("from");
-        if (origin != null) { now.fromKind = origin.optString("kind"); now.fromName = origin.optString("name"); }
+        if (origin != null) { now.fromKind = origin.optString("kind"); now.fromName = origin.optString("name"); now.fromPath = origin.optString("path"); }
+        JSONObject pages = media.optJSONObject("pages");
+        if (pages != null) { now.albumPath = pages.optString("album"); now.artistPath = pages.optString("artist"); }
         now.output = media.isNull("output") ? "" : media.optString("output");
         if (media.has("favorite") && !media.isNull("favorite")) now.favorite = media.optBoolean("favorite");
         if (media.has("shuffle") && !media.isNull("shuffle")) now.shuffle = media.optBoolean("shuffle");

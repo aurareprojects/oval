@@ -549,39 +549,52 @@ final class Island {
     }
 
     /**
-     * Le panneau de volume du système s'affiche, et notre fenêtre est au-dessus de lui. L'îlot ne bouge pas et ne se
-     * ferme pas : on découpe la place de la barre de volume dans notre dessin, et on laisse passer les doigts vers elle.
+     * Le panneau de volume du système s'affiche. La fenêtre du service d'accessibilité est au-dessus de lui : le temps
+     * qu'il soit là, l'îlot passe dans une fenêtre ordinaire, qu'Android range sous le panneau. Rien n'est découpé ni
+     * fermé. Sans l'autorisation « par-dessus les autres apps », l'îlot s'efface le temps du panneau.
      */
     void aside(long ms) {
-        if (!shown || host == null || !(expanded || notif != null)) return;   // la petite pilule ne la gêne pas
+        if (!shown || host == null || !(expanded || notif != null)) return;   // la petite pilule ne le gêne pas
         main.removeCallbacks(asideEnd);
         main.postDelayed(asideEnd, ms);
         if (asideOn) return;
         asideOn = true;
+        if (windowContext != ctx && Settings.canDrawOverlays(ctx)) under = moveWindow(true);
         applyCovered();
-        findHole.run();
-        main.postDelayed(findHole, 120);         // le panneau arrive en glissant
-        main.postDelayed(findHole, 450);
     }
 
-    private boolean shadeCovered, asideOn;
-    private android.graphics.Rect hole;
+    private boolean shadeCovered, asideOn, under;
 
-    private final Runnable findHole = () -> {
-        if (!asideOn || host == null) return;
-        hole = IslandService.volumeBar();
-        if (hole == null) {
-            // Pas trouvée : là où Android la met, contre le bord droit.
-            android.util.DisplayMetrics m = host.getResources().getDisplayMetrics();
-            hole = new android.graphics.Rect(m.widthPixels - dp(72), 0, m.widthPixels, (int) (m.heightPixels * .6f));
-        } else hole.inset(-dp(10), -dp(10));
-        host.invalidate();
+    /** Refait la fenêtre de l'îlot sous (ou de nouveau au-dessus) des fenêtres du système, avec les mêmes vues. */
+    private boolean moveWindow(boolean below) {
+        int before = params.type;
+        try {
+            wm.removeViewImmediate(host);
+        } catch (RuntimeException e) {
+            return false;
+        }
+        params.type = below ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
+        params.token = null;      // chaque sorte de fenêtre reçoit le sien
+        try {
+            (below ? ctx.getSystemService(WindowManager.class) : wm).addView(host, params);
+            return true;
+        } catch (RuntimeException e) {
+            params.type = before;
+            params.token = null;
+            try { (below ? wm : ctx.getSystemService(WindowManager.class)).addView(host, params); } catch (RuntimeException ignored) { }
+            return false;
+        }
+    }
+
+    private final Runnable asideEnd = () -> {
+        asideOn = false;
+        if (under && shown && host != null) moveWindow(false);
+        under = false;
+        applyCovered();
     };
 
-    private final Runnable asideEnd = () -> { asideOn = false; hole = null; applyCovered(); if (host != null) host.invalidate(); };
-
     private void applyCovered() {
-        boolean covered = shadeCovered && !asideOn;
+        boolean covered = asideOn ? !under : shadeCovered;
         if (!shown || host == null || params == null) return;
         if (covered || asideOn) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -599,6 +612,8 @@ final class Island {
         if (!shown) return;
         shown = false;
         expanded = false;
+        asideOn = under = false;
+        main.removeCallbacks(asideEnd);
         tight = false;
         winY = 0;
         main.removeCallbacks(tightenRun);
@@ -720,18 +735,7 @@ final class Island {
     private void build() {
         swap = null;
         host = new FrameLayout(ctx) {
-            @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
-                if (hole == null) { super.dispatchDraw(canvas); return; }
-                int[] at = new int[2];
-                getLocationOnScreen(at);
-                android.graphics.Path cut = new android.graphics.Path();
-                float r = dp(28);
-                cut.addRoundRect(hole.left - at[0], hole.top - at[1], hole.right - at[0], hole.bottom - at[1], r, r, android.graphics.Path.Direction.CW);
-                canvas.save();
-                if (Build.VERSION.SDK_INT >= 26) canvas.clipOutPath(cut);
-                super.dispatchDraw(canvas);
-                canvas.restore();
-            }
+            
         };
         host.setClipChildren(false);
         host.setClipToPadding(false);
@@ -791,7 +795,7 @@ final class Island {
             }
             @Override public void art(String path, java.util.function.Consumer<Bitmap> done) {
                 if (path.startsWith("pq:")) PhoneWatch.queueArt(ctx, path.substring(3), done);
-                else if (path.startsWith("https://") && last != null && !last.mac) PhoneWatch.webArt(ctx, path, done);
+                else if (path.startsWith("https://")) PhoneWatch.webArt(ctx, path, done);
                 else RemoteService.fetchArt(path, done);
             }
             @Override public void typing(boolean on) { setTyping(on); }
@@ -835,6 +839,10 @@ final class Island {
                 try { ctx.startActivity(panel); } catch (RuntimeException ignored) { }
             }
         });
+        // Comme sur le Mac : la pochette et le titre ouvrent l'album (ou la playlist), le nom ouvre l'artiste.
+        art.setOnClickListener(v -> openPage(false));
+        title.setOnClickListener(v -> openPage(false));
+        artist.setOnClickListener(v -> openPage(true));
         text.addView(title);
         text.addView(artist);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -957,6 +965,11 @@ final class Island {
         });
         if (lastQueue != null) upNext.queue(lastQueue);
         setOpen(0);
+    }
+
+    private void openPage(boolean artistPage) {
+        if (!expanded || last == null || last.file || last.title.isEmpty()) return;
+        if (PhoneQueue.openPage(ctx, last, artistPage)) setExpanded(false);
     }
 
     private GradientDrawable black(float radiusDp) {

@@ -87,38 +87,6 @@ public class IslandService extends AccessibilityService {
 
     private boolean covered;
 
-    /** Où est la barre de volume du système à l'écran (son curseur), ou null si on ne la trouve pas. */
-    static Rect volumeBar() {
-        IslandService s = instance;
-        if (s == null) return null;
-        try {
-            for (android.view.accessibility.AccessibilityWindowInfo w : s.getWindows()) {
-                if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) continue;
-                AccessibilityNodeInfo root = w.getRoot();
-                if (root == null || !"com.android.systemui".contentEquals(String.valueOf(root.getPackageName()))) continue;
-                Rect found = seekBar(root, 0);
-                if (found != null) return found;
-            }
-        } catch (RuntimeException ignored) {
-        }
-        return null;
-    }
-
-    private static Rect seekBar(AccessibilityNodeInfo node, int depth) {
-        if (node == null || depth > 14) return null;
-        CharSequence kind = node.getClassName();
-        if (kind != null && kind.toString().contains("SeekBar") && node.isVisibleToUser()) {
-            Rect r = new Rect();
-            node.getBoundsInScreen(r);
-            if (r.height() > r.width() || r.top > 0) return r;
-        }
-        for (int i = 0; i < node.getChildCount(); i++) {
-            Rect r = seekBar(node.getChild(i), depth + 1);
-            if (r != null) return r;
-        }
-        return null;
-    }
-
     /**
      * Le volet des notifications (ou l'écran de verrouillage) est une fenêtre du système qui couvre une grande
      * partie de l'écran : l'îlot, posé au-dessus de tout, doit alors s'effacer au lieu de le recouvrir.

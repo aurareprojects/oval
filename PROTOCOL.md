@@ -118,7 +118,8 @@ quand la page redevient visible. Sans `pong` pendant 30 s, elle repart de zéro.
 - `handoff_to_mac` (téléphone → Mac) : `title`, `artist`, `position` (s). Le Mac cherche le titre chez Apple, le joue juste après le titre en cours et se cale.
 - `phone_state` (téléphone → Mac) : `playing`, `title`, `artist`, `position` (s), `duration` (s), `app`. Envoyé à la connexion, à chaque changement de titre ou de lecture/pause et après un saut dans le titre ; `phone_art` suit avec la pochette. Le lecteur est toujours celui de l'appareil qui joue : quand le téléphone joue et pas le Mac, l'îlot du Mac montre ce morceau, et ses boutons envoient `phone_command`. Il n'y a pas de bascule à la main. La liste « À suivre » du Mac suit aussi : `phone_queue` vers le téléphone, qui répond `phone_queue_state` ou `phone_search`. `badge` est la qualité lue dans l'app du téléphone (Apple Music la donne, Deezer non).
 - `agenda` (Mac → téléphone) : `events` = liste de `{title, time, color (#RRGGBB), past}`, envoyée à la connexion et à chaque changement.
-- `state.media.from` : `{kind, name}` d'où ça joue quand l'app le dit (« la playlist », « A-List Pop »). Le téléphone s'en sert pour « Reprendre ici ».
+- `state.media.from` : `{kind, name}` d'où ça joue quand l'app le dit (« la playlist », « A-List Pop »). Le téléphone s'en sert pour « Reprendre ici ». Deezer ajoute `path` (« playlist/123 ») : toucher la pochette ou le titre sur le téléphone ouvre cette playlist dans son Deezer.
+- `state.media.pages` : `{album, artist}` les pages Deezer du titre en cours (« album/123 », « artist/456 »), pour les mêmes clics que sur le Mac.
 - `state.media.output` : le nom de la sortie du son du Mac (« Quantum 2626 »), relu toutes les 5 s.
 - `state.media.badge` : `lossless`, `hires` ou `atmos`, seulement si Music le dit.
 

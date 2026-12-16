@@ -709,6 +709,59 @@ final class PhoneQueue {
         });
     }
 
+    /**
+     * Ouvre dans Deezer ou Apple Music, sur le téléphone, la page de ce qui joue : l'artiste, ou bien la
+     * playlist / l'album d'où ça joue, ou sinon l'album du morceau (les règles de `OpenSource` sur le Mac).
+     * Faux : l'app qui joue n'est ni l'une ni l'autre.
+     */
+    static boolean openPage(Context ctx, Now now, boolean artistPage) {
+        String from = now.mac ? now.appBundle : String.valueOf(now.appBundle) + " " + now.app;
+        boolean deezer = from.toLowerCase().contains("deezer");
+        boolean apple = now.mac ? from.equals("com.apple.Music") : from.contains("com.apple.android.music");
+        if (!deezer && !apple) return false;
+        String pkg = deezer ? DEEZER : "com.apple.android.music";
+        String known = "";
+        if (deezer && now.mac) {
+            if (artistPage) known = now.artistPath;
+            else known = now.fromPath.contains("playlist") || now.fromPath.contains("album") ? now.fromPath : now.albumPath;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(playlist|album|artist)/\\d+").matcher(known);
+            known = m.find() ? "https://www.deezer.com/" + m.group() : "";
+        }
+        final String direct = known, title = now.title, artist = now.artist;
+        net.execute(() -> {
+            String url = direct.isEmpty() ? pageOf(title, artist, deezer, artistPage) : direct;
+            main.post(() -> {
+                try {
+                    Intent go = url == null ? ctx.getPackageManager().getLaunchIntentForPackage(pkg)
+                            : new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg);
+                    if (go != null) ctx.startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (RuntimeException ignored) { }      // l'app n'est pas installée
+            });
+        });
+        return true;
+    }
+
+    /** L'adresse de l'album ou de l'artiste de ce morceau, cherchée au catalogue. `null` : pas trouvée. */
+    private static String pageOf(String title, String artist, boolean deezer, boolean artistPage) {
+        String term = Uri.encode(title + " " + artist);
+        JSONArray rows = deezer ? fetch("https://api.deezer.com/search?limit=25&q=" + term, "data")
+                : results("search?entity=song&limit=25&term=" + term);
+        for (int i = 0; rows != null && i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i), by = row.optJSONObject("artist");
+            String name = deezer ? row.optString("title") : row.optString("trackName");
+            String who = plain(deezer ? (by == null ? "" : by.optString("name")) : row.optString("artistName")), wanted = plain(artist);
+            if (!sameTitle(name, title) || who.isEmpty() || !(wanted.contains(who) || who.contains(wanted))) continue;
+            if (!deezer) {
+                String url = row.optString(artistPage ? "artistViewUrl" : "collectionViewUrl");
+                return url.isEmpty() ? null : url;
+            }
+            JSONObject page = artistPage ? by : row.optJSONObject("album");
+            String id = page == null ? "" : page.optString("id");
+            return id.isEmpty() ? null : "https://www.deezer.com/" + (artistPage ? "artist/" : "album/") + id;
+        }
+        return null;
+    }
+
     /** Va sur ce morceau (par son numéro Apple) s'il est dans la suite de la file. Jamais « suivant » à l'aveugle. */
     private static boolean skipTo(MediaController c, String id) {
         for (MediaSession.QueueItem item : natural(c)) {

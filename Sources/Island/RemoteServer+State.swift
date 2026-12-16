@@ -88,7 +88,9 @@ extension RemoteServer {
             if let c = t.tint?.usingColorSpace(.sRGB) {
                 media["tint"] = String(format: "#%02X%02X%02X", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
             }
-            if let from = t.from { media["from"] = ["kind": from.kind, "name": from.name] }
+            if let from = t.from { media["from"] = ["kind": from.kind, "name": from.name, "path": from.path] }
+            // Les pages Deezer du titre : le téléphone ouvre les mêmes, dans son Deezer.
+            if !t.albumPath.isEmpty || !t.artistPath.isEmpty { media["pages"] = ["album": t.albumPath, "artist": t.artistPath] }
             media["output"] = model.outputName
             media["shuffle"] = t.shuffle
             media["repeat"] = t.repeatMode?.rawValue

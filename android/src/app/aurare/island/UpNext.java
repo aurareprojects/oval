@@ -796,32 +796,39 @@ final class UpNext {
         return t;
     }
 
+    /** Les pochettes en route : la dernière vue qui attend chacune. La liste se redessine souvent, la vue change en chemin. */
+    private final Map<String, ImageView> waiting = new HashMap<>();
+
     private void picture(Song s, ImageView cover) {
         cover.setImageResource(R.drawable.cover_note);      // la note de musique tant que la pochette n'est pas là (comme sur le Mac)
         boolean given = s.art != null && !s.art.isEmpty();
         String id = given ? s.art : "find:" + s.title + "|" + s.artist;
         Bitmap known = pictures.get(id);
         if (known != null) { cover.setImageBitmap(known); return; }
-        load(s, cover, id, given ? 0 : 3);
+        boolean busy = waiting.containsKey(id);
+        waiting.put(id, cover);
+        if (!busy) load(s, id, given ? 0 : 3);
     }
 
-    /** Trois essais à l'adresse donnée ; puis (ou tout de suite, sans adresse : radio, mix, Flow) la pochette cherchée par titre et artiste. */
-    private void load(Song s, ImageView cover, String id, int tries) {
+    private void arrived(String id, Bitmap bitmap) {
+        ImageView cover = waiting.remove(id);
+        if (bitmap == null) return;
+        pictures.put(id, bitmap);
+        if (cover != null) cover.setImageBitmap(bitmap);
+    }
+
+    private void load(Song s, String id, int tries) {
         if (tries >= 3) {
-            CoverFind.find(ctx, s.title, s.artist, bitmap -> {
-                if (bitmap == null) return;
-                pictures.put(id, bitmap);
-                cover.setImageBitmap(bitmap);
-            });
+            // Au bout de 15 s sans réponse (rien trouvé, pas de réseau), la ligne pourra redemander.
+            main.postDelayed(() -> waiting.remove(id), 15000);
+            CoverFind.find(ctx, s.title, s.artist, bitmap -> arrived(id, bitmap));
             return;
         }
-        java.util.function.Consumer<Bitmap> got = bitmap -> {
-            if (bitmap != null) {
-                pictures.put(id, bitmap);
-                cover.setImageBitmap(bitmap);
-            } else cover.postDelayed(() -> load(s, cover, id, tries + 1), 700L * (tries + 1) * (tries + 1));
-        };
-        host.art(s.art, got);
+        host.art(s.art, bitmap -> {
+            if (bitmap != null) arrived(id, bitmap);
+            // Sur `main`, pas sur la vue : une vue retirée par un redessin n'exécute jamais ce qu'on lui confie.
+            else main.postDelayed(() -> load(s, id, tries + 1), 500L * (tries + 1));
+        });
     }
 
     private void add(Song s, boolean last) {
