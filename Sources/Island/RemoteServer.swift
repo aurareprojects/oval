@@ -23,6 +23,7 @@ final class RemoteServer: ObservableObject {
     var socket: NWListener?
     var clients: [ObjectIdentifier: NWConnection] = [:]   // appairés seulement
     var names: [ObjectIdentifier: String] = [:]           // nom de chaque téléphone (pair / auth)
+    var micPhones: Set<ObjectIdentifier> = []             // ceux dont le micro est ouvert
     var modeWatch: AnyCancellable?
     var outputWatch: AnyCancellable?
     var agendaWatch: AnyCancellable?

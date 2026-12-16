@@ -22,6 +22,12 @@ extension RemoteServer {
         clients.values.forEach { send(message, to: $0) }
     }
 
+    /// Un téléphone ouvre ou ferme son micro (ou se débranche, ce qui le ferme).
+    func phoneMic(_ on: Bool, from id: ObjectIdentifier) {
+        if on { micPhones.insert(id) } else { micPhones.remove(id) }
+        model.players.phoneMic = !micPhones.isEmpty
+    }
+
     func accept(_ connection: NWConnection) {
         guard pending < 8 else { return connection.cancel() }
         pending += 1
@@ -35,6 +41,7 @@ extension RemoteServer {
                 self?.clients[id] = nil
                 if let name = self?.names[id], self?.model.phoneNow?.phone == name { self?.model.phoneNow = nil }
                 self?.names[id] = nil
+                self?.phoneMic(false, from: id)
                 self?.connected = self?.clients.count ?? 0
                 self?.phonesChanged()
             default: break
@@ -119,6 +126,7 @@ extension RemoteServer {
         case "queue_get": readQueue()
         case "file_status": fileStatus(message, from: connection)
         case "phone_notif": showNotification(message)
+        case "phone_mic": phoneMic(message["on"] as? Bool ?? false, from: ObjectIdentifier(connection))
         case "update_check":
             Updates.check { [weak self] answer in self?.send(["type": "update", "message": answer], to: connection) }
         case "forget":

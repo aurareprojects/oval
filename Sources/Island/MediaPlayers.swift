@@ -71,11 +71,14 @@ final class MediaPlayers {
     private var micCut: String?                        // mise en pause parce que le micro s'est ouvert
     private var micBack: DispatchWorkItem?
     private var micTimer: Timer?
+    /// Un téléphone relié se sert de son micro (message vocal, dictée, appel) : pareil que le micro du Mac.
+    var phoneMic = false { didSet { if phoneMic != oldValue { micChanged() } } }
 
     /// Dictée, message vocal, appel : la musique se met en pause, puis repart.
     private func micChanged() {
         // Ableton ou DaVinci ouvrent l'entrée de la carte son en permanence : ce n'est ni un appel ni une dictée.
-        let users = AudioOutputs.recordingApps().filter { !SoundWatch.studio($0) }
+        var users = AudioOutputs.recordingApps().filter { !SoundWatch.studio($0) }
+        if phoneMic { users.insert("le téléphone") }
         let open = !users.isEmpty && Settings.shared.pauseOnMic
         guard !holding || !open else { return }          // pendant des rebonds, on ne coupe pas pour le micro
         guard open != oneAtATime.micOpen else { return }

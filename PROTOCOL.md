@@ -201,6 +201,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `queue_remove` | `key` | retirer ce titre de la file (Deezer, Apple Music) |
 | `queue_clear` |  | retirer de la file les titres ajoutés ou remontés à la main, le reste continue (Deezer, Apple Music) |
 | `phone_notif` | `app, conv, lines, icon` | une notification du téléphone, à montrer dans l'îlot du Mac (lines : from + text) |
+| `phone_mic` | `on` | une app du téléphone se sert de son micro (vocal, dictée, appel) : le Mac met sa musique en pause, puis la relance |
 | `queue_add` | `key, last` | ajouter un résultat de recherche |
 | `search` | `q` | chercher dans Apple Music |
 | `volume_get` |  | valeurs fraîches (volume, file) |

@@ -88,6 +88,12 @@
       "android": "send"
     },
     {
+      "type": "phone_mic",
+      "fields": "on",
+      "role": "une app du téléphone se sert de son micro (vocal, dictée, appel) : le Mac met sa musique en pause, puis la relance",
+      "android": "send"
+    },
+    {
       "type": "queue_add",
       "fields": "key, last",
       "role": "ajouter un résultat de recherche",

@@ -45,6 +45,7 @@ public class RemoteService extends Service {
     private long duration, position;
     private boolean playing;
     private int commandId;
+    private MicWatch mic;
 
     /** Dernier message reçu du Mac : un ping part toutes les PING_S secondes, donc un long silence = liaison morte. */
     private volatile long heard;
@@ -263,6 +264,7 @@ public class RemoteService extends Service {
         main.postDelayed(updates, 20_000);
         Updater.watchCrashes(this);
         island = new Island(this, IslandService.instance);
+        mic = new MicWatch(this, main);
         main.post(() -> island.calibrationChanged());   // les réglages étaient peut-être déjà ouverts
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Lecture sur le Mac", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
@@ -314,7 +316,10 @@ public class RemoteService extends Service {
             running = true;
             thread = new Thread(this::run, "island-link");
             thread.start();
-            pinger.scheduleWithFixedDelay(() -> send("ping", new JSONObject()), PING_S, PING_S, TimeUnit.SECONDS);
+            pinger.scheduleWithFixedDelay(() -> {
+                send("ping", new JSONObject());
+                main.post(() -> mic.remind());          // une reconnexion en plein vocal
+            }, PING_S, PING_S, TimeUnit.SECONDS);
         }
         return START_STICKY;
     }
@@ -332,6 +337,7 @@ public class RemoteService extends Service {
         sender.shutdownNow();
         images.shutdownNow();
         main.removeCallbacks(lost);
+        mic.stop();
         try { unregisterReceiver(wake); } catch (RuntimeException ignored) { }
         try { getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(network); } catch (RuntimeException ignored) { }
         macIdle = true;
