@@ -295,6 +295,8 @@ final class IslandModel: ObservableObject {
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
     @Published var searchHits: [Search.Hit] = []
     @Published var searchAdded: Set<String> = []
+    /// On attend les résultats : la liste montre des lignes fantômes.
+    @Published var searchLoading = false
     /// La barre de recherche a le clavier : l'îlot reste ouvert tant qu'on tape.
     @Published var searchActive = false
     var searchWork: DispatchWorkItem?

@@ -19,7 +19,10 @@ extension IslandModel {
     func searchChanged() {
         searchWork?.cancel()
         let query = searchText.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { withAnimation(Theme.open) { searchHits = [] }; return }
+        searchLoading = !query.isEmpty
+        queueRevealed = nil
+        withAnimation(Theme.open) { searchHits = [] }
+        guard !query.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in
             let found: (@escaping ([Search.Hit]) -> Void) -> Void = { [weak self] done in
                 if self?.piloted == true { self?.players.deezer.search(query, then: done) } else { Search.run(query, then: done) }
@@ -27,7 +30,7 @@ extension IslandModel {
             found { hits in
                 DispatchQueue.main.async {
                     guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
-                    withAnimation(Theme.open) { self.searchHits = hits }
+                    withAnimation(Theme.open) { self.searchLoading = false; self.searchHits = hits }
                 }
             }
         }
@@ -38,6 +41,7 @@ extension IslandModel {
     func searchReset() {
         searchWork?.cancel()
         searchText = ""
+        searchLoading = false
         searchHits = []
         searchAdded = []
     }
@@ -183,14 +187,14 @@ extension IslandModel {
         if to != drag.from { queueMove(item, to: to) }
     }
 
-    func queueSwipeChanged(_ item: NowQueue.Item, x: CGFloat) {
+    func queueSwipeChanged(_ key: String, x: CGFloat) {
         // Une seule ligne découverte à la fois : en balayer une autre referme la première.
-        if let open = queueRevealed, open != item.key { withAnimation(Theme.close) { queueRevealed = nil } }
+        if let open = queueRevealed, open != key { withAnimation(Theme.close) { queueRevealed = nil } }
         // Au-delà des deux boutons, la ligne résiste (élastique) au lieu de se bloquer net : tirée très vite,
         // elle revenait en arrière d'un coup de ressort une fois lâchée.
         let limit = Self.swipeWidth
         let shown = x <= limit ? max(x, 0) : limit + min((x - limit) * 0.2, 14)
-        queueSwipe = (item.key, shown)
+        queueSwipe = (key, shown)
     }
 
     func queueSwipeEnded() {

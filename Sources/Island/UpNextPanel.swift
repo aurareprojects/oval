@@ -33,7 +33,9 @@ struct UpNextPanel: View {
             ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
-                if rows.isEmpty && hits.isEmpty {
+                if searching && model.searchLoading {
+                    SearchLoading()
+                } else if rows.isEmpty && hits.isEmpty {
                     Text(tr(searching ? Tokens.searchEmpty : Tokens.queueEmpty)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                         .frame(maxWidth: .infinity, minHeight: Self.row)
                 }
@@ -193,7 +195,7 @@ private struct UpNextRow: View {
                 .onChanged { drag in
                     guard model.queueCanMove, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
                     let start: CGFloat = model.queueRevealed == item.key ? IslandModel.swipeWidth : 0
-                    model.queueSwipeChanged(item, x: start + drag.translation.width)
+                    model.queueSwipeChanged(item.key, x: start + drag.translation.width)
                 }
                 .onEnded { _ in model.queueSwipeEnded() })
         }
@@ -269,7 +271,8 @@ private struct QueueSearchField: View {
     }
 }
 
-/// Un résultat : « En premier » (blanc) ou « En dernier » (gris), comme les boutons découverts en balayant une ligne.
+/// Un résultat. Balayer vers la droite : « En premier » / « En dernier », comme dans la file.
+/// Le « + » à droite l'ajoute à la suite en un clic.
 private struct SearchRow: View {
     @ObservedObject var model: IslandModel
     let hit: Search.Hit
@@ -277,28 +280,87 @@ private struct SearchRow: View {
     var body: some View {
         let added = model.searchAdded.contains(hit.key)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
-        HStack(spacing: 10) {
-            AsyncImage(url: URL(string: hit.art)) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                Color.white.opacity(0.12)
+        let x = model.queueSwipe?.key == hit.key ? model.queueSwipe!.x : (model.queueRevealed == hit.key ? IslandModel.swipeWidth : 0)
+
+        ZStack(alignment: .leading) {
+            HStack(spacing: Tokens.actionGap) {
+                QueueAction(next: true, help: tr(Tokens.first)) { model.searchAdd(hit, last: false); model.queueCloseReveal() }
+                QueueAction(next: false, help: tr(Tokens.last)) { model.searchAdd(hit, last: true); model.queueCloseReveal() }
             }
-            .frame(width: 30, height: 30)
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(hit.title).font(.system(size: Tokens.title, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-                Text(hit.artist).font(.system(size: Tokens.subtitle)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            if added {
-                Text(tr(Tokens.added)).font(.system(size: Tokens.subtitle, weight: .semibold)).foregroundStyle(tint)
-            } else {
-                HStack(spacing: 6) {
-                    QueueAction(next: true, help: tr(Tokens.first)) { model.searchAdd(hit, last: false) }
-                    QueueAction(next: false, help: tr(Tokens.last)) { model.searchAdd(hit, last: true) }
+            .opacity(min(x / 40, 1))
+
+            HStack(spacing: 10) {
+                AsyncImage(url: URL(string: hit.art)) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.white.opacity(0.12)
+                }
+                .frame(width: Tokens.cover, height: Tokens.cover)
+                .clipShape(RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(hit.title).font(.system(size: Tokens.title, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                    Text(hit.artist).font(.system(size: Tokens.subtitle)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if added {
+                    Text(tr(Tokens.added)).font(.system(size: Tokens.subtitle, weight: .semibold)).foregroundStyle(tint)
+                } else {
+                    Button { model.searchAdd(hit, last: true); model.queueCloseReveal() } label: {
+                        Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: Tokens.action, height: Tokens.action)
+                            .background(Color.white.opacity(0.12), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).help(tr(Tokens.last))
                 }
             }
+            .padding(.leading, 2)
+            .frame(height: UpNextPanel.row)
+            .background(Color.black)
+            .contentShape(Rectangle())
+            .offset(x: x)
+            .onTapGesture { if model.queueRevealed != nil { model.queueCloseReveal() } }
+            .gesture(DragGesture(minimumDistance: 10)
+                .onChanged { drag in
+                    guard !added, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
+                    let start: CGFloat = model.queueRevealed == hit.key ? IslandModel.swipeWidth : 0
+                    model.queueSwipeChanged(hit.key, x: start + drag.translation.width)
+                }
+                .onEnded { _ in model.queueSwipeEnded() })
         }
         .frame(height: UpNextPanel.row)
+    }
+}
+
+/// Pendant la recherche : trois lignes fantômes, avec un reflet qui passe dedans.
+private struct SearchLoading: View {
+    var body: some View {
+        TimelineView(.animation) { time in
+            let phase = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.3) / 1.3
+            bones.foregroundStyle(Color.white.opacity(0.09))
+                .overlay(GeometryReader { area in
+                    LinearGradient(colors: [.clear, .white.opacity(0.13), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: area.size.width * 0.6)
+                        .offset(x: area.size.width * (phase * 1.6 - 0.6))
+                }.mask(bones))
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var bones: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<3, id: \.self) { i in
+                HStack(spacing: 10) {
+                    RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous).frame(width: Tokens.cover, height: Tokens.cover)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Capsule().frame(width: [150, 118, 134][i], height: 9)
+                        Capsule().frame(width: [92, 76, 104][i], height: 7)
+                    }
+                    Spacer()
+                }
+                .padding(.leading, 2)
+                .frame(height: UpNextPanel.row)
+            }
+        }
     }
 }

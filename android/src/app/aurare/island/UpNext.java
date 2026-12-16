@@ -71,6 +71,7 @@ final class UpNext {
     private String app = "";
     private final java.util.Set<String> added = new java.util.HashSet<>();
     private Runnable pending;
+    private boolean loading;                 // on attend les résultats : lignes fantômes
     private int[] colors = {Color.WHITE};
 
     UpNext(Context context, Host h) {
@@ -223,6 +224,7 @@ final class UpNext {
     void found(JSONObject m) {
         if (!m.optString("q").equals(query())) return;
         found.clear();
+        loading = false;
         JSONArray items = m.optJSONArray("items");
         for (int i = 0; items != null && i < items.length(); i++) found.add(song(items.optJSONObject(i)));
         draw();
@@ -254,7 +256,11 @@ final class UpNext {
     private void ask(long delay) {
         if (pending != null) main.removeCallbacks(pending);
         String q = query();
-        if (q.isEmpty()) { found.clear(); draw(); return; }
+        found.clear();
+        loading = !q.isEmpty();
+        closeRow();
+        draw();
+        if (q.isEmpty()) return;
         pending = () -> {
             try {
                 host.send("search", new JSONObject().put("q", q));
@@ -275,6 +281,7 @@ final class UpNext {
     void reset() {
         hideKeyboard();
         field.setText("");
+        loading = false;
         found.clear();
         added.clear();
         scroll.scrollTo(0, 0);
@@ -310,6 +317,12 @@ final class UpNext {
         });
         List<Song> list = searching() ? found : queue;
         title.setText(searching() ? Tr.t(Tokens.SEARCH_TITLE) : Tr.t(Tokens.QUEUE_TITLE));
+        if (searching() && loading) {
+            for (int i = 0; i < 3; i++) rows.addView(new SearchSkeleton(ctx, i), new LinearLayout.LayoutParams(-1, dp(ROW)));
+            drawnKeys = new ArrayList<>();
+            rows.post(this::fades);
+            return;
+        }
         if (list.isEmpty()) {
             empty.setText(searching() ? Tr.t(Tokens.SEARCH_EMPTY) : Tr.t(Tokens.QUEUE_EMPTY));
             if (empty.getParent() != null) ((ViewGroup) empty.getParent()).removeView(empty);
@@ -367,16 +380,20 @@ final class UpNext {
 
         if (result) {
             boolean done = added.contains(s.title);
-            TextView plus = text(done ? Tokens.SUBTITLE : 22, done ? colors[0] : Color.WHITE, done ? Tr.t(Tokens.ADDED) : "+");
+            TextView plus = text(done ? Tokens.SUBTITLE : 20, done ? colors[0] : Color.WHITE, done ? Tr.t(Tokens.ADDED) : "+");
             plus.setGravity(Gravity.CENTER);
-            row.addView(plus, new LinearLayout.LayoutParams(dp(56), -1));
-            row.setOnClickListener(v -> add(s, false));
-            row.setOnLongClickListener(v -> { add(s, true); return true; });
-            holder.addView(row, new FrameLayout.LayoutParams(-1, -1));
-            return holder;
+            if (done) row.addView(plus, new LinearLayout.LayoutParams(-2, -1));
+            else {
+                GradientDrawable round = new GradientDrawable();
+                round.setShape(GradientDrawable.OVAL);
+                round.setColor(0x1FFFFFFF);
+                plus.setBackground(round);
+                plus.setOnClickListener(v -> add(s, true));
+                row.addView(plus, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+            }
         }
 
-        if (marked(s)) {
+        if (!result && marked(s)) {
             View dot = new View(ctx);
             GradientDrawable d = new GradientDrawable();
             d.setShape(GradientDrawable.OVAL);
@@ -386,7 +403,7 @@ final class UpNext {
             dl.rightMargin = dp(Tokens.ROW_GAP);
             row.addView(dot, dl);
         }
-        if (canMove) {
+        if (!result && canMove) {
             ImageView grip = new ImageView(ctx);
             grip.setImageDrawable(new GlyphDrawable(GlyphDrawable.GRIP, 0x66FFFFFF, density));
             grip.setScaleType(ImageView.ScaleType.CENTER);
@@ -395,14 +412,15 @@ final class UpNext {
             row.addView(grip, new LinearLayout.LayoutParams(dp(Tokens.GRIP), -1));
         }
 
-        if (canMove) {
+        final boolean swipeable = result ? !added.contains(s.title) : canMove;
+        if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
             LinearLayout actions = new LinearLayout(ctx);
             actions.setGravity(Gravity.CENTER_VERTICAL);
-            actions.addView(glyphButton(true, v -> { place(s, 0); closeRow(); }), new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+            actions.addView(glyphButton(true, v -> { closeRow(); if (result) add(s, false); else place(s, 0); }), new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
             second.leftMargin = dp(Tokens.ACTION_GAP);
-            actions.addView(glyphButton(false, v -> { place(s, lastIndexFor(s)); closeRow(); }), second);
+            actions.addView(glyphButton(false, v -> { closeRow(); if (result) add(s, true); else place(s, lastIndexFor(s)); }), second);
             FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL);
             al.leftMargin = 0;   // aligné sur la pochette ; c'est la ligne qui glisse assez loin pour les laisser libres
             holder.addView(actions, al);
@@ -418,7 +436,7 @@ final class UpNext {
                         return true;
                     case MotionEvent.ACTION_MOVE: {
                         float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
-                        if (!swiping && canMove && Math.abs(dx) > dp(10) && Math.abs(dx) > Math.abs(dy)) {
+                        if (!swiping && swipeable && Math.abs(dx) > dp(10) && Math.abs(dx) > Math.abs(dy)) {
                             swiping = true;
                             if (revealed != null && revealed != row) slide(revealed, 0);
                             v.getParent().requestDisallowInterceptTouchEvent(true);
@@ -433,7 +451,7 @@ final class UpNext {
                             revealed = open ? row : null;
                         } else if (Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
                             if (revealed != null) closeRow();
-                            else if (canPlay) {
+                            else if (canPlay && !result) {
                                 try {
                                     host.send("queue_play", new JSONObject().put("key", s.key));
                                 } catch (Exception ignored) {
