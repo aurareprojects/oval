@@ -33,6 +33,7 @@ final class VolumeGauge extends View {
     }
 
     void set(float level, boolean paused) {
+        if (level < 0.015f) level = 0;      // « 1 % » renvoyé par le Mac, c'est zéro
         float next = paused && level <= 0 ? 1 : 0;
         if (getVisibility() != VISIBLE) { drawn = level; words = from = goal = next; }
         else if (next != goal) { from = words; goal = next; since = android.os.SystemClock.uptimeMillis(); }

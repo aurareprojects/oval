@@ -490,10 +490,15 @@ public class RemoteService extends Service {
         if (here) {
             audio.adjustStreamVolume(music, way, 0);
             int now = audio.getStreamVolume(music);
-            android.media.session.MediaController c = zeroApp == null ? PhoneWatch.phoneController() : PhoneWatch.controllerFor(zeroApp);
+            android.media.session.MediaController c = zeroApp == null ? PhoneWatch.phoneController() : zeroApp.isEmpty() ? null : PhoneWatch.controllerFor(zeroApp);
             boolean playing = c != null && c.getPlaybackState() != null && c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
             if (now == 0 && playing) { zeroApp = c.getPackageName(); c.getTransportControls().pause(); }
-            else if (now > 0 && zeroApp != null) { if (c != null && !playing) c.getTransportControls().play(); zeroApp = null; }
+            else if (now == 0 && zeroApp == null && audio.isMusicActive()) { zeroApp = ""; mediaKey(audio, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE); }   // une app sans lecteur déclaré : comme un casque
+            else if (now > 0 && zeroApp != null) {
+                if (zeroApp.isEmpty()) mediaKey(audio, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
+                else if (c != null && !playing) c.getTransportControls().play();
+                zeroApp = null;
+            }
             island.gauge(now / (float) audio.getStreamMaxVolume(music), zeroApp != null);
             return true;
         }
@@ -501,6 +506,11 @@ public class RemoteService extends Service {
         service.setVolume(service.volume.getCurrentVolume() + way);
         island.gauge(service.volumeWanted / (float) STEPS, service.title != null && !service.title.isEmpty());
         return true;
+    }
+
+    private static void mediaKey(android.media.AudioManager audio, int code) {
+        audio.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code));
+        audio.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code));
     }
 
     private void setVolume(int value) {
@@ -560,6 +570,15 @@ public class RemoteService extends Service {
                 break;
             }
             case "handoff_to_phone":
+                if ("youtube".equals(message.optString("app"))) {
+                    boolean opened = openYouTube(message.optString("id"), (long) message.optDouble("position", 0));
+                    try {
+                        send("handoff_result", new JSONObject().put("ok", opened));
+                    } catch (Exception ignored) {
+                    }
+                    if (!opened) android.widget.Toast.makeText(this, Tr.t("Le titre n'a pas pu être lancé ici"), android.widget.Toast.LENGTH_SHORT).show();
+                    break;
+                }
                 PhoneQueue.takeOver(this, message.optString("title"), message.optString("artist"),
                         (long) (message.optDouble("position", 0) * 1000), message.optBoolean("playing", true), message.optString("app"), message.optString("id"), ok -> {
                             try {
@@ -685,6 +704,18 @@ public class RemoteService extends Service {
         if (now.macTint != 0) now.tint = now.macTint;       // la couleur du Mac prime sur celle qu'on recalcule
         macNow = now;
         island.macChanged(now);
+    }
+
+    private boolean openYouTube(String id, long seconds) {
+        if (!id.matches("[A-Za-z0-9_-]{6,20}")) return false;
+        Intent open = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=" + id + "&t=" + seconds + "s")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        android.content.Context from = IslandService.instance != null ? IslandService.instance : this;
+        try {
+            from.startActivity(new Intent(open).setPackage("com.google.android.youtube"));
+            return true;
+        } catch (RuntimeException noApp) {
+            try { from.startActivity(open); return true; } catch (RuntimeException ignored) { return false; }
+        }
     }
 
     /** Prend les boutons de volume tant qu'on est relié au Mac, sinon les rend au téléphone. */

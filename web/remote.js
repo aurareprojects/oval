@@ -865,34 +865,52 @@ function drawLive() {
 }
 setInterval(drawLive, 1000);
 
-// Dans l'appli Android : la pilule descend de la caméra se poser sous le logo, et la vraie s'efface le temps qu'on la voit là.
-// Elle remonte si on fait défiler, si on quitte, ou pendant qu'on règle sa position (il faut alors voir la vraie).
-let docked = false, liveSeen = false, calibratingUntil = 0;
-function dockPill() {
-  if (!window.OvalApp?.dock) return;
-  const on = liveSeen && !$("settings").hidden && !document.hidden && Date.now() > calibratingUntil;
-  if (on === docked) return;
-  docked = on;
-  const pill = $("live");
-  pill.getAnimations().forEach(a => a.cancel());
+// Dans l'appli Android : la pilule descend de la caméra se poser sous le logo. Il n'y en a jamais qu'une à l'écran : la vraie
+// s'efface à l'instant où celle-ci part de sa place, et revient quand celle-ci y est remontée.
+// On regarde si SA PLACE (#liveSlot, immobile) est à l'écran, jamais la pilule : en partant vers la caméra elle en sort,
+// et la page annulait puis relançait l'animation 60 fois par seconde.
+let docked = false, slotSeen = false, away = false, calibratingUntil = 0;
+function pillPath() {
   let spot = null;
   try { spot = JSON.parse(OvalApp.pillSpot()); } catch {}
-  if (on && spot) {
-    const r = pill.getBoundingClientRect();
-    const dx = spot.x - (r.left + r.width / 2), dy = spot.y - (r.top + r.height / 2), sx = spot.w / r.width, sy = spot.h / r.height;
-    pill.animate([
-      { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, easing: "cubic-bezier(.5,0,.75,.4)" },
-      { transform: `translate(${dx * .3}px, ${dy * .42}px) scale(${sx * .88}, ${sy * 1.28})`, offset: .38, easing: "cubic-bezier(.2,.7,.3,1)" },
+  if (!spot) return null;
+  const r = $("liveSlot").getBoundingClientRect(), w = $("live").offsetWidth, h = $("live").offsetHeight;
+  return { dx: spot.x - (r.left + r.width / 2), dy: spot.y - (r.top + h / 2), sx: spot.w / w, sy: spot.h / h };
+}
+function dockPill() {
+  if (!window.OvalApp?.dock) return;
+  const on = slotSeen && !away && !$("settings").hidden && !document.hidden && Date.now() > calibratingUntil;
+  if (on === docked) return;
+  docked = on;
+  const pill = $("live"), path = pillPath();
+  pill.getAnimations().forEach(a => a.cancel());
+  const up = path && `translate(${path.dx}px, ${path.dy}px) scale(${path.sx}, ${path.sy})`;
+  if (on) {
+    pill.style.opacity = "";
+    if (path) pill.animate([
+      { transform: up, easing: "cubic-bezier(.5,0,.75,.4)" },
+      { transform: `translate(${path.dx * .3}px, ${path.dy * .42}px) scale(${path.sx * .88}, ${path.sy * 1.28})`, offset: .38, easing: "cubic-bezier(.2,.7,.3,1)" },
       { transform: "translate(0, 7px) scale(1.08, .9)", offset: .68, easing: "ease-in-out" },
       { transform: "translate(0, -2.5px) scale(.975, 1.04)", offset: .86, easing: "ease-in-out" },
       { transform: "none" },
     ], { duration: 900 });
+    OvalApp.dock(true);
+    return;
   }
-  OvalApp.dock(on);
+  const done = () => { if (docked) return; pill.style.opacity = "0"; OvalApp.dock(false); };
+  if (!path || away || document.hidden) return done();
+  const back = pill.animate([{ transform: "none" }, { transform: up }], { duration: 320, easing: "cubic-bezier(.4,0,.2,1)" });
+  back.onfinish = done;
 }
-new IntersectionObserver(seen => { liveSeen = seen[0].intersectionRatio > .6; dockPill(); }, { threshold: [0, .6, 1] }).observe($("live"));
-document.addEventListener("visibilitychange", () => { if (document.hidden) docked = false; setTimeout(dockPill, 120); });
-setInterval(dockPill, 500);
+// Appelées par l'appli quand on la quitte et quand on y revient.
+function mirrorLeft() { away = true; dockPill(); }
+function mirrorBack() { away = false; dockPill(); }
+if (window.OvalApp?.dock) {
+  $("live").style.opacity = "0";
+  new IntersectionObserver(seen => { slotSeen = seen[0].intersectionRatio > .5; dockPill(); }, { threshold: [0, .5, 1] }).observe($("liveSlot"));
+  document.addEventListener("visibilitychange", () => setTimeout(dockPill, 60));
+  setInterval(dockPill, 500);
+}
 
 function openSettings() {
   openSheet(false);

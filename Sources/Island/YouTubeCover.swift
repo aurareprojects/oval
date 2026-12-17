@@ -39,6 +39,16 @@ enum YouTubeCover {
         return nil
     }
 
+    /// L'identifiant de cette vidéo, cherché au besoin. `nil` : rien trouvé en 8 secondes.
+    static func find(title: String, channel: String, then: @escaping (String?) -> Void) {
+        if let known = video(title: title, channel: channel) { return then(known) }
+        var answered = false        // lu et écrit sur le fil de l'interface seulement
+        func answer(_ id: String?) { guard !answered else { return }; answered = true; then(id) }
+        let preferred = Locale.preferredLanguages.map { String($0.prefix(2)) }
+        search(title, channel, 0, languages: (preferred + ["fr", "en"]).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }) { answer($0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { answer(nil) }
+    }
+
     /// Sans compte ni cookies : la même recherche que le site, langue après langue.
     private static func search(_ title: String, _ channel: String, _ duration: Double, languages: [String],
                                then: @escaping (String) -> Void) {

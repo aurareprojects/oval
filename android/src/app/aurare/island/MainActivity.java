@@ -461,6 +461,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         RemoteService.calibrating(true);
+        if (web != null) web.evaluateJavascript("window.mirrorBack && mirrorBack()", null);
         IslandService.stopGuide(); // retour dans Mirror : fin du guidage
         // Jeton refusé ou oublié par le Mac : retour à l'appairage.
         if (web != null && prefs.getString("token", null) == null) show();
@@ -471,6 +472,7 @@ public class MainActivity extends Activity {
         super.onPause();
         RemoteService.calibrating(false);
         RemoteService.dock(false);      // on quitte Mirror : la pilule remonte à sa place
+        if (web != null) web.evaluateJavascript("window.mirrorLeft && mirrorLeft()", null);
     }
 
     @Override public void onBackPressed() {

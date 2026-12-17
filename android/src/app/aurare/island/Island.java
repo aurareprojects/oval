@@ -584,7 +584,7 @@ final class Island {
         if (hide == dockHidden) return;
         dockHidden = hide;
         island.animate().cancel();
-        island.animate().alpha(hide ? 0f : 1f).scaleX(1).scaleY(1).setDuration(hide ? 120 : 260).start();
+        island.animate().alpha(hide ? 0f : 1f).scaleX(1).scaleY(1).setDuration(hide ? 0 : 90).start();
     }
 
     /** Où est la pilule repliée, en dp depuis le haut gauche de l'écran : centre, largeur, hauteur. */
@@ -1745,7 +1745,7 @@ final class Island {
         if (now.playing) PhoneWatch.control(ctx, "", "toggle", true);     // se taire d'abord : un seul appareil par compte
         try {
             RemoteService.sendMac("handoff_to_mac", new JSONObject().put("title", now.title).put("artist", now.artist)
-                    .put("position", now.now() / 1000.0).put("app", PhoneQueue.DEEZER.equals(now.app) ? "deezer" : "apple"));
+                    .put("position", now.now() / 1000.0).put("app", now.app != null && now.app.endsWith(".youtube") ? "youtube" : PhoneQueue.DEEZER.equals(now.app) ? "deezer" : "apple"));
         } catch (org.json.JSONException ignored) {
             return;
         }

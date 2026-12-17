@@ -142,7 +142,7 @@ final class AudioWatch {
             : shown < 0.34 ? "speaker.wave.1.fill" : shown < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
         let icon = shown > 0 && bluetooth && s.soundIcon == "device" ? symbol : speaker
         // À zéro, Mirror met la musique en pause : on l'écrit, sinon on croirait le son juste baissé.
-        if shown == 0, model.track != nil {
+        if shown < 0.015, model.track != nil {
             return model.show(Notice(symbol: icon, title: s.soundHideLabel ? "" : "Volume", detail: tr("En pause"), tint: tint),
                               for: s.soundDuration, sound: false)
         }

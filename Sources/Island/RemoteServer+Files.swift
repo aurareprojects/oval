@@ -100,6 +100,14 @@ extension RemoteServer {
     func handoffToMac(title: String, artist: String, position: Double, app: String = "") {
         guard !handoffBusy("mac") else { return }
         OneAtATime.log("reprise sur le Mac : « \(title) »")
+        if app == "youtube" {       // la même vidéo, dans le navigateur, à la même seconde
+            return YouTubeCover.find(title: title, channel: artist) { [weak self] id in
+                guard let id, let url = URL(string: "https://www.youtube.com/watch?v=\(id)&t=\(Int(position))s") else {
+                    self?.handoffFailed(title, tr("Introuvable sur YouTube")); return
+                }
+                NSWorkspace.shared.open(url)
+            }
+        }
         // Ça jouait dans Deezer sur le téléphone : on reprend dans Deezer sur le Mac, en l'ouvrant au besoin.
         // Apple Music seulement si Deezer n'est pas installé (ou sa liaison coupée dans les réglages).
         if app == "deezer", Settings.shared.deezerLink,
@@ -257,13 +265,15 @@ extension RemoteServer {
     func handoffToPhone(_ client: NWConnection) {
         guard let track = model.track, !track.title.isEmpty, !handoffBusy("phone") else { return }
         let deezer = track.bundleID == DeezerPilot.bundle
+        // Une vidéo YouTube dans un navigateur : le téléphone l'ouvre dans YouTube, à la même seconde.
+        let video = deezer || track.bundleID == Player.music.rawValue ? nil : YouTubeCover.video(title: track.title, channel: track.artist)
         let position = track.position(at: Date())
         handoffResume = track.isPlaying
         if track.isPlaying { model.togglePlay() }
         OneAtATime.log("reprise sur le téléphone : « \(track.title) »")
         let group = DispatchGroup()
-        var id = ""
-        if !deezer {        // le numéro du morceau chez Apple : le téléphone n'a plus à le deviner
+        var id = video ?? ""
+        if !deezer, video == nil {        // le numéro du morceau chez Apple : le téléphone n'a plus à le deviner
             group.enter()
             Search.match(title: track.title, artist: track.artist, duration: track.duration) { found in
                 DispatchQueue.main.async { id = found ?? ""; group.leave() }
@@ -273,7 +283,7 @@ extension RemoteServer {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { group.leave() }
         group.notify(queue: .main) { [weak self] in
             self?.send(["type": "handoff_to_phone", "title": track.title, "artist": track.artist, "id": id,
-                        "position": position, "playing": false, "app": deezer ? "deezer" : "apple"], to: client)
+                        "position": position, "playing": false, "app": video != nil ? "youtube" : deezer ? "deezer" : "apple"], to: client)
         }
     }
 
