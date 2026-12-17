@@ -17,6 +17,8 @@ Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [ ] **Qualité en retard sur Android** (Deezer et Apple Music) : au début de la lecture on voit le logo de l'app à la place de la pastille « Lossless » (avec la vague d'Apple Music) ou « HiFi » (Deezer), qui n'arrive que plus tard ou par moments. Elle doit être comme sur Mac, tout de suite. Voir aussi « pas de HiFi » plus bas.
 - [ ] **Garder l'icône de la source devant la qualité**, sur Mac et sur Android : [icône Apple Music ou Deezer] puis « Lossless » / « HiFi », pour toujours savoir d'où ça joue.
 - [ ] **Glisser un titre pour le réordonner dans la file** : le fond gris de la ligne n'est pas élégant, il n'a pas de border radius, et il vient coller la poubelle ou les quatre boutons selon le côté ouvert (vu avec la poubelle ouverte ; sans doute pareil à gauche, mais la poignée part à droite). À redessiner, Mac et Android.
+- [ ] **File d'attente : un titre reste bloqué en première place.** Andy ajoute un morceau à la file (il arrive bien, avec sa pastille), le glisse en premier : il redescend tout seul en deuxième. Un autre morceau, qu'il n'a pas ajouté, reste collé en première place quoi qu'il essaie.
+- [ ] **Android : toucher le logo ou « On this phone » ouvre encore les réglages de volume d'Android**, ça ne doit pas. Ça semble dépendre de ce qui joue : regarder aussi le cas d'une app de lecture pas intégrée.
 
 ### À faire
 1. **Android : le geste retour** (glisser depuis le bord gauche ou droit de l'écran) doit fermer l'îlot ; aujourd'hui il est ignoré. (17/12)
