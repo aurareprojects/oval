@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private void askPermissions() {
         java.util.List<String> wanted = new java.util.ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33) wanted.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (Build.VERSION.SDK_INT >= 31) wanted.add(Manifest.permission.BLUETOOTH_CONNECT);
         if (Build.VERSION.SDK_INT >= 37) wanted.add("android.permission.ACCESS_LOCAL_NETWORK");
         if (!wanted.isEmpty()) requestPermissions(wanted.toArray(new String[0]), 1);
     }

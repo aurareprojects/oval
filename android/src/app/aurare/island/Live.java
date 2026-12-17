@@ -357,6 +357,23 @@ final class Live {
         }
     };
 
+    /**
+     * Le niveau de batterie d'écouteurs Bluetooth (0 à 100), ou -1 s'il n'est pas connu. Android le garde depuis ce que les
+     * écouteurs annoncent (HFP, ou le service batterie du Bluetooth basse consommation) ; la méthode n'est pas publique
+     * dans le SDK, on l'appelle donc par son nom, et sans l'autorisation « appareils à proximité » on n'a rien.
+     */
+    static int earLevel(String address) {
+        if (ctx == null || address == null || address.isEmpty()) return -1;
+        if (Build.VERSION.SDK_INT >= 31 && ctx.checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != android.content.pm.PackageManager.PERMISSION_GRANTED) return -1;
+        try {
+            android.bluetooth.BluetoothDevice device = ctx.getSystemService(android.bluetooth.BluetoothManager.class).getAdapter().getRemoteDevice(address);
+            Object level = android.bluetooth.BluetoothDevice.class.getMethod("getBatteryLevel").invoke(device);
+            return level instanceof Integer && (Integer) level >= 0 && (Integer) level <= 100 ? (Integer) level : -1;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     private static boolean earsKnown;
     private static final AudioDeviceCallback ears = new AudioDeviceCallback() {
         @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) {
@@ -367,7 +384,15 @@ final class Live {
                         || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_USB_HEADSET)) continue;
                 String name = String.valueOf(d.getProductName());
                 if (name.equals(Build.MODEL)) name = "";
-                flash("sym_headphones", name.length() > 9 ? name.substring(0, 8).trim() + "…" : name, WHITE);
+                final String shortName = name.length() > 9 ? name.substring(0, 8).trim() + "…" : name, address = d.getAddress();
+                boolean bluetooth = t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLE_HEADSET;
+                int level = bluetooth ? earLevel(address) : -1;
+                flash("sym_headphones", level >= 0 ? level + " %" : shortName, WHITE);
+                // Les écouteurs donnent souvent leur niveau une ou deux secondes après s'être connectés.
+                if (bluetooth && level < 0) main.postDelayed(() -> {
+                    int late = earLevel(address);
+                    if (late >= 0 && flash != null && SystemClock.elapsedRealtime() < flashUntil) flash("sym_headphones", late + " %", WHITE, 2000);
+                }, 1800);
                 return;
             }
         }

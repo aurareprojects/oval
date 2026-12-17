@@ -18,6 +18,8 @@
     <!-- Android 17 : accès au réseau local. -->
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Le niveau de batterie des écouteurs Bluetooth, montré quand ils se connectent. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application android:label="Mirror" android:icon="@drawable/icon" android:allowBackup="false"
         android:enableOnBackInvokedCallback="false"
