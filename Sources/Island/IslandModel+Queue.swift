@@ -60,7 +60,25 @@ extension IslandModel {
                                  art: (row["data"] as? String).flatMap { Data(base64Encoded: $0) }, manual: row["manual"] as? Bool ?? false)
         }
         if next.count != queue.count { OneAtATime.log("file du téléphone : \(next.count) titres") }
-        if queueDrag == nil { withAnimation(Theme.open) { queue = next } }
+        if queueLaunching, !next.isEmpty, next.map(\.track) != queueBeforeLaunch { queueLaunching = false }
+        if queueDrag == nil, accepts(next) { withAnimation(Theme.open) { queue = next } }
+    }
+
+    /// Faux : c'est la file d'avant notre déplacement (mêmes titres, ancien ordre), on ne la montre pas.
+    private func accepts(_ next: [NowQueue.Item]) -> Bool {
+        guard let hold = queueHold, Date() < hold.until else { return true }
+        let tracks = next.map(\.track)
+        return tracks == hold.tracks || tracks.sorted() != hold.tracks.sorted()
+    }
+
+    private func beginLaunch() {
+        queueBeforeLaunch = queue.map(\.track)
+        queueHold = nil
+        searchReset()
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        withAnimation(Theme.open) { queueLaunching = true }
+        // Quoi qu'il arrive, la liste revient.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.queueLaunching = false }
     }
 
     func searchReset() {
@@ -73,21 +91,22 @@ extension IslandModel {
 
     /// Lance tout de suite le mix ou l'album d'un résultat : ça remplace ce qui joue.
     func searchLaunch(_ hit: Search.Hit, kind: String) {
-        if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": kind]); return launched(true) }
+        beginLaunch()
+        if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": kind]); return }
         if piloted { players.deezer.launch(hit.storeID, kind: kind, then: launched) } else { MusicLaunch.run(hit, kind: kind, then: launched) }
     }
 
     /// Pareil depuis une ligne de la file (repère « place:numéro »).
     func queueLaunch(_ item: NowQueue.Item, kind: String) {
-        if showsPhone { phoneQueue?("queue_launch", ["key": item.key, "kind": kind]); return launched(true) }
+        beginLaunch()
+        if showsPhone { phoneQueue?("queue_launch", ["key": item.key, "kind": kind]); return }
         if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: launched) }
         else { MusicLaunch.run(item, kind: kind, then: launched) }
     }
 
     private func launched(_ ok: Bool) {
-        guard ok else { return }
-        searchReset()
-        NSApp.keyWindow?.makeFirstResponder(nil)
+        guard ok else { return queueLaunching = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.queueLaunching = false }
         for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
     }
 
@@ -164,7 +183,8 @@ extension IslandModel {
             let next = NowQueue.upcoming(state.items, current: track?.title)
             // Un titre joué ou retiré perd sa pastille (mais une liste vide, pas encore lue, ne doit rien effacer).
             if !next.isEmpty { queueMarked.formIntersection(next.map(\.key)) }
-            if queueDrag == nil, next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
+            if queueLaunching, !next.isEmpty, next.map(\.track) != queueBeforeLaunch { queueLaunching = false }
+            if queueDrag == nil, accepts(next), next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
         }
     }
 
@@ -215,6 +235,7 @@ extension IslandModel {
         // Déjà à cette place : on l'épingle quand même (pastille + ordre envoyé à Music), pour qu'elle y reste.
         let after = to == 0 ? current : list[to - 1].key
         list.insert(item, at: to)
+        queueHold = (list.map(\.track), Date().addingTimeInterval(3.5))
         if to != from {
             if animated { withAnimation(Theme.open) { queueJustMoved = item.key; queue = list } }
             else { queue = list }
@@ -329,9 +350,8 @@ extension IslandModel {
             let over = x - width
             // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
             let armable = searching ? !searchAdded.contains(key) : queueCanMove && queue.first?.key != key
-            if !armable { x = width + 26 * over / (over + 70) }
-            else if over <= 70 { x = width + over * 0.7 }
-            else { x = width + 49 + 26 * (over - 70) / over }
+            // Elle bute vite : 42 points de plus au maximum, « En premier » s'allume à 26.
+            x = width + (armable ? 42 * over / (over + 38) : 16 * over / (over + 50))
         }
         let armAt = width + Tokens.armPull
         if (x >= armAt) != ((queueSwipe?.x ?? 0) >= armAt), Settings.shared.haptics {

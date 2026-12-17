@@ -75,6 +75,32 @@ final class UpNext {
     private Runnable pending;
     private boolean loading;                 // on attend les résultats : lignes fantômes
     private int[] colors = {Color.WHITE};
+    /** L'ordre qu'on vient de donner, tenu quelques secondes : l'app renvoie parfois encore l'ancien. */
+    private List<String> hold;
+    private long holdUntil;
+    private JSONObject held;
+    /** Un mix ou un album est en train de se lancer : la liste montre des lignes en attente. */
+    private boolean launching;
+    private List<String> beforeLaunch;
+    private final Runnable launchOver = () -> { if (launching) { launching = false; draw(); } };
+    private final Runnable holdOver = () -> {
+        hold = null;
+        if (held != null) applyQueue(held);
+    };
+
+    private List<String> tracksOf(List<Song> list) {
+        List<String> out = new ArrayList<>();
+        for (Song s : list) out.add(trackOf(s.key));
+        return out;
+    }
+
+    private void holdOrder() {
+        hold = tracksOf(queue);
+        holdUntil = android.os.SystemClock.elapsedRealtime() + 3500;
+        held = null;
+        main.removeCallbacks(holdOver);
+        main.postDelayed(holdOver, 3500);
+    }
 
     UpNext(Context context, Host h) {
         ctx = context;
@@ -240,6 +266,21 @@ final class UpNext {
     }
 
     private void applyQueue(JSONObject m) {
+        List<Song> next = new ArrayList<>();
+        JSONArray incoming = m.optJSONArray("items");
+        for (int i = 0; incoming != null && i < incoming.length(); i++) next.add(song(incoming.optJSONObject(i)));
+        List<String> tracks = tracksOf(next);
+        if (hold != null && android.os.SystemClock.elapsedRealtime() < holdUntil && !tracks.equals(hold)) {
+            List<String> a = new ArrayList<>(tracks), b = new ArrayList<>(hold);
+            java.util.Collections.sort(a);
+            java.util.Collections.sort(b);
+            if (a.equals(b)) { held = m; return; }      // la file d'avant notre déplacement : on attend la suivante
+        }
+        held = null;
+        if (launching && !next.isEmpty() && !tracks.equals(beforeLaunch)) {
+            launching = false;
+            main.removeCallbacks(launchOver);
+        }
         app = m.optString("app");
         current = m.optString("current");
         canAdd = m.optBoolean("canAdd");
@@ -248,8 +289,7 @@ final class UpNext {
         canLaunch = m.optBoolean("canLaunch");
         canRemove = m.optBoolean("canRemove");
         queue.clear();
-        JSONArray items = m.optJSONArray("items");
-        for (int i = 0; items != null && i < items.length(); i++) queue.add(song(items.optJSONObject(i)));
+        queue.addAll(next);
         marks.retainAll(keysOf(queue));
         fieldBox.setVisibility(canAdd ? View.VISIBLE : View.GONE);
         if (!canAdd && query().length() > 0) field.setText("");
@@ -361,7 +401,7 @@ final class UpNext {
         boolean clearable = canRemove && !searching() && ours;
         if (clearable && empties.getVisibility() != View.VISIBLE) disarmClear();
         empties.setVisibility(clearable ? View.VISIBLE : View.GONE);
-        if (searching() && loading) {
+        if (searching() ? loading : launching) {
             for (int i = 0; i < 3; i++) rows.addView(new SearchSkeleton(ctx, i), new LinearLayout.LayoutParams(-1, dp(ROW)));
             drawnKeys = new ArrayList<>();
             rows.post(this::fades);
@@ -480,10 +520,14 @@ final class UpNext {
             actions.setTag("actions");
             actions.setAlpha(0);
             actions.setGravity(Gravity.CENTER_VERTICAL);
-            actions.addView(glyphButton(true, v -> { closeRow(); if (result) add(s, false); else glide(s, 0); }), new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+            // Déjà en premier : « En premier » s'efface, et c'est « En dernier » qui devient le bouton blanc.
+            final boolean top = !result && !queue.isEmpty() && queue.get(0) == s;
+            View firstB = glyphButton(true, !top, v -> { if (top) return; closeRow(); if (result) add(s, false); else glide(s, 0); });
+            if (top) firstB.setAlpha(.4f);
+            actions.addView(firstB, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
             second.leftMargin = dp(Tokens.ACTION_GAP);
-            actions.addView(glyphButton(false, v -> { closeRow(); if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
+            actions.addView(glyphButton(false, top, v -> { closeRow(); if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
             if (canLaunch) {
                 for (String kind : new String[]{"mix", "album"}) {
                     LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
@@ -532,12 +576,12 @@ final class UpNext {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         sx = e.getRawX(); sy = e.getRawY(); base = row.getTranslationX(); swiping = false;
-                        // Combien tirer au-delà des boutons pour « En premier » : 82 dp, ou moins si le bord de l'écran
+                        // Combien tirer au-delà des boutons pour « En premier » : 66 dp, ou moins si le bord de l'écran
                         // arrive avant (au trackpad du Mac il n'y a pas de bord ; ici, parti du titre, c'était impossible).
                         int[] at = new int[2];
                         holder.getLocationOnScreen(at);
                         float room = at[0] + holder.getWidth() - sx - dp(28) - (dp(reach) - base);
-                        need = Math.min(dp(82), Math.max(dp(28), room));
+                        need = Math.min(dp(66), Math.max(dp(28), room));
                         return true;
                     case MotionEvent.ACTION_MOVE: {
                         float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
@@ -556,11 +600,10 @@ final class UpNext {
                             // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
                             if (x > open) {
                                 // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
-                                float over = (x - open) * dp(82) / need;
+                                float over = (x - open) * dp(66) / need;
                                 boolean armable = result || (!queue.isEmpty() && !queue.get(0).key.equals(s.key));
-                                if (!armable) x = open + dp(26) * over / (over + dp(70));
-                                else if (over <= dp(84)) x = open + over * 0.7f;
-                                else x = open + dp(59) + dp(26) * (over - dp(84)) / over;
+                                // Elle bute vite : 50 dp de plus au maximum, « En premier » s'allume avant.
+                                x = open + (armable ? dp(50) * over / (over + dp(38)) : dp(19) * over / (over + dp(50)));
                             }
                             boolean now = x >= open + dp(Tokens.ARM_PULL);
                             if (now != armed) {
@@ -651,13 +694,14 @@ final class UpNext {
         View actions = holder.findViewWithTag("actions");
         if (!(actions instanceof ViewGroup)) return;
         View first = ((ViewGroup) actions).getChildAt(0);
-        GradientDrawable bg = (GradientDrawable) first.getBackground();
+        // Un fond neuf à chaque fois : remettre une couleur sur un fond déjà irisé le laissait irisé.
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
         if (on) {
             bg.setOrientation(GradientDrawable.Orientation.TL_BR);
             bg.setColors(new int[]{0xFFDCC3F6, 0xFFC7CDF8, 0xFFC2E9F0, 0xFFD3F1C8, 0xFFF1EDBF, 0xFFF7D9BD});
         } else bg.setColor(0xFFFFFFFF);
-        first.animate().scaleX(on ? 1.14f : 1).scaleY(on ? 1.14f : 1).setDuration(260)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+        first.setBackground(bg);
     }
 
     private void remove(Song s) {
@@ -681,14 +725,14 @@ final class UpNext {
     }
 
     /** Un rond avec le dessin de la télécommande : lignes et flèche (haut : en premier ; bas : en dernier). */
-    private View glyphButton(boolean first, View.OnClickListener click) {
+    private View glyphButton(boolean first, boolean primary, View.OnClickListener click) {
         // Le premier (« En premier ») est blanc, le second (« En dernier ») gris : on les distingue d'un coup d'œil.
         ImageView v = new ImageView(ctx);
-        v.setImageDrawable(new GlyphDrawable(first ? GlyphDrawable.FIRST : GlyphDrawable.LAST, first ? Color.BLACK : Color.WHITE, density));
+        v.setImageDrawable(new GlyphDrawable(first ? GlyphDrawable.FIRST : GlyphDrawable.LAST, primary ? Color.BLACK : Color.WHITE, density));
         v.setScaleType(ImageView.ScaleType.CENTER);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(first ? 0xFFFFFFFF : 0x40FFFFFF);
+        bg.setColor(primary ? 0xFFFFFFFF : 0x40FFFFFF);
         v.setBackground(bg);
         v.setOnClickListener(click);
         return v;
@@ -711,7 +755,13 @@ final class UpNext {
             } catch (Exception ignored) {
             }
             hideKeyboard();
+            beforeLaunch = tracksOf(queue);
+            hold = null;
+            launching = true;
+            main.removeCallbacks(launchOver);
+            main.postDelayed(launchOver, 15000);        // quoi qu'il arrive, la liste revient
             if (searching()) field.setText("");
+            main.post(this::draw);
         });
         return v;
     }
@@ -783,6 +833,7 @@ final class UpNext {
         queue.clear();
         queue.addAll(list);
         marks.add(s.key);
+        holdOrder();
         try {
             host.send("queue_move", new JSONObject().put("key", s.key).put("after", after));
         } catch (Exception ignored) {
@@ -898,6 +949,7 @@ final class UpNext {
                     Song moved = queue.remove(src);
                     queue.add(to, moved);
                     marks.add(moved.key);
+                    holdOrder();
                     String after = to == 0 ? current : queue.get(to - 1).key;
                     try {
                         host.send("queue_move", new JSONObject().put("key", moved.key).put("after", after));

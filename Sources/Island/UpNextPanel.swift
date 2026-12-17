@@ -40,8 +40,8 @@ struct UpNextPanel: View {
             ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
-                if searching && model.searchLoading {
-                    SearchLoading()
+                if searching ? model.searchLoading : model.queueLaunching {
+                    SearchLoading().background(Color.black).zIndex(2)
                 } else if rows.isEmpty && hits.isEmpty {
                     Text(tr(searching ? Tokens.searchEmpty : Tokens.queueEmpty)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                         .frame(maxWidth: .infinity, minHeight: Self.row)
@@ -201,8 +201,11 @@ private struct UpNextRow: View {
         ZStack(alignment: .leading) {
             // Derrière la ligne : les deux choix, découverts par le balayage.
             HStack(spacing: Tokens.actionGap) {
-                QueueAction(next: true, armed: x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
-                action(next: false, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
+                // Déjà en premier : c'est « En dernier » qui devient le bouton blanc.
+                let first = model.queue.first?.key == item.key
+                QueueAction(next: true, primary: !first, armed: !first && x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
+                    .opacity(first ? 0.4 : 1).allowsHitTesting(!first)
+                QueueAction(next: false, primary: first, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
                 if model.canShowQueue {
                     LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "mix") }
                     LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "album") }
@@ -272,16 +275,14 @@ private struct UpNextRow: View {
         .shadow(color: .black.opacity(dragging ? 0.5 : 0), radius: 8, y: 3)
         .animation(dragging ? nil : Theme.open, value: model.queueTarget)
     }
-
-    private func action(next: Bool, help: String, _ run: @escaping () -> Void) -> some View {
-        QueueAction(next: next, help: help, run: run)
-    }
 }
 
 /// Rond avec le dessin de la télécommande : des lignes et une flèche (vers le haut : en premier ; vers le bas : en dernier).
 /// Le premier (« En premier ») est blanc, le second (« En dernier ») gris : on les distingue d'un coup d'œil.
 private struct QueueAction: View {
     let next: Bool
+    /// Blanc (le choix principal) ou gris. Sans précision : « En premier » est le blanc.
+    var primary: Bool? = nil
     /// La ligne est tirée jusqu'au bout : lâcher fera ce bouton, qui s'irise.
     var armed = false
     let help: String, run: () -> Void
@@ -293,14 +294,12 @@ private struct QueueAction: View {
 
     var body: some View {
         QueueGlyph(next: next)
-            .stroke(next ? Color.black : Color.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            .stroke(primary ?? next ? Color.black : Color.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             .frame(width: 24, height: 24)
             .scaleEffect(0.66)
             .frame(width: Tokens.action, height: Tokens.action)
-            .background(next ? Color.white : Color.white.opacity(0.25), in: Circle())
-            .background { if next { Circle().fill(Self.shiny).shadow(color: Color(red: 0.78, green: 0.8, blue: 0.97).opacity(armed ? 0.9 : 0), radius: 7).opacity(armed ? 1 : 0) } }
+            .background(primary ?? next ? Color.white : Color.white.opacity(0.25), in: Circle())
             .overlay { if armed { Circle().fill(Self.shiny).overlay(QueueGlyph(next: next).stroke(Color.black, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)).frame(width: 24, height: 24).scaleEffect(0.66)).transition(.opacity) } }
-            .scaleEffect(armed ? 1.14 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: armed)
             .contentShape(Circle())
             .help(help)

@@ -371,6 +371,11 @@ final class IslandModel: ObservableObject {
     @Published var queueOpen = false
     var queueCanPlay = false, queueCanMove = false
     var queueLoading = false
+    /// L'ordre qu'on vient de donner, tenu quelques secondes : l'app renvoie parfois encore l'ancien.
+    var queueHold: (tracks: [String], until: Date)?
+    /// Un mix ou un album est en train de se lancer (quelques secondes) : la liste montre des lignes en attente.
+    @Published var queueLaunching = false
+    var queueBeforeLaunch: [String] = []
     /// Deezer ne prévient pas quand sa file change : tant que la liste est ouverte, on la relit toutes les 1,5 s.
     var queuePoll: Timer?
     /// Le titre qu'on vient de placer : il passe au-dessus des autres pendant qu'il glisse.

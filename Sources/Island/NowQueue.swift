@@ -18,14 +18,16 @@ enum NowQueue {
 
     /// Lance le pont avec ces variables et rend sa réponse (vide s'il échoue).
     static func launch(_ environment: [String: String], on queue: DispatchQueue,
-                       timeout: Double = 15, then: @escaping ([String: Any]) -> Void) {
+                       timeout: Double = 15, prepare: @escaping () -> [String: String] = { [:] },
+                       finished: @escaping ([String: Any]) -> Void = { _ in },
+                       then: @escaping ([String: Any]) -> Void) {
         guard let library = Bundle.main.url(forResource: "IslandQueue", withExtension: "dylib") else { return }
         queue.async {
             let process = Process()
             let pipe = Pipe()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
             process.arguments = ["-MDynaLoader", "-e", loader, library.path]
-            process.environment = environment
+            process.environment = environment.merging(prepare()) { $1 }
             process.standardOutput = pipe
             process.standardError = FileHandle.nullDevice
             var answer: [String: Any] = [:]
@@ -38,6 +40,7 @@ enum NowQueue {
                 limit.cancel()
                 answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
             }
+            finished(answer)
             DispatchQueue.main.async { then(answer) }
         }
     }
@@ -49,11 +52,17 @@ enum NowQueue {
                     then: @escaping (State) -> Void) {
         var environment = ["ISLAND_ACTION": action, "ISLAND_ITEM": item, "ISLAND_AFTER": after,
                            "ISLAND_ART": pictures ? "1" : "0"]
-        environment["ISLAND_AUTO"] = UserDefaults.standard.string(forKey: "queueLaunched") ?? ""
+        // Lu au moment où la demande part vraiment, pas quand elle se met en attente : une lecture mise en
+        // attente derrière un album en cours de lancement prenait ses titres pour des ajouts à la main (pastilles).
+        let prepare = { ["ISLAND_AUTO": UserDefaults.standard.string(forKey: "queueLaunched") ?? ""] }
+        let finished: ([String: Any]) -> Void = { json in
+            guard action == "album", let items = json["items"] as? [[String: Any]], !items.isEmpty else { return }
+            UserDefaults.standard.set(items.compactMap { $0["key"] as? String }.joined(separator: ","), forKey: "queueLaunched")
+        }
         // Ces gestes ne doivent jamais tomber sur une autre app, même si macOS vient d'en mettre une en avant.
         let music = ["remove", "clear", "album"].contains(action)
         if music { environment["ISLAND_APP"] = "com.apple.Music" }
-        launch(environment, on: queue, timeout: music ? 40 : 15) { json in
+        launch(environment, on: queue, timeout: music ? 40 : 15, prepare: prepare, finished: finished) { json in
             var state = State()
             state.canMove = json["canMove"] as? Bool ?? false
             state.canPlay = json["canPlay"] as? Bool ?? false
@@ -65,7 +74,6 @@ enum NowQueue {
             }
             if action == "album", !state.items.isEmpty {
                 // Ce que l'album ou le mix vient de mettre dans la file n'a pas été « ajouté à la main ».
-                UserDefaults.standard.set(state.items.map(\.key).joined(separator: ","), forKey: "queueLaunched")
                 state.items = state.items.map { var item = $0; item.manual = false; return item }
             }
             then(state)

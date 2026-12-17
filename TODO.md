@@ -1,18 +1,17 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.49** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.50** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
 **Go d'Andy le 17/12 : attaquer tout ce qui reste (bugs et retours ci-dessous, puis « À faire », et la démo de /mirror dans `../site/TODO.md`).** Ordre proposé : file bloquée en première place, réglages de volume, Mix / Station et Album ; puis flicker, swipe et qualité sur Android ; puis le reste.
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
-- [ ] Téléphone, « À suivre » : balayer un titre vers la droite en partant du titre, jusqu'au bord → il remonte en haut. (1.2.49)
-- [ ] Téléphone, Apple Music : « Lossless » s'affiche dès le début du titre, plus après coup. Deezer n'est pas concerné (il ne donne pas sa qualité : « HiFi » reste à faire). (1.2.49)
-- [ ] Mac + téléphone : l'icône Apple Music ou Deezer reste devant « Lossless » / « HiFi ». Pas vu à l'écran avant publication. (1.2.49)
-- [ ] File d'attente, musique sur le téléphone : ajouter un titre et le glisser en premier, il y reste. Cause supposée (le titre en cours s'affichait en première ligne), pas reproduite sur un téléphone ; sur le Mac avec Apple Music, ça marchait déjà. (1.2.48)
-- [ ] Toucher l'icône ou « On this phone » : plus de réglages de volume Android. (1.2.48)
-- [ ] « Album » et « Mix » avec Apple Music, sur le Mac et le téléphone. Le lancement est refait (testé sur le Mac hors vidage de l'ancienne file). Deezer : code pas touché, pas essayé. (1.2.48)
+Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec Apple Music, plus de « On this phone », « Lossless » dès le début, icône devant la qualité.
+- [ ] Mettre un titre en premier : il monte une seule fois, sans redescendre. (1.2.50)
+- [ ] Balayer à droite : la ligne bute peu après les boutons ; « En premier » s'irise sans grossir, et ne l'est plus si on revient à gauche. (1.2.50)
+- [ ] Balayer le titre déjà en premier : « En premier » est effacé, « En dernier » est blanc. (1.2.50)
+- [ ] Lancer un mix ou un album : lignes en attente pendant le chargement, puis la file, sans pastilles. (1.2.50)
 - [ ] Téléphone : toucher la pochette ou le titre → album (ou la playlist d'où ça joue) dans Deezer / Apple Music ; toucher l'artiste → sa page. Une playlist Apple Music jouée sur le Mac n'a pas de lien : ça ouvre l'album. (1.2.46)
 - [ ] Téléphone : les pochettes s'affichent dans les résultats de recherche. (1.2.46)
 - [ ] Téléphone : boutons de volume avec l'îlot ouvert → la barre Android passe par-dessus, l'îlot reste ouvert, opaque et entier. (1.2.47)
