@@ -568,9 +568,11 @@ final class Island {
     // --- Le volume dans la pilule ---------------------------------------------------------
 
     private VolumeGauge gauge;
+    /** Ce que l'îlot montre en ce moment : les boutons de volume le suivent. */
+    Now showing() { return last; }
     private final Runnable gaugeEnd = () -> {
         if (gauge == null) return;
-        gauge.setVisibility(View.INVISIBLE);
+        gauge.animate().alpha(0).setDuration(180).withEndAction(() -> gauge.setVisibility(View.INVISIBLE)).start();
         pillArt.animate().alpha(1).setDuration(180).start();
         pillBars.animate().alpha(1).setDuration(180).start();
     };
@@ -582,7 +584,9 @@ final class Island {
 
     void gauge(float level, boolean paused) {
         gauge.set(level, paused);
-        gauge.setVisibility(View.VISIBLE);
+        gauge.animate().cancel();
+        if (gauge.getVisibility() != View.VISIBLE) { gauge.setAlpha(0); gauge.setVisibility(View.VISIBLE); }
+        gauge.animate().alpha(1).withEndAction(null).setDuration(140).start();
         pillArt.animate().cancel();
         pillBars.animate().cancel();
         pillArt.setAlpha(0f);
@@ -975,8 +979,9 @@ final class Island {
         artist.setOnClickListener(v -> openPage(true));
         LinearLayout names = new LinearLayout(ctx);
         names.setOrientation(LinearLayout.VERTICAL);
-        names.addView(title);
-        names.addView(artist);
+        // En largeur « selon le texte » : sinon un nouveau titre gardait la largeur du précédent, coupé par des « … ».
+        names.addView(title, new LinearLayout.LayoutParams(-2, -2));
+        names.addView(artist, new LinearLayout.LayoutParams(-2, -2));
         this.names = names;
         FrameLayout nameBox = new FrameLayout(ctx);
         nameBox.addView(names, new FrameLayout.LayoutParams(-2, -2));

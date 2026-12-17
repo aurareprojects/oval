@@ -44,9 +44,12 @@ struct NoticeView: View {
                                 .shadow(color: notice.glow ? notice.tint.opacity(0.9) : .clear, radius: 5)
                         }
                         .animation(motion, value: level)
+                        .transition(.opacity)
                 }
                 Text(notice.detail).lineLimit(1).monospacedDigit().foregroundStyle(notice.tint)
             }
+            // La jauge laisse sa place à « En pause » en fondu.
+            .animation(.easeInOut(duration: 0.28), value: notice.level == nil)
             .padding(.trailing, side)
             .frame(maxWidth: .infinity)
         }

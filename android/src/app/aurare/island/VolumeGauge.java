@@ -11,7 +11,7 @@ final class VolumeGauge extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final float d;
-    private float level, drawn;
+    private float level, drawn, words;      // words : 0 la jauge, 1 « En pause », entre les deux le fondu
     private boolean paused;
 
     VolumeGauge(Context context) {
@@ -20,7 +20,7 @@ final class VolumeGauge extends View {
     }
 
     void set(float level, boolean paused) {
-        if (getVisibility() != VISIBLE) drawn = level;
+        if (getVisibility() != VISIBLE) { drawn = level; words = paused && level <= 0 ? 1 : 0; }
         this.level = level;
         this.paused = paused;
         invalidate();
@@ -54,20 +54,28 @@ final class VolumeGauge extends View {
         }
         paint.setStyle(Paint.Style.FILL);
         float right = getWidth() - 8 * d;
-        if (paused && level <= 0) {
+        float goal = paused && level <= 0 ? 1 : 0;
+        words += (goal - words) * 0.22f;
+        if (Math.abs(goal - words) < 0.01f) words = goal; else postInvalidateOnAnimation();
+        float eased = words * words * (3 - 2 * words);
+        if (eased > 0) {
             paint.setTextAlign(Paint.Align.RIGHT);
             paint.setTextSize(10 * d);
-            paint.setFakeBoldText(true);
-            c.drawText(Tr.t("En pause"), right, cy + 3.5f * d, paint);
-            paint.setFakeBoldText(false);
-            return;
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            paint.setLetterSpacing(0.02f);
+            paint.setColor(0xFFFFFFFF);
+            paint.setAlpha(Math.round(190 * eased));
+            c.drawText(Tr.t("En pause"), right, cy + 3.5f * d + (1 - eased) * 4 * d, paint);
         }
+        if (eased >= 1) return;
         float w = 32 * d, h = 5 * d, left = right - w;
-        paint.setColor(0x38FFFFFF);
+        paint.setColor(0xFFFFFFFF);
+        paint.setAlpha(Math.round(56 * (1 - eased)));
         c.drawRoundRect(left, cy - h / 2, right, cy + h / 2, h / 2, h / 2, paint);
         drawn += (level - drawn) * 0.35f;
         if (Math.abs(level - drawn) < 0.004f) drawn = level; else postInvalidateOnAnimation();
         paint.setColor(0xFFFFFFFF);
+        paint.setAlpha(Math.round(255 * (1 - eased)));
         if (drawn > 0.005f) c.drawRoundRect(left, cy - h / 2, left + Math.max(w * drawn, h), cy + h / 2, h / 2, h / 2, paint);
     }
 }

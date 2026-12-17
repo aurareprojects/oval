@@ -472,7 +472,15 @@ public class RemoteService extends Service {
         android.media.AudioManager audio = context.getSystemService(android.media.AudioManager.class);
         if (audio.getMode() != android.media.AudioManager.MODE_NORMAL) return false;
         int music = android.media.AudioManager.STREAM_MUSIC;
-        if (audio.isMusicActive() || zeroApp != null) {
+        // On suit ce que l'îlot montre. Pas « est-ce que du son joue ? » : Android répond oui encore un moment après une pause,
+        // et les boutons partaient sur le téléphone alors que la musique était sur le Mac.
+        Now shown = island.showing();
+        boolean here = shown != null && !shown.mac && (shown.playing || zeroApp != null);
+        if (!here && macIdle) {
+            if (!audio.isMusicActive() && zeroApp == null) return false;
+            here = true;
+        }
+        if (here) {
             audio.adjustStreamVolume(music, way, 0);
             int now = audio.getStreamVolume(music);
             android.media.session.MediaController c = zeroApp == null ? PhoneWatch.phoneController() : PhoneWatch.controllerFor(zeroApp);
