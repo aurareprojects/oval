@@ -175,6 +175,13 @@ final class MediaPlayers {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             self?.watched.update()
         }
+        // Music ou Deezer passe devant : l'îlot le suit, si rien ne joue.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            if let bundle = app?.bundleIdentifier { self?.appOpened(bundle) }
+        }
         deezer.onChange = { [weak self] in self?.refresh() }
         deezer.start()
         system.onChange = { [weak self] in
@@ -263,7 +270,33 @@ final class MediaPlayers {
     /// La source que macOS met en avant, qu'elle joue ici ou non.
     var elected: String { sourceID(system.info) ?? "" }
 
+    /// Music ou Deezer qu'on vient d'ouvrir alors que rien ne joue : l'îlot reste dessus jusqu'à ce que quelque chose joue.
+    private var opened = ""
+
+    func appOpened(_ bundle: String) {
+        guard bundle == "com.apple.Music" || bundle == DeezerPilot.bundle,
+              model.track?.isPlaying != true, model.track?.bundleID != bundle else { return }
+        NowQueue.sources { [weak self] found in
+            guard let self, model.track?.isPlaying != true,
+                  let source = found.first(where: { $0.bundle == bundle }) else { return }
+            opened = bundle
+            generation += 1
+            let asked = generation
+            if let player = Player(rawValue: bundle), player.isRunning {
+                queue.async {
+                    let track = self.read(player)
+                    DispatchQueue.main.async { if asked == self.generation { self.apply(track) } }
+                }
+            } else {
+                apply(detached(source))
+            }
+        }
+    }
+
     private func arbitrate(_ track: NowPlaying?) {
+        if !opened.isEmpty {
+            if track?.isPlaying == true || track?.bundleID == opened { opened = "" } else { return }
+        }
         recheck?.invalidate()
         generation += 1
         guard let track else { return apply(nil) }

@@ -114,9 +114,29 @@ public class IslandService extends AccessibilityService {
         RemoteService.islandCovered(now);
     }
 
+    private String frontPlayer = "";
+
+    /** Deezer ou Apple Music vient de passer devant : on le dit à l'îlot (une fois par ouverture). */
+    private void noteApp(CharSequence name) {
+        if (name == null) return;
+        String pkg = name.toString();
+        if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui")) return;
+        boolean player = pkg.equals(PhoneQueue.APPLE) || pkg.equals(PhoneQueue.DEEZER);
+        if (!player) { frontPlayer = ""; return; }
+        if (pkg.equals(frontPlayer)) return;
+        frontPlayer = pkg;
+        // Une app qui démarre à froid met un moment à déclarer son lecteur : on repasse.
+        for (long delay : new long[]{0, 1500, 4000}) main.postDelayed(() -> {
+            if (!pkg.equals(frontPlayer)) return;
+            Island island = RemoteService.islandNow();
+            if (island != null) island.appOpened(pkg);
+        }, delay);
+    }
+
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) checkShade();
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) noteApp(event.getPackageName());
         if (guide.length == 0) return;
         if (System.currentTimeMillis() > guideUntil) { endGuide(); return; }
         CharSequence pkg = event.getPackageName();

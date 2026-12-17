@@ -115,6 +115,14 @@ public class PhoneWatch extends NotificationListenerService {
     /** La dernière app qu'on a vue jouer : en pause, c'est toujours elle « le lecteur du téléphone ». */
     static String lastApp = "";
 
+    /** Fait de cette app « le lecteur du téléphone », si elle a un morceau. Faux : elle n'en a pas. */
+    static boolean prefer(String pkg) {
+        MediaController c = controllerFor(pkg);
+        if (c == null || c.getMetadata() == null) return false;
+        lastApp = pkg;
+        return true;
+    }
+
     private static boolean playing(PlaybackState state) {
         return state != null && state.getState() == PlaybackState.STATE_PLAYING;
     }

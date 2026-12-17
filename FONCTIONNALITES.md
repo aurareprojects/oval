@@ -1,6 +1,6 @@
 # Mirror : tout ce que fait l'app
 
-Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.53.
+Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.54.
 
 ## Sur le Mac
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
@@ -26,6 +26,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.
 
 ## Apps de musique
+- Ouvrir Deezer ou Apple Music quand rien ne joue : l'îlot passe sur cette app (Mac et Android).
 - Apple Music et Deezer : tout.
 - Spotify : lecture de base, like, « Lecture depuis » sur le Mac. Pas de « À suivre ».
 - Tidal, YouTube Music : à venir.

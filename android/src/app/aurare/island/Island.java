@@ -1316,6 +1316,15 @@ final class Island {
 
     void notifTyping(boolean on) { setTyping(on); }
 
+    /** La personne vient d'ouvrir Deezer ou Apple Music : si rien ne joue, l'îlot passe sur cette app. */
+    void appOpened(String pkg) {
+        if ((mac != null && mac.playing) || (phone != null && phone.playing)) return;
+        if (!PhoneWatch.prefer(pkg)) return;
+        source.focus(false, SystemClock.elapsedRealtime());
+        pausedSince = SystemClock.elapsedRealtime();
+        phoneChanged();
+    }
+
     /** L'îlot est ouvert : on s'en sert, une notification attendra qu'il se referme. */
     boolean inUse() { return shown && expanded; }
 
