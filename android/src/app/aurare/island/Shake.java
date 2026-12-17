@@ -9,13 +9,13 @@ import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 
-/** Secouer le téléphone, îlot ouvert, ouvre « Envoyer au Mac ». Le capteur n'est écouté que pendant que l'îlot est ouvert. */
+/** Secouer le téléphone, îlot ouvert, ouvre « Envoyer au Mac » ; secouer encore ramène le lecteur. Le capteur n'est écouté que pendant que l'îlot est ouvert. */
 final class Shake implements SensorEventListener {
     private final Runnable shaken;
     private final View feel;
     private final SensorManager sensors;
     private boolean on;
-    private long first, last;
+    private long first, last, quietUntil;
     private int jolts;
 
     Shake(Context context, View haptics, Runnable then) {
@@ -37,13 +37,13 @@ final class Shake implements SensorEventListener {
         float x = e.values[0], y = e.values[1], z = e.values[2];
         double g = Math.sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH;
         long t = SystemClock.elapsedRealtime();
-        if (g < 2.2 || t - last < 120) return;
+        if (g < 2.2 || t - last < 120 || t < quietUntil) return;
         if (jolts == 0 || t - first > 900) { jolts = 0; first = t; }
         last = t;
         if (++jolts < 3) return;                     // trois à-coups en moins d'une seconde : pas un faux pas
         jolts = 0;
         if (!RemoteService.linked()) return;
-        watch(false);
+        quietUntil = t + 1100;                       // la même secousse ne compte pas deux fois ; la suivante ramène le lecteur
         feel.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         shaken.run();
     }

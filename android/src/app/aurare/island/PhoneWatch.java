@@ -150,15 +150,21 @@ public class PhoneWatch extends NotificationListenerService {
      * rien vu jouer : avec Deezer et Apple Music ouverts, « lecture » relançait sinon l'une ou l'autre au hasard.
      */
     static MediaController phoneController() {
-        MediaController first = null, last = null;
+        MediaController first = null, last = null, mineEmpty = null;
         for (MediaController c : sessions) {
             boolean mine = c.getPackageName().equals(lastApp);
             if (playing(c.getPlaybackState())) { if (mine) return c; if (last == null || !playing(last.getPlaybackState())) last = c; }
             else if (mine && c.getMetadata() != null && last == null) last = c;
+            else if (mine && c.getMetadata() == null) mineEmpty = c;
             if (first == null && c.getMetadata() != null) first = c;
         }
         if (last != null && playing(last.getPlaybackState())) lastApp = last.getPackageName();
-        return last != null ? last : first;
+        if (last != null) return last;
+        // Sans titre un instant (Deezer le fait) : c'est toujours elle. Passer à la suivante faisait alterner Deezer et Apple Music.
+        if (mineEmpty != null) return mineEmpty;
+        // L'ordre de la liste d'Android change tout seul : la première choisie est retenue.
+        if (first != null) lastApp = first.getPackageName();
+        return first;
     }
 
     /**

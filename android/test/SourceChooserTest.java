@@ -29,6 +29,13 @@ public class SourceChooserTest {
         s.focus(true, 30000);
         eq(s.pick(true, false, true, false, false, 29000, 31000), MAC, "focus : le Mac");
         eq(s.focusIsMac(), true, "focus Mac");
+        // Les deux en pause, et la source montrée disparaît un instant (liaison qui saute, app qui republie son lecteur
+        // à vide) : on garde ce qu'on montrait. L'îlot alternait sinon tout seul entre Apple Music et Deezer.
+        eq(s.pick(false, false, true, false, false, 29000, 31000), SourceChooser.Pick.KEEP, "le Mac s'absente : pas le morceau du téléphone");
+        eq(s.pick(false, false, true, true, false, 29000, 31000), PH, "le Mac s'absente, le téléphone joue : lui");
+        s.focus(false, 40000);
+        eq(s.pick(true, false, false, false, false, 39000, 41000), SourceChooser.Pick.KEEP, "le téléphone s'absente : pas le morceau du Mac");
+        eq(s.pick(true, false, false, false, true, 39000, 41000), SourceChooser.Pick.KEEP, "même déplié");
         System.out.println("SourceChooserTest : " + n + " vérifications OK");
     }
 }

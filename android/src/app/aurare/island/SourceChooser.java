@@ -6,13 +6,14 @@ package app.aurare.island;
  *
  * - On montre toujours l'appareil qui joue ; il n'y a pas de bascule à la main.
  * - Les deux jouent : celui qui a démarré en dernier. Aucun : le dernier qui a joué.
+ * - La source choisie s'absente et l'autre ne joue pas : on garde ce qu'on montrait (KEEP), jamais l'autre en pause.
  * - Rien de choisi : celle qui joue (le Mac d'abord), sinon la dernière connue, un moment seulement.
  */
 final class SourceChooser {
     static final long IDLE_MS = 10000;
 
     /** Ce qu'on montre. */
-    enum Pick { MAC, PHONE, NONE }
+    enum Pick { MAC, PHONE, NONE, KEEP }
 
     private Boolean focusMac;          // null : pas encore de choix
     private long focusPausedAt;
@@ -44,6 +45,7 @@ final class SourceChooser {
                 if (otherThere && otherPlays) return other;
                 return expanded || now - pausedSince < IDLE_MS ? mine : Pick.NONE;
             }
+            if (otherThere && !otherPlays) return Pick.KEEP;
         }
         if (macThere && macPlays) return Pick.MAC;
         if (phoneThere && phonePlays) return Pick.PHONE;

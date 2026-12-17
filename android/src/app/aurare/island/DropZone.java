@@ -41,9 +41,7 @@ final class DropZone {
         LinearLayout zone = new LinearLayout(context);
         zone.setOrientation(LinearLayout.VERTICAL);
         zone.setGravity(Gravity.CENTER);
-        GradientDrawable dashed = round(0x0DFFFFFF, 30);
-        dashed.setStroke(dp(1.5f), 0x40FFFFFF, dp(7), dp(5));
-        zone.setBackground(dashed);
+        zone.setBackground(new Shine(density));
         plus = text(38, Color.WHITE, "+", 300);
         plus.setIncludeFontPadding(false);
         zone.addView(plus);
@@ -99,15 +97,34 @@ final class DropZone {
         return b;
     }
 
-    boolean on() { return on; }
+    boolean on() { return on && !leaving; }
+
+    private boolean leaving;
+
+    /** Secoué une seconde fois : le même chemin à l'envers, le lecteur revient. */
+    void hide() {
+        if (!on || leaving) return;
+        leaving = true;
+        if (anim != null) anim.cancel();
+        anim = ValueAnimator.ofFloat(t, 0);
+        anim.setDuration(380);
+        anim.setInterpolator(new DecelerateInterpolator(1.6f));
+        anim.addUpdateListener(a -> {
+            set((Float) a.getAnimatedValue());
+            if ((Float) a.getAnimatedValue() <= 0) reset();
+        });
+        anim.start();
+    }
 
     /** 0 : le lecteur est là ; 1 : la zone a pris sa place. */
     float amount() { return t; }
 
     void show(int width, int height, int top, int side, Runnable whenDone) {
         close = whenDone;
-        if (on) return;
+        if (on && !leaving) return;
+        if (anim != null) anim.cancel();
         on = true;
+        leaving = false;
         view.setPadding(side - dp(4), top - dp(4), side - dp(4), side - dp(4));
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
         lp.width = width;
@@ -115,7 +132,7 @@ final class DropZone {
         view.setLayoutParams(lp);
         view.setVisibility(View.VISIBLE);
         player.setPivotY(height / 2f);
-        anim = ValueAnimator.ofFloat(0, 1);
+        anim = ValueAnimator.ofFloat(t, 1);
         anim.setDuration(460);
         anim.setInterpolator(new DecelerateInterpolator(1.6f));
         anim.addUpdateListener(a -> set((Float) a.getAnimatedValue()));
@@ -149,6 +166,7 @@ final class DropZone {
     void reset() {
         if (!on) return;
         on = false;
+        leaving = false;
         if (anim != null) anim.cancel();
         t = 0;
         view.setVisibility(View.INVISIBLE);

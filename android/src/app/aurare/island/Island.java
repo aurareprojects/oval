@@ -307,6 +307,14 @@ final class Island {
                 expanded, pausedSince, SystemClock.elapsedRealtime());
         if (p == SourceChooser.Pick.MAC) return mac;
         if (p == SourceChooser.Pick.PHONE) return phone;
+        if (p == SourceChooser.Pick.KEEP) {
+            Now kept = last != null && !last.file && last.mac == source.focusIsMac() ? last : LastPlayed.load(ctx);
+            if (kept != null && kept.mac == source.focusIsMac()) {
+                if (!kept.remembered && kept.playing) { LastPlayed.save(ctx, kept); kept = LastPlayed.load(ctx); }
+                return kept;
+            }
+            return mac != null ? mac : phone;
+        }
         if (calibrating && mac == null && phone == null) return calibrationNow();
         // Tout est en pause depuis un moment, ou plus rien n'est ouvert : l'îlot garde le dernier morceau.
         if (mac != null || phone != null) return source.focusIsMac() ? (mac != null ? mac : phone) : (phone != null ? phone : mac);
@@ -1517,6 +1525,7 @@ final class Island {
     /** Secoué, îlot ouvert : le lecteur laisse sa place à « Envoyer au Mac ». */
     private void showDrop() {
         if (!expanded || notif != null) return;
+        if (drop.on()) { drop.hide(); return; }
         if (typing) upNext.hideKeyboard();
         closeDevices();
         if (page == 1) setPage(0);
