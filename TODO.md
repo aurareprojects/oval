@@ -1,10 +1,10 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.76** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.77** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
-État au 17/12 au soir, 1.2.76 en ligne, rien en cours. Dans l'ordre :
+État au 17/12 au soir, 1.2.77 en ligne, rien en cours. Dans l'ordre :
 1. Andy teste ce qui reste coché vide ci-dessous.
 2. **Titres épinglés** : maquette à lui montrer avant de coder.
 3. **Spotify**, puis Tidal et YouTube Music.
@@ -15,7 +15,7 @@ Dernière version : **1.2.76** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [ ] YouTube joue, ouvrir le micro (dictée), lancer Deezer, fermer le micro → Deezer reste, YouTube ne repart pas.
 - [ ] Recherche Deezer en cours, une vidéo se lance → cliquer un résultat le lance quand même chez Deezer.
 - [ ] Téléphone : vidéo ou musique sur le Mac, scroller Insta avec du son → les boutons de volume règlent le téléphone, rien ne se met en pause.
-- [ ] Téléphone : îlot ouvert sur le lecteur, glisser vers la droite → notifications ; vers la gauche → agenda ; geste inverse → retour.
+- [ ] (1.2.77, vu bon sur émulateur) Téléphone : îlot ouvert, glisser le lecteur vers la droite → les notifications prennent sa place dans la même bulle ; vers la gauche → agenda ; geste inverse → retour.
 
 1.2.75 :
 - [ ] Balayer un titre (ou « + ») vers la file : il y apparaît au moment du ✓, sans attendre. Mac et téléphone.
