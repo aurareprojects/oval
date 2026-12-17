@@ -4,18 +4,25 @@ Dernière version : **1.2.81** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 ## Où on en est : reprendre ici
 
-État au 17/12 au soir, 1.2.81 en ligne, rien en cours. Dans l'ordre (décidé par Andy le 17/12) :
-1. **Spotify, Tidal, YouTube Music** : exactement les mêmes fonctionnalités partout (file d'attente, recherche, historique, favoris, lancement…), Mac et Android.
-2. **Ensuite : post sur Reddit** pour avoir des avis.
-3. Plus tard : la drop zone dans l'animation du site (pas obligé), titres épinglés (maquette d'abord).
-4. Session à part : découper `Island.java` et `UpNext.java`, et les points restants de `docs/AUDIT.md`.
+État au 17/12 au soir, 1.2.81 en ligne, rien en cours. Andy a donné le go pour enchaîner seul les points 1 à 4, dans l'ordre (session du 17/12, jusqu'à 21 h), avant de toucher à Spotify / Tidal / YouTube Music. Tester, publier, pousser sans redemander.
 
-### À tester par Andy (pas essayé sur un vrai téléphone)
+1. [ ] **Un son système ne doit jamais couper Ableton** (ni DaVinci, ni Logic). Vu dans `~/Library/Logs/Island.log` le 17/12 à 17:39:48Z : `com.apple.settings.Storage : du son` pendant une seconde (CleanMyMac ouvert) → `affiché`, `démarre`, puis `com.apple.settings.Storage démarre : com.ableton.live arrêté (Espace)`. Un son du système ou d'un utilitaire n'est pas une lecture : ni affiché comme source, ni pause d'une autre app, ni touche envoyée. Couvrir par un test.
+2. [ ] **Toutes les fonctionnalités vérifiées sur Apple Music ET Deezer**, Mac et Android. Partir de `FONCTIONNALITES.md`, une ligne par fonction × app : lecture / pause, suivant / précédent, barre, favori, mélange, répétition, qualité, pochette, ouvrir album / artiste, file (voir, ajouter, déplacer, en premier, retirer, vider), recherche (titres, albums, synchro Mac-téléphone), historique, volume, changement d'appareil. Corriger ce qui ne marche pas ou diffère ; finir par la liste de ce qui n'a pas pu être testé seul. Attention : ne pas perturber la musique ou les sessions d'Andy sur ce Mac.
+3. [ ] **Ranger tout le projet Mirror** : découper le code en composants lisibles (Mac, Android, web ; commencer par les plus gros : `Island.java`, `UpNext.java`, puis les gros `.swift`), et faire une **carte des fichiers** comme celle de RAW (`../raw/CLAUDE.md` : index court « sujet → fichiers » dans le `CLAUDE.md` de Mirror, détails dans `docs/claude/`). Découpage sans changement de comportement : builds, tests et `protocol/check.py` verts, îlot comparé avant / après. Les points restants de `docs/AUDIT.md` vont avec.
+4. [ ] **Tout ce qui se passe sur le téléphone passe par l'îlot**, comme la Dynamic Island native d'un iPhone. Exemples donnés par Andy : lampe torche allumée, appel téléphonique en cours. D'abord faire l'inventaire (appels, torche, minuteur / chrono, charge, silencieux / vibreur, partage de connexion, enregistrement d'écran ou vocal, navigation GPS, écouteurs Bluetooth…), regarder ce que l'îlot fait déjà et ce qu'Android permet vraiment, puis les faire un par un, testés sur l'émulateur. Dire honnêtement ce qu'Android ne permet pas.
+
+Ensuite seulement :
+5. **Spotify, Tidal, YouTube Music** : exactement les mêmes fonctionnalités partout, Mac et Android.
+6. **Post sur Reddit** pour avoir des avis.
+7. Plus tard : la drop zone dans l'animation du site (pas obligé), titres épinglés (maquette d'abord).
+
+Tester l'Android sans le téléphone : AVD `Pixel_10` (`~/Library/Android/sdk/emulator/emulator -avd Pixel_10 -port 5554 -no-window -no-audio`), activer `app.aurare.island/.IslandService` en accessibilité (le remettre à `null` puis l'activer après chaque install), `am start -n app.aurare.island/.MainActivity --es demo mac --ez playing true`, toucher en 540,72 pour ouvrir l'îlot, secousse par `adb emu sensor set acceleration 30:5:5`. Les builds de test patchés se restaurent avant de commiter.
+
+## À tester par Andy
+
 1.2.81 :
 - [ ] Téléphone : le lecteur ne passe plus tout seul d'Apple Music à Deezer (les deux en pause, laisser vivre).
-- [ ] Téléphone : drop zone au contour qui brille ; secouer une deuxième fois → le lecteur revient.
-
-Vu dans le journal du Mac le 17/12, pas corrigé : un son d'une seconde de Réglages Système (`com.apple.settings.Storage`, pendant CleanMyMac) a été pris pour une lecture, et Mirror a arrêté Ableton en lui envoyant Espace (17:39:49Z).
+- [x] Téléphone : drop zone au contour qui brille ; secouer une deuxième fois → le lecteur revient. (validé par Andy le 17/12)
 
 1.2.80 :
 - [ ] Téléphone : faire une recherche, clavier ouvert, glisser vers le haut en partant des pochettes d'albums → les résultats défilent.
