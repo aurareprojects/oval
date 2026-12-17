@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.59** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.60** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -34,7 +34,7 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - [ ] **Titres épinglés** : une troisième section dans la liste, avec « Précédemment » et « À suivre » : « Épinglés », les titres qu'on a envie de rejouer souvent en ce moment, quelle que soit la plateforme. Le geste pour épingler est à trouver (les balayages sont déjà chargés) : faire une maquette et la montrer à Andy avant de coder. (17/12)
 
 ### À faire
-1. Recherche : lancer une playlist (les albums sont faits en 1.2.55). Deezer a une recherche de playlists ouverte ; Apple Music n'en a pas sans compte développeur.
+1. ~~Recherche : lancer une playlist~~ fait en 1.2.60 pour Deezer (cartes « Playlist » après les albums), **pas encore lancé en vrai : à essayer** sur le Mac et sur le téléphone. Apple Music n'a pas de recherche de playlists sans compte développeur.
 2. Spotify, puis Tidal et YouTube Music (grisés « Bientôt » sur aurare.app/mirror).
 
 ### Plus tard

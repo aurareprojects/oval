@@ -223,7 +223,11 @@
     async launch(song, kind) {
       const key = await token();
       let tracks = [], context = { ID: song, TYPE: "track_mix" };
-      if (kind === "album") {
+      if (kind === "playlist") {
+        const all = await gateway("playlist.getSongs", { playlist_id: song, nb: 500, start: 0 }, key);
+        tracks = (all && all.data) || [];
+        context = { ID: song, TYPE: "playlist_page" };
+      } else if (kind === "album") {
         const found = await gateway("song.getListData", { sng_ids: [song] }, key);
         const album = found && found.data && found.data[0] && found.data[0].ALB_ID;
         const all = album && await gateway("song.getListByAlbum", { alb_id: album, nb: 500 }, key);

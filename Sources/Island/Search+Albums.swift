@@ -8,11 +8,12 @@ extension Search {
     /// Les titres (`songs`) et les albums, demandés en même temps. Les albums viennent en tête de la réponse.
     static func withAlbums(_ query: String, deezer: Bool, songs: (@escaping ([Hit]) -> Void) -> Void,
                            then: @escaping ([Hit]) -> Void) {
-        var titles: [Hit] = [], records: [Hit] = []
+        var titles: [Hit] = [], records: [Hit] = [], lists: [Hit] = []
         let group = DispatchGroup()
+        if deezer { group.enter(); playlists(query) { lists = $0; group.leave() } }
         group.enter(); songs { found in DispatchQueue.main.async { titles = found; group.leave() } }
         group.enter(); albums(query, deezer: deezer) { records = $0; group.leave() }
-        group.notify(queue: .main) { then(records + titles) }
+        group.notify(queue: .main) { then(records + lists + titles) }
     }
 
     private static func albums(_ query: String, deezer: Bool, then: @escaping ([Hit]) -> Void) {
@@ -29,6 +30,21 @@ extension Search {
                 let art = deezer ? row["cover_medium"] as? String ?? ""
                     : (row["artworkUrl100"] as? String ?? "").replacingOccurrences(of: "100x100", with: "240x240")
                 return Hit(storeID: "album:\(id)", title: title, artist: "Album · " + (artist ?? ""), art: art)
+            }
+            DispatchQueue.main.async { then(found) }
+        }.resume()
+    }
+
+    /// Les playlists publiques de Deezer, à la suite des albums, en cartes comme eux (« album:p<numéro> »).
+    /// Apple Music n'a pas de recherche de playlists ouverte.
+    private static func playlists(_ query: String, then: @escaping ([Hit]) -> Void) {
+        var url = URLComponents(string: "https://api.deezer.com/search/playlist")!
+        url.queryItems = [.init(name: "q", value: query), .init(name: "limit", value: "5")]
+        URLSession.shared.dataTask(with: URLRequest(url: url.url!, timeoutInterval: 2.5)) { data, _, _ in
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            let found = (json?["data"] as? [[String: Any]] ?? []).compactMap { row -> Hit? in
+                guard let id = row["id"] as? Int, let title = row["title"] as? String else { return nil }
+                return Hit(storeID: "album:p\(id)", title: title, artist: "Playlist", art: row["picture_medium"] as? String ?? "")
             }
             DispatchQueue.main.async { then(found) }
         }.resume()
