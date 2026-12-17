@@ -560,24 +560,106 @@ final class Island {
 
     private boolean shadeCovered, asideOn, under;
 
-    /** Refait la fenêtre de l'îlot sous (ou de nouveau au-dessus) des fenêtres du système, avec les mêmes vues. */
+    /**
+     * Refait la fenêtre de l'îlot sous (ou de nouveau au-dessus) des fenêtres du système, avec les mêmes vues. Android
+     * oblige à la retirer puis à la reposer, et entre les deux il n'y a rien à l'écran (l'îlot clignotait) : une photo
+     * de l'îlot est posée par-dessus le temps de l'échange, et retirée une fois la nouvelle fenêtre dessinée.
+     */
     private boolean moveWindow(boolean below) {
-        int before = params.type;
+        finishMove();
+        if (below && !Settings.canDrawOverlays(ctx)) return false;
+        moveTo = () -> {
+            int before = params.type;
+            try {
+                wm.removeViewImmediate(host);
+            } catch (RuntimeException e) {
+                return;
+            }
+            params.type = below ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
+            params.token = null;      // chaque sorte de fenêtre reçoit le sien
+            try {
+                (below ? ctx.getSystemService(WindowManager.class) : wm).addView(host, params);
+            } catch (RuntimeException e) {
+                params.type = before;
+                params.token = null;
+                try { (below ? wm : ctx.getSystemService(WindowManager.class)).addView(host, params); } catch (RuntimeException ignored) { }
+                under = false;
+                applyCovered();
+            }
+        };
+        ghost = photograph();
+        if (ghost == null) finishMove();
+        else main.postDelayed(moveRun, 80);      // le temps que la photo soit à l'écran
+        return true;
+    }
+
+    private Runnable moveTo;
+    private View ghost;
+    private final Runnable moveRun = this::finishMove;
+    private final Runnable ghostRun = this::dropGhost;
+
+    /** Fait l'échange en attente, s'il y en a un. */
+    private void finishMove() {
+        main.removeCallbacks(moveRun);
+        Runnable move = moveTo;
+        moveTo = null;
+        if (move == null) return;
+        move.run();
+        main.removeCallbacks(ghostRun);
+        main.postDelayed(ghostRun, 220);         // le temps que la nouvelle fenêtre soit dessinée
+    }
+
+    private void dropGhost() {
+        main.removeCallbacks(ghostRun);
+        if (ghost == null) return;
+        try { wm.removeViewImmediate(ghost); } catch (RuntimeException ignored) { }
+        ghost = null;
+    }
+
+    /** Une image faite à la main ne découpe pas les coins arrondis : on remet le noir de l'îlot aux coins de la pochette. */
+    private void squareOff(android.graphics.Canvas c, View v, float radiusDp) {
+        if (v == null || !v.isShown() || !expanded) return;
+        int[] at = new int[2], from = new int[2];
+        v.getLocationInWindow(at);
+        host.getLocationInWindow(from);
+        float x = at[0] - from[0], y = at[1] - from[1], w = v.getWidth() * v.getScaleX(), h = v.getHeight() * v.getScaleY();
+        float r = dp(radiusDp) * v.getScaleX();
+        android.graphics.Path corners = new android.graphics.Path();
+        corners.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+        corners.addRect(x - 1, y - 1, x + w + 1, y + h + 1, android.graphics.Path.Direction.CW);
+        corners.addRoundRect(x, y, x + w, y + h, r, r, android.graphics.Path.Direction.CW);
+        android.graphics.Paint black = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        black.setColor(0xFF000000);
+        c.drawPath(corners, black);
+    }
+
+    /** L'îlot tel qu'il est, en image, dans une fenêtre à lui, exactement par-dessus. `null` : pas possible. */
+    private View photograph() {
+        dropGhost();
+        int w = host.getWidth(), h = host.getHeight();
+        if (w <= 0 || h <= 0) return null;
         try {
-            wm.removeViewImmediate(host);
+            Bitmap shot = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(shot);
+            host.draw(canvas);
+            squareOff(canvas, art, 14);
+            ImageView view = new ImageView(ctx);
+            view.setImageBitmap(shot);
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams();
+            p.copyFrom(params);
+            p.type = windowContext != ctx ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : params.type;
+            p.token = null;
+            p.width = w;
+            p.height = h;
+            p.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            p.flags &= ~WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
+            p.windowAnimations = 0;
+            p.setTitle("Mirror photo");
+            noMoveAnimation(p);
+            wm.addView(view, p);
+            return view;
         } catch (RuntimeException e) {
-            return false;
-        }
-        params.type = below ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-        params.token = null;      // chaque sorte de fenêtre reçoit le sien
-        try {
-            (below ? ctx.getSystemService(WindowManager.class) : wm).addView(host, params);
-            return true;
-        } catch (RuntimeException e) {
-            params.type = before;
-            params.token = null;
-            try { (below ? wm : ctx.getSystemService(WindowManager.class)).addView(host, params); } catch (RuntimeException ignored) { }
-            return false;
+            return null;
         }
     }
 
@@ -610,6 +692,9 @@ final class Island {
         expanded = false;
         asideOn = under = false;
         main.removeCallbacks(asideEnd);
+        main.removeCallbacks(moveRun);
+        moveTo = null;
+        dropGhost();
         tight = false;
         winY = 0;
         main.removeCallbacks(tightenRun);
@@ -1230,6 +1315,9 @@ final class Island {
     }
 
     void notifTyping(boolean on) { setTyping(on); }
+
+    /** L'îlot est ouvert : on s'en sert, une notification attendra qu'il se referme. */
+    boolean inUse() { return shown && expanded; }
 
     /** Haut de la carte : ce qu'il faut laisser à la caméra. */
     int notifTopPad() { return Math.max(cutoutBottom - collapsedTop() + dp(4), dp(14)); }

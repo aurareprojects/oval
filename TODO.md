@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.52** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.53** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -8,6 +8,8 @@ Dernière version : **1.2.52** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
 Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec Apple Music, plus de « On this phone », « Lossless » dès le début, icône devant la qualité.
+- [ ] Téléphone, îlot ouvert : appuyer sur le volume plusieurs fois → aucun clignotement. Cause trouvée sur sa vidéo et reproduite sur l'émulateur (39 images vides avant, 0 après). (1.2.53)
+- [ ] Téléphone, en réorganisant la file : une notif arrive → rien ne bouge, elle s'affiche une fois l'îlot refermé. (1.2.53)
 - [ ] Téléphone, îlot ouvert : geste retour depuis un bord → l'îlot se ferme, l'app derrière ne bouge pas. Testé sur l'émulateur. (1.2.52)
 - [ ] Recherche (« Benson Boone ») : toutes les pochettes dès la première fois. (1.2.51)
 - [ ] Mix ou album : cinq lignes de chargement, pas de vide noir. (1.2.51)
@@ -18,7 +20,6 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - [ ] Mac + téléphone : swipe à droite jusqu'au bout sur un titre de « À suivre » → il remonte en haut. (1.2.44)
 
 ### Bugs et retours d'Andy (17/12, notés depuis son téléphone) : à attaquer en premier
-- [ ] **Clignotement de l'îlot sur Android** : il reste des flickers par moments, pilule fermée, ouverte, ou déployée avec la file d'attente, notamment quand la barre de volume Android s'ouvre sur le côté (bouton de volume), quelle que soit l'app en cours. La 1.2.47 ne suffit pas.
 - [ ] **Bascule en direct à l'ouverture d'une app de musique** : dès qu'on ouvre Deezer ou Apple Music, le contenu en haut de l'îlot doit passer dessus, pour montrer qu'il est lié et synchronisé avec ce qui se passe.
 - [ ] **Historique d'écoute dans l'îlot** (Deezer et Apple Music, Mac et Android) : en scrollant la liste « À suivre », on remonte aux titres déjà écoutés (« Précédemment »), pour réécouter un son ou le remettre dans la file. À voir en même temps : « À suivre » irait peut-être mieux après la barre de recherche (Andy n'est pas sûr : montrer les deux). (17/12)
 

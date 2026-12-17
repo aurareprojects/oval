@@ -336,7 +336,24 @@ final class NotifCard {
         tellGone(new JSONArray().put(key));
     }
 
+    /** Arrivée pendant qu'on se sert de l'îlot (lecteur ou file ouverts) : montrée une fois qu'il est refermé. */
+    private static NotifCard waiting;
+    private static final Handler waitMain = new Handler(Looper.getMainLooper());
+    private static final Runnable retry = () -> {
+        NotifCard next = waiting;
+        waiting = null;
+        if (next != null) present(next);
+    };
+
     private static void present(NotifCard next) {
+        Island busy = RemoteService.islandNow();
+        if (busy != null && busy.inUse()) {
+            if (waiting != null && !waiting.group.equals(next.group)) waiting.keep();
+            waiting = next;
+            waitMain.removeCallbacks(retry);
+            waitMain.postDelayed(retry, 400);
+            return;
+        }
         if (current != null && current.group.equals(next.group)) {
             // La même conversation : la carte reste, le message s'ajoute en dessous.
             current.update(next);
