@@ -28,16 +28,22 @@ final class LiveCard {
     private LiveRules.Kind kind;            // null : pas d'aperçu, c'est le lecteur
     private Live.Item item;
     private String drawn = "";
+    // Les pages : tout ce qui est en cours, puis la musique (`null`). On passe de l'une à l'autre en glissant de côté.
+    private final java.util.List<LiveRules.Kind> pages = new java.util.ArrayList<>();
+    private final LinearLayout dots;
+    private final java.util.function.BooleanSupplier music;
+    private boolean session;                // l'îlot a été ouvert sur un aperçu, et pas encore refermé
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (kind == null) return;
             time.setText(item == null ? "" : item.label());
-            if (item != null && item.when != 0) view.postDelayed(this, 1000 - System.currentTimeMillis() % 1000);
+            if (item != null && item.when != 0) view.postDelayed(this, item.nextTick());
         }
     };
 
-    LiveCard(Context ctx, LinearLayout box, Runnable close, Runnable resized) {
+    LiveCard(Context ctx, LinearLayout box, java.util.function.BooleanSupplier music, Runnable close, Runnable resized) {
+        this.music = music;
         this.ctx = ctx;
         this.box = box;
         this.close = close;
@@ -74,33 +80,102 @@ final class LiveCard {
         bl.topMargin = dp(16);
         view.addView(buttons, bl);
         box.addView(view, new LinearLayout.LayoutParams(-1, -2));
+        dots = new LinearLayout(ctx);
+        dots.setGravity(Gravity.CENTER);
+        dots.setVisibility(View.GONE);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(6));
+        dl.topMargin = dp(14);
+        box.addView(dots, dl);
     }
 
     boolean on() { return kind != null; }
 
+    /** Plusieurs pages : un glissé de côté passe de l'une à l'autre (au lieu d'ouvrir les notifications ou l'agenda). */
+    boolean paging() { return session && pages.size() > 1; }
+
     void show(Live.Item what) {
-        kind = what.kind;
-        item = what;
+        session = true;
+        pages.clear();
+        pages.addAll(Live.kinds());
+        if (!pages.contains(what.kind)) pages.add(0, what.kind);
+        if (music.getAsBoolean()) pages.add(null);
+        open(what.kind);
+    }
+
+    /** Page suivante (+1) ou précédente (-1), en glissant. */
+    void step(int way) {
+        int to = pages.indexOf(kind) + way;
+        if (!paging() || to < 0 || to >= pages.size()) return;
+        float w = box.getWidth() * 0.35f;
+        box.animate().cancel();
+        box.animate().translationX(-way * w).alpha(0).setDuration(110).withEndAction(() -> {
+            if (!session) return;
+            open(pages.get(to));
+            box.setTranslationX(way * w);
+            box.animate().translationX(0).alpha(1).setDuration(220)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(null).start();
+        }).start();
+    }
+
+    private void open(LiveRules.Kind page) {
+        kind = page;
+        item = page == null ? null : Live.find(page);
         drawn = "";
-        for (int i = 0; i < box.getChildCount(); i++) box.getChildAt(i).setVisibility(box.getChildAt(i) == view ? View.VISIBLE : View.GONE);
-        draw();
+        view.removeCallbacks(tick);
+        for (int i = 0; i < box.getChildCount(); i++) {
+            View child = box.getChildAt(i);
+            if (child != dots) child.setVisibility((child == view) == (page != null) ? View.VISIBLE : View.GONE);
+        }
+        drawDots();
+        if (page == null) resized.run(); else draw();
+    }
+
+    private void drawDots() {
+        dots.removeAllViews();
+        dots.setVisibility(paging() ? View.VISIBLE : View.GONE);
+        for (LiveRules.Kind page : pages) {
+            View dot = new View(ctx);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(page == kind ? 0xE6FFFFFF : 0x40FFFFFF);
+            bg.setCornerRadius(dp(99));
+            dot.setBackground(bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(page == kind ? 18 : 6), dp(6));
+            lp.leftMargin = lp.rightMargin = dp(3);
+            dots.addView(dot, lp);
+        }
     }
 
     /** L'îlot est refermé : le lecteur reprend sa place. */
     void hide() {
-        if (kind == null) return;
+        if (!session) return;
+        session = false;
+        pages.clear();
         kind = null;
         item = null;
         view.removeCallbacks(tick);
-        for (int i = 0; i < box.getChildCount(); i++) box.getChildAt(i).setVisibility(box.getChildAt(i) == view ? View.GONE : View.VISIBLE);
+        box.animate().cancel();
+        box.setTranslationX(0);
+        dots.setVisibility(View.GONE);
+        for (int i = 0; i < box.getChildCount(); i++) {
+            View child = box.getChildAt(i);
+            if (child != dots) child.setVisibility(child == view ? View.GONE : View.VISIBLE);
+        }
     }
 
     /** Ce qui se passe a changé (pause, nouvelle distance, torche éteinte…). */
     void update() {
-        if (kind == null) return;
+        if (!session) return;
+        // Quelque chose a commencé entre-temps : sa page s'ajoute, avant la musique.
+        for (LiveRules.Kind k : Live.kinds()) if (!pages.contains(k)) pages.add(pages.contains(null) ? pages.size() - 1 : pages.size(), k);
+        // Fini : sa page part. Sauf la torche, qui reste une fois éteinte pour pouvoir la rallumer.
+        LiveRules.Kind shownPage = kind;
+        int at = pages.indexOf(kind);
+        pages.removeIf(k -> k != null && k != LiveRules.Kind.TORCH && Live.find(k) == null);
+        if (pages.isEmpty() || (pages.size() == 1 && pages.get(0) == null && shownPage != null)) { close.run(); return; }
+        if (!pages.contains(shownPage)) { open(pages.get(Math.min(at, pages.size() - 1))); return; }
+        drawDots();
+        if (kind == null) { resized.run(); return; }
         item = Live.find(kind);
-        // La torche reste là une fois éteinte, pour pouvoir la rallumer. Le reste est fini : l'îlot se referme.
-        if (item == null && kind != LiveRules.Kind.TORCH) { close.run(); return; }
         draw();
     }
 
@@ -160,29 +235,36 @@ final class LiveCard {
             buttons.removeAllViews();
             if (kind == LiveRules.Kind.TORCH) {
                 boolean lit = item != null;
-                button(Tr.t(lit ? "Éteindre" : "Allumer"), () -> Live.setTorch(!lit));
+                button(Tr.t(lit ? "Éteindre" : "Allumer"), 0xFFFFD60A, () -> Live.setTorch(!lit));
             } else {
                 int count = 0;
                 if (n != null && n.actions != null) for (Notification.Action a : n.actions) {
                     if (count == 3 || a.title == null || a.title.length() == 0 || a.actionIntent == null || a.getRemoteInputs() != null) continue;
-                    button(a.title.toString(), () -> Live.send(a.actionIntent));
+                    String label = a.title.toString();
+                    button(label, label.matches(MAIN) ? color : 0, () -> Live.send(a.actionIntent));
                     count++;
                 }
                 final Live.Item from = item;
                 if (count < 3 && from != null && from.open != null)
-                    button(Tr.t("Ouvrir"), () -> { Live.send(from.open); close.run(); });
+                    button(Tr.t("Ouvrir"), kind == LiveRules.Kind.NAVIGATION || kind == LiveRules.Kind.HOTSPOT ? color : 0,
+                            () -> { Live.send(from.open); close.run(); });
             }
         }
         resized.run();
     }
 
-    private void button(String label, Runnable action) {
-        TextView b = text(13, 600, Color.WHITE);
+    /** Le bouton principal, rempli de la couleur de l'activité (comme sur un iPhone) ; les autres restent gris. */
+    private static final String MAIN = "(?i)pause|reprendre|resume|raccrocher|hang ?up|end call|arrêter|stop|terminer";
+
+    /** `fill` : la couleur du bouton principal, ou 0 pour un bouton gris. */
+    private void button(String label, int fill, Runnable action) {
+        boolean light = fill == 0xFFFFD60A || fill == 0xFFFF9F0A || fill == 0xFF30D158;
+        TextView b = text(13, 600, light ? Color.BLACK : Color.WHITE);
         b.setText(label);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(3), 0, dp(3), 0);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0x1FFFFFFF);
+        bg.setColor(fill == 0 ? 0x1FFFFFFF : fill);
         bg.setCornerRadius(dp(99));
         b.setBackground(bg);
         b.setOnClickListener(v -> action.run());

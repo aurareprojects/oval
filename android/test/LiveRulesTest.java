@@ -30,6 +30,10 @@ public class LiveRulesTest {
         same("1:15", LiveRules.clock(75));
         same("12:05", LiveRules.clock(725));
         same("1:02:05", LiveRules.clock(3725));
+        // Le chiffre change à la seconde du compteur, pas à celle de l'horloge.
+        if (LiveRules.nextTick(10_700, true, 5_000) != 715) throw new AssertionError("minuteur : 5,7 s restantes, change dans 0,7 s");
+        if (LiveRules.nextTick(10_700, true, 5_700) != 1015) throw new AssertionError("minuteur : pile 5 s restantes, change dans 1 s");
+        if (LiveRules.nextTick(5_300, false, 7_000) != 315) throw new AssertionError("chrono : 1,7 s écoulées, change dans 0,3 s");
         System.out.println("LiveRules : tout est bon");
     }
 

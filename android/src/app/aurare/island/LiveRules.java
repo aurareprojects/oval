@@ -53,6 +53,16 @@ final class LiveRules {
         return m.find() ? m.group(1) + " " + m.group(2) : "";
     }
 
+    /**
+     * Dans combien de ms le chiffre d'un compteur change. `when` : sa fin s'il descend, son départ s'il monte.
+     * Un compteur qui descend affiche les secondes arrondies au-dessus : il change quand il reste un nombre entier de secondes.
+     */
+    static long nextTick(long when, boolean down, long now) {
+        long into = Math.floorMod(down ? when - now : now - when, 1000L);
+        if (down) return (into == 0 ? 1000 : into) + 15;
+        return 1000 - into + 15;
+    }
+
     /** 75 s → « 1:15 », 3 725 s → « 1:02:05 ». */
     static String clock(long seconds) {
         long s = Math.max(seconds, 0), h = s / 3600, m = s / 60 % 60;

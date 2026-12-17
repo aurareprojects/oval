@@ -231,7 +231,7 @@ abstract class IslandLink extends IslandBase {
     /** Quelque chose a commencé ou fini sur le téléphone (voir Live). */
     void liveChanged() {
         if (expanded) {
-            if (card != null && card.on()) card.update();
+            if (card != null) card.update();
             return;
         }
         refresh();

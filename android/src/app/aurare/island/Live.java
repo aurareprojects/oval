@@ -39,6 +39,11 @@ final class Live {
         PendingIntent open;             // ce qu'un toucher ouvre
         long posted;
 
+        /** Dans combien de ms le chiffre change : à la seconde du compteur, pas à celle de l'horloge (sinon jusqu'à 1 s de retard). */
+        long nextTick() {
+            return LiveRules.nextTick(when, down, System.currentTimeMillis());
+        }
+
         String label() {
             if (when == 0) return text;
             long ms = System.currentTimeMillis();
@@ -110,6 +115,13 @@ final class Live {
         Item best = null;
         for (Item i : notes.values()) if (i.kind == kind && (best == null || i.posted > best.posted)) best = i;
         return best;
+    }
+
+    /** Tout ce qui est en cours, dans l'ordre de priorité : les pages de l'aperçu. */
+    static java.util.List<LiveRules.Kind> kinds() {
+        java.util.List<LiveRules.Kind> out = new java.util.ArrayList<>();
+        for (LiveRules.Kind k : LiveRules.Kind.values()) if (find(k) != null) out.add(k);
+        return out;
     }
 
     static void setTorch(boolean on) {

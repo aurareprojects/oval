@@ -63,6 +63,6 @@ final class LiveView extends View {
         paint.setColor(item.color);
         c.drawText(item.label(), getWidth() - 11 * d, cy - (paint.ascent() + paint.descent()) / 2, paint);
         // Un compteur : une image par seconde, au moment où le chiffre change.
-        if (item.when != 0 && isShown()) postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000);
+        if (item.when != 0 && isShown()) postInvalidateDelayed(item.nextTick());
     }
 }
