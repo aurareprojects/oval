@@ -41,7 +41,8 @@ final class Tr {
         add("C'est remis comme avant", "Everything is back as it was");
         add("Minuteur", "Timer"); add("Chrono", "Stopwatch"); add("Appel", "Call"); add("Enregistrement", "Recording"); add("Itinéraire", "Directions");
         add("Partage de connexion", "Hotspot"); add("Lampe torche", "Flashlight"); add("Allumée", "On"); add("Éteinte", "Off");
-                add("Allumer", "Turn on"); add("Éteindre", "Turn off");
+                add("Batterie non communiquée par ces écouteurs", "These earbuds do not report their battery");
+        add("Allumer", "Turn on"); add("Éteindre", "Turn off");
         add("Arrêter", "Stop"); add("Redémarrer", "Restart"); add("Terminé", "Done"); add("Arrivé", "Arrived"); add("Réveil", "Alarm"); add("Minuteur terminé", "Timer done");
         add("Silence", "Silent"); add("Vibreur", "Vibrate"); add("Sonnerie", "Ring");
         add("Une mise à jour de Mirror attend ton accord", "A Mirror update needs your OK");

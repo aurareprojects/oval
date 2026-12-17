@@ -46,7 +46,27 @@ abstract class IslandDraw extends IslandViews {
         if (rest == View.INVISIBLE) { pillBars.setVisibility(View.INVISIBLE); pillBars.run(false); }
     }
 
+    private boolean handoffWaiting, handoffFromMac;
+    private final Runnable handoffTimeout = () -> handoffDone();
+
+    /** On a demandé de passer la lecture d'un appareil à l'autre : la même lumière que pour un mix qui se prépare, jusqu'à ce que ça arrive. */
+    void handoffStart(boolean fromMac) {
+        handoffWaiting = true;
+        handoffFromMac = fromMac;
+        showLaunching(true);
+        main.removeCallbacks(handoffTimeout);
+        main.postDelayed(handoffTimeout, 10000);
+    }
+
+    void handoffDone() {
+        if (!handoffWaiting) return;
+        handoffWaiting = false;
+        main.removeCallbacks(handoffTimeout);
+        showLaunching(false);
+    }
+
     void draw(Now now) {
+        if (handoffWaiting && now != null && now.mac != handoffFromMac) handoffDone();      // le morceau est arrivé de l'autre côté
         if (now.live) { applyLive(now); return; }
         if (!now.file && !now.remembered) upNext.heard(now.title, now.artist, now.app);
         if (swap == null) swap = new CoverSwap(new View[]{art, pillArt}, new View[]{bars, pillBars});
@@ -83,6 +103,8 @@ abstract class IslandDraw extends IslandViews {
         handoffB.setVisibility(View.GONE);
         // Le bouton « sur quel appareil » : quand il y a les deux, le Mac et ce téléphone.
         deviceB.setVisibility(!now.file && !now.remembered && RemoteService.linked() ? View.VISIBLE : View.GONE);
+        earsB.setVisibility(!now.file && !now.remembered && Live.earsNow() != null ? View.VISIBLE : View.GONE);
+        earsB.setAlpha(now.mac ? .4f : 1f);      // grisé quand le son qu'on voit joue sur le Mac : ces écouteurs sont ceux du téléphone
         showSourceIcon(now);
         // Deezer : « HiFi » dans un petit cadre, sans l'icône de l'app ; « 320 kbit/s » en texte seul (comme sur le Mac).
         if (now.badge.equals("hifi")) {

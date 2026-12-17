@@ -61,6 +61,7 @@ final class Island extends IslandMotion {
             return;
         }
         toast(Tr.t("Le Mac cherche le titre…"));
+        handoffStart(false);
     }
 
     /** Le Mac réclame ce que joue ce téléphone. */
@@ -95,7 +96,7 @@ final class Island extends IslandMotion {
         card.addView(deviceRow("sym_laptopcomputer", "Ce Mac", now.mac ? playing : here, now.mac, () -> { if (!now.mac) toMac(now); }));
         card.addView(deviceRow("sym_iphone", "Ce téléphone", now.mac ? here : playing, !now.mac, () -> {
             // C'est le Mac qui mène : il se tait, identifie le titre, puis répond par `handoff_to_phone`.
-            if (now.mac) RemoteService.sendMac("handoff_ask", new JSONObject());
+            if (now.mac) { RemoteService.sendMac("handoff_ask", new JSONObject()); handoffStart(true); }
         }));
         // Au-dessus des commandes, calé à droite.
         android.graphics.Rect at = new android.graphics.Rect(0, 0, deviceB.getWidth(), deviceB.getHeight());
@@ -109,6 +110,35 @@ final class Island extends IslandMotion {
         card.setScaleX(.92f);
         card.setScaleY(.92f);
         card.setPivotX(w);
+        card.setPivotY(h);
+        card.animate().alpha(1).scaleX(1).scaleY(1).setDuration(260).setInterpolator(new android.view.animation.OvershootInterpolator(1.3f)).start();
+        deviceMenu = card;
+    }
+
+    /** Les écouteurs : une petite carte au-dessus des commandes, calée à gauche, avec leur batterie (comme « Lecture depuis »). */
+    void openEars() {
+        final Live.Ears ears = Live.earsNow();
+        if (ears == null || island == null) return;
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(6), dp(6), dp(6), dp(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF1C1C1E);
+        bg.setCornerRadius(dp(16));
+        card.setBackground(bg);
+        card.setClickable(true);
+        card.addView(deviceRow("sym_airpods", ears.name, ears.level >= 0 ? ears.level + " %" : Tr.t("Batterie non communiquée par ces écouteurs"), false, () -> { }));
+        android.graphics.Rect at = new android.graphics.Rect(0, 0, earsB.getWidth(), earsB.getHeight());
+        island.offsetDescendantRectToMyCoords(earsB, at);
+        int w = dp(236), h = dp(56);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.TOP | Gravity.START);
+        lp.leftMargin = Math.max(at.left, dp(6));
+        lp.topMargin = Math.max(at.top - h - dp(4), dp(6));
+        island.addView(card, lp);
+        card.setAlpha(0);
+        card.setScaleX(.92f);
+        card.setScaleY(.92f);
+        card.setPivotX(0);
         card.setPivotY(h);
         card.animate().alpha(1).scaleX(1).scaleY(1).setDuration(260).setInterpolator(new android.view.animation.OvershootInterpolator(1.3f)).start();
         deviceMenu = card;

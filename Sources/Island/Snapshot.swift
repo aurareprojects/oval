@@ -104,6 +104,10 @@ enum Snapshot {
             model.phones = [Phone(id: 1, name: "Galaxy S25 de Andy")]
             model.devicesOpen = state == "devices"
         }
+        if state == "ears" || state == "earsopen" {      // des écouteurs branchés, carte ouverte ou non
+            model.earbuds = Earbuds(name: "AirPods Pro de Andy", left: 82, right: 80, box: 41, level: nil)
+            model.earbudsOpen = state == "earsopen"
+        }
         if state == "phone" {      // le Mac en pause, le téléphone joue : c'est son lecteur qu'on voit
             model.track?.isPlaying = false
             var there = NowPlaying(sourceName: "Galaxy S25 de Andy", bundleID: "phone:deezer.android.app", title: "Brianstorm",

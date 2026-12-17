@@ -262,6 +262,9 @@ abstract class IslandViews extends IslandVolume {
         controlsRow.addView(controls, new FrameLayout.LayoutParams(-1, -2));
         FrameLayout.LayoutParams dv = new FrameLayout.LayoutParams(dp(34), dp(30), Gravity.END | Gravity.CENTER_VERTICAL);
         controlsRow.addView(deviceB, dv);
+        earsB = button("sym_airpods", 14, v -> { if (deviceMenu != null) closeDevices(); else openEars(); });
+        earsB.setVisibility(View.GONE);
+        controlsRow.addView(earsB, new FrameLayout.LayoutParams(dp(34), dp(30), Gravity.START | Gravity.CENTER_VERTICAL));
         LinearLayout.LayoutParams cm = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cm.topMargin = dp(10);
         box.setClipChildren(false);

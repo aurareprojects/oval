@@ -23,10 +23,38 @@ final class LiveView extends View {
         paint.setFontFeatureSettings("tnum");
     }
 
+    private android.animation.ValueAnimator enter;
+
+    /** Ce qui entre dans la pilule arrive en fondu, d'abord flou : le même geste partout (micro, écouteurs, torche, charge…). */
+    private void blurIn() {
+        if (enter != null) enter.cancel();
+        enter = android.animation.ValueAnimator.ofFloat(0, 1);
+        enter.setDuration(320);
+        enter.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        enter.addUpdateListener(a -> {
+            float f = (Float) a.getAnimatedValue();
+            setAlpha(f);
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                setRenderEffect(f >= 1 ? null : android.graphics.RenderEffect.createBlurEffect(Math.max(0.01f, 8 * d * (1 - f)), Math.max(0.01f, 8 * d * (1 - f)), android.graphics.Shader.TileMode.CLAMP));
+        });
+        enter.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                setAlpha(1);
+                if (android.os.Build.VERSION.SDK_INT >= 31) setRenderEffect(null);
+            }
+        });
+        enter.start();
+    }
+
     void set(Live.Item next) {
+        boolean changed = next != null && (item == null || !item.icon.equals(next.icon) || item.kind != next.kind);
         item = next;
         icon = null;
-        if (next != null && !next.icon.isEmpty()) {
+        // Un trajet : la vraie flèche de la manœuvre (tourner à droite…), que Maps dessine dans sa notification.
+        android.graphics.drawable.Icon maneuver = next != null && next.kind == LiveRules.Kind.NAVIGATION && next.note != null ? next.note.getLargeIcon() : null;
+        Drawable arrow = maneuver == null ? null : maneuver.loadDrawable(getContext());
+        if (arrow != null) icon = arrow.mutate();
+        else if (next != null && !next.icon.isEmpty()) {
             int id = getResources().getIdentifier(next.icon, "drawable", getContext().getPackageName());
             if (id != 0) {
                 icon = getContext().getDrawable(id).mutate();
@@ -34,6 +62,7 @@ final class LiveView extends View {
             }
         }
         setVisibility(next == null ? INVISIBLE : VISIBLE);
+        if (changed && isShown()) blurIn();
         invalidate();
     }
 

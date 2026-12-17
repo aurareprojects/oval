@@ -309,6 +309,22 @@ final class IslandModel: ObservableObject {
     var sendToPhone: ((Phone) -> Void)?
     /// Le menu « sur quel appareil » du lecteur est ouvert.
     @Published var devicesOpen = false
+    @Published var earbuds: Earbuds?          // les écouteurs branchés à ce Mac (voir Earbuds.swift)
+    @Published var earbudsOpen = false
+    private var handoffWaiting = false
+
+    /// On a demandé de passer la lecture d'un appareil à l'autre : la même lumière que pour un mix qui se prépare, jusqu'à ce que ça arrive.
+    func handoffStarted() {
+        handoffWaiting = true
+        withAnimation(Theme.open) { queueLaunching = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.handoffDone() }
+    }
+
+    func handoffDone() {
+        guard handoffWaiting else { return }
+        handoffWaiting = false
+        withAnimation(Theme.close) { queueLaunching = false }
+    }
 
     /// Où sort le son du Mac (« Quantum 2626 », « AirPods »…), relu toutes les 5 s : on change de sortie sans prévenir.
     @Published var outputName = ""

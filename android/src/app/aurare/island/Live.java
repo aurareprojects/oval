@@ -374,6 +374,26 @@ final class Live {
         }
     }
 
+    /** Des écouteurs Bluetooth branchés à ce téléphone : leur nom, leur niveau (-1 : Android ne le sait pas). `null` : aucun. */
+    static final class Ears {
+        String name, address;
+        int level = -1;
+    }
+
+    static Ears earsNow() {
+        if (ctx == null) return null;
+        for (AudioDeviceInfo d : ctx.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            int t = d.getType();
+            if (t != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && t != AudioDeviceInfo.TYPE_BLE_HEADSET) continue;
+            Ears e = new Ears();
+            e.name = String.valueOf(d.getProductName());
+            e.address = d.getAddress();
+            e.level = earLevel(e.address);
+            return e;
+        }
+        return null;
+    }
+
     private static boolean earsKnown;
     private static final AudioDeviceCallback ears = new AudioDeviceCallback() {
         @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) {

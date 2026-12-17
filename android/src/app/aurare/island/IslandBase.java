@@ -53,6 +53,7 @@ abstract class IslandBase {
     BarsView pillBars, bars;
     TextView title, artist, tag, left, right, handoffB;
     ImageView tagIcon;
+    ImageView earsB;            // les écouteurs connectés et leur batterie, à l'opposé de « sur quel appareil »
     ImageView deviceB;          // « sur quel appareil », ancré à droite des commandes
     View deviceMenu;            // son menu, quand il est ouvert
     ProgressView progress;
@@ -314,6 +315,7 @@ abstract class IslandBase {
     abstract void feedPhoneQueue(boolean force);
     abstract void closeDevices();
     abstract void openDevices();
+    abstract void openEars();
     abstract void command(String action);
     abstract void toast(String text);
     abstract void seek(float fraction, boolean done);

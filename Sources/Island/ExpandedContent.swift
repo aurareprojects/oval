@@ -86,10 +86,21 @@ struct ExpandedContent: View {
                         .disabled(!settings.showRepeat)
                 }
                 .frame(maxWidth: .infinity)
+                // Les écouteurs branchés à ce Mac : à l'opposé de « sur quel appareil », avec leur batterie.
+                if model.earbuds != nil {
+                    HStack {
+                        // Grisé quand le son qu'on voit joue sur le téléphone : ces écouteurs sont ceux du Mac.
+                        ControlButton(symbol: "airpods", size: 14, on: model.showsPhone ? false : nil) {
+                            withAnimation(Theme.open) { model.earbudsOpen.toggle(); model.devicesOpen = false }
+                        }
+                        .offset(x: -8)
+                        Spacer()
+                    }
+                }
                 // Sur quel appareil ça joue : seulement quand un téléphone est branché.
                 if !model.phones.isEmpty {
                     ControlButton(symbol: "laptopcomputer.and.iphone", size: 13) {
-                        withAnimation(Theme.open) { model.devicesOpen.toggle() }
+                        withAnimation(Theme.open) { model.devicesOpen.toggle(); model.earbudsOpen = false }
                     }
                     .offset(x: 8)
                 }
@@ -105,7 +116,25 @@ struct ExpandedContent: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)))
                 }
             }
-            .onDisappear { model.devicesOpen = false }
+            .overlay(alignment: .bottomLeading) {
+                if model.earbudsOpen, let ears = model.earbuds {
+                    ZStack(alignment: .bottomLeading) {
+                        Color.black.opacity(0.001)
+                            .onTapGesture { withAnimation(Theme.close) { model.earbudsOpen = false } }
+                        EarbudsMenu(ears: ears).padding(.bottom, 36).padding(.leading, 64)      // à droite de la pochette, qui passe par-dessus
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomLeading)))
+                }
+            }
+            .task {
+                // Les écouteurs se branchent et se débranchent : on relit tant que l'îlot est ouvert.
+                while !Task.isCancelled, !CommandLine.arguments.contains("--snapshot") {
+                    await withCheckedContinuation { next in Earbuds.read { model.earbuds = $0; next.resume() } }
+                    try? await Task.sleep(nanoseconds: 20_000_000_000)
+                }
+            }
+            .onChange(of: model.showsPhone) { _ in model.handoffDone() }      // le morceau est arrivé de l'autre côté
+            .onDisappear { model.devicesOpen = false; model.earbudsOpen = false }
             .padding(.horizontal, side)
             .foregroundStyle(.white)
         }
@@ -360,6 +389,36 @@ struct OutputMenu: View {
 }
 
 /// Le Mac et les téléphones branchés : celui qui joue est coché, un clic sur l'autre y continue le morceau.
+/// La petite carte des écouteurs : leur nom et leur batterie (gauche, droite, boîtier si le Mac les connaît).
+struct EarbudsMenu: View {
+    let ears: Earbuds
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "airpods").font(.system(size: 14)).frame(width: 20)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(ears.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .padding(6)
+        .frame(width: 236)
+        .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .foregroundStyle(.white)
+    }
+
+    private var detail: String {
+        var parts: [String] = []
+        if let l = ears.left { parts.append("\(tr("Gauche")) \(l)%") }
+        if let r = ears.right { parts.append("\(tr("Droite")) \(r)%") }
+        if let b = ears.box { parts.append("\(tr("Boîtier")) \(b)%") }
+        if parts.isEmpty, let level = ears.level { parts.append("\(level) %") }
+        return parts.isEmpty ? tr("Batterie non communiquée par ces écouteurs") : parts.joined(separator: " · ")
+    }
+}
+
 struct DeviceMenu: View {
     @ObservedObject var model: IslandModel
     let track: NowPlaying
@@ -370,7 +429,7 @@ struct DeviceMenu: View {
                 detail: model.showsPhone ? tr("Continuer ici") : track.isPlaying ? "\(track.title) · \(tr("en cours"))" : track.title,
                 on: !model.showsPhone) {
                 // En lecture ou en pause sur le téléphone, c'est le même geste : ça vient ici.
-                if model.showsPhone, let shown = model.phoneTrack { model.takeFromPhone?(shown.sourceName) }
+                if model.showsPhone, let shown = model.phoneTrack { model.handoffStarted(); model.takeFromPhone?(shown.sourceName) }
             }
             ForEach(model.phones, id: \.id) { phone in
                 let playing = model.phoneNow?.phone == phone.name
@@ -379,7 +438,7 @@ struct DeviceMenu: View {
                 row("iphone", phone.name,
                     detail: playing ? "\(model.phoneNow?.title ?? "") · \(tr("en cours"))" : here ? track.title : "\(tr("Continuer ici, à")) \(clock)",
                     on: here) {
-                    if !playing, !model.showsPhone { model.sendToPhone?(phone) }
+                    if !playing, !model.showsPhone { model.handoffStarted(); model.sendToPhone?(phone) }
                 }
             }
         }
