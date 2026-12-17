@@ -33,7 +33,7 @@ final class NotifsView {
         view.setClipToOutline(true);
         list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(0, dp(6), 0, dp(10));
+        list.setPadding(0, 0, 0, dp(10));
         view.addView(list);
         refresh();
     }

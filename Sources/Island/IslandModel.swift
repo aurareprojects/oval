@@ -523,8 +523,10 @@ final class IslandModel: ObservableObject {
     var afterFade: DispatchWorkItem?
 
     /// Lecture ou pause, en fondu (le Mac, le clavier à 0 % et le téléphone passent ici).
-    func togglePlay(fadeOut: Double = 0.3) {
+    /// `byYou` : faux quand ça repart tout seul (fin de dictée), le volume n'est alors pas touché.
+    func togglePlay(fadeOut: Double = 0.3, byYou: Bool = true) {
         guard let t = track else { return }
+        if byYou, !t.isPlaying { makeAudible() }
         if t.remembered { return players.relaunch(t) }
         // Source dont on ne connaît que le son : rien à fondre.
         guard !t.detached else {
@@ -563,6 +565,17 @@ final class IslandModel: ObservableObject {
             }
         }
     }
+    /// Tu lances la lecture avec le son à zéro (ou coupé) : ça jouerait sans que tu entendes rien. Il remonte à 10 %.
+    func makeAudible() {
+        guard !Parts.on, !designMode, let audio else { return }
+        if let level = audio.level {
+            if audio.isMuted { audio.set(muted: false) }
+            if level < 0.015 { audio.set(level: 0.1) }
+        } else if AppVolume.shared.master < 0.015 {
+            AppVolume.shared.master = 0.1
+        }
+    }
+
     /// Suivant ou précédent : si c'était en pause, la lecture démarre (plus besoin d'un second clic).
     func next() {
         if let t = track, t.remembered { return players.relaunch(t) }

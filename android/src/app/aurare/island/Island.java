@@ -268,6 +268,7 @@ final class Island {
             if (c != null && (appToMac.isEmpty() || appToMac.equals(c.getPackageName()))) c.getTransportControls().seekTo((long) (value * 1000));
         } else if (action.equals("toggle") || action.equals("next") || action.equals("previous")) {
             Now now = PhoneWatch.phoneNow();
+            if (action.equals("toggle") && (now == null || !now.playing)) RemoteService.makeAudible(ctx);
             PhoneWatch.control(ctx, appToMac, action, now != null && now.playing && now.app.equals(appToMac.isEmpty() ? now.app : appToMac));
         }
     }
@@ -1137,7 +1138,7 @@ final class Island {
                         && Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.5f && (pager.away() || !onProgress())) {
                     sliding = true;
                     notifs.refresh();
-                    pager.begin(openW(), boxHeight(), topPad());
+                    pager.begin(openW(), boxHeight(), topPad() - dp(4));
                 }
                 if (sliding) {
                     if (action == MotionEvent.ACTION_MOVE) pager.drag(dx);
@@ -1884,6 +1885,7 @@ final class Island {
     private void command(String action) {
         Now now = last;
         if (now == null) return;
+        if (!now.mac && action.equals("toggle") && !now.playing) RemoteService.makeAudible(ctx);
         if (now.remembered) {
             if (action.equals("toggle") || action.equals("next") || action.equals("previous")) LastPlayed.play(ctx, now);
             return;

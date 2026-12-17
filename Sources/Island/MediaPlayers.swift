@@ -112,7 +112,7 @@ final class MediaPlayers {
                 guard let self, let cut = micCut else { return }
                 micCut = nil
                 guard model.track?.isPlaying != true else { return }      // tu as lancé autre chose
-                if model.track?.bundleID == cut { model.togglePlay() } else { play(cut) }
+                if model.track?.bundleID == cut { model.togglePlay(byYou: false) } else { play(cut) }
             }
             micBack = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)

@@ -133,6 +133,7 @@ extension IslandModel {
     }
 
     private func beginLaunch() {
+        if !showsPhone { makeAudible() }
         queueBeforeLaunch = queue.map(\.track)
         queueHold = nil
         queuePending = []
@@ -363,6 +364,7 @@ extension IslandModel {
     func queuePlay(_ item: NowQueue.Item) {
         guard !item.key.hasPrefix("pending:") else { return }
         if showsPhone { phoneQueue?("queue_play", ["key": item.key]); return }
+        makeAudible()
         if piloted {
             players.deezer.play(item.key)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.loadQueue() }

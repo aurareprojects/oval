@@ -513,6 +513,16 @@ public class RemoteService extends Service {
         return true;
     }
 
+    /** On lance la lecture de ce téléphone avec sa musique à zéro : elle jouerait sans qu'on entende rien. Elle remonte à 10 %. */
+    static void makeAudible(Context context) {
+        android.media.AudioManager audio = context.getSystemService(android.media.AudioManager.class);
+        int music = android.media.AudioManager.STREAM_MUSIC;
+        if (audio.getStreamVolume(music) > 0) return;
+        zeroApp = null;
+        audio.adjustStreamVolume(music, android.media.AudioManager.ADJUST_UNMUTE, 0);
+        audio.setStreamVolume(music, Math.max(1, Math.round(audio.getStreamMaxVolume(music) * .1f)), 0);
+    }
+
     /** Une app fait du son sur ce téléphone, là, maintenant (avec ou sans lecteur déclaré). Une app en pause n'y est plus. */
     private static boolean phoneSounding(android.media.AudioManager audio) {
         for (android.media.AudioPlaybackConfiguration playing : audio.getActivePlaybackConfigurations()) {
