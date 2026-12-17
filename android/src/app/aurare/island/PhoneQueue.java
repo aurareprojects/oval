@@ -313,6 +313,19 @@ final class PhoneQueue {
                 List<String> ids = new ArrayList<>();
                 for (JSONObject o : songs) ids.add(o.optString("trackId"));
                 if (ids.isEmpty()) return;
+                // Un single : rien ne suivrait, « suivant » ne ferait rien. D'autres titres de l'artiste derrière, comme pour un titre seul.
+                if (ids.size() == 1) {
+                    JSONObject only = songs.get(0);
+                    JSONArray byArtist = results("lookup?entity=song&limit=30&id=" + only.optLong("artistId"));
+                    List<String> extra = new ArrayList<>();
+                    for (int i = 0; byArtist != null && i < byArtist.length(); i++) {
+                        JSONObject o = byArtist.optJSONObject(i);
+                        if (!"track".equals(o.optString("wrapperType")) || !"song".equals(o.optString("kind"))) continue;
+                        if (!ids.contains(o.optString("trackId")) && !sameTitle(o.optString("trackName"), only.optString("trackName"))) extra.add(o.optString("trackId"));
+                    }
+                    Collections.shuffle(extra);
+                    ids.addAll(extra.subList(0, Math.min(20, extra.size())));
+                }
                 main.post(() -> add(c, ids.toArray(new String[0]), AFTER_CURRENT, () -> {
                     c.getTransportControls().skipToNext();
                     c.getTransportControls().play();
