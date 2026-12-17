@@ -10,6 +10,14 @@ Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [ ] Téléphone : boutons de volume avec l'îlot ouvert → la barre Android passe par-dessus, l'îlot reste ouvert, opaque et entier. (1.2.47)
 - [ ] Mac + téléphone : swipe à droite jusqu'au bout sur un titre de « À suivre » → il remonte en haut. (1.2.44)
 
+### Bugs et retours d'Andy (17/12, notés depuis son téléphone) : à attaquer en premier
+- [ ] **Clignotement de l'îlot sur Android** : il reste des flickers par moments, pilule fermée, ouverte, ou déployée avec la file d'attente, notamment quand la barre de volume Android s'ouvre sur le côté (bouton de volume), quelle que soit l'app en cours. La 1.2.47 ne suffit pas.
+- [ ] **Bascule en direct à l'ouverture d'une app de musique** : dès qu'on ouvre Deezer ou Apple Music, le contenu en haut de l'îlot doit passer dessus, pour montrer qu'il est lié et synchronisé avec ce qui se passe.
+- [ ] **Swipe à fond vers la droite dans « À suivre », sur Android** : ça bloque, il ne se passe pas ce qui se passe sur Mac (le titre remonte en haut). C'est censé être le même composant : trouver pourquoi ils diffèrent. (fait en 1.2.44, ne marche pas sur Android)
+- [ ] **Qualité en retard sur Android** (Deezer et Apple Music) : au début de la lecture on voit le logo de l'app à la place de la pastille « Lossless » (avec la vague d'Apple Music) ou « HiFi » (Deezer), qui n'arrive que plus tard ou par moments. Elle doit être comme sur Mac, tout de suite. Voir aussi « pas de HiFi » plus bas.
+- [ ] **Garder l'icône de la source devant la qualité**, sur Mac et sur Android : [icône Apple Music ou Deezer] puis « Lossless » / « HiFi », pour toujours savoir d'où ça joue.
+- [ ] **Glisser un titre pour le réordonner dans la file** : le fond gris de la ligne n'est pas élégant, il n'a pas de border radius, et il vient coller la poubelle ou les quatre boutons selon le côté ouvert (vu avec la poubelle ouverte ; sans doute pareil à gauche, mais la poignée part à droite). À redessiner, Mac et Android.
+
 ### À faire
 1. **Android : le geste retour** (glisser depuis le bord gauche ou droit de l'écran) doit fermer l'îlot ; aujourd'hui il est ignoré. (17/12)
 2. **Deezer sur le téléphone : pas de « HiFi »**, seulement le cœur Deezer, et rien non plus sur le Mac quand ça joue sur le téléphone. Cause : `PhoneWatch.badge()` ne lit la qualité que d'Apple Music, Deezer ne la publie pas dans sa session média. Chercher une autre source (réglages ou notification de Deezer, Accessibilité, qualité du Deezer du Mac). (17/12)
