@@ -51,8 +51,35 @@ public class PhoneWatch extends NotificationListenerService {
         try { Live.scan(watch.getActiveNotifications()); } catch (RuntimeException ignored) { }
     }
 
+    /** On change de réseau (Wi-Fi, 4G) : la qualité du morceau change avec lui, et l'app ne l'annonce pas toujours. */
+    private final android.net.ConnectivityManager.NetworkCallback network = new android.net.ConnectivityManager.NetworkCallback() {
+        private Boolean wifi;
+        @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities caps) {
+            boolean now = caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+            if (wifi != null && wifi == now) return;
+            wifi = now;
+            main.post(() -> {
+                lastBadge = "";
+                for (int delay : new int[]{0, 2500, 8000, 20000}) main.postDelayed(PhoneWatch.this::changed, delay);
+            });
+        }
+        @Override public void onLost(android.net.Network n) { wifi = null; }
+    };
+    private boolean networkWatched;
+
+    private void watchNetwork(boolean on) {
+        if (on == networkWatched) return;
+        try {
+            android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+            if (on) cm.registerDefaultNetworkCallback(network); else cm.unregisterNetworkCallback(network);
+            networkWatched = on;
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     @Override public void onListenerConnected() {
         instance = this;
+        watchNetwork(true);
         main.post(PhoneWatch::scanLive);
         manager = getSystemService(MediaSessionManager.class);
         ComponentName me = new ComponentName(this, PhoneWatch.class);
@@ -61,12 +88,14 @@ public class PhoneWatch extends NotificationListenerService {
     }
 
     @Override public void onListenerDisconnected() {
+        watchNetwork(false);
         stopWatching();
         PhoneQueue.sessions(this, Collections.emptyList());
         instance = null;
     }
 
     @Override public void onDestroy() {
+        watchNetwork(false);
         stopWatching();
         if (instance == this) instance = null;
         super.onDestroy();
@@ -436,8 +465,11 @@ public class PhoneWatch extends NotificationListenerService {
             return screen != null && screen.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).getBoolean("deezer.hifi", false) ? "hifi" : "";
         }
         PlaybackState state = c.getPlaybackState();
-        android.os.Bundle extras = state == null || state.getExtras() == null ? c.getExtras() : state.getExtras();
         if (!PhoneQueue.APPLE.equals(c.getPackageName())) return "";
+        // Apple Music écrit le codec tantôt dans l'état de lecture, tantôt dans les infos de la session : on prend celui qui l'a.
+        android.os.Bundle extras = state == null ? null : state.getExtras();
+        if (extras == null || !extras.containsKey("com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_PLAYBACK_FORMAT_CODEC_MIME_TYPE"))
+            extras = c.getExtras() != null ? c.getExtras() : extras;
         if (extras == null) return lastBadge;
         String key = "com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_PLAYBACK_FORMAT_";
         try {

@@ -26,7 +26,7 @@ final class LiveView extends View {
     void set(Live.Item next) {
         item = next;
         icon = null;
-        if (next != null) {
+        if (next != null && !next.icon.isEmpty()) {
             int id = getResources().getIdentifier(next.icon, "drawable", getContext().getPackageName());
             if (id != 0) {
                 icon = getContext().getDrawable(id).mutate();
@@ -40,6 +40,18 @@ final class LiveView extends View {
     @Override protected void onDraw(Canvas c) {
         if (item == null) return;
         float cy = getHeight() / 2f;
+        if (item.spin) {
+            float r = Math.min(7 * d, getHeight() * 0.26f), cx = getWidth() - 12 * d - r;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2 * d);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(item.color);
+            float a = (android.os.SystemClock.uptimeMillis() % 900) * 0.4f;
+            c.drawArc(cx - r, cy - r, cx + r, cy + r, a, 270, false, paint);
+            paint.setStyle(Paint.Style.FILL);
+            if (isShown()) postInvalidateOnAnimation();
+            return;
+        }
         if (icon != null) {
             float h = Math.min(17 * d, getHeight() * 0.58f), w = h * icon.getIntrinsicWidth() / icon.getIntrinsicHeight();
             if (w > 24 * d) { h *= 24 * d / w; w = 24 * d; }

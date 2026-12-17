@@ -1,10 +1,10 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.86** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.87** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
-État au 17/12 au soir, 1.2.86 en ligne, **lot A fait**, suite = lot B. Vu en passant pour B1 : avec l'Horloge Samsung, la pilule montre l'icône du minuteur mais pas le temps restant. Les quatre chantiers d'avant sont faits (Ableton 1.2.82, parité Apple Music / Deezer 1.2.83, rangement 1.2.84, téléphone dans l'îlot 1.2.85). Andy a essayé la torche : elle apparaît.
+État au 17/12 au soir, 1.2.87 en ligne, **lots A et A bis faits**, suite = lots B, C, D à la suite (une version par lot, D1 en dernier et coupé par défaut). Une partie de B1 est déjà là (aperçus, `LiveCard`) : reste l'appel et l'enregistrement à essayer en vrai, l'intensité de la torche, et B2 avec Maps en vrai. Les quatre chantiers d'avant sont faits (Ableton 1.2.82, parité Apple Music / Deezer 1.2.83, rangement 1.2.84, téléphone dans l'îlot 1.2.85). Andy a essayé la torche : elle apparaît.
 
 **Suite : la liste d'Andy du 17/12 au soir, ci-dessous, à valider AVANT Spotify / Tidal / YouTube Music.** Sa raison : « si l'utilisation au quotidien bloque les gens sur leur interface Android, ça peut bloquer tout le reste ». Une version par lot, testée sur l'émulateur, publiée et poussée sans redemander. Il a un Samsung (One UI) : ce qui dépend de One UI ne se valide pas sur l'émulateur Pixel, le dire et lui donner le test à faire.
 
@@ -14,15 +14,15 @@ Dernière version : **1.2.86** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [x] A1. (1.2.86, vérifié sur le S25 d'Andy : la fenêtre restait touchable pendant la fermeture, un toucher ou un défilement dans l'app le rouvrait) **Bug** : îlot ouvert avec une app ouverte en dessous (n'importe laquelle) → il ne veut pas se refermer, le morphing ne se termine pas. Reproduire sur l'émulateur avec une vraie app derrière (toucher dehors, geste retour, glisser vers le haut, touches de volume pendant l'animation). Pistes : `IslandMotion` (`setExpanded`, `tighten`), `IslandVolume` (`aside`, `moveWindow`), `IslandService.checkShade`.
 - [x] A2. (1.2.86, réglages de Mirror › Lecture › « Remplacer l'affichage d'Android », aller-retour vérifié sur le S25 ; reste : appel et enregistrement d'écran, pas recensés) **Pas de doublon avec One UI** : torche, appel, minuteur… s'affichent dans Mirror ET dans One UI (Now Bar, pastilles, notifs). Il faut un écran « Remplacer l'affichage d'Android » qui règle ça en un clic ou au plus près, avec l'accord de la personne (le guidage par accessibilité existe déjà : `IslandService.startGuide`). D'abord recenser ce que One UI affiche pour chaque cas et ce qui peut le masquer. Désactiver dans Mirror = tout remettre comme avant (noter l'état d'origine avant de toucher). Désinstallation : Android n'exécute aucun code d'une app qu'on désinstalle, donc préférer ce qui tombe tout seul avec l'app ; pour le reste, bouton « Remettre comme avant » et le dire.
 
-### Lot A bis : retours d'Andy après essai de la 1.2.86 (à faire avant B, C, D)
-- [ ] L'îlot ne veut toujours pas se fermer par moments, y compris sans aucune app ouverte.
-- [ ] Le geste qui ferme l'îlot fait aussi défiler l'app derrière (feed Insta) : il doit être avalé.
-- [ ] Ouvrir / fermer l'îlot fait sauter la pochette entre Apple Music et Deezer.
-- [ ] Lossless : redétecter et remettre à jour dès qu'on repasse en Wi-Fi.
-- [ ] « Remplacer l'affichage d'Android » : un chargement dans la pilule pendant que ça se fait tout seul.
-- [ ] Minuteur Samsung : le temps restant ne s'affiche pas à droite.
-- [ ] Toucher la pilule ouvre NOTRE aperçu (pas l'app officielle) : minuteur (pause, stop), navigation, torche (éteindre et rallumer). Avance une partie de B1 / B2.
-- [ ] Pendant un enregistrement d'écran, toucher la pilule part sur l'enregistrement : on ne peut plus ouvrir l'îlot.
+### Lot A bis : retours d'Andy après essai de la 1.2.86, faits en 1.2.87
+- [x] L'îlot ne veut toujours pas se fermer par moments, y compris sans aucune app ouverte.
+- [x] Le geste qui ferme l'îlot fait aussi défiler l'app derrière (feed Insta) : il doit être avalé.
+- [x] Ouvrir / fermer l'îlot fait sauter la pochette entre Apple Music et Deezer.
+- [x] Lossless : redétecter et remettre à jour dès qu'on repasse en Wi-Fi.
+- [x] « Remplacer l'affichage d'Android » : un chargement dans la pilule pendant que ça se fait tout seul.
+- [x] Minuteur Samsung : le temps restant ne s'affiche pas à droite.
+- [x] Toucher la pilule ouvre NOTRE aperçu (pas l'app officielle) : minuteur (pause, stop), navigation, torche (éteindre et rallumer). Avance une partie de B1 / B2.
+- [x] Pendant un enregistrement d'écran, toucher la pilule part sur l'enregistrement : on ne peut plus ouvrir l'îlot.
 
 ### Lot B : ouvrir l'îlot sur ce qui se passe
 - [ ] B1. Une vue ouverte par activité, de la même famille que le lecteur : **appel** (qui, durée, raccrocher, micro coupé, haut-parleur, via les boutons de la notification), **torche** (éteindre, intensité si le téléphone le permet : `turnOnTorchWithStrengthLevel`), **minuteur / chrono** (pause, arrêt), **enregistrement** (arrêter).
@@ -48,6 +48,12 @@ Dernière version : **1.2.86** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 Tester l'Android sans le téléphone : AVD `Pixel_10` (`~/Library/Android/sdk/emulator/emulator -avd Pixel_10 -port 5554 -no-window -no-audio`), activer `app.aurare.island/.IslandService` en accessibilité (le remettre à `null` puis l'activer après chaque install), `am start -n app.aurare.island/.MainActivity --es demo mac --ez playing true`, toucher en 540,72 pour ouvrir l'îlot, secousse par `adb emu sensor set acceleration 30:5:5`. Appel : `adb emu gsm call 5551234` puis `adb emu gsm accept 5551234`. Les builds de test patchés se restaurent avant de commiter.
 
 ## À tester par Andy
+
+1.2.87 (lot A bis) :
+- [ ] Îlot ouvert sur Insta, glisser en dehors → il se ferme, le feed ne bouge pas. Îlot ouvert, rentrer à l'accueil → il se ferme.
+- [ ] Ouvrir et fermer l'îlot plusieurs fois, rien en lecture → la pochette ne change pas.
+- [ ] Minuteur → le temps dans la pilule ; toucher → Annuler / Pause. Torche → toucher → éteindre, rallumer.
+- [ ] Passer de la 4G au Wi-Fi avec Apple Music → « Lossless » revient (pas essayé ; Apple peut attendre le morceau suivant).
 
 1.2.86 (lot A) :
 - [ ] Îlot ouvert sur une app, toucher dehors et continuer tout de suite à scroller → il se referme et reste fermé.

@@ -34,7 +34,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Boutons de volume pour le son du Mac ; quand c'est le téléphone qui joue, les touches de volume du Mac règlent le téléphone (avec les alertes de volume de Mirror activées). La barre de volume Android passe au-dessus de l'îlot.
 - Notifications synchronisées avec le Mac, agenda du jour, fichiers reçus du Mac.
 - Pause quand le micro du téléphone s'ouvre ou quand une vidéo joue avec le son.
-- Ce qui se passe sur le téléphone s'affiche dans la pilule, comme sur un iPhone : appel et sa durée, minuteur, chrono, enregistrement, distance du GPS, partage de connexion, lampe torche (un toucher l'éteint) ; et quelques secondes : charge, silencieux ou vibreur, écouteurs branchés. En test.
+- Ce qui se passe sur le téléphone s'affiche dans la pilule, comme sur un iPhone : appel et sa durée, minuteur, chrono, enregistrement, distance du GPS, partage de connexion, lampe torche ; un toucher ouvre l'îlot sur un aperçu avec les boutons (pause ou annuler un minuteur, éteindre et rallumer la torche) ; et quelques secondes : charge, silencieux ou vibreur, écouteurs branchés. En test.
 - Samsung : « Remplacer l'affichage d'Android », un interrupteur qui enlève les pastilles de One UI en double avec l'îlot (torche, minuteur, chrono, Maps, lecteur) et remet tout comme avant quand on le désactive. En test.
 - Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.
 

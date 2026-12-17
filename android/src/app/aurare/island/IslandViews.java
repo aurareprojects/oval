@@ -64,7 +64,7 @@ abstract class IslandViews extends IslandVolume {
                     // Sur les notifications ou l'agenda, monter et descendre fait défiler leur liste.
                     if (Math.abs(dy) > dp(14) && Math.abs(dy) > Math.abs(dx) * 1.5f) return !away;
                     // De côté : le lecteur glisse, même parti d'un bouton. Jamais parti de la barre de lecture.
-                    return page == 0 && Math.abs(dx) > dp(16) && Math.abs(dx) > Math.abs(dy) * 1.5f && (away || !onProgress());
+                    return page == 0 && !card.on() && Math.abs(dx) > dp(16) && Math.abs(dx) > Math.abs(dy) * 1.5f && (away || !onProgress());
                 }
                 return false;
             }
@@ -95,10 +95,10 @@ abstract class IslandViews extends IslandVolume {
         pill.addView(liveView, new FrameLayout.LayoutParams(-1, -1));
         island.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pill.setOnClickListener(v -> {
-            // Sans musique en cours, toucher va droit à ce que la pilule montre (l'appel, le minuteur ; la torche s'éteint).
+            // La pilule montre un minuteur, un trajet, la torche… : l'îlot s'ouvre sur son aperçu. Sinon, sur le lecteur.
             Live.Item shownLive = liveItem;
-            if (shownLive != null && shownLive.kind != null && last != null && (last.live || !last.playing)) { Live.tap(shownLive); return; }
-            if (last != null && last.live) return;
+            if (shownLive != null && shownLive.kind != null) card.show(shownLive);
+            else if (last != null && last.live) return;
             if (expanded && open < 0.05f) expanded = false;     // état resté de travers : un toucher doit toujours ouvrir
             setExpanded(true);
         });
@@ -302,7 +302,7 @@ abstract class IslandViews extends IslandVolume {
                 if (action == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); sliding = false; }
                 float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                 // De côté, le lecteur suit le doigt : notifications à gauche, agenda à droite, dans la même bulle.
-                if (action == MotionEvent.ACTION_MOVE && !sliding && page == 0 && notif == null && !drop.on()
+                if (action == MotionEvent.ACTION_MOVE && !sliding && page == 0 && notif == null && !drop.on() && !card.on()
                         && Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.5f && (pager.away() || !onProgress())) {
                     sliding = true;
                     notifs.refresh();
@@ -318,12 +318,13 @@ abstract class IslandViews extends IslandVolume {
                 }
                 if (action == MotionEvent.ACTION_UP) {
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
-                    if (vertical && dy > dp(36) && pagesOn() && page == 0 && !pager.away() && !drop.on()) setPage(1);   // vers le bas : « À suivre »
+                    if (vertical && dy > dp(36) && pagesOn() && page == 0 && !pager.away() && !drop.on() && !card.on()) setPage(1);   // vers le bas : « À suivre »
                     else if (vertical && -dy > dp(36)) { if (page == 1) setPage(0); else setExpanded(false); }
                 }
                 return true;
             }
         });
+        card = new LiveCard(ctx, box, () -> setExpanded(false), () -> { if (expanded) { loosen(); fixWindow(true); settle(); } setOpen(open); });
         if (lastQueue != null) upNext.queue(lastQueue);
         setOpen(0);
     }

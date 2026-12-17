@@ -29,6 +29,8 @@ final class Live {
 
     /** Une chose à montrer dans la pilule : une icône à gauche de la caméra, quelques caractères à droite. */
     static final class Item {
+        android.app.Notification note;      // sa notification : textes et boutons de l'aperçu (voir LiveCard)
+        boolean spin;                       // « Mirror travaille » : une roue à la place du texte
         LiveRules.Kind kind;            // null : un message bref (charge, silencieux…)
         String icon, text = "";
         int color;
@@ -49,7 +51,7 @@ final class Live {
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final Map<String, Item> notes = new HashMap<>();      // par clé de notification
-    private static Item torch, hotspot, flash;
+    private static Item torch, hotspot, flash, work;
     private static long flashUntil;
     private static Context ctx;
     private static String torchId;
@@ -65,6 +67,7 @@ final class Live {
     /** Ce que la pilule doit montrer maintenant, ou `null`. */
     static Item current() {
         if (ctx == null || !enabled(ctx)) return null;
+        if (work != null) return work;
         if (flash != null && SystemClock.elapsedRealtime() < flashUntil) return flash;
         Item best = null;
         for (Item i : notes.values()) if (best == null || i.kind.ordinal() < best.kind.ordinal() || (i.kind == best.kind && i.posted > best.posted)) best = i;
@@ -88,20 +91,41 @@ final class Live {
         main.postDelayed(tell, FLASH_MS + 60);
     }
 
-    /** Toucher la pilule : la torche s'éteint, le reste ouvre son app. */
-    static void tap(Item item) {
-        if (item == null) return;
-        if (item.kind == LiveRules.Kind.TORCH) {
-            try { ctx.getSystemService(CameraManager.class).setTorchMode(torchId, false); } catch (Exception ignored) { }
-            return;
+    /** Une roue dans la pilule pendant que Mirror fait quelque chose tout seul (voir OneUi). */
+    static void working(boolean on) {
+        work = null;
+        if (on) {
+            work = new Item();
+            work.icon = "";
+            work.color = WHITE;
+            work.spin = true;
         }
-        if (item.open == null) return;
+        changed();
+    }
+
+    /** Ce qui est en cours de ce genre-là, ou `null` : l'aperçu ouvert se tient à jour avec. */
+    static Item find(LiveRules.Kind kind) {
+        if (kind == LiveRules.Kind.TORCH) return torch;
+        if (kind == LiveRules.Kind.HOTSPOT) return hotspot;
+        Item best = null;
+        for (Item i : notes.values()) if (i.kind == kind && (best == null || i.posted > best.posted)) best = i;
+        return best;
+    }
+
+    static void setTorch(boolean on) {
+        if (ctx == null || torchId == null) return;
+        try { ctx.getSystemService(CameraManager.class).setTorchMode(torchId, on); } catch (Exception ignored) { }
+    }
+
+    /** Un bouton de l'aperçu : celui de la notification, ou « ouvrir l'app ». */
+    static void send(PendingIntent intent) {
+        if (intent == null || ctx == null) return;
         try {
             if (Build.VERSION.SDK_INT >= 34) {
                 android.app.ActivityOptions options = android.app.ActivityOptions.makeBasic();
                 options.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-                item.open.send(ctx, 0, null, null, null, null, options.toBundle());
-            } else item.open.send();
+                intent.send(ctx, 0, null, null, null, null, options.toBundle());
+            } else intent.send();
         } catch (PendingIntent.CanceledException ignored) {
         }
     }
@@ -130,12 +154,15 @@ final class Live {
         boolean chrono = x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), down = x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN);
         LiveRules.Kind kind = LiveRules.of(sbn.getPackageName(), n.category, n.getChannelId(), sbn.isOngoing(), chrono, down,
                 x.containsKey(Notification.EXTRA_MEDIA_SESSION));
-        if (kind == null) { notes.remove(sbn.getKey()); return; }
+        // Le « résumé » d'un groupe (Samsung en met un sur son minuteur) n'a ni temps ni boutons : c'est sa voisine qu'on veut.
+        if (kind == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) { notes.remove(sbn.getKey()); return; }
         Item i = new Item();
         i.kind = kind;
         i.open = n.contentIntent != null ? n.contentIntent : n.fullScreenIntent;
         i.posted = sbn.getPostTime();
+        i.note = n;
         if (chrono && n.when > 0) { i.when = n.when; i.down = down; }
+        else if (kind == LiveRules.Kind.TIMER || kind == LiveRules.Kind.STOPWATCH) samsungClock(i, n);
         String sort = n.getSortKey();
         long left = kind == LiveRules.Kind.TIMER ? LiveRules.timerLeft(sort) : -1;
         if (left >= 0 && i.when == 0) {
@@ -153,6 +180,38 @@ final class Live {
                 i.text = LiveRules.distance(x.getCharSequence(Notification.EXTRA_TITLE) + " " + x.getCharSequence(Notification.EXTRA_TEXT));
         }
         notes.put(sbn.getKey(), i);
+    }
+
+    /** L'Horloge de Samsung ne déclare pas son compteur : il est dans la petite vue qu'elle prépare pour le Now Bar. */
+    private static void samsungClock(Item i, Notification n) {
+        if (ctx == null) return;
+        android.os.Parcelable p = n.extras.getParcelable("android.ongoingActivityNoti.chronometerRemoteView");
+        if (!(p instanceof android.widget.RemoteViews)) return;
+        try {
+            android.widget.Chronometer c = chronometerIn(((android.widget.RemoteViews) p).apply(ctx, new android.widget.FrameLayout(ctx)));
+            if (c == null) return;
+            boolean paused = false;
+            if (n.actions != null) for (Notification.Action a : n.actions)
+                if (String.valueOf(a.title).matches("(?i)reprendre|resume")) paused = true;
+            long ahead = c.getBase() - SystemClock.elapsedRealtime();
+            if (paused) i.text = String.valueOf(c.getText());
+            else {
+                i.when = System.currentTimeMillis() + ahead;
+                i.down = i.kind == LiveRules.Kind.TIMER;
+            }
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private static android.widget.Chronometer chronometerIn(android.view.View v) {
+        if (v instanceof android.widget.Chronometer) return (android.widget.Chronometer) v;
+        if (!(v instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup g = (android.view.ViewGroup) v;
+        for (int k = 0; k < g.getChildCount(); k++) {
+            android.widget.Chronometer c = chronometerIn(g.getChildAt(k));
+            if (c != null) return c;
+        }
+        return null;
     }
 
     // --- Ce que le système annonce sans notification ------------------------------------------------
@@ -236,7 +295,7 @@ final class Live {
         ctx.getSystemService(CameraManager.class).unregisterTorchCallback(lamp);
         ctx.getSystemService(AudioManager.class).unregisterAudioDeviceCallback(ears);
         ctx = null;
-        torch = hotspot = flash = null;
+        torch = hotspot = flash = work = null;
         earsKnown = false;
         notes.clear();
     }

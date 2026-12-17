@@ -39,6 +39,9 @@ final class Tr {
         add("Je n'ai pas pu finir. Réessaie, sans toucher l'écran le temps que ça se fasse.", "I couldn't finish. Try again, without touching the screen while it works.");
         add("C'est fait : Mirror remplace l'affichage d'Android", "Done: Mirror replaces Android's display");
         add("C'est remis comme avant", "Everything is back as it was");
+        add("Minuteur", "Timer"); add("Chrono", "Stopwatch"); add("Appel", "Call"); add("Enregistrement", "Recording"); add("Itinéraire", "Directions");
+        add("Partage de connexion", "Hotspot"); add("Lampe torche", "Flashlight"); add("Allumée", "On"); add("Éteinte", "Off");
+        add("Allumer", "Turn on"); add("Éteindre", "Turn off");
         add("Silence", "Silent"); add("Vibreur", "Vibrate"); add("Sonnerie", "Ring");
         add("Une mise à jour de Mirror attend ton accord", "A Mirror update needs your OK");
         add("La réponse n'est pas partie", "The reply wasn't sent");

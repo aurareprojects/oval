@@ -110,6 +110,7 @@ final class OneUi {
                 finish(true);
                 return;
             }
+            Live.working(true);
             service.listen(true);        // sans ça, Android nous rend une page figée : rien ne bouge après un défilement
             until = SystemClock.elapsedRealtime() + 40_000;
             main.postDelayed(this, 1500);
@@ -158,6 +159,7 @@ final class OneUi {
         void finish(boolean ok) {
             running = false;
             service.listen(false);
+            Live.working(false);
             SharedPreferences.Editor edit = prefs(service).edit();
             if (replace) edit.putBoolean("replace.system", ok);
             else if (ok) edit.putBoolean("replace.system", false).remove("replace.rows");

@@ -168,6 +168,7 @@ abstract class IslandBase {
     VolumeGauge gauge, inlineGauge;
     View tagLine;
     DropZone drop;
+    LiveCard card;              // l'aperçu d'un minuteur, d'un trajet, de la torche… à la place du lecteur
     LiveView liveView;
     Live.Item liveItem;
     Now liveNow;

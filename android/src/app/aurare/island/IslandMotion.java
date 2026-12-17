@@ -33,7 +33,7 @@ abstract class IslandMotion extends IslandDraw {
 
     /** Secoué, îlot ouvert : le lecteur laisse sa place à « Envoyer au Mac ». */
     void showDrop() {
-        if (!expanded || notif != null) return;
+        if (!expanded || notif != null || card.on()) return;
         if (drop.on()) { drop.hide(); return; }
         if (typing) upNext.hideKeyboard();
         closeDevices();
@@ -63,7 +63,7 @@ abstract class IslandMotion extends IslandDraw {
             upNext.reset();
             setTyping(false);
             queueSpring.to(0, .36f, .9f, null);
-        } else if (upNext.resumeSearch() && pagesOn()) {
+        } else if (!card.on() && upNext.resumeSearch() && pagesOn()) {
             host.post(() -> setPage(1));
         }
         if (value && last != null && last.mac) {
@@ -84,6 +84,7 @@ abstract class IslandMotion extends IslandDraw {
                 box.setVisibility(View.INVISIBLE);
                 drop.reset();
                 pager.reset();
+                card.hide();
                 fixWindow(false);
             } else {
                 settle();

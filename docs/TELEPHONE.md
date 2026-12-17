@@ -3,7 +3,8 @@
 Code : `Live` (écoute), `LiveRules` (tri, pur et testé), `LiveView` (dessin dans la pilule).
 Une icône à gauche de la caméra, un compteur ou un mot à droite. Si deux choses sont en cours, l'ordre est :
 appel, minuteur, chrono, enregistrement, GPS, partage de connexion, torche. Un message bref passe devant 2,6 s.
-Sans musique en cours, toucher la pilule ouvre l'app concernée ; avec de la musique, ça ouvre le lecteur.
+Toucher la pilule ouvre l'îlot sur un aperçu de ce qui est en cours (`LiveCard`) : compteur, boutons de la notification de l'app, « Ouvrir » ; la torche s'éteint et se rallume. Depuis la 1.2.87.
+L'Horloge de Samsung ne déclare pas son compteur : il est lu dans la vue de son Now Bar (`Live.samsungClock`), et sa notification « résumé de groupe » est ignorée.
 
 | Quoi | Dans l'îlot | Toucher | D'où on le sait | Essayé |
 |---|---|---|---|---|

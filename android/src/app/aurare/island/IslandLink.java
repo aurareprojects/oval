@@ -222,7 +222,7 @@ abstract class IslandLink extends IslandBase {
     Now current() {
         if (fileNow != null) return fileNow;
         Now music = currentMusic();
-        if (music != null || calibrating || Live.current() == null) return music;
+        if (music != null || calibrating || (Live.current() == null && (card == null || !card.on()))) return music;
         // Pas de musique, mais un appel, un minuteur, la torche… : la pilule apparaît pour ça.
         if (liveNow == null) { liveNow = new Now(); liveNow.live = true; }
         return liveNow;
@@ -230,7 +230,10 @@ abstract class IslandLink extends IslandBase {
 
     /** Quelque chose a commencé ou fini sur le téléphone (voir Live). */
     void liveChanged() {
-        if (expanded) return;
+        if (expanded) {
+            if (card != null && card.on()) card.update();
+            return;
+        }
         refresh();
     }
 
