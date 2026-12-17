@@ -85,15 +85,17 @@ final class Live {
         main.post(tell);
     }
 
-    private static void flash(String icon, String text, int color) {
+    private static void flash(String icon, String text, int color) { flash(icon, text, color, FLASH_MS); }
+
+    private static void flash(String icon, String text, int color, long ms) {
         Item i = new Item();
         i.icon = icon;
         i.text = text;
         i.color = color;
         flash = i;
-        flashUntil = SystemClock.elapsedRealtime() + FLASH_MS;
+        flashUntil = SystemClock.elapsedRealtime() + ms;
         changed();
-        main.postDelayed(tell, FLASH_MS + 60);
+        main.postDelayed(tell, ms + 60);
     }
 
     /** Une roue dans la pilule pendant que Mirror fait quelque chose tout seul (voir OneUi). */
@@ -157,7 +159,19 @@ final class Live {
     }
 
     static void removed(StatusBarNotification sbn) {
-        if (sbn != null && notes.remove(sbn.getKey()) != null) changed();
+        Item gone = sbn == null ? null : notes.remove(sbn.getKey());
+        if (gone == null) return;
+        // Un trajet qui se termine à destination : un petit mot de fin, avant que la pilule disparaisse.
+        if (gone.kind == LiveRules.Kind.NAVIGATION && arrived(gone)) flash("sym_location_north_fill", Tr.t("Arrivé"), BLUE, 5000);
+        changed();
+    }
+
+    private static boolean arrived(Item nav) {
+        if (nav.note == null) return false;
+        String words = nav.note.extras.getCharSequence(Notification.EXTRA_TITLE) + " " + nav.note.extras.getCharSequence(Notification.EXTRA_TEXT);
+        if (words.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(arriv|destination|you.?ve reached|vous y êtes).*")) return true;
+        String d = LiveRules.distance(words);
+        return d.endsWith(" m") && Double.parseDouble(d.substring(0, d.length() - 2).replace(',', '.')) <= 150;
     }
 
     private static void read(StatusBarNotification sbn) {
@@ -183,6 +197,12 @@ final class Live {
         }
         switch (kind) {
             case CALL: i.icon = "sym_phone_fill"; i.color = GREEN; break;
+            case ALARM:
+                i.icon = "sym_timer";
+                i.color = RED;
+                CharSequence ring = x.getCharSequence(Notification.EXTRA_TITLE);
+                i.text = ring == null || String.valueOf(ring).matches("(?i)minuteur|timer") ? Tr.t("Terminé") : ring.toString();
+                break;
             case TIMER: i.icon = "sym_timer"; i.color = ORANGE; break;
             case STOPWATCH: i.icon = "sym_stopwatch_fill"; i.color = ORANGE; break;
             case RECORD: i.icon = "sym_record_circle"; i.color = RED; break;

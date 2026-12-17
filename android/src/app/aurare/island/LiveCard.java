@@ -223,6 +223,7 @@ final class LiveCard {
         // Fini : sa page part (sauf la torche, qui reste éteinte pour pouvoir la rallumer). Si on la regarde, elle s'efface
         // en douceur pendant qu'on glisse vers le lecteur ; sinon elle part tout de suite.
         boolean changed = false, leaving = false;
+        LiveRules.Kind urgent = null;          // un appel ou un minuteur qui sonne arrive : on y va tout de suite
         for (int i = pages.size() - 1; i >= 0; i--) {
             Object k = pages.get(i);
             if (!(k instanceof LiveRules.Kind) || k == LiveRules.Kind.TORCH || Live.find((LiveRules.Kind) k) != null || dying.contains(k)) continue;
@@ -234,6 +235,7 @@ final class LiveCard {
             for (int i = 0; i < pages.size(); i++) if (pages.get(i) instanceof LiveRules.Kind && ((LiveRules.Kind) pages.get(i)).ordinal() > k.ordinal()) { to = i; break; }
             pages.add(to, k);
             changed = true;
+            if (k == LiveRules.Kind.ALARM || k == LiveRules.Kind.CALL) urgent = k;
         }
         int to = pages.indexOf(shownPage);
         if (to < 0) {                       // la page où on était est partie, sans lecteur pour la remplacer
@@ -245,7 +247,19 @@ final class LiveCard {
         else if (!dying.isEmpty()) at = to;
         for (Object k : pages) if (k instanceof LiveRules.Kind && !dying.contains(k)) drawPage(page((LiveRules.Kind) k), false);
         if (leaving) leave();
+        else if (urgent != null && !dying.contains(urgent)) goTo(pages.indexOf(urgent));
         sync();
+    }
+
+    private void goTo(int index) {
+        if (index < 0) return;
+        if (slide != null) slide.cancel();
+        at = index;
+        slide = ValueAnimator.ofFloat(pos, index);
+        slide.setDuration(380);
+        slide.setInterpolator(new DecelerateInterpolator(1.8f));
+        slide.addUpdateListener(a -> { pos = (Float) a.getAnimatedValue(); sync(); });
+        slide.start();
     }
 
     /** Glisse vers le lecteur ; la page finie s'efface en chemin, puis disparaît de la liste. */
@@ -400,6 +414,7 @@ final class LiveCard {
         String symbol;
         switch (p.kind) {
             case CALL: name = "Appel"; symbol = "sym_phone_fill"; color = 0xFF30D158; break;
+            case ALARM: name = "Minuteur terminé"; symbol = "sym_timer"; color = 0xFFFF453A; break;
             case TIMER: name = "Minuteur"; symbol = "sym_timer"; color = 0xFFFF9F0A; break;
             case STOPWATCH: name = "Chrono"; symbol = "sym_stopwatch_fill"; color = 0xFFFF9F0A; break;
             case RECORD: name = "Enregistrement"; symbol = "sym_record_circle"; color = 0xFFFF453A; break;
@@ -415,7 +430,9 @@ final class LiveCard {
         if (n != null) {
             CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE), x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
             // Un trajet : la distance en titre, la rue dessous. Un appel : la personne.
-            if ((p.kind == LiveRules.Kind.NAVIGATION || p.kind == LiveRules.Kind.CALL || p.kind == LiveRules.Kind.RECORD) && t != null && t.length() > 0) name = t.toString();
+            boolean named = p.kind == LiveRules.Kind.NAVIGATION || p.kind == LiveRules.Kind.CALL || p.kind == LiveRules.Kind.RECORD
+                    || (p.kind == LiveRules.Kind.ALARM && t != null && !t.toString().matches("(?i)minuteur|timer"));
+            if (named && t != null && t.length() > 0) name = t.toString();
             if (p.kind != LiveRules.Kind.TIMER && p.kind != LiveRules.Kind.STOPWATCH && x != null) line = x.toString();
             // Un trajet : la ligne d'arrivée (heure, durée, distance restante) que Maps met en sous-texte.
             CharSequence sub = n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT);
@@ -425,7 +442,7 @@ final class LiveCard {
         p.title.setSingleLine(p.kind != LiveRules.Kind.NAVIGATION);
         p.detail.setText(line);
         p.detail.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
-        p.time.setVisibility(p.kind == LiveRules.Kind.NAVIGATION || p.kind == LiveRules.Kind.TORCH || p.kind == LiveRules.Kind.HOTSPOT ? View.GONE : View.VISIBLE);
+        p.time.setVisibility(p.kind == LiveRules.Kind.NAVIGATION || p.kind == LiveRules.Kind.ALARM || p.kind == LiveRules.Kind.TORCH || p.kind == LiveRules.Kind.HOTSPOT ? View.GONE : View.VISIBLE);
         p.time.setTextColor(color);
         p.root.removeCallbacks(p.tick);
         p.tick.run();
@@ -458,6 +475,21 @@ final class LiveCard {
                 p.torchBg = (GradientDrawable) p.torchButton.getBackground();
             }
             torchLook(p, lit, !fresh);
+        } else if (p.kind == LiveRules.Kind.ALARM) {
+            if (!sig.toString().equals(p.drawn)) {
+                p.drawn = sig.toString();
+                p.buttons.removeAllViews();
+                // L'Horloge n'offre ces boutons que dans sa bannière : on les touche pour la personne. Sinon, on ouvre l'app.
+                final Live.Item from = p.item;
+                button(p, Tr.t("Arrêter"), 0xFFFF453A, () -> {
+                    IslandService s = IslandService.instance;
+                    if (s == null || !s.press("^(ignorer|dismiss|arrêter|stop|fermer)")) { if (from != null) Live.send(from.open); }
+                });
+                button(p, Tr.t("Redémarrer"), 0, () -> {
+                    IslandService s = IslandService.instance;
+                    if (s != null) s.press("(red[ée]mar|restart|reporter|snooze|répéter)");
+                });
+            }
         } else if (!sig.toString().equals(p.drawn)) {
             p.drawn = sig.toString();
             p.buttons.removeAllViews();

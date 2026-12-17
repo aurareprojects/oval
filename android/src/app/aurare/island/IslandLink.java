@@ -230,6 +230,17 @@ abstract class IslandLink extends IslandBase {
 
     /** Quelque chose a commencé ou fini sur le téléphone (voir Live). */
     void liveChanged() {
+        // Un minuteur qui sonne : l'îlot s'ouvre dessus, avec « Arrêter » (comme la Dynamic Island d'un iPhone).
+        Live.Item ring = Live.find(LiveRules.Kind.ALARM);
+        if (ring == null) ringing = false;
+        else if (!ringing && card != null) {
+            ringing = true;
+            if (!expanded) {
+                card.show(ring);
+                setExpanded(true);
+                return;
+            }
+        }
         if (expanded) {
             if (card != null) card.update();
             return;

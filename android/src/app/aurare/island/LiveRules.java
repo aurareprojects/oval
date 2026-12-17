@@ -8,7 +8,7 @@ final class LiveRules {
     private LiveRules() { }
 
     /** Dans l'ordre de priorité : si deux choses sont en cours, la première de la liste est montrée. */
-    enum Kind { CALL, TIMER, STOPWATCH, RECORD, NAVIGATION, HOTSPOT, TORCH }
+    enum Kind { CALL, ALARM, TIMER, STOPWATCH, RECORD, NAVIGATION, HOTSPOT, TORCH }
 
     /**
      * À quoi correspond une notification, d'après ce qu'elle déclare. `null` : rien pour l'îlot.
@@ -21,6 +21,8 @@ final class LiveRules {
         // L'Horloge de Google ne marque pas son minuteur « en cours » : son canal suffit.
         if (!ongoing && !(clockApp && (chan.equals("timers") || chan.equals("stopwatch")))) return null;
         if (cat.equals("call")) return Kind.CALL;
+        // Un minuteur ou un réveil qui sonne (Samsung : canal « firing »), sans compteur : c'est à nous de proposer Arrêter.
+        if (clockApp && chan.contains("firing") && !chrono) return Kind.ALARM;
         if (cat.equals("navigation")) return Kind.NAVIGATION;
         boolean clock = app.contains("deskclock") || app.contains("clockpackage") || app.endsWith(".clock");
         if (cat.equals("stopwatch") || (clock && chan.contains("stopwatch"))) return Kind.STOPWATCH;

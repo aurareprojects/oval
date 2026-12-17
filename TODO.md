@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.90** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -48,6 +48,12 @@ Dernière version : **1.2.90** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 Tester l'Android sans le téléphone : AVD `Pixel_10` (`~/Library/Android/sdk/emulator/emulator -avd Pixel_10 -port 5554 -no-window -no-audio`), activer `app.aurare.island/.IslandService` en accessibilité (le remettre à `null` puis l'activer après chaque install), `am start -n app.aurare.island/.MainActivity --es demo mac --ez playing true`, toucher en 540,72 pour ouvrir l'îlot, secousse par `adb emu sensor set acceleration 30:5:5`. Appel : `adb emu gsm call 5551234` puis `adb emu gsm accept 5551234`. Les builds de test patchés se restaurent avant de commiter.
 
 ## À tester par Andy
+
+1.2.91 (fins d'activité) :
+- [ ] Minuteur qui sonne : l'îlot s'ouvre tout seul sur « Minuteur terminé » avec Arrêter / Redémarrer (essayé sur le S25 avec un minuteur de 10 s : Arrêter coupe la sonnerie). Ça marche en touchant les boutons de la bannière de l'Horloge à ta place ; si One UI change cette bannière, Arrêter ouvre l'Horloge. Réveil : même carte, pas essayé.
+- [ ] Fin de trajet Maps : « Arrivé » dans la pilule pendant 5 s si la notification disparaît à destination (texte « arrivé » ou moins de 150 m). Pas essayé avec un vrai trajet.
+- [ ] Mac : les pilules du bas ne collent plus au lecteur (l'îlot ouvert est 10 pt plus haut).
+- Idée suivante, pas faite : un mot de fin pour les autres activités (appel terminé avec sa durée, enregistrement sauvegardé), à voir au lot B.
 
 1.2.90 (Mac comme Android, retours du 17/12) :
 - [ ] **Mac** : îlot ouvert, glisser à deux doigts (ou à la souris) de côté : notifications ◂ lecteur ▸ agenda, l'îlot ne s'élargit plus, plus de geste au bord ; au bout, ça s'étire et rebondit. Sur la pochette, glisser change toujours de morceau. Ça n'a été vu qu'en images (snapshots), pas au trackpad : me dire si la détection du glissé est bonne.

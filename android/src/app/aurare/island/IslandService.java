@@ -259,6 +259,41 @@ public class IslandService extends AccessibilityService {
         if (found == null) hideFrame(); else showFrame(found);
     }
 
+    /**
+     * Appuie sur un bouton d'une app d'horloge ou du système (ce qu'elle affiche quand un minuteur sonne), à la place
+     * de la personne. Vrai si un bouton a été trouvé et touché.
+     */
+    boolean press(String regex) {
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile(regex, java.util.regex.Pattern.CASE_INSENSITIVE);
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                AccessibilityNodeInfo root = w.getRoot();
+                if (root == null) continue;
+                String pkg = String.valueOf(root.getPackageName());
+                try {
+                    if (!(pkg.contains("clock") || pkg.contains("deskclock") || pkg.equals("com.android.systemui"))) continue;
+                    if (click(root, p)) return true;
+                } finally {
+                    root.recycle();
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return false;
+    }
+
+    private boolean click(AccessibilityNodeInfo n, java.util.regex.Pattern p) {
+        if (n == null) return false;
+        CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+        if (t != null && t.length() < 24 && p.matcher(t).find()) {
+            AccessibilityNodeInfo hit = n;
+            for (int i = 0; i < 4 && hit != null && !hit.isClickable(); i++) hit = hit.getParent();
+            if (hit != null && hit.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) if (click(n.getChild(i), p)) return true;
+        return false;
+    }
+
     /** Cherche la ligne dont le titre contient `word` ; renvoie le cadre de la ligne entière. */
     private Rect find(AccessibilityNodeInfo root, String word) {
         List<AccessibilityNodeInfo> hits = root.findAccessibilityNodeInfosByText(word);

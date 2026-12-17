@@ -10,7 +10,7 @@ enum Theme {
 
     // Étendu.
     static let expandedWidth: CGFloat = 372
-    static let expandedExtraHeight: CGFloat = 148   // sous l'encoche
+    static let expandedExtraHeight: CGFloat = 158   // sous l'encoche
     static let fromHeight: CGFloat = 24             // « Lecture depuis… », au-dessus du titre
     static let calendarWidth: CGFloat = 270         // l'agenda, qui s'ajoute à droite du lecteur (l'îlot s'élargit)
     static let notifWidth: CGFloat = 280            // les notifications, qui s'ajoutent à gauche du lecteur

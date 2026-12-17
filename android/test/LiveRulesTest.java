@@ -8,6 +8,7 @@ public class LiveRulesTest {
         is(CALL, LiveRules.of("com.whatsapp", "call", "voip", true, false, false, false), "appel WhatsApp");
         is(null, LiveRules.of("com.google.android.dialer", "call", "missed", false, false, false, false), "appel manqué");
         is(TIMER, LiveRules.of("com.google.android.deskclock", "", "Firing", true, true, true, false), "minuteur à compteur");
+        is(ALARM, LiveRules.of("com.sec.android.app.clockpackage", "alarm", "notification_channel_firing_alarm_and_timer_in_dex", true, false, false, false), "minuteur ou réveil qui sonne (Samsung)");
         is(TIMER, LiveRules.of("com.google.android.deskclock", "", "Timers", true, false, false, false), "minuteur sans compteur déclaré");
         is(STOPWATCH, LiveRules.of("com.google.android.deskclock", "stopwatch", "x", true, false, false, false), "chrono par catégorie");
         is(STOPWATCH, LiveRules.of("com.google.android.deskclock", "", "Stopwatch", true, true, false, false), "chrono par canal");

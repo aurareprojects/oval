@@ -203,7 +203,7 @@ abstract class IslandBase {
         }
     };
 
-    boolean sliding, cardSliding;
+    boolean sliding, cardSliding, ringing;
 
     CoverSwap swap;
 
