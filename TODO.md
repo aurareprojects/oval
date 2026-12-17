@@ -67,6 +67,8 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 - [ ] **Shuffle et repeat absents sur le téléphone** (Andy, 18/12, Deezer en pause) : Android ne les montre que si l'app déclare une action « shuffle » / « repeat » dans sa session média (`PhoneWatch`, ligne 516) ; Deezer ne la déclare pas toujours (seulement en lecture ?). À regarder avec Deezer en lecture puis en pause ; sinon, les montrer quand même et passer par les touches média ou l'intent de l'app.
 
+- [~] Écouteurs déconnectés : la pilule Android réapparaît avec « Déconnectés » en rouge (1.2.102, fondu + flou) ; pas essayé en vrai, et rien de tel sur le Mac. Andy voulait « quelque chose de stylé » : l'animation reste à soigner (icône qui se barre, par exemple).
+
 ### Lot C : réglages partout
 - [ ] C1. (inventaire fait : `docs/REGLAGES.md`, quatre questions à trancher avec Andy avant de coder) **Mêmes réglages sur le Mac et sur Android, synchronisés, modifiables des deux côtés** (Andy a dit « Windows » en dictant : compris comme Android). Faire l'inventaire des réglages, dire lesquels n'ont de sens que d'un côté. Premier cas : le volume « Décibel » (blanc, orange, rouge tout en haut) n'existe que sur le Mac et ne s'active pas depuis le téléphone. À voir avec : seuil différent quand des écouteurs sont branchés.
 - [ ] C2. (Android n'autorise pas de dessiner sur l'AOD Samsung : proposer un écran de veille `DreamService` pendant la charge, voir `docs/REGLAGES.md`) **Mode Always On Display**, en option, coupé par défaut.

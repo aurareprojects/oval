@@ -396,6 +396,17 @@ final class Live {
 
     private static boolean earsKnown;
     private static final AudioDeviceCallback ears = new AudioDeviceCallback() {
+        /** Des écouteurs qui se déconnectent : la pilule réapparaît un instant avec « Déconnectés », le même fondu que partout. */
+        @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) {
+            if (!earsKnown) return;
+            for (AudioDeviceInfo d : removed) {
+                int t = d.getType();
+                if (!d.isSink() || !(t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLE_HEADSET)) continue;
+                flash("sym_headphones", Tr.t("Déconnectés"), 0xFFFF453A, 3000);
+                return;
+            }
+        }
+
         @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) {
             if (!earsKnown) { earsKnown = true; return; }      // le premier appel liste ce qui était déjà branché
             for (AudioDeviceInfo d : added) {
