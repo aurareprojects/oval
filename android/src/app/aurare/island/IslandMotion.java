@@ -50,6 +50,7 @@ abstract class IslandMotion extends IslandDraw {
         // Déplié, l'écran reste allumé (sinon il s'éteint au bout de quelques secondes, même sur l'écran verrouillé).
         host.setKeepScreenOn(value);
         focus();
+        watchHome(value);
         if (shake == null) shake = new Shake(ctx, host, this::showDrop);
         shake.watch(value);
         if (!value) {
@@ -109,11 +110,38 @@ abstract class IslandMotion extends IslandDraw {
     }
 
     void tighten() {
-        if (!expanded || tight || params == null || !shown) return;
+        if (!expanded || tight || params == null || !shown || blocking()) return;
         tight = true;
         winY = Math.max(expandedTop() - dp(6), 0);
         fixWindow(true);
         setOpen(open);
+    }
+
+    /**
+     * Ouvert, la fenêtre couvre tout l'écran, transparente : le geste qui referme l'îlot est avalé en entier, l'app
+     * derrière ne défile pas. Sauf pendant qu'on écrit (elle recouvrirait le clavier) et pour les cartes qui s'ouvrent seules.
+     */
+    boolean blocking() {
+        return expanded && !typing && notif == null && fileNow == null;
+    }
+
+    /** Ouvert, on écoute « retour à l'accueil » (bouton ou geste) : l'îlot se referme. */
+    void watchHome(boolean on) {
+        if (on == (homeWatch != null)) return;
+        if (!on) {
+            try { ctx.unregisterReceiver(homeWatch); } catch (RuntimeException ignored) { }
+            homeWatch = null;
+            return;
+        }
+        homeWatch = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, android.content.Intent intent) {
+                String reason = String.valueOf(intent.getStringExtra("reason"));
+                if (reason.equals("homekey") || reason.equals("recentapps")) setExpanded(false);
+            }
+        };
+        android.content.IntentFilter f = new android.content.IntentFilter(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(homeWatch, f, Context.RECEIVER_EXPORTED);
+        else ctx.registerReceiver(homeWatch, f);
     }
 
     /** Pleine taille (ouvert ou en cours d'ouverture) ou juste la pilule. */
@@ -134,6 +162,13 @@ abstract class IslandMotion extends IslandDraw {
             params.height = (expandedTop() - winY) + content + dp(10);
         } else {
             params.height = full ? expandedTop() + boxHeight() + listHeight() + dp(40) + edge : WindowManager.LayoutParams.WRAP_CONTENT;
+        }
+        if (full && blocking()) {
+            tight = false;
+            winY = 0;
+            params.y = 0;
+            params.width = screenW();
+            params.height = wm.getMaximumWindowMetrics().getBounds().height();
         }
         if (notif != null) {
             params.width = screenW();
@@ -270,6 +305,7 @@ abstract class IslandMotion extends IslandDraw {
         if (typing == on || params == null) return;
         typing = on;
         focus();
+        if (expanded) { loosen(); fixWindow(true); settle(); setOpen(open); }
     }
 
     /**

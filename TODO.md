@@ -14,6 +14,16 @@ Dernière version : **1.2.86** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [x] A1. (1.2.86, vérifié sur le S25 d'Andy : la fenêtre restait touchable pendant la fermeture, un toucher ou un défilement dans l'app le rouvrait) **Bug** : îlot ouvert avec une app ouverte en dessous (n'importe laquelle) → il ne veut pas se refermer, le morphing ne se termine pas. Reproduire sur l'émulateur avec une vraie app derrière (toucher dehors, geste retour, glisser vers le haut, touches de volume pendant l'animation). Pistes : `IslandMotion` (`setExpanded`, `tighten`), `IslandVolume` (`aside`, `moveWindow`), `IslandService.checkShade`.
 - [x] A2. (1.2.86, réglages de Mirror › Lecture › « Remplacer l'affichage d'Android », aller-retour vérifié sur le S25 ; reste : appel et enregistrement d'écran, pas recensés) **Pas de doublon avec One UI** : torche, appel, minuteur… s'affichent dans Mirror ET dans One UI (Now Bar, pastilles, notifs). Il faut un écran « Remplacer l'affichage d'Android » qui règle ça en un clic ou au plus près, avec l'accord de la personne (le guidage par accessibilité existe déjà : `IslandService.startGuide`). D'abord recenser ce que One UI affiche pour chaque cas et ce qui peut le masquer. Désactiver dans Mirror = tout remettre comme avant (noter l'état d'origine avant de toucher). Désinstallation : Android n'exécute aucun code d'une app qu'on désinstalle, donc préférer ce qui tombe tout seul avec l'app ; pour le reste, bouton « Remettre comme avant » et le dire.
 
+### Lot A bis : retours d'Andy après essai de la 1.2.86 (à faire avant B, C, D)
+- [ ] L'îlot ne veut toujours pas se fermer par moments, y compris sans aucune app ouverte.
+- [ ] Le geste qui ferme l'îlot fait aussi défiler l'app derrière (feed Insta) : il doit être avalé.
+- [ ] Ouvrir / fermer l'îlot fait sauter la pochette entre Apple Music et Deezer.
+- [ ] Lossless : redétecter et remettre à jour dès qu'on repasse en Wi-Fi.
+- [ ] « Remplacer l'affichage d'Android » : un chargement dans la pilule pendant que ça se fait tout seul.
+- [ ] Minuteur Samsung : le temps restant ne s'affiche pas à droite.
+- [ ] Toucher la pilule ouvre NOTRE aperçu (pas l'app officielle) : minuteur (pause, stop), navigation, torche (éteindre et rallumer). Avance une partie de B1 / B2.
+- [ ] Pendant un enregistrement d'écran, toucher la pilule part sur l'enregistrement : on ne peut plus ouvrir l'îlot.
+
 ### Lot B : ouvrir l'îlot sur ce qui se passe
 - [ ] B1. Une vue ouverte par activité, de la même famille que le lecteur : **appel** (qui, durée, raccrocher, micro coupé, haut-parleur, via les boutons de la notification), **torche** (éteindre, intensité si le téléphone le permet : `turnOnTorchWithStrengthLevel`), **minuteur / chrono** (pause, arrêt), **enregistrement** (arrêter).
 - [ ] B2. **Google Maps en temps réel** : flèche de la manœuvre (droite, gauche…), distance, rue, arrivée ; fermé = flèche + distance, ouvert = l'instruction, « Ouvrir Maps », « Quitter ». Source : la notification de navigation (grande icône, textes, actions). À essayer avec Maps en vrai (1.2.85 n'a été testé qu'avec une fausse notif).

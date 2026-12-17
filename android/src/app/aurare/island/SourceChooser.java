@@ -50,7 +50,10 @@ final class SourceChooser {
         if (macThere && macPlays) return Pick.MAC;
         if (phoneThere && phonePlays) return Pick.PHONE;
         if (!macThere && !phoneThere) return Pick.NONE;
-        return expanded || now - pausedSince < IDLE_MS ? (macThere ? Pick.MAC : Pick.PHONE) : Pick.NONE;
+        // Rien ne joue : le même appareil que celui montré îlot fermé (celui du focus, le téléphone faute de choix).
+        // Choisir « le Mac d'abord » seulement déplié faisait changer de morceau à chaque ouverture et fermeture.
+        boolean mac = focusIsMac() ? macThere : !phoneThere;
+        return expanded || now - pausedSince < IDLE_MS ? (mac ? Pick.MAC : Pick.PHONE) : Pick.NONE;
     }
 
     boolean focusIsMac() { return focusMac != null && focusMac; }

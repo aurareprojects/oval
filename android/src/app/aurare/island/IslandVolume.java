@@ -243,6 +243,7 @@ abstract class IslandVolume extends IslandCards {
     void hide(boolean animate) {
         if (!shown) return;
         if (shake != null) shake.watch(false);
+        watchHome(false);
         shown = false;
         expanded = false;
         closing = false;

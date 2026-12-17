@@ -36,6 +36,12 @@ public class SourceChooserTest {
         s.focus(false, 40000);
         eq(s.pick(true, false, false, false, false, 39000, 41000), SourceChooser.Pick.KEEP, "le téléphone s'absente : pas le morceau du Mac");
         eq(s.pick(true, false, false, false, true, 39000, 41000), SourceChooser.Pick.KEEP, "même déplié");
+        // Rien ne joue, personne n'a encore été choisi (app fraîchement lancée), un morceau en pause de chaque côté :
+        // ouvrir ou fermer l'îlot ne doit pas changer de morceau.
+        SourceChooser fresh = new SourceChooser();
+        eq(fresh.pick(true, false, true, false, true, 0, 5000), PH, "sans choix, déplié : le même que fermé");
+        eq(fresh.pick(true, false, true, false, false, 0, 5000), PH, "sans choix, fermé juste après");
+        eq(fresh.pick(true, false, false, false, true, 0, 5000), MAC, "sans choix, le Mac seul");
         System.out.println("SourceChooserTest : " + n + " vérifications OK");
     }
 }

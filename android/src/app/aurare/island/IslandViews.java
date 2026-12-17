@@ -271,6 +271,9 @@ abstract class IslandViews extends IslandVolume {
 
         // Un toucher à côté referme ; un glissé vers le haut aussi.
         host.setOnTouchListener((v, e) -> {
+            // Sans ça, le doigt levé du geste qui vient de fermer était pris pour un toucher sur la pilule : il rouvrait.
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) swallowing = false;
+            else if (swallowing) return true;
             // Fermé, la fenêtre déborde un peu de la pilule : un doigt posé juste à côté l'ouvre aussi
             // (sinon ce toucher était avalé sans rien faire, ni ici ni dans l'app derrière).
             if (!expanded && notif == null && fileNow == null) {
@@ -284,7 +287,11 @@ abstract class IslandViews extends IslandVolume {
                 island.getLocationOnScreen(at);
                 boolean inside = e.getRawX() >= at[0] && e.getRawX() <= at[0] + island.getWidth()
                         && e.getRawY() >= at[1] && e.getRawY() <= at[1] + island.getHeight();
-                if (!inside && notif == null) { if (typing) upNext.hideKeyboard(); else setExpanded(false); }
+                if (!inside && notif == null) {
+                    swallowing = true;
+                    if (typing) upNext.hideKeyboard(); else setExpanded(false);
+                    return true;
+                }
             }
             return false;
         });

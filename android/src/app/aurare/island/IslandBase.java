@@ -240,6 +240,9 @@ abstract class IslandBase {
     final Runnable tightenRun = this::tighten;
 
     Object backCallback;
+    /** Le geste en cours a refermé l'îlot (ou le clavier) : il est avalé jusqu'au doigt levé. */
+    boolean swallowing;
+    android.content.BroadcastReceiver homeWatch;
 
     // Ces messages arrivent dès la connexion, avant que l'îlot ait été construit (pas d'autorisation, ou
     // rien en lecture) : on les retient et on les donne à la page une fois construite.
@@ -305,6 +308,7 @@ abstract class IslandBase {
     abstract void setPage(int value);
     abstract void setTyping(boolean on);
     abstract void focus();
+    abstract void watchHome(boolean on);
     abstract int touchFlag(int flags, boolean covered);
     abstract void feedQueue(Now now);
     abstract void feedPhoneQueue(boolean force);
