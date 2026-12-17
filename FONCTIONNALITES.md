@@ -12,7 +12,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Notifications de messages dans l'îlot : empilées (premier message, « n autres », dernier), réponse depuis l'îlot.
 - Glisser un fichier sur l'îlot : il part sur le téléphone, en Wi-Fi, sans cloud.
 - Alertes : batterie, AirPods, volume, luminosité. Volume général pour les cartes son à molette.
-- Une seule musique à la fois : la dernière lancée gagne, fondus, reprise après une vidéo, pause quand le micro s'ouvre ou quand on lance autre chose.
+- Une seule musique à la fois : la dernière lancée gagne, fondus, reprise après une vidéo, pause quand le micro s'ouvre ou quand on lance autre chose. Un son du système ou d'un utilitaire (Réglages, CleanMyMac…) ne compte pas : il ne coupe rien, Ableton compris.
 - Préférences (dont la langue, français / anglais), icône dans la barre des menus, mises à jour automatiques.
 
 ## Sur le téléphone (Android)

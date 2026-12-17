@@ -1,23 +1,17 @@
+import AppKit
 import CoreAudio
-import Foundation
 
 /// Les apps qui ne s'annoncent pas à macOS (RAW, un aperçu du Finder, QuickTime…) :
 /// on écoute simplement leur niveau, sans toucher au son. Un son qui dure : « lecture » ;
 /// un silence : « pause ». Elles coupent la musique comme une vidéo.
 final class SoundWatch {
-    /// Déjà suivies autrement, ou bruits du système qui ne doivent rien couper.
-    private static let ignored = ["app.aurare.island", "com.apple.systemsoundserverd", "systemsoundserverd",
-                                  "com.apple.audio", "com.apple.accessibility", "com.apple.CoreSpeech",
-                                  "com.apple.siri", "com.apple.assistant", "com.apple.notificationcenterui"]
-    /// Logiciels de musique et de montage. Ils gardent la carte son ouverte (entrée comprise) même sans rien faire,
-    /// et s'arrêtent et repartent sans cesse pendant qu'on travaille.
-    static func studio(_ bundle: String) -> Bool {
-        ["com.ableton.", "com.apple.logic", "com.blackmagic-design."].contains { bundle.lowercased().hasPrefix($0) }
-    }
+    /// Voir SoundRules : ce qui compte comme une lecture.
+    static func studio(_ bundle: String) -> Bool { SoundRules.studio(bundle) }
 
     static func watches(_ bundle: String) -> Bool {
-        !bundle.isEmpty && Player(rawValue: bundle) == nil && bundle != DeezerPilot.bundle
-            && !PagePause.browsers.contains(bundle) && !ignored.contains { bundle.hasPrefix($0) }
+        guard Player(rawValue: bundle) == nil, bundle != DeezerPilot.bundle, !PagePause.browsers.contains(bundle) else { return false }
+        let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
+        return SoundRules.media(bundle, inDock: app.map { $0.activationPolicy == .regular })
     }
 
     /// Les navigateurs s'annoncent pour les vidéos, pas pour un message vocal (Instagram, Slack…) :

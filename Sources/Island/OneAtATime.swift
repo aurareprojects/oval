@@ -231,12 +231,25 @@ final class OneAtATime {
         NowQueue.sources { [weak self] found in
             guard let self else { return }
             Self.log("\(app) démarre ; en face : \(found.map { "\($0.bundle) \($0.rate)" }.joined(separator: ", ")) \(studios.sorted().joined(separator: ", "))")
-            for studio in studios where studio != app { stopStudio(studio, for: app) }
+            stopStudios(for: app)
             for source in found where source.bundle != app && source.bundle != mutedApp && source.rate > 0 && outputs.sounds(source.bundle) {
                 // Déjà en train de s'effacer (tu viens de changer de source).
                 if Date().timeIntervalSince(paused[source.bundle] ?? .distantPast) < 1 { continue }
                 leave(source.bundle, for: app)
             }
+        }
+    }
+
+    private func stopStudios(for app: String) {
+        let patience = SoundRules.patienceBeforeStudioStop(onlyHeard: SoundWatch.watches(app) && !SoundWatch.studio(app))
+        guard patience > 0 else {
+            for studio in studios where studio != app { stopStudio(studio, for: app) }
+            return
+        }
+        guard !studios.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + patience) { [weak self] in
+            guard let self, active.contains(app) else { return }     // c'était un jingle : on ne touche à rien
+            for studio in studios where studio != app { stopStudio(studio, for: app) }
         }
     }
 
