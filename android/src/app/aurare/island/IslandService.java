@@ -86,12 +86,17 @@ public class IslandService extends AccessibilityService {
     }
 
     private boolean covered;
+    private final Runnable shadeAgain = () -> checkShade(false);
+
+    private void checkShade() { checkShade(true); }
 
     /**
      * Le volet des notifications (ou l'écran de verrouillage) est une fenêtre du système qui couvre une grande
      * partie de l'écran : l'îlot, posé au-dessus de tout, doit alors s'effacer au lieu de le recouvrir.
      */
-    private void checkShade() {
+    private void checkShade(boolean again) {
+        // Pris en pleine animation (déverrouillage, volet qui remonte), le résultat est faux et rien ne le corrigerait : on repasse.
+        if (again) { main.removeCallbacks(shadeAgain); main.postDelayed(shadeAgain, 700); }
         boolean now = false;
         try {
             List<android.view.accessibility.AccessibilityWindowInfo> windows = getWindows();
@@ -109,6 +114,9 @@ public class IslandService extends AccessibilityService {
             }
         } catch (RuntimeException ignored) {
         }
+        // L'écran de verrouillage est lui aussi une fenêtre du système en plein écran : là, l'îlot reste.
+        if (now && getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+                && getSystemService(android.os.PowerManager.class).isInteractive()) now = false;
         if (now == covered) return;
         covered = now;
         RemoteService.islandCovered(now);
