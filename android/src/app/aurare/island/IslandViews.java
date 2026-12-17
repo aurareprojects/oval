@@ -302,6 +302,20 @@ abstract class IslandViews extends IslandVolume {
                 if (action == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); sliding = false; }
                 float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                 // De côté, le lecteur suit le doigt : notifications à gauche, agenda à droite, dans la même bulle.
+                // Plusieurs aperçus : le glissé de côté les fait défiler, comme pour les notifications.
+                if (action == MotionEvent.ACTION_MOVE && !cardSliding && card.paging() && page == 0 && notif == null && !drop.on()
+                        && Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.5f && !onProgress()) {
+                    cardSliding = true;
+                    card.begin(openW());
+                }
+                if (cardSliding) {
+                    if (action == MotionEvent.ACTION_MOVE) card.drag(dx);
+                    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        cardSliding = false;
+                        card.release(action == MotionEvent.ACTION_UP ? dx : 0);
+                    }
+                    return true;
+                }
                 if (action == MotionEvent.ACTION_MOVE && !sliding && page == 0 && notif == null && !drop.on() && !card.on() && !card.paging()
                         && Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.5f && (pager.away() || !onProgress())) {
                     sliding = true;
@@ -318,14 +332,13 @@ abstract class IslandViews extends IslandVolume {
                 }
                 if (action == MotionEvent.ACTION_UP) {
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
-                    if (!vertical && Math.abs(dx) > dp(40) && page == 0 && card.paging() && !onProgress()) { card.step(dx < 0 ? 1 : -1); return true; }
                     if (vertical && dy > dp(36) && pagesOn() && page == 0 && !pager.away() && !drop.on() && !card.on()) setPage(1);   // vers le bas : « À suivre »
                     else if (vertical && -dy > dp(36)) { if (page == 1) setPage(0); else setExpanded(false); }
                 }
                 return true;
             }
         });
-        card = new LiveCard(ctx, box, () -> last != null && !last.live && !last.file && !last.title.isEmpty(), () -> setExpanded(false), () -> { if (expanded) { loosen(); fixWindow(true); settle(); } setOpen(open); });
+        card = new LiveCard(ctx, island, box, () -> last != null && !last.live && !last.file && !last.title.isEmpty(), () -> setExpanded(false), () -> { if (shown) setOpen(open); });
         if (lastQueue != null) upNext.queue(lastQueue);
         setOpen(0);
     }

@@ -219,10 +219,12 @@ abstract class IslandMotion extends IslandDraw {
     int topPad() { return dp(SIDE); }   // en haut, la même marge que sur les côtés
 
     int boxHeight() {
-        box.setPadding(dp(SIDE), topPad(), dp(SIDE), dp(SIDE));
+        box.setPadding(dp(SIDE), topPad(), dp(SIDE), card != null ? card.bottomPad() : dp(SIDE));
         box.measure(View.MeasureSpec.makeMeasureSpec(openW(), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        return box.getMeasuredHeight();
+        int own = box.getMeasuredHeight();
+        // Un aperçu ouvert : la bulle a la hauteur de la page, ou entre deux pages pendant qu'on glisse.
+        return card != null && card.active() ? card.height(own) : own;
     }
 
     /** Une image de l'animation : taille, coins, fondu. `t` dépasse 1 un instant (le rebond du ressort). */
@@ -277,6 +279,8 @@ abstract class IslandMotion extends IslandDraw {
         float grow = (0.92f + 0.08f * tc) * (1 - 0.1f * drop.amount());
         box.setScaleX(grow);
         box.setScaleY(grow);
+        if (card != null) card.place();
+        if (card != null) card.layout(openW, Math.round(h), topPad(), shownAlpha * (1 - drop.amount()), grow);
         FrameLayout.LayoutParams ql = (FrameLayout.LayoutParams) queueBox.getLayoutParams();
         if (ql.topMargin != boxH) { ql.topMargin = boxH; queueBox.setLayoutParams(ql); }
         queueBox.setPadding(dp(SIDE), 0, dp(SIDE), dp(14));

@@ -1,190 +1,279 @@
 package app.aurare.island;
 
+import android.animation.ValueAnimator;
 import android.app.Notification;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * L'îlot ouvert sur ce qui se passe (minuteur, trajet, torche, appel…), à la place du lecteur et dans la même bulle.
  * Les boutons sont ceux de la notification de l'app : Mirror les répète, sans ouvrir l'app.
+ *
+ * Plusieurs choses en cours, plus la musique : ce sont des pages côte à côte, qui suivent le doigt comme les
+ * notifications et l'agenda (SidePager). La bulle change de hauteur en même temps que le doigt, et des pilules fixes,
+ * tout en bas, disent où on est.
  */
 final class LiveCard {
     private final Context ctx;
-    private final LinearLayout box, view, buttons;
-    private final ImageView icon;
-    private final TextView title, detail, time;
-    private final Runnable close, resized;
+    private final FrameLayout island;
+    private final LinearLayout music;                  // la page du lecteur : la boîte de l'îlot
+    private final java.util.function.BooleanSupplier hasMusic;
+    private final Runnable close, moved;
+    private final Dots dots;
     private final float d;
-    private LiveRules.Kind kind;            // null : pas d'aperçu, c'est le lecteur
-    private Live.Item item;
-    private String drawn = "";
-    // Les pages : tout ce qui est en cours, puis la musique (`null`). On passe de l'une à l'autre en glissant de côté.
-    private final java.util.List<LiveRules.Kind> pages = new java.util.ArrayList<>();
-    private final LinearLayout dots;
-    private final java.util.function.BooleanSupplier music;
-    private boolean session;                // l'îlot a été ouvert sur un aperçu, et pas encore refermé
 
-    private final Runnable tick = new Runnable() {
-        @Override public void run() {
-            if (kind == null) return;
-            time.setText(item == null ? "" : item.label());
-            if (item != null && item.when != 0) view.postDelayed(this, item.nextTick());
+    /** Une page d'aperçu : ce qu'on voit pour un minuteur, un trajet, la torche… */
+    private final class Page {
+        final FrameLayout root = new FrameLayout(ctx);
+        final ImageView icon = new ImageView(ctx);
+        final TextView title = text(17, 700, Color.WHITE), detail = text(14, 500, 0x99FFFFFF), time = text(30, 600, Color.WHITE);
+        final LinearLayout buttons = new LinearLayout(ctx);
+        Live.Item item;
+        String drawn = "";
+        final Runnable tick;
+        final LiveRules.Kind kind;
+
+        Page(LiveRules.Kind kind) {
+            this.kind = kind;
+            LinearLayout column = new LinearLayout(ctx);
+            column.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout head = new LinearLayout(ctx);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            head.addView(icon, new LinearLayout.LayoutParams(dp(56), dp(56)));
+            LinearLayout names = new LinearLayout(ctx);
+            names.setOrientation(LinearLayout.VERTICAL);
+            detail.setMaxLines(2);
+            names.addView(title);
+            names.addView(detail);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
+            nl.leftMargin = dp(12);
+            head.addView(names, nl);
+            time.setFontFeatureSettings("tnum");
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+            tl.leftMargin = dp(8);
+            head.addView(time, tl);
+            column.addView(head, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(42));
+            bl.topMargin = dp(16);
+            column.addView(buttons, bl);
+            root.addView(column, new FrameLayout.LayoutParams(-1, -2));
+            root.setVisibility(View.INVISIBLE);
+            island.addView(root, new FrameLayout.LayoutParams(0, ViewGroupWrap, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+            tick = new Runnable() {
+                @Override public void run() {
+                    if (!session) return;
+                    time.setText(item == null ? "" : item.label());
+                    if (item != null && item.when != 0) root.postDelayed(this, item.nextTick());
+                }
+            };
         }
-    };
-
-    LiveCard(Context ctx, LinearLayout box, java.util.function.BooleanSupplier music, Runnable close, Runnable resized) {
-        this.music = music;
-        this.ctx = ctx;
-        this.box = box;
-        this.close = close;
-        this.resized = resized;
-        d = ctx.getResources().getDisplayMetrics().density;
-        view = new LinearLayout(ctx);
-        view.setOrientation(LinearLayout.VERTICAL);
-        view.setVisibility(View.GONE);
-
-        LinearLayout head = new LinearLayout(ctx);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        icon = new ImageView(ctx);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        head.addView(icon, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        LinearLayout names = new LinearLayout(ctx);
-        names.setOrientation(LinearLayout.VERTICAL);
-        title = text(17, 700, Color.WHITE);
-        detail = text(14, 500, 0x99FFFFFF);
-        detail.setMaxLines(2);
-        names.addView(title);
-        names.addView(detail);
-        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
-        nl.leftMargin = dp(12);
-        head.addView(names, nl);
-        time = text(30, 600, Color.WHITE);
-        time.setFontFeatureSettings("tnum");
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-        tl.leftMargin = dp(8);
-        head.addView(time, tl);
-        view.addView(head, new LinearLayout.LayoutParams(-1, -2));
-
-        buttons = new LinearLayout(ctx);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(42));
-        bl.topMargin = dp(16);
-        view.addView(buttons, bl);
-        box.addView(view, new LinearLayout.LayoutParams(-1, -2));
-        dots = new LinearLayout(ctx);
-        dots.setGravity(Gravity.CENTER);
-        dots.setVisibility(View.GONE);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(6));
-        dl.topMargin = dp(14);
-        box.addView(dots, dl);
     }
 
-    boolean on() { return kind != null; }
+    private static final int ViewGroupWrap = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+
+    private final Map<LiveRules.Kind, Page> made = new HashMap<>();
+    private final List<LiveRules.Kind> pages = new ArrayList<>();   // `null` : la musique
+    private boolean session;                // l'îlot a été ouvert sur un aperçu, et pas encore refermé
+    private float pos;                      // la page montrée, à la fraction près pendant un glissé
+    private int at;                         // la page où on veut arriver
+    private float base;
+    private int width = 1;
+    private ValueAnimator slide, grow;
+    private float growH = -1;               // pendant qu'une page change de hauteur toute seule (le bouton change, un texte passe à deux lignes)
+
+    LiveCard(Context ctx, FrameLayout island, LinearLayout music, java.util.function.BooleanSupplier hasMusic, Runnable close, Runnable moved) {
+        this.ctx = ctx;
+        this.island = island;
+        this.music = music;
+        this.hasMusic = hasMusic;
+        this.close = close;
+        this.moved = moved;
+        d = ctx.getResources().getDisplayMetrics().density;
+        dots = new Dots(ctx);
+        dots.setVisibility(View.INVISIBLE);
+        island.addView(dots, new FrameLayout.LayoutParams(-1, dp(6), Gravity.TOP));
+    }
+
+    // --- Ce qu'on en sait de l'extérieur -------------------------------------------------------
+
+    /** Un aperçu est ouvert (ou en train de s'ouvrir). */
+    boolean active() { return session; }
+
+    /** Une page d'aperçu est devant (et non la musique). */
+    boolean on() { return session && kindAt(Math.round(pos)) != null; }
 
     /** Plusieurs pages : un glissé de côté passe de l'une à l'autre (au lieu d'ouvrir les notifications ou l'agenda). */
     boolean paging() { return session && pages.size() > 1; }
+
+    private LiveRules.Kind kindAt(int i) { return i < 0 || i >= pages.size() ? null : pages.get(i); }
+
+    // --- Ouvrir, fermer ------------------------------------------------------------------------
 
     void show(Live.Item what) {
         session = true;
         pages.clear();
         pages.addAll(Live.kinds());
         if (!pages.contains(what.kind)) pages.add(0, what.kind);
-        if (music.getAsBoolean()) pages.add(null);
-        open(what.kind);
-    }
-
-    /** Page suivante (+1) ou précédente (-1), en glissant. */
-    void step(int way) {
-        int to = pages.indexOf(kind) + way;
-        if (!paging() || to < 0 || to >= pages.size()) return;
-        float w = box.getWidth() * 0.35f;
-        box.animate().cancel();
-        box.animate().translationX(-way * w).alpha(0).setDuration(110).withEndAction(() -> {
-            if (!session) return;
-            open(pages.get(to));
-            box.setTranslationX(way * w);
-            box.animate().translationX(0).alpha(1).setDuration(220)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(null).start();
-        }).start();
-    }
-
-    private void open(LiveRules.Kind page) {
-        kind = page;
-        item = page == null ? null : Live.find(page);
-        drawn = "";
-        view.removeCallbacks(tick);
-        for (int i = 0; i < box.getChildCount(); i++) {
-            View child = box.getChildAt(i);
-            if (child != dots) child.setVisibility((child == view) == (page != null) ? View.VISIBLE : View.GONE);
-        }
-        drawDots();
-        if (page == null) resized.run(); else draw();
-    }
-
-    private void drawDots() {
-        dots.removeAllViews();
-        dots.setVisibility(paging() ? View.VISIBLE : View.GONE);
-        for (LiveRules.Kind page : pages) {
-            View dot = new View(ctx);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(page == kind ? 0xE6FFFFFF : 0x40FFFFFF);
-            bg.setCornerRadius(dp(99));
-            dot.setBackground(bg);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(page == kind ? 18 : 6), dp(6));
-            lp.leftMargin = lp.rightMargin = dp(3);
-            dots.addView(dot, lp);
-        }
+        if (hasMusic.getAsBoolean()) pages.add(null);
+        at = Math.max(pages.indexOf(what.kind), 0);
+        pos = at;
+        growH = -1;
+        for (LiveRules.Kind k : pages) if (k != null) drawPage(page(k), true);
+        sync();
     }
 
     /** L'îlot est refermé : le lecteur reprend sa place. */
     void hide() {
         if (!session) return;
         session = false;
+        if (slide != null) slide.cancel();
+        if (grow != null) grow.cancel();
+        for (Page p : made.values()) { p.root.removeCallbacks(p.tick); p.root.setVisibility(View.INVISIBLE); }
         pages.clear();
-        kind = null;
-        item = null;
-        view.removeCallbacks(tick);
-        box.animate().cancel();
-        box.setTranslationX(0);
-        dots.setVisibility(View.GONE);
-        for (int i = 0; i < box.getChildCount(); i++) {
-            View child = box.getChildAt(i);
-            if (child != dots) child.setVisibility(child == view ? View.GONE : View.VISIBLE);
-        }
+        music.setTranslationX(0);
+        dots.setVisibility(View.INVISIBLE);
+    }
+
+    private Page page(LiveRules.Kind kind) {
+        Page p = made.get(kind);
+        if (p == null) made.put(kind, p = new Page(kind));
+        return p;
     }
 
     /** Ce qui se passe a changé (pause, nouvelle distance, torche éteinte…). */
     void update() {
         if (!session) return;
         // Quelque chose a commencé entre-temps : sa page s'ajoute, avant la musique.
-        for (LiveRules.Kind k : Live.kinds()) if (!pages.contains(k)) pages.add(pages.contains(null) ? pages.size() - 1 : pages.size(), k);
+        boolean changed = false;
+        for (LiveRules.Kind k : Live.kinds()) if (!pages.contains(k)) { pages.add(pages.contains(null) ? pages.size() - 1 : pages.size(), k); changed = true; }
         // Fini : sa page part. Sauf la torche, qui reste une fois éteinte pour pouvoir la rallumer.
-        LiveRules.Kind shownPage = kind;
-        int at = pages.indexOf(kind);
-        pages.removeIf(k -> k != null && k != LiveRules.Kind.TORCH && Live.find(k) == null);
-        if (pages.isEmpty() || (pages.size() == 1 && pages.get(0) == null && shownPage != null)) { close.run(); return; }
-        if (!pages.contains(shownPage)) { open(pages.get(Math.min(at, pages.size() - 1))); return; }
-        drawDots();
-        if (kind == null) { resized.run(); return; }
-        item = Live.find(kind);
-        draw();
+        LiveRules.Kind shownPage = kindAt(at);
+        if (pages.removeIf(k -> k != null && k != LiveRules.Kind.TORCH && Live.find(k) == null)) changed = true;
+        boolean onlyMusic = pages.size() == 1 && pages.get(0) == null;
+        if (pages.isEmpty() || (onlyMusic && shownPage != null)) { close.run(); return; }
+        int to = pages.indexOf(shownPage);
+        if (to < 0) to = Math.min(at, pages.size() - 1);
+        if (to != at || changed) { at = to; if (slide != null) slide.cancel(); pos = at; }
+        for (LiveRules.Kind k : pages) if (k != null) drawPage(page(k), false);
+        sync();
     }
 
-    private void draw() {
-        Notification n = item == null ? null : item.note;
+    // --- Le glissé -----------------------------------------------------------------------------
+
+    void begin(int w) {
+        if (slide != null) slide.cancel();
+        width = Math.max(w, 1);
+        base = pos;
+    }
+
+    void drag(float dx) {
+        pos = Math.max(0, Math.min(pages.size() - 1, base - dx / width));
+        sync();
+    }
+
+    void release(float dx) {
+        if (Math.abs(dx) > Math.min(width * .25f, 56 * d)) at = Math.max(0, Math.min(pages.size() - 1, at + (dx < 0 ? 1 : -1)));
+        if (slide != null) slide.cancel();
+        slide = ValueAnimator.ofFloat(pos, at);
+        slide.setDuration(340);
+        slide.setInterpolator(new DecelerateInterpolator(1.8f));
+        slide.addUpdateListener(a -> { pos = (Float) a.getAnimatedValue(); sync(); });
+        slide.start();
+    }
+
+    // --- Dessin --------------------------------------------------------------------------------
+
+    /** La hauteur de la boîte : celle de la page, ou entre deux pages pendant qu'on glisse. `m` : celle du lecteur. */
+    int height(int m) {
+        if (growH >= 0) return Math.round(growH);
+        int a = (int) Math.floor(pos), b = Math.min(a + 1, pages.size() - 1);
+        float t = pos - a;
+        return Math.round(heightOf(a, m) * (1 - t) + heightOf(b, m) * t);
+    }
+
+    private int heightOf(int i, int m) {
+        LiveRules.Kind k = kindAt(i);
+        if (k == null) return m;
+        Page p = page(k);
+        p.root.measure(View.MeasureSpec.makeMeasureSpec(width(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return p.root.getMeasuredHeight();
+    }
+
+    private int width() { return Math.min(dp(IslandBase.OPEN_W), ctx.getResources().getDisplayMetrics().widthPixels - dp(44)); }
+
+    /** Le bas de la boîte : plus haut qu'à l'ordinaire quand les pilules y sont. */
+    int bottomPad() { return paging() ? dp(30) : dp(IslandBase.SIDE); }
+
+    /** Les pages, à leur place et à leur taille, dans la bulle dont la hauteur est `h`. */
+    void layout(int w, int h, int topPad, float alpha, float scale) {
+        width = Math.max(w, 1);
+        for (Page p : made.values()) {
+            android.view.ViewGroup.LayoutParams lp = p.root.getLayoutParams();
+            if (lp.width != w) { lp.width = w; p.root.setLayoutParams(lp); }
+            p.root.setPadding(dp(IslandBase.SIDE), topPad, dp(IslandBase.SIDE), bottomPad());
+            p.root.setAlpha(alpha);
+            p.root.setPivotX(w / 2f);
+            p.root.setPivotY(0);
+            p.root.setScaleX(scale);
+            p.root.setScaleY(scale);
+        }
+        dots.setAlpha(alpha);
+        dots.setTranslationY(h - dp(18));
+        dots.setPivotX(w / 2f);
+        dots.setPivotY(0);
+    }
+
+    /** Remet chaque page à sa place d'après `pos`, et redonne sa hauteur à la bulle. Appelé à chaque image du glissé. */
+    void sync() {
+        if (!session) return;
+        place();
+        moved.run();
+    }
+
+    /** Les pages seulement, sans toucher à la bulle (appelé par elle). */
+    void place() {
+        if (!session) return;
+        for (Page p : made.values()) {
+            int i = pages.indexOf(p.kind);
+            float off = i - pos;
+            boolean near = i >= 0 && Math.abs(off) < 1;
+            p.root.setTranslationX(off * width);
+            p.root.setVisibility(near ? View.VISIBLE : View.INVISIBLE);
+        }
+        int m = pages.indexOf(null);
+        if (m >= 0) { music.setTranslationX((m - pos) * width); music.setVisibility(Math.abs(m - pos) < 1 ? View.VISIBLE : View.INVISIBLE); }
+        else music.setVisibility(View.INVISIBLE);
+        dots.set(pages.size(), pos);
+        dots.setVisibility(paging() ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    private void drawPage(Page p, boolean fresh) {
+        item(p);
+        Notification n = p.item == null ? null : p.item.note;
         String name, line = "";
         int color;
         String symbol;
-        switch (kind) {
+        switch (p.kind) {
             case CALL: name = "Appel"; symbol = "sym_phone_fill"; color = 0xFF30D158; break;
             case TIMER: name = "Minuteur"; symbol = "sym_timer"; color = 0xFFFF9F0A; break;
             case STOPWATCH: name = "Chrono"; symbol = "sym_stopwatch_fill"; color = 0xFFFF9F0A; break;
@@ -194,83 +283,106 @@ final class LiveCard {
             default:
                 name = "Lampe torche";
                 symbol = "sym_flashlight_on_fill";
-                color = item == null ? 0x99FFFFFF : 0xFFFFD60A;
-                line = Tr.t(item == null ? "Éteinte" : "Allumée");
+                color = p.item == null ? 0x99FFFFFF : 0xFFFFD60A;
+                line = Tr.t(p.item == null ? "Éteinte" : "Allumée");
         }
         name = Tr.t(name);
         if (n != null) {
             CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE), x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
-            // Un trajet : « 250 m » en titre, la rue dessous. Un appel : la personne.
-            if ((kind == LiveRules.Kind.NAVIGATION || kind == LiveRules.Kind.CALL || kind == LiveRules.Kind.RECORD) && t != null && t.length() > 0) name = t.toString();
-            if (kind != LiveRules.Kind.TIMER && kind != LiveRules.Kind.STOPWATCH && x != null) line = x.toString();
+            // Un trajet : la distance en titre, la rue dessous. Un appel : la personne.
+            if ((p.kind == LiveRules.Kind.NAVIGATION || p.kind == LiveRules.Kind.CALL || p.kind == LiveRules.Kind.RECORD) && t != null && t.length() > 0) name = t.toString();
+            if (p.kind != LiveRules.Kind.TIMER && p.kind != LiveRules.Kind.STOPWATCH && x != null) line = x.toString();
         }
-        title.setText(name);
-        title.setSingleLine(kind != LiveRules.Kind.NAVIGATION);
-        detail.setText(line);
-        detail.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
-        time.setVisibility(kind == LiveRules.Kind.NAVIGATION || kind == LiveRules.Kind.TORCH || kind == LiveRules.Kind.HOTSPOT ? View.GONE : View.VISIBLE);
-        time.setTextColor(color);
-        view.removeCallbacks(tick);
-        tick.run();
+        p.title.setText(name);
+        p.title.setSingleLine(p.kind != LiveRules.Kind.NAVIGATION);
+        p.detail.setText(line);
+        p.detail.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
+        p.time.setVisibility(p.kind == LiveRules.Kind.NAVIGATION || p.kind == LiveRules.Kind.TORCH || p.kind == LiveRules.Kind.HOTSPOT ? View.GONE : View.VISIBLE);
+        p.time.setTextColor(color);
+        p.root.removeCallbacks(p.tick);
+        p.tick.run();
 
         // Maps dessine la flèche de la manœuvre dans la grande icône de sa notification.
-        Icon arrow = kind == LiveRules.Kind.NAVIGATION && n != null ? n.getLargeIcon() : null;
+        Icon arrow = p.kind == LiveRules.Kind.NAVIGATION && n != null ? n.getLargeIcon() : null;
         Drawable picture = arrow == null ? null : arrow.loadDrawable(ctx);
         GradientDrawable round = new GradientDrawable();
         round.setShape(GradientDrawable.OVAL);
         round.setColor((color & 0x00FFFFFF) | 0x2E000000);
-        icon.setBackground(round);
+        p.icon.setBackground(round);
         if (picture == null) {
             picture = ctx.getDrawable(ctx.getResources().getIdentifier(symbol, "drawable", ctx.getPackageName())).mutate();
             picture.setTint(color);
-            icon.setPadding(dp(15), dp(15), dp(15), dp(15));
-        } else icon.setPadding(dp(8), dp(8), dp(8), dp(8));
-        icon.setImageDrawable(picture);
+            p.icon.setPadding(dp(15), dp(15), dp(15), dp(15));
+        } else p.icon.setPadding(dp(8), dp(8), dp(8), dp(8));
+        p.icon.setImageDrawable(picture);
 
         // Les boutons ne sont refaits que s'ils changent : sinon un doigt posé dessus serait perdu.
-        StringBuilder sig = new StringBuilder(kind.name()).append(item == null);
+        StringBuilder sig = new StringBuilder(p.kind.name()).append(p.item == null);
         if (n != null && n.actions != null) for (Notification.Action a : n.actions) sig.append('|').append(a.title);
-        if (!sig.toString().equals(drawn)) {
-            drawn = sig.toString();
-            buttons.removeAllViews();
-            if (kind == LiveRules.Kind.TORCH) {
-                boolean lit = item != null;
-                button(Tr.t(lit ? "Éteindre" : "Allumer"), 0xFFFFD60A, () -> Live.setTorch(!lit));
+        if (!sig.toString().equals(p.drawn)) {
+            p.drawn = sig.toString();
+            p.buttons.removeAllViews();
+            if (p.kind == LiveRules.Kind.TORCH) {
+                boolean lit = p.item != null;
+                button(p, Tr.t(lit ? "Éteindre" : "Allumer"), 0xFFFFD60A, () -> Live.setTorch(!lit));
             } else {
                 int count = 0;
                 if (n != null && n.actions != null) for (Notification.Action a : n.actions) {
                     if (count == 3 || a.title == null || a.title.length() == 0 || a.actionIntent == null || a.getRemoteInputs() != null) continue;
                     String label = a.title.toString();
-                    button(label, label.matches(MAIN) ? color : 0, () -> Live.send(a.actionIntent));
+                    button(p, label, label.matches(MAIN) ? color : 0, () -> Live.send(a.actionIntent));
                     count++;
                 }
-                final Live.Item from = item;
+                final Live.Item from = p.item;
                 if (count < 3 && from != null && from.open != null)
-                    button(Tr.t("Ouvrir"), kind == LiveRules.Kind.NAVIGATION || kind == LiveRules.Kind.HOTSPOT ? color : 0,
+                    button(p, Tr.t("Ouvrir"), p.kind == LiveRules.Kind.NAVIGATION || p.kind == LiveRules.Kind.HOTSPOT ? color : 0,
                             () -> { Live.send(from.open); close.run(); });
             }
+            if (!fresh) animateHeight();
         }
-        resized.run();
+    }
+
+    private void item(Page p) { p.item = Live.find(p.kind); }
+
+    /** Une page a changé de hauteur sans qu'on glisse (un texte passe à deux lignes) : la bulle suit en douceur. */
+    private void animateHeight() {
+        if (!session) return;
+        int from = height(music.getMeasuredHeight()), to;
+        growH = -1;
+        to = height(music.getMeasuredHeight());
+        if (from == to) return;
+        if (grow != null) grow.cancel();
+        grow = ValueAnimator.ofFloat(from, to);
+        grow.setDuration(220);
+        grow.setInterpolator(new DecelerateInterpolator());
+        grow.addUpdateListener(a -> { growH = (Float) a.getAnimatedValue(); moved.run(); });
+        grow.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) { growH = -1; moved.run(); }
+        });
+        grow.start();
     }
 
     /** Le bouton principal, rempli de la couleur de l'activité (comme sur un iPhone) ; les autres restent gris. */
     private static final String MAIN = "(?i)pause|reprendre|resume|raccrocher|hang ?up|end call|arrêter|stop|terminer";
 
     /** `fill` : la couleur du bouton principal, ou 0 pour un bouton gris. */
-    private void button(String label, int fill, Runnable action) {
+    private void button(Page p, String label, int fill, Runnable action) {
         boolean light = fill == 0xFFFFD60A || fill == 0xFFFF9F0A || fill == 0xFF30D158;
         TextView b = text(13, 600, light ? Color.BLACK : Color.WHITE);
         b.setText(label);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(3), 0, dp(3), 0);
+        // Un libellé long (« Quitter la navigation ») rétrécit plutôt que de toucher les bords du bouton.
+        b.setPadding(dp(10), 0, dp(10), 0);
+        b.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(fill == 0 ? 0x1FFFFFFF : fill);
         bg.setCornerRadius(dp(99));
         b.setBackground(bg);
         b.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
-        if (buttons.getChildCount() > 0) lp.leftMargin = dp(8);
-        buttons.addView(b, lp);
+        // Plus de place aux libellés longs.
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f + Math.max(0, label.length() - 9) / 10f);
+        if (p.buttons.getChildCount() > 0) lp.leftMargin = dp(8);
+        p.buttons.addView(b, lp);
     }
 
     private TextView text(float sp, int weight, int color) {
@@ -285,4 +397,32 @@ final class LiveCard {
     }
 
     private int dp(float v) { return Math.round(v * d); }
+
+    /** Les petites pilules : la page où on est est allongée, et s'étire avec le doigt. */
+    private static final class Dots extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float d;
+        private int count;
+        private float pos;
+
+        Dots(Context c) {
+            super(c);
+            d = c.getResources().getDisplayMetrics().density;
+        }
+
+        void set(int n, float p) { count = n; pos = p; invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            float small = 6 * d, big = 18 * d, gap = 6 * d;
+            float total = (count - 1) * (small + gap) + big;
+            float x = (getWidth() - total) / 2f;
+            for (int i = 0; i < count; i++) {
+                float near = Math.max(0, 1 - Math.abs(i - pos));
+                float w = small + (big - small) * near;
+                paint.setColor(Color.argb(Math.round(64 + 166 * near), 255, 255, 255));
+                c.drawRoundRect(new RectF(x, 0, x + w, small), small / 2, small / 2, paint);
+                x += w + gap;
+            }
+        }
+    }
 }

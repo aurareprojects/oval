@@ -49,6 +49,11 @@ Tester l'Android sans le téléphone : AVD `Pixel_10` (`~/Library/Android/sdk/em
 
 ## À tester par Andy
 
+1.2.88 (aperçus) :
+- [ ] Plusieurs choses en cours : glisser de côté suit le doigt, la bulle change de hauteur, les pilules en bas s'étirent.
+- [ ] Un trajet Maps : « Quitter la navigation » tient dans son bouton (texte qui rétrécit, vu seulement avec des textes d'essai).
+- [ ] Le temps de la pilule et celui de l'Horloge changent en même temps.
+
 1.2.87 (lot A bis) :
 - [ ] Îlot ouvert sur Insta, glisser en dehors → il se ferme, le feed ne bouge pas. Îlot ouvert, rentrer à l'accueil → il se ferme.
 - [ ] Ouvrir et fermer l'îlot plusieurs fois, rien en lecture → la pochette ne change pas.
