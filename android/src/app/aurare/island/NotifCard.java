@@ -621,7 +621,7 @@ final class NotifCard {
 
     private void open() {
         history.remove(group);
-        if (sbn == null) { dismiss(); return; }
+        if (sbn == null) { openSame(); dismiss(); return; }
         PendingIntent intent = sbn.getNotification().contentIntent;
         if (intent != null) {
             try {
@@ -636,6 +636,26 @@ final class NotifCard {
         }
         keep();
         dismiss();
+    }
+
+    /** Une notification du Mac : on ouvre l'app du téléphone qui porte le même nom, si elle est installée. */
+    private void openSame() {
+        String wanted = content.app.trim().toLowerCase();
+        if (wanted.length() < 2) return;
+        android.content.pm.PackageManager pm = ctx.getPackageManager();
+        android.content.Intent all = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        String found = null;
+        for (android.content.pm.ResolveInfo app : pm.queryIntentActivities(all, 0)) {
+            String label = String.valueOf(app.loadLabel(pm)).trim().toLowerCase();
+            if (label.equals(wanted)) { found = app.activityInfo.packageName; break; }
+            if (found == null && (wanted.startsWith(label + " ") || label.startsWith(wanted + " "))) found = app.activityInfo.packageName;
+        }
+        android.content.Intent launch = found == null ? null : pm.getLaunchIntentForPackage(found);
+        if (launch == null) return;
+        try {
+            ctx.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException ignored) {
+        }
     }
 
     private NotificationListenerService listener() { return (NotificationListenerService) service; }

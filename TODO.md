@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.55** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.56** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -8,6 +8,8 @@ Dernière version : **1.2.55** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
 Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec Apple Music, plus de « On this phone », « Lossless » dès le début, icône devant la qualité.
+- [ ] Notif d'un message : sur le Mac, ouvrir la ligne d'une notif du téléphone → bouton « Ouvrir dans WhatsApp » (seulement si l'app du même nom est installée) ; sur le téléphone, toucher une notif venue du Mac → ouvre l'app du même nom. (1.2.56)
+- [ ] « AirDrop », jamais essayé de bout en bout : téléphone → Mac (Partager → Mirror, le fichier arrive dans Téléchargements), bouton « Ouvrir » sur le téléphone, Mac → téléphone en glissant sur la pilule.
 - [ ] Recherche : deux albums apparaissent après les trois premiers titres (« Album · artiste »). Toucher la ligne ou ▶ lance l'album depuis le début. À essayer : Apple Music et Deezer, sur le Mac et le téléphone. (1.2.55)
 - [ ] Rien ne joue, ouvrir Deezer puis Apple Music (sur le Mac, puis sur le téléphone) : l'îlot passe sur le morceau de l'app ouverte. Pas essayé en vrai. (1.2.54)
 - [ ] Téléphone, îlot ouvert : appuyer sur le volume plusieurs fois → aucun clignotement. Cause trouvée sur sa vidéo et reproduite sur l'émulateur (39 images vides avant, 0 après). (1.2.53)
@@ -22,14 +24,12 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - [ ] Mac + téléphone : swipe à droite jusqu'au bout sur un titre de « À suivre » → il remonte en haut. (1.2.44)
 
 ### Bugs et retours d'Andy (17/12, notés depuis son téléphone) : à attaquer en premier
-- [ ] **Historique d'écoute dans l'îlot** (Deezer et Apple Music, Mac et Android) : en scrollant la liste « À suivre », on remonte aux titres déjà écoutés (« Précédemment »), pour réécouter un son ou le remettre dans la file. À voir en même temps : « À suivre » irait peut-être mieux après la barre de recherche (Andy n'est pas sûr : montrer les deux). (17/12)
+- [ ] **Historique d'écoute dans l'îlot** (Deezer et Apple Music, Mac et Android) : en scrollant la liste « À suivre », on remonte aux titres déjà écoutés (« Précédemment »), pour réécouter un son ou le remettre dans la file. À voir en même temps : « À suivre » irait peut-être mieux après la barre de recherche (Andy n'est pas sûr : montrer les deux). (17/12) Deux maquettes faites (A : « À suivre » au-dessus de la recherche, B : après) : attend le choix d'Andy, puis coder.
 
 ### À faire
-1. **Deezer sur le téléphone : pas de « HiFi »**, seulement le cœur Deezer, et rien non plus sur le Mac quand ça joue sur le téléphone. Cause : `PhoneWatch.badge()` ne lit la qualité que d'Apple Music, Deezer ne la publie pas dans sa session média. Chercher une autre source (réglages ou notification de Deezer, Accessibilité, qualité du Deezer du Mac). (17/12)
-2. **Notifications de messages** (Beeper, WhatsApp, Insta…) : cliquer ouvre la bonne application, sur le Mac comme sur le téléphone ; détecter si l'app est installée sur le Mac. Ou bien la conversation en grand dans l'îlot, pour lire et répondre sans changer d'app. À réfléchir puis proposer. (16/12)
-3. Recherche : lancer une playlist (les albums sont faits en 1.2.55).
-4. « AirDrop » : Mac → téléphone est fait ; reste téléphone → Mac, bouton « Ouvrir », choix entre plusieurs téléphones (`docs/AUDIT.md` §9).
-5. Spotify, puis Tidal et YouTube Music (grisés « Bientôt » sur aurare.app/mirror).
+1. **Deezer sur le téléphone : pas de « HiFi »**, seulement le cœur Deezer, et rien non plus sur le Mac quand ça joue sur le téléphone. Cause : `PhoneWatch.badge()` ne lit la qualité que d'Apple Music, Deezer ne la publie pas dans sa session média. Chercher une autre source (réglages ou notification de Deezer, Accessibilité, qualité du Deezer du Mac). (17/12) Deezer ne le donne ni dans sa session ni dans sa notification : il faut voir si « HiFi » est écrit sur l'écran de son lecteur (capture d'Andy), sinon ce n'est pas lisible.
+2. Recherche : lancer une playlist (les albums sont faits en 1.2.55). Deezer a une recherche de playlists ouverte ; Apple Music n'en a pas sans compte développeur.
+3. Spotify, puis Tidal et YouTube Music (grisés « Bientôt » sur aurare.app/mirror).
 
 ### Plus tard
 - Page aurare.app/mirror : l'îlot Android dans la démo, avec le vrai code.

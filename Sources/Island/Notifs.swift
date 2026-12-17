@@ -170,6 +170,28 @@ struct NotifColumn: View {
     }
 }
 
+/// L'app du Mac qui porte le nom de celle du téléphone (« WhatsApp », « Beeper » → « Beeper Desktop »), si elle est installée.
+private enum SameApp {
+    private static var known: [String: URL] = [:]
+
+    static func url(_ name: String) -> URL? {
+        let wanted = name.lowercased().trimmingCharacters(in: .whitespaces)
+        guard wanted.count > 1 else { return nil }
+        if let url = known[wanted] { return url }
+        let folders = ["/Applications", "/System/Applications", NSHomeDirectory() + "/Applications"]
+        let apps = folders.flatMap { folder in
+            ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".app") }
+                .map { URL(fileURLWithPath: folder).appendingPathComponent($0) }
+        }
+        func called(_ url: URL) -> String {
+            url.deletingPathExtension().lastPathComponent.lowercased().replacingOccurrences(of: "\u{200E}", with: "")
+        }
+        let url = apps.first { called($0) == wanted } ?? apps.first { called($0).hasPrefix(wanted + " ") }
+        if let url { known[wanted] = url }
+        return url
+    }
+}
+
 private struct NotifRow: View {
     @ObservedObject var model: IslandModel
     let entry: NotifEntry
@@ -218,6 +240,21 @@ private struct NotifRow: View {
                         .frame(width: 18, height: 18).background(Color.white.opacity(0.12), in: Circle())
                 }
                 .buttonStyle(.plain).help(tr("Effacer"))
+            }
+            if state.open, let app = SameApp.url(entry.app) {
+                Button {
+                    NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(tr("Ouvrir dans") + " " + entry.app).lineLimit(1)
+                        Image(systemName: "arrow.up.forward").font(.system(size: 8.5, weight: .bold))
+                    }
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                    .frame(maxWidth: .infinity).frame(height: 26)
+                    .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             if state.open, entry.replyKey != nil {
                 HStack(spacing: 6) {
