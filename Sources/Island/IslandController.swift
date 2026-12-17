@@ -109,8 +109,8 @@ final class IslandWindow {
         // Le clavier sert à la recherche de « À suivre » et aux réponses aux notifications.
         keyWatch = model.$queueOpen.combineLatest(model.$page).sink { [weak self] open, page in
             guard let self else { return }
-            panel.allowKey = open || page < 0
-            if !panel.allowKey, model.searchActive { model.searchActive = false }
+            panel.allowKey = (open || page < 0) && model.owns(state)
+            if !panel.allowKey, model.owns(state), model.searchActive { model.searchActive = false }
         }
         // « On écrit » : seulement après un clic dans un champ de texte. Un clic ailleurs dans l'îlot laisse les bords réagir.
         panel.onClick = { [weak self] inText in
@@ -118,7 +118,7 @@ final class IslandWindow {
             model.searchActive = inText
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
-            guard let self else { return }
+            guard let self, model.owns(state) else { return }
             model.searchActive = false
             // Le clavier est rendu : si la souris n'est plus sur l'îlot, il se referme comme d'habitude.
             if !model.searching && state.expanded && !islandRect.contains(NSEvent.mouseLocation) {
@@ -139,8 +139,8 @@ final class IslandWindow {
         if inside {
             closeWork?.cancel()
             openWork?.cancel()
-            if !state.expanded { model.islandOpened(true) }
-            withAnimation(Theme.open) { model.dropActive = true; state.expanded = true }
+            model.expand(state)
+            withAnimation(Theme.open) { model.dropActive = true }
             return
         }
         guard model.dropActive else { return }
@@ -289,6 +289,8 @@ final class IslandWindow {
     /// « À suivre » : la souris en bas du lecteur ouvre la liste (même depuis l'agenda), la remonter (ou sortir) la ferme.
     private func updateQueue(inside: Bool) {
         func cancel() { queueWork?.cancel(); queueWork = nil; queueTarget = nil }
+        // Deux écrans : la souris « hors de mon îlot » ne doit pas refermer la file ouverte sur l'autre.
+        guard model.owns(state) else { return cancel() }
         if model.filesShown || model.notifsOpen { return cancel() }
         if model.searchActive || model.searching { return cancel() }   // on tape : la liste reste ouverte
         guard state.expanded, inside, model.canShowQueue else {
@@ -334,8 +336,9 @@ final class IslandWindow {
 
     func setExpanded(_ value: Bool) {
         guard state.expanded != value else { return }
-        model.islandOpened(value)
-        withAnimation(value ? Theme.open : Theme.close) { state.expanded = value }
+        if value { return model.expand(state) }
+        model.islandOpened(false)
+        withAnimation(Theme.close) { state.expanded = false }
     }
 
     /// Clic et glisser à la souris : même geste de côté qu'au trackpad (les pages suivent le doigt,

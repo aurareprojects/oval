@@ -1261,7 +1261,7 @@ final class Island {
     }
 
     private void draw(Now now) {
-        if (!now.file && !now.remembered) upNext.heard(now.title, now.artist);
+        if (!now.file && !now.remembered) upNext.heard(now.title, now.artist, now.app);
         if (swap == null) swap = new CoverSwap(new View[]{art, pillArt}, new View[]{bars, pillBars});
         swap.update(now.mac + "|" + (now.coverOf.isEmpty() ? now.title : now.coverOf), () -> { if (shown && last != null) draw(last); });
         boolean hold = swap.holding;

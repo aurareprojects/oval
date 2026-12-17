@@ -239,9 +239,11 @@ extension RemoteServer {
             NowQueue.run("remove", item: key) { [weak self] _ in self?.readQueue() }
         case "queue_clear":
             guard canAdd else { return }
-            if piloted { return model.players.deezer.clear { [weak self] in self?.readQueue() } }
-            let ours = NowQueue.upcoming(upNext.items, current: model.track?.title)
-                .filter { model.isMarked($0) || movedKeys.contains($0.key) }.map(\.key)
+            // D'abord les titres ajoutés ou remontés ; s'il n'y en a plus, toute la suite.
+            let next = NowQueue.upcoming(upNext.items, current: model.track?.title)
+            let marked = next.filter { model.isMarked($0) || $0.manual || movedKeys.contains($0.key) }
+            let ours = (marked.isEmpty ? next : marked).map(\.key)
+            if piloted { return model.players.deezer.clear(all: marked.isEmpty) { [weak self] in self?.readQueue() } }
             guard !ours.isEmpty else { return }
             NowQueue.run("clear", item: ours.joined(separator: ",")) { [weak self] _ in self?.readQueue() }
         case "queue_play", "queue_move":

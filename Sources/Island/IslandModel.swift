@@ -147,7 +147,7 @@ final class IslandModel: ObservableObject {
 
     func trackChanged(from old: NowPlaying?) {
         let settings = Settings.shared
-        if !Parts.on, phoneTrack == nil { noteHeard(track?.title, track?.artist ?? "") }
+        if !Parts.on, phoneTrack == nil { noteHeard(track) }
         // Un autre titre : la liste ouverte se relit quand l'app a préparé la suite.
         if let old, let track, old.title != track.title, queueOpen {
             for delay in [0.8, 2.5, 5.0] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
@@ -252,7 +252,7 @@ final class IslandModel: ObservableObject {
     @Published var phoneTrack: NowPlaying? {
         didSet {
             if oldValue?.isPlaying != nil, phoneTrack == nil, track?.isPlaying != true { phoneLostAt = Date() }
-            if !Parts.on, let phoneTrack { noteHeard(phoneTrack.title, phoneTrack.artist) }
+            if !Parts.on, let phoneTrack { noteHeard(phoneTrack) }
             // On change d'appareil : la liste n'est plus la même. Même appareil, autre titre : elle se relit.
             if (oldValue == nil) != (phoneTrack == nil) {
                 queue = []
@@ -349,6 +349,20 @@ final class IslandModel: ObservableObject {
     }
 
     var openIslands = 0
+    /// L'écran dont l'îlot est ouvert (ou l'a été en dernier). La file, la page et le clavier sont communs : lui seul y touche.
+    weak var openScreen: IslandScreen?
+    func owns(_ screen: IslandScreen) -> Bool { openScreen == nil || openScreen === screen }
+    /// Ouvre l'îlot d'un écran. Un seul à la fois : celui d'un autre écran se referme d'abord.
+    func expand(_ screen: IslandScreen) {
+        guard !screen.expanded else { return }
+        if let other = openScreen, other !== screen, other.expanded {
+            islandOpened(false)
+            withAnimation(Theme.close) { other.expanded = false }
+        }
+        openScreen = screen
+        islandOpened(true)
+        withAnimation(Theme.open) { screen.expanded = true }
+    }
     func islandOpened(_ open: Bool) {
         // Une recherche en cours nous attend : on la retrouve en revenant, pendant dix minutes.
         if !open { queueOpen = false; searchLeft = Date() }
@@ -375,8 +389,8 @@ final class IslandModel: ObservableObject {
     @Published var queue: [NowQueue.Item] = []
     @Published var queueOpen = false
     @Published var history: [NowQueue.Item] = Parts.on ? [] : IslandModel.savedHistory()
-    var heardNow: (title: String, artist: String, since: Date)?
-    var historyAsk: (query: String, item: NowQueue.Item, replay: Bool)?
+    var heardNow: (title: String, artist: String, source: String, since: Date)?
+    var historyAsk: (query: String, item: NowQueue.Item, pick: HistoryPick)?
     var queueCanPlay = false, queueCanMove = false
     var queueLoading = false
     /// L'ordre qu'on vient de donner, tenu quelques secondes : l'app renvoie parfois encore l'ancien.

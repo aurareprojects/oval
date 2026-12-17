@@ -290,8 +290,9 @@ final class DeezerPilot {
     }
 
     /// Vide la suite de la file.
-    func clear(then: @escaping () -> Void) {
-        call("clear", []) { _ in then() }
+    /// `all` : toute la suite, pas seulement les titres ajoutés à la main.
+    func clear(all: Bool = false, then: @escaping () -> Void) {
+        call("clear", [all]) { _ in then() }
     }
 
     func add(_ id: String, last: Bool, then: @escaping (Bool) -> Void) {

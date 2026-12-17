@@ -26,7 +26,7 @@ struct UpNextPanel: View {
         let waiting = searching ? model.searchLoading : model.queueLaunching
         let shown = waiting || !albums.isEmpty ? Self.visibleRows : searching ? max(3, min(hits.count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
         let viewport = Tokens.sectionHeight + Self.row * CGFloat(shown)
-        let past = searching || waiting ? [] : model.history
+        let past = searching || waiting ? [] : model.historyHere
         // Ce qu'il y a au-dessus de « À suivre » : les titres déjà écoutés, qu'on découvre en remontant.
         let home = past.isEmpty ? 0 : Tokens.sectionHeight + Self.row * CGFloat(past.count)
         let cards = albums.isEmpty ? 0 : AlbumCards.height
@@ -44,20 +44,11 @@ struct UpNextPanel: View {
             ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 if !past.isEmpty {
-                    // Le titre de section reste collé en haut, jusqu'à ce que « À suivre » le pousse.
                     header(tr("Précédemment"))
-                        .frame(maxWidth: .infinity, alignment: .leading).background(Color.black)
-                        .offset(y: min(max(scroll, 0), home - Tokens.sectionHeight)).zIndex(5)
                     ForEach(past, id: \.key) { item in HistoryRow(model: model, item: item) }
                 }
                 Color.clear.frame(height: 0).id("home")
-                HStack {
-                    header(tr(searching ? Tokens.searchTitle : Tokens.queueTitle))
-                    Spacer()
-                    if !searching, model.canShowQueue, rows.contains(where: model.isMarked) { ClearQueue { model.queueClear() }.padding(.trailing, Self.rowPad) }
-                }
-                .background(Color.black)
-                .offset(y: max(0, scroll - home)).zIndex(5)
+                queueHeader(searching: searching, rows: rows)
                 ZStack(alignment: .topLeading) {
                     if waiting {
                         SearchLoading().background(Color.black).zIndex(2)
@@ -100,6 +91,22 @@ struct UpNextPanel: View {
                     .frame(height: Tokens.fadeBottom).allowsHitTesting(false)
                     .opacity(atBottom ? 0 : 1)
             }
+            // Les titres de section collés en haut sont posés PAR-DESSUS la liste. Déplacés dans la liste au fil du
+            // défilement, ils avaient une image de retard : au rebond du bas, « À suivre » partait puis revenait d'un coup.
+            .overlay(alignment: .top) {
+                ZStack(alignment: .top) {
+                    if !past.isEmpty, scroll < home {
+                        header(tr("Précédemment"))
+                            .frame(maxWidth: .infinity, alignment: .leading).background(Color.black)
+                            .offset(y: min(0, home - Tokens.sectionHeight - scroll))
+                            .allowsHitTesting(false)
+                    } else if scroll > home + 0.5 {
+                        queueHeader(searching: searching, rows: rows)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: Tokens.sectionHeight, alignment: .top)
+                .clipped()
+            }
             .overlay(alignment: .bottomTrailing) {
                 if !atHome {
                     RoundChevron(symbol: scroll < home ? "chevron.down" : "chevron.up") { model.queueScrollTop += 1 }
@@ -114,6 +121,16 @@ struct UpNextPanel: View {
             }
         }
         .padding(.horizontal, side)
+    }
+
+    /// « À suivre » (ou « Résultats »), avec « Vider » à droite.
+    private func queueHeader(searching: Bool, rows: [NowQueue.Item]) -> some View {
+        HStack {
+            header(tr(searching ? Tokens.searchTitle : Tokens.queueTitle))
+            Spacer()
+            if !searching, model.canShowQueue, !rows.isEmpty { ClearQueue { model.queueClear() }.padding(.trailing, Self.rowPad) }
+        }
+        .background(Color.black)
     }
 
     private func header(_ text: String) -> some View {
@@ -479,37 +496,62 @@ private struct SearchRow: View {
     }
 }
 
-/// Un titre déjà écouté. Clic : le réécouter. « + » : le remettre dans la file.
+/// Un titre déjà écouté. Clic : le réécouter. Balayer vers la droite : « En premier » / « En dernier », comme dans la file.
+/// Le « + » le remet à la suite en un clic.
 private struct HistoryRow: View {
     @ObservedObject var model: IslandModel
     let item: NowQueue.Item
 
     var body: some View {
         let busy = model.searchAdded.contains(item.key)
-        HStack(spacing: 10) {
+        let width = 2 * Tokens.action + Tokens.actionGap + UpNextPanel.rowPad
+        let x = model.queueRowX(item.key, width: width)
+
+        ZStack(alignment: .leading) {
+            HStack(spacing: Tokens.actionGap) {
+                QueueAction(next: true, armed: x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.historyPick(item, .first); model.queueCloseReveal() }
+                QueueAction(next: false, help: tr(Tokens.last)) { model.historyPick(item, .last); model.queueCloseReveal() }
+            }
+            .padding(.leading, UpNextPanel.rowPad)
+            .opacity(min(max(x, 0) / 40, 1))
+
             HStack(spacing: 10) {
-                Artwork(image: QueueArt.image(item))
-                    .frame(width: Tokens.cover, height: Tokens.cover)
-                    .clipShape(RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).font(.system(size: Tokens.title, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-                    Text(item.artist).font(.system(size: Tokens.subtitle)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                HStack(spacing: 10) {
+                    Artwork(image: QueueArt.image(item))
+                        .frame(width: Tokens.cover, height: Tokens.cover)
+                        .clipShape(RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title).font(.system(size: Tokens.title, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                        Text(item.artist).font(.system(size: Tokens.subtitle)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
                 }
-                Spacer(minLength: 4)
+                .opacity(0.65)
+                Button { model.historyPick(item, .last) } label: {
+                    Image(systemName: busy ? "checkmark" : "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(busy ? .black : .white)
+                        .frame(width: Tokens.action, height: Tokens.action)
+                        .background(busy ? Color.white : Color.white.opacity(0.12), in: Circle())
+                        .contentShape(Circle())
+                        .animation(.spring(response: 0.4, dampingFraction: 0.65), value: busy)
+                }
+                .buttonStyle(.plain).help(tr(Tokens.last))
             }
-            .opacity(0.65)
+            .padding(.horizontal, UpNextPanel.rowPad)
+            .frame(height: UpNextPanel.row)
+            .background(Color.black)
             .contentShape(Rectangle())
-            .onTapGesture { model.historyPick(item, replay: true) }
-            Button { model.historyPick(item, replay: false) } label: {
-                Image(systemName: busy ? "checkmark" : "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(busy ? .black : .white)
-                    .frame(width: Tokens.action, height: Tokens.action)
-                    .background(busy ? Color.white : Color.white.opacity(0.12), in: Circle())
-                    .contentShape(Circle())
-                    .animation(.spring(response: 0.4, dampingFraction: 0.65), value: busy)
+            .offset(x: x)
+            .onTapGesture {
+                if model.queueRevealed != nil { model.queueCloseReveal() }
+                else { model.historyPick(item, .play) }
             }
-            .buttonStyle(.plain).help(tr(Tokens.last))
+            .gesture(DragGesture(minimumDistance: 10)
+                .onChanged { drag in
+                    guard abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
+                    model.queueSwipeChanged(item.key, drag: drag.translation.width, width: width)
+                }
+                .onEnded { _ in model.queueSwipeEnded() })
         }
-        .padding(.horizontal, UpNextPanel.rowPad)
         .frame(height: UpNextPanel.row)
     }
 }

@@ -1,17 +1,24 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.73** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.74** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
-État au 17/12 au soir, 1.2.73 en ligne, rien en cours. Dans l'ordre :
-1. Andy teste les cinq points de la 1.2.73 ci-dessous.
+État au 17/12 au soir, 1.2.74 en ligne, rien en cours. Dans l'ordre :
+1. Andy teste les points de la 1.2.74 et de la 1.2.73 ci-dessous.
 2. **Titres épinglés** : maquette à lui montrer avant de coder.
 3. **Spotify**, puis Tidal et YouTube Music.
 4. Session à part : découper `Island.java` et `UpNext.java`, et les points restants de `docs/AUDIT.md`.
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
-1.2.73, dans cet ordre :
+1.2.74 :
+- [ ] Îlot sur les deux écrans : ouvrir « À suivre » sur l'un, bouger la souris, défiler, chercher → rien ne se referme ; ouvrir celui de l'autre écran referme le premier.
+- [ ] « À suivre » défilé jusqu'en bas, avec le rebond : le titre ne saute plus.
+- [ ] Lancer un album, puis toucher un titre de « Précédemment » → il joue depuis son album, l'ancien album a disparu de la file.
+- [ ] « Vider » sans aucun titre ajouté à la main → toute la suite part (Deezer peut la re-remplir avec ses recommandations).
+- [ ] « Précédemment » ne montre que la source qui joue (l'historique d'avant cette version repart de zéro) ; une ligne se balaye vers « En premier » / « En dernier », sur Mac et téléphone.
+
+1.2.73 :
 - [ ] Play / pause : la waveform monte et retombe en fondu, pareil sur le Mac, l'îlot du téléphone et la pilule dans l'appli.
 - [ ] Musique sur le téléphone : touches de volume du Mac → le téléphone monte et baisse ; boutons du téléphone → la jauge s'affiche sur le Mac.
 - [ ] Taper une recherche sur le Mac, fermer, ouvrir l'îlot du téléphone → elle y est (et dans l'autre sens).

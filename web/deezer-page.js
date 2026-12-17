@@ -154,10 +154,10 @@
       return true;
     },
     /** Retire de la suite les titres ajoutés ou remontés à la main ; le reste de la file continue. */
-    clear() {
+    clear(all) {
       played();
       for (let i = list().length - 1; i > at(); i--)
-        if (mine.has(id(list()[i]))) player.removeTracks(i, 1);
+        if (all || mine.has(id(list()[i]))) player.removeTracks(i, 1);
       mine.clear();
       return true;
     },

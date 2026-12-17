@@ -179,9 +179,7 @@ struct IslandView: View {
     }
 
     private func expand() {
-        guard !screen.expanded else { return }
-        model.islandOpened(true)
-        withAnimation(Theme.open) { screen.expanded = true }
+        model.expand(screen)
     }
 }
 

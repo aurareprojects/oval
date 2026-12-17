@@ -63,7 +63,7 @@ extension IslandModel {
                 return Search.Hit(storeID: key, title: title, artist: row["artist"] as? String ?? "")
             }
             historyAsk = nil
-            return historyFound(ask.item, hits, replay: ask.replay)
+            return historyFound(ask.item, hits, ask.pick)
         }
         guard showsPhone, searchText.trimmingCharacters(in: .whitespaces) == query else { return }
         let hits = items.compactMap { row -> Search.Hit? in
@@ -168,62 +168,84 @@ extension IslandModel {
 
     // MARK: - « Précédemment » : les titres déjà écoutés, au-dessus de « À suivre »
 
+    /// D'où vient un titre : « deezer », « music », « youtube »… Le même mot sur le Mac et sur le téléphone.
+    static func sourceKey(_ bundle: String) -> String {
+        let id = bundle.lowercased()
+        for name in ["deezer", "spotify", "tidal", "youtube"] where id.contains(name) { return name }
+        if id == "com.apple.music" || id.hasSuffix("com.apple.android.music") { return "music" }
+        return id
+    }
+
+    /// L'historique de la source qui joue : ce qu'on a écouté ailleurs ne s'y mélange pas.
+    var historyHere: [NowQueue.Item] {
+        if Parts.on { return history }
+        guard let bundle = (showsPhone ? phoneTrack : track)?.bundleID else { return [] }
+        let source = Self.sourceKey(bundle)
+        return history.filter { historySources[$0.key] == source }
+    }
+
     /// Note le titre qu'on quitte. Un titre zappé en moins de 15 s ne compte pas.
-    func noteHeard(_ title: String?, _ artist: String) {
-        let now = Date()
-        guard title != heardNow?.title else { return }
-        if let last = heardNow, now.timeIntervalSince(last.since) >= 15 {
-            history.removeAll { $0.title == last.title && $0.artist == last.artist }
-            history.append(NowQueue.Item(key: "history:\(last.title)\u{1F}\(last.artist)", title: last.title, artist: last.artist, art: nil, manual: false))
-            if history.count > 30 { history.removeFirst() }
-            UserDefaults.standard.set(history.map { [$0.title, $0.artist] }, forKey: "history")
+    func noteHeard(_ now: NowPlaying?) {
+        let date = Date()
+        guard now?.title != heardNow?.title else { return }
+        if let last = heardNow, date.timeIntervalSince(last.since) >= 15 {
+            let key = "history:\(last.source)\u{1F}\(last.title)\u{1F}\(last.artist)"
+            history.removeAll { $0.key == key }
+            history.append(NowQueue.Item(key: key, title: last.title, artist: last.artist, art: nil, manual: false))
+            // Trente par source.
+            let same = history.filter { historySources[$0.key] == last.source || $0.key == key }
+            if same.count > 30, let oldest = same.first { history.removeAll { $0.key == oldest.key } }
+            UserDefaults.standard.set(history.compactMap { item in historySources[item.key].map { [item.title, item.artist, $0] } }, forKey: "history")
         }
-        heardNow = title.map { ($0, artist, now) }
+        heardNow = now.map { ($0.title, $0.artist, Self.sourceKey($0.bundleID), date) }
+    }
+
+    /// La source de chaque ligne de l'historique est dans sa clé.
+    var historySources: [String: String] {
+        Dictionary(history.compactMap { item in
+            let parts = item.key.dropFirst(8).components(separatedBy: "\u{1F}")
+            return parts.count == 3 ? (item.key, parts[0]) : nil
+        }, uniquingKeysWith: { a, _ in a })
     }
 
     static func savedHistory() -> [NowQueue.Item] {
         (UserDefaults.standard.array(forKey: "history") as? [[String]] ?? []).compactMap {
-            $0.count == 2 ? NowQueue.Item(key: "history:\($0[0])\u{1F}\($0[1])", title: $0[0], artist: $0[1], art: nil, manual: false) : nil
+            $0.count == 3 ? NowQueue.Item(key: "history:\($0[2])\u{1F}\($0[0])\u{1F}\($0[1])", title: $0[0], artist: $0[1], art: nil, manual: false) : nil
         }
     }
 
-    /// Réécouter (`replay`) ou remettre dans la file : on retrouve le titre par la recherche, puis on l'ajoute.
-    func historyPick(_ item: NowQueue.Item, replay: Bool) {
+    /// Ce qu'on fait d'un titre déjà écouté : le réécouter (depuis son album), ou le remettre dans la file.
+    enum HistoryPick { case play, first, last }
+
+    /// On retrouve le titre par la recherche, puis on le lance ou on l'ajoute.
+    func historyPick(_ item: NowQueue.Item, _ pick: HistoryPick) {
         guard searchAdded.insert(item.key).inserted else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.searchAdded.remove(item.key) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (pick == .play ? 2 : 6)) { [weak self] in self?.searchAdded.remove(item.key) }
         let query = "\(item.title) \(item.artist)"
         if showsPhone {
-            historyAsk = (query, item, replay)
+            historyAsk = (query, item, pick)
             phoneQueue?("search", ["q": query])
             return
         }
-        let found: ([Search.Hit]) -> Void = { [weak self] hits in
-            DispatchQueue.main.async { self?.historyFound(item, hits, replay: replay) }
+        findSongs(query) { [weak self] hits in
+            DispatchQueue.main.async { self?.historyFound(item, hits, pick) }
         }
-        findSongs(query, then: found)
     }
 
-    private func historyFound(_ item: NowQueue.Item, _ hits: [Search.Hit], replay: Bool) {
-        func plain(_ text: String) -> String { Text_.plain(text) }
+    private func historyFound(_ item: NowQueue.Item, _ hits: [Search.Hit], _ pick: HistoryPick) {
         let songs = hits.filter { !Search.isAlbum($0.key) }
-        guard let hit = songs.first(where: { plain($0.title) == plain(item.title) }) ?? songs.first else {
+        guard let hit = songs.first(where: { Text_.plain($0.title) == Text_.plain(item.title) }) ?? songs.first else {
             searchAdded.remove(item.key)
             return
         }
-        searchAdded.remove(hit.key)
-        searchAdd(hit, last: !replay)
-        guard replay else { return }
-        // Il arrive en premier dans la file : dès qu'on l'y voit, on le joue.
-        func look(_ left: Int) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
-                guard let self else { return }
-                if let first = queue.first, plain(first.title) == plain(hit.title) { return queuePlay(first) }
-                guard left > 0 else { return }
-                loadQueue()
-                look(left - 1)
-            }
+        guard pick == .play else {
+            searchAdded.remove(hit.key)
+            return searchAdd(hit, last: pick == .last)
         }
-        look(10)
+        // Réécouter remplace ce qui jouait : glissé dans la file en cours, il restait suivi de l'album d'avant.
+        beginLaunch()
+        if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": "album"]); return }
+        launch(hit, kind: "album", then: launched)
     }
 
     /// Pour les photos de design seulement : montre les deux boutons d'une ligne balayée.
@@ -284,12 +306,13 @@ extension IslandModel {
 
     func queueClear() {
         guard canShowQueue else { return }
-        // Seulement les titres ajoutés ou remontés : le reste de la file continue de jouer après.
-        let ours = queue.filter(isMarked).map(\.key)
+        // D'abord les titres ajoutés ou remontés (le reste continue de jouer après) ; s'il n'y en a plus, toute la suite.
+        let marked = queue.filter(isMarked).map(\.key)
+        let ours = marked.isEmpty ? queue.map(\.key) : marked
         guard !ours.isEmpty else { return }
-        withAnimation(Theme.open) { queue.removeAll(where: isMarked); queueRevealed = nil }
+        withAnimation(Theme.open) { queue.removeAll { ours.contains($0.key) }; queueRevealed = nil }
         if showsPhone { phoneQueue?("queue_clear", [:]); return }
-        if piloted { return players.deezer.clear { [weak self] in self?.loadQueue() } }
+        if piloted { return players.deezer.clear(all: marked.isEmpty) { [weak self] in self?.loadQueue() } }
         NowQueue.run("clear", item: ours.joined(separator: ",")) { [weak self] _ in self?.loadQueue() }
     }
 
@@ -435,7 +458,7 @@ extension IslandModel {
         if x > width {
             let over = x - width
             // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
-            let armable = searching ? !searchAdded.contains(key) : queueCanMove && queue.first?.key != key
+            let armable = key.hasPrefix("history:") ? true : searching ? !searchAdded.contains(key) : queueCanMove && queue.first?.key != key
             // Elle bute vite : 42 points de plus au maximum, « En premier » s'allume à 26.
             x = width + (armable ? 42 * over / (over + 38) : 16 * over / (over + 50))
         }
@@ -459,7 +482,9 @@ extension IslandModel {
             let key = swipe.key
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
                 guard let self else { return }
-                if searching {
+                if key.hasPrefix("history:") {
+                    if let item = history.first(where: { $0.key == key }) { historyPick(item, .first) }
+                } else if searching {
                     if let hit = searchHits.first(where: { $0.key == key }), !Search.isAlbum(key) { searchAdd(hit, last: false) }
                 } else if let item = queue.first(where: { $0.key == key }) { queueMoveFirst(item) }
             }

@@ -144,7 +144,10 @@ final class UpNext {
             }
             disarmClear();
             host.send("queue_clear", new JSONObject());
-            for (int i = queue.size() - 1; i >= 0; i--) if (marked(queue.get(i))) queue.remove(i);
+            boolean any = false;
+            for (Song s : queue) any |= marked(s);
+            if (any) { for (int i = queue.size() - 1; i >= 0; i--) if (marked(queue.get(i))) queue.remove(i); }
+            else queue.clear();
             closeRow();
             draw();
         });
@@ -301,37 +304,58 @@ final class UpNext {
     // --- « Précédemment » : les titres déjà écoutés, au-dessus de « À suivre » -----------------------------
 
     private final List<Song> history = new ArrayList<>();
-    private String heardTitle = "", heardArtist = "";
+    private String heardTitle = "", heardArtist = "", heardSource = "";
     private long heardSince;
     /** Ce qu'on cherche pour réécouter ou remettre dans la file, puis le titre qu'on attend en tête de file. */
-    private String historyQuery, historyTitle, replayTitle;
-    private boolean historyReplay;
-    private final Runnable historyOver = () -> { historyQuery = null; replayTitle = null; };
+    private String historyQuery, historyTitle, historyPick = "";
+    private final Runnable historyOver = () -> historyQuery = null;
 
     /** Sous « À suivre », la liste s'ouvre là : l'historique est au-dessus. */
     private int home() { return past.getVisibility() == View.VISIBLE ? past.getHeight() : 0; }
 
-    /** Note le titre qu'on quitte. Un titre zappé en moins de 15 s ne compte pas. */
-    void heard(String t, String by) {
-        if (t == null || t.equals(heardTitle)) return;
-        long now = android.os.SystemClock.elapsedRealtime();
-        if (!heardTitle.isEmpty() && now - heardSince >= 15000) {
-            history.removeIf(s -> s.title.equals(heardTitle) && s.artist.equals(heardArtist));
-            history.add(past(heardTitle, heardArtist));
-            if (history.size() > 30) history.remove(0);
-            JSONArray save = new JSONArray();
-            for (Song s : history) save.put(new JSONArray().put(s.title).put(s.artist));
-            ctx.getSharedPreferences("history", 0).edit().putString("songs", save.toString()).apply();
-            main.post(this::draw);
-        }
-        heardTitle = t;
-        heardArtist = by == null ? "" : by;
-        heardSince = now;
+    /** D'où vient un titre : « deezer », « music », « youtube »… Le même mot que sur le Mac. */
+    static String sourceKey(String app) {
+        String id = app == null ? "" : app.toLowerCase();
+        for (String name : new String[]{"deezer", "spotify", "tidal", "youtube"}) if (id.contains(name)) return name;
+        if (id.contains("apple") || id.equals("music") || id.equals("musique")) return "music";
+        return id;
     }
 
-    private Song past(String t, String by) {
+    /** L'historique de la source qui joue : ce qu'on a écouté ailleurs ne s'y mélange pas. */
+    private List<Song> pastHere() {
+        List<Song> out = new ArrayList<>();
+        for (Song s : history) if (s.key.startsWith("history:" + heardSource + "|")) out.add(s);
+        return out;
+    }
+
+    /** Note le titre qu'on quitte. Un titre zappé en moins de 15 s ne compte pas. */
+    void heard(String t, String by, String app) {
+        if (t == null || t.equals(heardTitle)) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        boolean redraw = false;
+        if (!heardTitle.isEmpty() && now - heardSince >= 15000) {
+            Song left = past(heardTitle, heardArtist, heardSource);
+            history.removeIf(s -> s.key.equals(left.key));
+            history.add(left);
+            List<Song> same = pastHere();
+            if (same.size() > 30) history.remove(same.get(0));
+            JSONArray save = new JSONArray();
+            for (Song s : history) save.put(new JSONArray().put(s.title).put(s.artist).put(s.key.substring(8, s.key.indexOf('|'))));
+            ctx.getSharedPreferences("history", 0).edit().putString("songs", save.toString()).apply();
+            redraw = true;
+        }
+        String source = sourceKey(app);
+        redraw |= !source.equals(heardSource);
+        heardTitle = t;
+        heardArtist = by == null ? "" : by;
+        heardSource = source;
+        heardSince = now;
+        if (redraw) main.post(this::draw);
+    }
+
+    private Song past(String t, String by, String source) {
         Song s = new Song();
-        s.key = "history:" + t + "|" + by;
+        s.key = "history:" + source + "|" + t + "|" + by;
         s.title = t;
         s.artist = by;
         s.art = "";
@@ -341,17 +365,19 @@ final class UpNext {
     private void loadHistory() {
         try {
             JSONArray saved = new JSONArray(ctx.getSharedPreferences("history", 0).getString("songs", "[]"));
-            for (int i = 0; i < saved.length(); i++) history.add(past(saved.getJSONArray(i).optString(0), saved.getJSONArray(i).optString(1)));
+            for (int i = 0; i < saved.length(); i++) {
+                JSONArray one = saved.getJSONArray(i);
+                if (one.length() > 2) history.add(past(one.optString(0), one.optString(1), one.optString(2)));
+            }
         } catch (org.json.JSONException ignored) {
         }
     }
 
-    /** Réécouter (`replay`) ou remettre dans la file : on retrouve le titre par la recherche, puis on l'ajoute. */
-    private void pick(Song s, boolean replay) {
+    /** Un titre déjà écouté : le réécouter depuis son album (« play »), ou le remettre dans la file (« first », « last »). On le retrouve par la recherche. */
+    private void pick(Song s, String what) {
         historyQuery = s.title + " " + s.artist;
         historyTitle = s.title;
-        historyReplay = replay;
-        replayTitle = null;
+        historyPick = what;
         main.removeCallbacks(historyOver);
         main.postDelayed(historyOver, 12000);
         try {
@@ -374,79 +400,33 @@ final class UpNext {
         }
         historyQuery = null;
         if (best == null) return;
+        // Réécouter remplace ce qui jouait : glissé dans la file en cours, il restait suivi de l'album d'avant.
+        if (historyPick.equals("play")) { launch(best, "album"); return; }
         try {
-            host.send("queue_add", new JSONObject().put("key", best.key).put("last", !historyReplay));
+            host.send("queue_add", new JSONObject().put("key", best.key).put("last", historyPick.equals("last")));
         } catch (Exception ignored) {
         }
-        if (historyReplay) {
-            replayTitle = plainTitle(best.title);
-            askQueue(10);
-        }
-    }
-
-    private void askQueue(int left) {
-        main.postDelayed(() -> {
-            if (replayTitle == null || left <= 0) return;
-            host.send("queue_get", new JSONObject());
-            askQueue(left - 1);
-        }, 800);
     }
 
     private void drawPast(boolean show) {
         boolean was = past.getVisibility() == View.VISIBLE && past.getChildCount() > 0;
-        int size = show ? history.size() + 1 : 0;
-        String stamp = show && !history.isEmpty() ? history.get(history.size() - 1).key + size : "";
+        List<Song> here = show ? pastHere() : new ArrayList<>();
+        String stamp = here.isEmpty() ? "" : here.get(here.size() - 1).key + here.size();
         if (stamp.equals(past.getTag())) return;
         past.setTag(stamp);
         past.removeAllViews();
-        past.setVisibility(show && !history.isEmpty() ? View.VISIBLE : View.GONE);
-        if (show && !history.isEmpty()) {
+        past.setVisibility(here.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!here.isEmpty()) {
             TextView label = text(Tokens.SECTION, 0x99FFFFFF, Tr.t("Précédemment"));
             label.setTypeface(Type.of(ctx, 600));
             label.setGravity(Gravity.CENTER_VERTICAL);
             label.setPadding(dp(8), 0, dp(8), 0);
             pin(label);
             past.addView(label, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
-            for (Song s : history) past.addView(pastRow(s), new LinearLayout.LayoutParams(-1, dp(ROW)));
+            for (Song s : here) past.addView(row(s, true), new LinearLayout.LayoutParams(-1, dp(ROW)));
         }
         // Ce qui était au-dessus vient de changer de hauteur : on reste sur « À suivre ».
         past.post(() -> scroll.post(() -> { scroll.scrollTo(0, home()); fades(); }));
-    }
-
-    private View pastRow(Song s) {
-        LinearLayout row = new LinearLayout(ctx);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(8), 0, dp(8), 0);
-        ImageView cover = cover(dp(Tokens.COVER_RADIUS));
-        cover.setAlpha(.65f);
-        row.addView(cover, new LinearLayout.LayoutParams(dp(Tokens.COVER), dp(Tokens.COVER)));
-        picture(s, cover);
-        LinearLayout names = new LinearLayout(ctx);
-        names.setOrientation(LinearLayout.VERTICAL);
-        names.setAlpha(.65f);
-        names.addView(strong(text(Tokens.TITLE, Color.WHITE, s.title)));
-        names.addView(text(Tokens.SUBTITLE, 0x8CFFFFFF, s.artist));
-        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
-        nl.leftMargin = dp(Tokens.ROW_GAP);
-        row.addView(names, nl);
-        TextView plus = text(20, Color.WHITE, "+");
-        plus.setGravity(Gravity.CENTER);
-        plus.setBackground(round(0x1FFFFFFF));
-        plus.setOnClickListener(v -> {
-            pick(s, false);
-            plus.setText("");
-            plus.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
-                    round(Color.WHITE), new GlyphDrawable(GlyphDrawable.CHECK, Color.BLACK, density)}));
-            plus.setEnabled(false);
-            main.postDelayed(() -> {
-                plus.setText("+");
-                plus.setBackground(round(0x1FFFFFFF));
-                plus.setEnabled(true);
-            }, 4000);
-        });
-        row.addView(plus, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
-        row.setOnClickListener(v -> pick(s, true));
-        return row;
     }
 
     private GradientDrawable round(int color) {
@@ -631,13 +611,6 @@ final class UpNext {
             setLaunching(false);
             main.removeCallbacks(launchOver);
         }
-        if (replayTitle != null && !next.isEmpty() && plainTitle(next.get(0).title).equals(replayTitle)) {
-            replayTitle = null;
-            try {
-                host.send("queue_play", new JSONObject().put("key", next.get(0).key));
-            } catch (Exception ignored) {
-            }
-        }
         app = m.optString("app");
         current = m.optString("current");
         canAdd = m.optBoolean("canAdd");
@@ -784,9 +757,7 @@ final class UpNext {
         });
         List<Song> list = searching() ? found : queue;
         title.setText(searching() ? Tr.t(Tokens.SEARCH_TITLE) : Tr.t(Tokens.QUEUE_TITLE));
-        boolean ours = false;
-        for (Song s : queue) ours |= marked(s);
-        boolean clearable = canRemove && !searching() && ours;
+        boolean clearable = canRemove && !searching() && !launching && !queue.isEmpty();
         if (clearable && empties.getVisibility() != View.VISIBLE) disarmClear();
         empties.setVisibility(clearable ? View.VISIBLE : View.GONE);
         if (searching() ? loading : launching) {
@@ -866,6 +837,8 @@ final class UpNext {
         row.addView(names, nl);
 
         final boolean album = result && s.key.startsWith("album:");
+        final boolean old = s.key.startsWith("history:");       // déjà écouté : même ligne qu'un résultat, sans mix ni album
+        if (old) { cover.setAlpha(.65f); names.setAlpha(.65f); }
         if (album) {
             // Un album : un bouton lecture, il se lance tout de suite.
             TextView play = text(13, Color.WHITE, "\u25B6\uFE0E");
@@ -886,7 +859,19 @@ final class UpNext {
             round.setColor(done ? Color.WHITE : 0x1FFFFFFF);
             plus.setBackground(done ? new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
                     round, new GlyphDrawable(GlyphDrawable.CHECK, Color.BLACK, density)}) : round);
-            if (!done) plus.setOnClickListener(v -> add(s, true));
+            if (old) plus.setOnClickListener(v -> {
+                pick(s, "last");
+                plus.setText("");
+                plus.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                        round(Color.WHITE), new GlyphDrawable(GlyphDrawable.CHECK, Color.BLACK, density)}));
+                plus.setEnabled(false);
+                main.postDelayed(() -> {
+                    plus.setText("+");
+                    plus.setBackground(round(0x1FFFFFFF));
+                    plus.setEnabled(true);
+                }, 4000);
+            });
+            else if (!done) plus.setOnClickListener(v -> add(s, true));
             else if (s.key.equals(justAdded)) {
                 justAdded = null;
                 plus.setScaleX(.3f); plus.setScaleY(.3f); plus.setRotation(-90);
@@ -917,7 +902,7 @@ final class UpNext {
 
         final boolean swipeable = result ? !album && !added.contains(s.key) : canMove;
         // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
-        final int buttons = canLaunch ? 4 : 2;
+        final int buttons = canLaunch && !old ? 4 : 2;
         final float reach = buttons * Tokens.ACTION + (buttons - 1) * Tokens.ACTION_GAP + 8;
         if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
@@ -927,13 +912,13 @@ final class UpNext {
             actions.setGravity(Gravity.CENTER_VERTICAL);
             // Déjà en premier : « En premier » s'efface, et c'est « En dernier » qui devient le bouton blanc.
             final boolean top = !result && !queue.isEmpty() && queue.get(0) == s;
-            View firstB = glyphButton(true, !top, v -> { if (top) return; closeRow(); if (result) add(s, false); else glide(s, 0); });
+            View firstB = glyphButton(true, !top, v -> { if (top) return; closeRow(); if (old) pick(s, "first"); else if (result) add(s, false); else glide(s, 0); });
             if (top) firstB.setAlpha(.4f);
             actions.addView(firstB, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
             second.leftMargin = dp(Tokens.ACTION_GAP);
-            actions.addView(glyphButton(false, top, v -> { closeRow(); if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
-            if (canLaunch) {
+            actions.addView(glyphButton(false, top, v -> { closeRow(); if (old) pick(s, "last"); else if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
+            if (canLaunch && !old) {
                 for (String kind : new String[]{"mix", "album"}) {
                     LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
                     more.leftMargin = dp(Tokens.ACTION_GAP);
@@ -1041,7 +1026,7 @@ final class UpNext {
                                     slide(row, 0);
                                     revealed = null;
                                     revealedTrack = null;
-                                    main.postDelayed(() -> { if (result) add(s, false); else glide(s, 0); }, 380);
+                                    main.postDelayed(() -> { if (old) pick(s, "first"); else if (result) add(s, false); else glide(s, 0); }, 380);
                                     if (drawLater) main.postDelayed(UpNext.this::draw, 800);
                                     return true;
                                 }
@@ -1054,6 +1039,7 @@ final class UpNext {
                             if (drawLater) main.post(UpNext.this::draw);
                         } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
                             if (revealed != null) closeRow();
+                            else if (old) pick(s, "play");
                             else if (album) launch(s, "album");
                             // Un résultat touché : sa radio, tout de suite. Le mettre à la suite : le glisser, ou le « + ».
                             else if (result && canLaunch) launch(s, "mix");

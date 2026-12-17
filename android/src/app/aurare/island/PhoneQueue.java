@@ -176,7 +176,11 @@ final class PhoneQueue {
                 case "queue_move": move(c, key, m.optString("after")); break;
                 case "queue_remove": remove(c, key); break;
                 case "queue_clear":
-                    for (Row r : upcoming(c)) if (mine.contains(r.key)) remove(c, r.key);
+                    // D'abord les titres ajoutés ; s'il n'y en a plus, toute la suite (comme sur le Mac).
+                    List<Row> next = upcoming(c);
+                    boolean any = false;
+                    for (Row r : next) any |= mine.contains(r.key);
+                    for (int i = next.size() - 1; i >= 0; i--) if (!any || mine.contains(next.get(i).key)) remove(c, next.get(i).key);
                     mine.clear();
                     break;
                 case "search":
