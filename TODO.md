@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.54** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.55** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -8,6 +8,7 @@ Dernière version : **1.2.54** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
 Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec Apple Music, plus de « On this phone », « Lossless » dès le début, icône devant la qualité.
+- [ ] Recherche : deux albums apparaissent après les trois premiers titres (« Album · artiste »). Toucher la ligne ou ▶ lance l'album depuis le début. À essayer : Apple Music et Deezer, sur le Mac et le téléphone. (1.2.55)
 - [ ] Rien ne joue, ouvrir Deezer puis Apple Music (sur le Mac, puis sur le téléphone) : l'îlot passe sur le morceau de l'app ouverte. Pas essayé en vrai. (1.2.54)
 - [ ] Téléphone, îlot ouvert : appuyer sur le volume plusieurs fois → aucun clignotement. Cause trouvée sur sa vidéo et reproduite sur l'émulateur (39 images vides avant, 0 après). (1.2.53)
 - [ ] Téléphone, en réorganisant la file : une notif arrive → rien ne bouge, elle s'affiche une fois l'îlot refermé. (1.2.53)
@@ -26,7 +27,7 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 ### À faire
 1. **Deezer sur le téléphone : pas de « HiFi »**, seulement le cœur Deezer, et rien non plus sur le Mac quand ça joue sur le téléphone. Cause : `PhoneWatch.badge()` ne lit la qualité que d'Apple Music, Deezer ne la publie pas dans sa session média. Chercher une autre source (réglages ou notification de Deezer, Accessibilité, qualité du Deezer du Mac). (17/12)
 2. **Notifications de messages** (Beeper, WhatsApp, Insta…) : cliquer ouvre la bonne application, sur le Mac comme sur le téléphone ; détecter si l'app est installée sur le Mac. Ou bien la conversation en grand dans l'îlot, pour lire et répondre sans changer d'app. À réfléchir puis proposer. (16/12)
-3. Télécommande : lancer un album ou une playlist depuis la recherche, pas seulement des titres.
+3. Recherche : lancer une playlist (les albums sont faits en 1.2.55).
 4. « AirDrop » : Mac → téléphone est fait ; reste téléphone → Mac, bouton « Ouvrir », choix entre plusieurs téléphones (`docs/AUDIT.md` §9).
 5. Spotify, puis Tidal et YouTube Music (grisés « Bientôt » sur aurare.app/mirror).
 

@@ -197,7 +197,7 @@ extension RemoteServer {
             guard !query.isEmpty, canAdd else { return }
             search(query, for: connection)
         case "queue_add":
-            guard canAdd, let key = message["key"] as? String, let hit = hits[key] else { return }
+            guard canAdd, let key = message["key"] as? String, !Search.isAlbum(key), let hit = hits[key] else { return }
             add(hit, last: message["last"] as? Bool ?? false, for: connection)
         case "queue_launch":
             // Un résultat de recherche, ou une ligne de la file (repère « place:numéro »).

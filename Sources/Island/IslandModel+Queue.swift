@@ -30,12 +30,13 @@ extension IslandModel {
             let found: (@escaping ([Search.Hit]) -> Void) -> Void = { [weak self] done in
                 if self?.piloted == true { self?.players.deezer.search(query, then: done) } else { Search.run(query, then: done) }
             }
-            found { hits in
+            let deezer = self?.piloted == true
+            found { songs in Search.withAlbums(songs, query, deezer: deezer) { hits in
                 DispatchQueue.main.async {
                     guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
                     withAnimation(Theme.open) { self.searchLoading = false; self.searchHits = hits }
                 }
-            }
+            } }
         }
         searchWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
@@ -376,7 +377,7 @@ extension IslandModel {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
                 guard let self else { return }
                 if searching {
-                    if let hit = searchHits.first(where: { $0.key == key }) { searchAdd(hit, last: false) }
+                    if let hit = searchHits.first(where: { $0.key == key }), !Search.isAlbum(key) { searchAdd(hit, last: false) }
                 } else if let item = queue.first(where: { $0.key == key }) { queueMoveFirst(item) }
             }
             return

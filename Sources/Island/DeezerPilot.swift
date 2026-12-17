@@ -301,6 +301,11 @@ final class DeezerPilot {
 
     /// Lance tout de suite le mix d'un titre (« mix ») ou son album (« album »).
     func launch(_ id: String, kind: String, then: @escaping (Bool) -> Void) {
+        if Search.isAlbum(id) {
+            return Search.firstDeezerTrack(ofAlbum: id) { [weak self] track in
+                if let self, let track { self.launch(track, kind: "album", then: then) } else { then(false) }
+            }
+        }
         guard let number = Int(id), ["mix", "album"].contains(kind) else { return then(false) }
         call("launch", ["\(number)", kind]) { then($0 as? Bool ?? false) }
     }

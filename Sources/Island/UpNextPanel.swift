@@ -358,6 +358,7 @@ private struct SearchRow: View {
 
     var body: some View {
         let added = model.searchAdded.contains(hit.key)
+        let album = Search.isAlbum(hit.key)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
         let buttons: CGFloat = model.canShowQueue ? 4 : 2
         let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap + UpNextPanel.rowPad
@@ -386,9 +387,12 @@ private struct SearchRow: View {
                 }
                 Spacer(minLength: 4)
                 // Le « + » devient une coche une fois le titre ajouté.
-                Button { if !added { model.searchAdd(hit, last: true); model.queueCloseReveal() } } label: {
+                Button {
+                    if album { model.searchLaunch(hit, kind: "album") }
+                    else if !added { model.searchAdd(hit, last: true); model.queueCloseReveal() }
+                } label: {
                     ZStack {
-                        Image(systemName: "plus").foregroundStyle(.white)
+                        Image(systemName: album ? "play.fill" : "plus").foregroundStyle(.white)
                             .opacity(added ? 0 : 1).scaleEffect(added ? 0.3 : 1).rotationEffect(.degrees(added ? 90 : 0))
                         Image(systemName: "checkmark").foregroundStyle(.black)
                             .opacity(added ? 1 : 0).scaleEffect(added ? 1 : 0.3).rotationEffect(.degrees(added ? 0 : -90))
@@ -399,17 +403,20 @@ private struct SearchRow: View {
                     .contentShape(Circle())
                     .animation(.spring(response: 0.4, dampingFraction: 0.65), value: added)
                 }
-                .buttonStyle(.plain).help(tr(added ? Tokens.added : Tokens.last))
+                .buttonStyle(.plain).help(tr(album ? "Lancer l’album" : added ? Tokens.added : Tokens.last))
             }
             .padding(.horizontal, UpNextPanel.rowPad)
             .frame(height: UpNextPanel.row)
             .background(Color.black)
             .contentShape(Rectangle())
             .offset(x: x)
-            .onTapGesture { if model.queueRevealed != nil { model.queueCloseReveal() } }
+            .onTapGesture {
+                if model.queueRevealed != nil { model.queueCloseReveal() }
+                else if album { model.searchLaunch(hit, kind: "album") }
+            }
             .gesture(DragGesture(minimumDistance: 10)
                 .onChanged { drag in
-                    guard !added, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
+                    guard !added, !album, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
                     model.queueSwipeChanged(hit.key, drag: drag.translation.width, width: width)
                 }
                 .onEnded { _ in model.queueSwipeEnded() })

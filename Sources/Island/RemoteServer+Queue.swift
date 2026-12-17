@@ -24,7 +24,9 @@ extension RemoteServer {
             lastSearch = (query, found, connection)
             sendSearch()
         }
-        if piloted { model.players.deezer.search(query, then: answer) } else { Search.run(query, then: answer) }
+        let deezer = piloted
+        let songs: ([Search.Hit]) -> Void = { Search.withAlbums($0, query, deezer: deezer, then: answer) }
+        if deezer { model.players.deezer.search(query, then: songs) } else { Search.run(query, then: songs) }
     }
 
     /// Envoie (ou renvoie, quand une pochette vient d'arriver) les résultats de la dernière recherche.

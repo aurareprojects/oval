@@ -472,7 +472,18 @@ final class UpNext {
         nl.leftMargin = dp(Tokens.ROW_GAP);
         row.addView(names, nl);
 
-        if (result) {
+        final boolean album = result && s.key.startsWith("album:");
+        if (album) {
+            // Un album : un bouton lecture, il se lance tout de suite.
+            TextView play = text(13, Color.WHITE, "\u25B6\uFE0E");
+            play.setGravity(Gravity.CENTER);
+            GradientDrawable round = new GradientDrawable();
+            round.setShape(GradientDrawable.OVAL);
+            round.setColor(0x1FFFFFFF);
+            play.setBackground(round);
+            play.setOnClickListener(v -> launch(s, "album"));
+            row.addView(play, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+        } else if (result) {
             boolean done = added.contains(s.key);
             // Le « + » devient une coche une fois le titre ajouté.
             TextView plus = text(20, Color.WHITE, done ? "" : "+");
@@ -511,7 +522,7 @@ final class UpNext {
             row.addView(grip, new LinearLayout.LayoutParams(dp(Tokens.GRIP), -1));
         }
 
-        final boolean swipeable = result ? !added.contains(s.key) : canMove;
+        final boolean swipeable = result ? !album && !added.contains(s.key) : canMove;
         // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
         final int buttons = canLaunch ? 4 : 2;
         final float reach = buttons * Tokens.ACTION + (buttons - 1) * Tokens.ACTION_GAP + 8;
@@ -650,6 +661,7 @@ final class UpNext {
                             if (drawLater) main.post(UpNext.this::draw);
                         } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
                             if (revealed != null) closeRow();
+                            else if (album) launch(s, "album");
                             else if (canPlay && !result) {
                                 try {
                                     host.send("queue_play", new JSONObject().put("key", s.key));
@@ -749,22 +761,24 @@ final class UpNext {
         bg.setColor(0x40FFFFFF);
         v.setBackground(bg);
         v.setContentDescription(Tr.t(kind.equals("album") ? "Lancer l’album" : "Lancer le mix"));
-        v.setOnClickListener(x -> {
-            closeRow();
-            try {
-                host.send("queue_launch", new JSONObject().put("key", s.key).put("kind", kind));
-            } catch (Exception ignored) {
-            }
-            hideKeyboard();
-            beforeLaunch = tracksOf(queue);
-            hold = null;
-            launching = true;
-            main.removeCallbacks(launchOver);
-            main.postDelayed(launchOver, 15000);        // quoi qu'il arrive, la liste revient
-            if (searching()) field.setText("");
-            main.post(this::draw);
-        });
+        v.setOnClickListener(x -> launch(s, kind));
         return v;
+    }
+
+    private void launch(Song s, String kind) {
+        closeRow();
+        try {
+            host.send("queue_launch", new JSONObject().put("key", s.key).put("kind", kind));
+        } catch (Exception ignored) {
+        }
+        hideKeyboard();
+        beforeLaunch = tracksOf(queue);
+        hold = null;
+        launching = true;
+        main.removeCallbacks(launchOver);
+        main.postDelayed(launchOver, 15000);        // quoi qu'il arrive, la liste revient
+        if (searching()) field.setText("");
+        main.post(this::draw);
     }
 
     /** « En dernier » : après les titres déjà remontés à la main, avant le reste de la file. */
