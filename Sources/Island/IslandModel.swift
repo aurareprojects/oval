@@ -366,7 +366,10 @@ final class IslandModel: ObservableObject {
         if !open { queueOpen = false; searchLeft = Date() }
         else if searching {
             if let left = searchLeft, Date().timeIntervalSince(left) > 600 { searchReset() }
-            else { DispatchQueue.main.async { [weak self] in self?.setQueue(open: true) } }
+            else {
+                if searchFrom != searchService { searchChanged() }      // on a changé d'app entre-temps : on redemande
+                DispatchQueue.main.async { [weak self] in self?.setQueue(open: true) }
+            }
         }
         // On va sur une notification qui vient d'arriver : c'est elle qui s'ouvre, pas le lecteur.
         if open, let shown = banner {
@@ -401,6 +404,9 @@ final class IslandModel: ObservableObject {
     /// Largeur des boutons que découvre la ligne balayée (deux dans la file, quatre sur un résultat Deezer).
     var queueSwipeLimit: CGFloat = IslandModel.swipeWidth
     var searchLeft: Date?
+    /// Qui a répondu à la recherche affichée. Les numéros d'Apple Music ne veulent rien dire chez Deezer, et inversement.
+    var searchFrom = ""
+    var searchService: String { showsPhone ? phoneTrack?.bundleID ?? "phone" : piloted ? "deezer" : "music" }
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
     @Published var searchHits: [Search.Hit] = []
     @Published var searchAdded: Set<String> = []

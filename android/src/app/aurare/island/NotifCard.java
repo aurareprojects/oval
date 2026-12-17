@@ -580,6 +580,7 @@ final class NotifCard {
         main.removeCallbacks(timeout);
         EditText field = new EditText(ctx);
         field.setHint(Tr.t("Répondre"));
+        field.setTypeface(Type.of(ctx, 400));
         field.setHintTextColor(0x66FFFFFF);
         field.setTextColor(Color.WHITE);
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);

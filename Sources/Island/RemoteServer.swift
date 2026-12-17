@@ -63,6 +63,8 @@ final class RemoteServer: ObservableObject {
     private(set) var fingerprint: String?          // voir Certificate.fingerprint
     var checkingQueue = false
     var queuePoll: Timer?
+    var masterWatch: NSObjectProtocol?
+    var hitsFrom = ""                        // Deezer ou Apple Music : qui a donné `hits`
     var hits: [String: Search.Hit] = [:]     // résultats envoyés, les seuls qu'on accepte d'ajouter
     var lastTitle = ""
     /// Le titre en cours et ceux d'avant : macOS ne donne que la suite de la file.
@@ -104,6 +106,10 @@ final class RemoteServer: ObservableObject {
         clients = [:]
         connected = 0
         timer?.invalidate()
+        queuePoll?.invalidate()
+        queuePoll = nil
+        masterWatch.map(NotificationCenter.default.removeObserver)
+        masterWatch = nil
         watch = nil
         others = nil
         servedAddress = nil
@@ -178,7 +184,7 @@ final class RemoteServer: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
         }
         // Pareil pour notre volume général (carte son à molette), que macOS ne connaît pas.
-        NotificationCenter.default.addObserver(forName: AppVolume.masterChanged, object: nil, queue: .main) { [weak self] _ in
+        masterWatch = NotificationCenter.default.addObserver(forName: AppVolume.masterChanged, object: nil, queue: .main) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
             readVolume()
         }

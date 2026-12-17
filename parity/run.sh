@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.." || exit 1
 OUT=parity/out
 mkdir -p "$OUT"
 ADB="$HOME/Library/Android/sdk/platform-tools/adb"
-e() { "$ADB" -s emulator-5554 "$@"; }
+e() { "$ADB" -s "${DEV:-emulator-5554}" "$@"; }
 
 echo "Mac…"
 for st in player paused queue swipe; do

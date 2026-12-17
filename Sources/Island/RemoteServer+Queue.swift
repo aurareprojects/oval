@@ -17,17 +17,16 @@ extension RemoteServer {
     }
 
     func search(_ query: String, for connection: NWConnection) {
+        let service = model.searchService
         let answer = { [weak self] (found: [Search.Hit]) in
             guard let self else { return }
-            if hits.count > 300 { hits = [:] }
+            if hits.count > 300 || hitsFrom != service { hits = [:] }
+            hitsFrom = service
             found.forEach { self.hits[$0.key] = $0 }
             lastSearch = (query, found, connection)
             sendSearch()
         }
-        let deezer = piloted
-        Search.withAlbums(query, deezer: deezer, songs: { [model] done in
-            if deezer { model.players.deezer.search(query, then: done) } else { Search.run(query, then: done) }
-        }, then: answer)
+        model.findAll(query, then: answer)
     }
 
     /// Envoie (ou renvoie, quand une pochette vient d'arriver) les résultats de la dernière recherche.

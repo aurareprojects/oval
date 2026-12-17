@@ -128,7 +128,7 @@ final class DeezerPilot {
 
     /// Appelle une fonction de la page (voir web/deezer-page.js).
     private func call(_ name: String, _ args: [Any] = [], then: @escaping (Any?) -> Void = { _ in }) {
-        guard link >= 0 else { return }
+        guard link >= 0 else { return then(nil) }       // pas de liaison : « rien », plutôt que pas de réponse du tout
         next += 1
         waiting[next] = then
         guard var data = try? JSONSerialization.data(withJSONObject: ["id": next, "call": name, "args": args]) else { return }
@@ -231,9 +231,9 @@ final class DeezerPilot {
     }
 
     /// Le titre en cours et les 39 suivants. Repère : « place:numéro ».
-    func queue(then: @escaping (NowQueue.State) -> Void) {
+    func queue(failed: @escaping () -> Void = {}, then: @escaping (NowQueue.State) -> Void) {
         call("queue") { value in
-            guard let list = value as? [[String: Any]] else { return }
+            guard let list = value as? [[String: Any]] else { return failed() }
             var state = NowQueue.State()
             state.canMove = true
             state.canPlay = true

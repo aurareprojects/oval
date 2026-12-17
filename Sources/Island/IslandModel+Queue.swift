@@ -20,6 +20,7 @@ extension IslandModel {
 
     func searchChanged() {
         searchWork?.cancel()
+        searchFrom = searchService
         if Parts.on { return }          // démo du site : les résultats sont posés à la main, rien n'est demandé au réseau
         let query = searchText.trimmingCharacters(in: .whitespaces)
         searchLoading = !query.isEmpty
@@ -28,16 +29,31 @@ extension IslandModel {
         guard !query.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in
             if self?.showsPhone == true { self?.phoneQueue?("search", ["q": query]); return }
-            let deezer = self?.piloted == true
-            Search.withAlbums(query, deezer: deezer, songs: { [weak self] done in
-                if deezer, let self { self.players.deezer.search(query, then: done) } else { Search.run(query, then: done) }
-            }) { hits in
+            self?.findAll(query) { hits in
                 guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
                 withAnimation(Theme.open) { self.searchLoading = false; self.searchHits = hits }
             }
         }
         searchWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    // Deezer ou Apple Music : c'est décidé ici, pour l'îlot comme pour la télécommande.
+
+    /// Les titres seuls.
+    func findSongs(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
+        if piloted { players.deezer.search(query, then: then) } else { Search.run(query, then: then) }
+    }
+    /// Les titres, avec les albums (et les playlists) devant.
+    func findAll(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
+        Search.withAlbums(query, deezer: piloted, songs: { findSongs(query, then: $0) }, then: then)
+    }
+    func launch(_ hit: Search.Hit, kind: String, then: @escaping (Bool) -> Void) {
+        if piloted { players.deezer.launch(hit.storeID, kind: kind, then: then) } else { MusicLaunch.run(hit, kind: kind, then: then) }
+    }
+    func launch(_ item: NowQueue.Item, kind: String, then: @escaping (Bool) -> Void) {
+        if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: then) }
+        else { MusicLaunch.run(item, kind: kind, then: then) }
     }
 
     func phoneSearchArrived(_ query: String, _ items: [[String: Any]]) {
@@ -99,17 +115,17 @@ extension IslandModel {
 
     /// Lance tout de suite le mix ou l'album d'un résultat : ça remplace ce qui joue.
     func searchLaunch(_ hit: Search.Hit, kind: String) {
+        guard searchFrom == searchService else { return searchChanged() }
         beginLaunch()
         if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": kind]); return }
-        if piloted { players.deezer.launch(hit.storeID, kind: kind, then: launched) } else { MusicLaunch.run(hit, kind: kind, then: launched) }
+        launch(hit, kind: kind, then: launched)
     }
 
     /// Pareil depuis une ligne de la file (repère « place:numéro »).
     func queueLaunch(_ item: NowQueue.Item, kind: String) {
         beginLaunch()
         if showsPhone { phoneQueue?("queue_launch", ["key": item.key, "kind": kind]); return }
-        if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: launched) }
-        else { MusicLaunch.run(item, kind: kind, then: launched) }
+        launch(item, kind: kind, then: launched)
     }
 
     private func launched(_ ok: Bool) {
@@ -120,6 +136,7 @@ extension IslandModel {
 
     /// Ajoute un résultat à la file : juste après le titre en cours, ou (`last`) après ceux ajoutés à la main.
     func searchAdd(_ hit: Search.Hit, last: Bool) {
+        if searchHits.contains(where: { $0.key == hit.key }), searchFrom != searchService { return searchChanged() }
         // Coché dès le clic, sans attendre la réponse : un second clic ne doit pas l'ajouter deux fois.
         guard searchAdded.insert(hit.key).inserted else { return }
         if showsPhone { phoneQueue?("queue_add", last ? ["key": hit.storeID, "last": true] : ["key": hit.storeID]); return }
@@ -183,7 +200,7 @@ extension IslandModel {
         let found: ([Search.Hit]) -> Void = { [weak self] hits in
             DispatchQueue.main.async { self?.historyFound(item, hits, replay: replay) }
         }
-        if piloted { players.deezer.search(query, then: found) } else { Search.run(query, then: found) }
+        findSongs(query, then: found)
     }
 
     private func historyFound(_ item: NowQueue.Item, _ hits: [Search.Hit], replay: Bool) {
@@ -239,7 +256,7 @@ extension IslandModel {
         guard !queueLoading else { return }
         queueLoading = true
         let read: (@escaping (NowQueue.State) -> Void) -> Void = { [weak self] done in
-            if self?.piloted == true { self?.players.deezer.queue(then: done) } else { NowQueue.run("list", then: done) }
+            if self?.piloted == true { self?.players.deezer.queue(failed: { self?.queueLoading = false }, then: done) } else { NowQueue.run("list", then: done) }
         }
         read { [weak self] state in
             guard let self else { return }

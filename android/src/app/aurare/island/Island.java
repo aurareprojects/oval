@@ -1066,8 +1066,6 @@ final class Island {
         time.setGravity(Gravity.CENTER_VERTICAL);
         left = label(12, Type.of(ctx, 600), 0x99FFFFFF);
         right = label(12, Type.of(ctx, 600), 0x99FFFFFF);
-        left.setTypeface(Type.of(ctx, 500));
-        right.setTypeface(Type.of(ctx, 500));
         left.setFontFeatureSettings("tnum");
         right.setFontFeatureSettings("tnum");
         right.setGravity(Gravity.END);

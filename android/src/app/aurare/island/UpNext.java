@@ -120,7 +120,7 @@ final class UpNext {
         title = new TextView(ctx);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.SECTION);
         title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setTypeface(Type.of(ctx, 500));
+        title.setTypeface(Type.of(ctx, 600));
         title.setTextColor(0x99FFFFFF);
         title.setText(Tr.t(Tokens.QUEUE_TITLE));
         head = new FrameLayout(ctx);
@@ -152,6 +152,7 @@ final class UpNext {
 
         field = new EditText(ctx);
         field.setHint(Tr.t(Tokens.SEARCH_PLACEHOLDER));
+        field.setTypeface(Type.of(ctx, 400));
         field.setHintTextColor(0x66FFFFFF);
         field.setTextColor(Color.WHITE);
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.TITLE);
@@ -401,7 +402,7 @@ final class UpNext {
         past.setVisibility(show && !history.isEmpty() ? View.VISIBLE : View.GONE);
         if (show && !history.isEmpty()) {
             TextView label = text(Tokens.SECTION, 0x99FFFFFF, Tr.t("Précédemment"));
-            label.setTypeface(Type.of(ctx, 500));
+            label.setTypeface(Type.of(ctx, 600));
             label.setGravity(Gravity.CENTER_VERTICAL);
             label.setPadding(dp(8), 0, dp(8), 0);
             pin(label);
@@ -423,7 +424,7 @@ final class UpNext {
         LinearLayout names = new LinearLayout(ctx);
         names.setOrientation(LinearLayout.VERTICAL);
         names.setAlpha(.65f);
-        names.addView(text(Tokens.TITLE, Color.WHITE, s.title));
+        names.addView(strong(text(Tokens.TITLE, Color.WHITE, s.title)));
         names.addView(text(Tokens.SUBTITLE, 0x8CFFFFFF, s.artist));
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
         nl.leftMargin = dp(Tokens.ROW_GAP);
@@ -664,6 +665,7 @@ final class UpNext {
     private void ask(long delay) {
         if (pending != null) main.removeCallbacks(pending);
         String q = query();
+        searchApp = app == null ? "" : app;
         found.clear();
         loading = !q.isEmpty();
         closeRow();
@@ -707,9 +709,14 @@ final class UpNext {
     boolean resumeSearch() {
         if (!searching()) return false;
         if (android.os.SystemClock.elapsedRealtime() - leftAt > 600000) { clearSearch(); return false; }
-        if (found.isEmpty()) ask(0);       // partie avant d'avoir eu sa réponse
+        if (found.isEmpty() || otherApp()) ask(0);       // partie avant sa réponse, ou on a changé d'app entre-temps
         return true;
     }
+
+    /** L'app qui a répondu à la recherche affichée : les numéros d'Apple Music ne veulent rien dire chez Deezer, et inversement. */
+    private String searchApp = "";
+
+    private boolean otherApp() { return !searchApp.isEmpty() && !searchApp.equals(app); }
 
     // --- Dessin --------------------------------------------------------------------------
 
@@ -825,7 +832,7 @@ final class UpNext {
         picture(s, cover);
         LinearLayout names = new LinearLayout(ctx);
         names.setOrientation(LinearLayout.VERTICAL);
-        names.addView(text(Tokens.TITLE, Color.WHITE, s.title));
+        names.addView(strong(text(Tokens.TITLE, Color.WHITE, s.title)));
         names.addView(text(Tokens.SUBTITLE, 0x8CFFFFFF, s.artist));
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
         nl.leftMargin = dp(Tokens.ROW_GAP);
@@ -1128,6 +1135,7 @@ final class UpNext {
 
     private void launch(Song s, String kind) {
         closeRow();
+        if (searching() && found.contains(s) && otherApp()) { ask(0); return; }
         try {
             host.send("queue_launch", new JSONObject().put("key", s.key).put("kind", kind));
         } catch (Exception ignored) {
@@ -1218,6 +1226,12 @@ final class UpNext {
         main.post(this::draw);
     }
 
+    /** Un titre de morceau : un peu gras, comme sur le Mac. */
+    private TextView strong(TextView t) {
+        t.setTypeface(Type.of(ctx, 500));
+        return t;
+    }
+
     private TextView text(float sp, int color, String value) {
         TextView t = new TextView(ctx);
         t.setTypeface(Type.of(ctx, 400));
@@ -1270,6 +1284,7 @@ final class UpNext {
     }
 
     private void add(Song s, boolean last) {
+        if (searching() && found.contains(s) && otherApp()) { ask(0); return; }
         if (added.contains(s.key)) return;      // déjà demandé : un second toucher ne l'ajoute pas deux fois
         try {
             host.send("queue_add", new JSONObject().put("key", s.key).put("last", last));

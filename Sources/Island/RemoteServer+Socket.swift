@@ -105,6 +105,11 @@ extension RemoteServer {
             // Le volume d'abord : sans téléphone branché on ne le suivait pas, et celui d'il y a une heure partait avec
             // l'état (le premier « baisser » du téléphone faisait monter le Mac à 90).
             readVolume()
+            // Personne n'écoutait : la file gardée peut avoir des heures (elle est relue juste après), et l'agenda être celui d'hier.
+            if clients.count == 1 {
+                upNext = NowQueue.State()
+                if !model.demoCalendar, let today = model.agenda?.today() { model.events = today }
+            }
             send(state(), to: connection)
             send(agendaMessage(), to: connection)
             send(queueMessage(), to: connection)
@@ -199,7 +204,7 @@ extension RemoteServer {
             guard !query.isEmpty, canAdd else { return }
             search(query, for: connection)
         case "queue_add":
-            guard canAdd, let key = message["key"] as? String, !Search.isAlbum(key), let hit = hits[key] else { return }
+            guard canAdd, hitsFrom == model.searchService, let key = message["key"] as? String, !Search.isAlbum(key), let hit = hits[key] else { return }
             add(hit, last: message["last"] as? Bool ?? false, for: connection)
         case "queue_launch":
             // Un résultat de recherche, ou une ligne de la file (repère « place:numéro »).
@@ -209,14 +214,8 @@ extension RemoteServer {
             let done: (Bool) -> Void = { [weak self] _ in
                 for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.readQueue() } }
             }
-            if piloted {
-                guard let id = hits[key]?.storeID ?? row?.key.components(separatedBy: ":").last else { return }
-                model.players.deezer.launch(id, kind: kind, then: done)
-            } else if let hit = hits[key] {
-                MusicLaunch.run(hit, kind: kind, then: done)
-            } else if let row {
-                MusicLaunch.run(row, kind: kind, then: done)
-            }
+            if let row { model.launch(row, kind: kind, then: done) }
+            else if let hit = hits[key], hitsFrom == model.searchService { model.launch(hit, kind: kind, then: done) }
         case "queue_remove":
             guard canAdd, let key = message["key"] as? String, upNext.items.contains(where: { $0.key == key }) else { return }
             if piloted { return model.players.deezer.remove(key) { [weak self] in self?.readQueue() } }
