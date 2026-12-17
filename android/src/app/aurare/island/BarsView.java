@@ -16,7 +16,9 @@ final class BarsView extends FrameLayout {
     private int dp(float v) { return Math.round(v * density); }
 
     private final View[] bars = new View[5];
-    private final android.animation.ObjectAnimator[] waves = new android.animation.ObjectAnimator[5];
+    private final float[] from = new float[5];
+    private android.animation.ValueAnimator frames;
+    private long since;
     private boolean running;
 
     BarsView(Context c) {
@@ -44,25 +46,53 @@ final class BarsView extends FrameLayout {
             ((GradientDrawable) bars[i].getBackground()).setColor(mix(colors[0], colors[colors.length - 1], i / 4f));
     }
 
+    /**
+     * Play ou pause : on part de la hauteur qu'on voit, et on rejoint la danse (ou le repos) en fondu.
+     * Le même mouvement que sur le Mac (IslandView.swift) et dans la pilule de l'appli (remote.js).
+     */
     void run(boolean on) {
         if (on == running) return;
         running = on;
-        for (int i = 0; i < 5; i++) {
-            if (waves[i] != null) { waves[i].cancel(); waves[i] = null; }
-            if (!on) { bars[i].setScaleY(0.2f); continue; }
-            android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(bars[i], View.SCALE_Y, 0.25f, 1f);
-            a.setDuration(320 + ((i * 3) % 5) * 70);
-            a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-            a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-            a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-            a.start();
-            // Calée sur l'heure, comme sur le Mac : les deux dansent au même moment sans rien s'envoyer.
-            a.setCurrentPlayTime(System.currentTimeMillis() % (2 * a.getDuration()));
-            waves[i] = a;
+        for (int i = 0; i < 5; i++) from[i] = bars[i].getScaleY();
+        since = android.os.SystemClock.uptimeMillis();
+        if (frames == null) {
+            frames = android.animation.ValueAnimator.ofFloat(0, 1);
+            frames.setDuration(1000);
+            frames.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            frames.addUpdateListener(a -> frame());
+            frames.start();
         }
     }
 
-    @Override protected void onDetachedFromWindow() { run(false); super.onDetachedFromWindow(); }
+    private void frame() {
+        float p = Math.min(1f, (android.os.SystemClock.uptimeMillis() - since) / (Tokens.BARS_FADE * 1000));
+        float mix = smooth(p);
+        long clock = System.currentTimeMillis();      // calée sur l'heure : les deux appareils dansent ensemble
+        for (int i = 0; i < 5; i++) {
+            float to = .2f;
+            if (running) {
+                long d = 320 + ((i * 3) % 5) * 70;
+                float x = (clock % (2 * d)) / (float) d;
+                to = .25f + .75f * smooth(x < 1 ? x : 2 - x);
+            }
+            bars[i].setScaleY(from[i] + (to - from[i]) * mix);
+        }
+        if (!running && p >= 1) stopFrames();         // au repos, plus rien ne tourne
+    }
+
+    private static float smooth(float x) { return x * x * (3 - 2 * x); }
+
+    private void stopFrames() {
+        if (frames != null) frames.cancel();
+        frames = null;
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        stopFrames();
+        running = false;
+        for (View b : bars) b.setScaleY(.2f);
+        super.onDetachedFromWindow();
+    }
 
     static int mix(int a, int b, float f) {
         return Color.rgb((int) (Color.red(a) + (Color.red(b) - Color.red(a)) * f),

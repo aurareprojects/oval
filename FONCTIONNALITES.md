@@ -1,6 +1,6 @@
 # Mirror : tout ce que fait l'app
 
-Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.72.
+Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.73.
 
 ## Sur le Mac
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
@@ -18,7 +18,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 ## Sur le téléphone (Android)
 - La même pilule, autour de la caméra, par-dessus les autres apps ; ouverte, le geste retour la referme. Elle montre ce que joue le Mac ou le téléphone.
 - Le même lecteur et la même « À suivre » (file, recherche, ajout, réorganisation, swipes), pour Apple Music et Deezer.
-- Recherche : toucher un titre lance sa radio ; le glisser (ou « + ») le met à la suite. Les albums défilent avec des flèches sur les bords. La recherche est gardée dix minutes si on referme l'îlot.
+- Recherche : toucher un titre lance sa radio ; le glisser (ou « + ») le met à la suite. Les albums défilent avec des flèches sur les bords. La recherche est gardée dix minutes si on referme l'îlot, et c'est la même sur le Mac et sur le téléphone.
 - Lancer un album directement depuis la recherche (Apple Music et Deezer, Mac et Android). En test.
 - Secouer le téléphone, îlot ouvert, pour envoyer une photo ou un fichier au Mac. En test.
 - Qualité « HiFi » de Deezer sur le téléphone, lue sur l'écran de Deezer. En test.
@@ -27,7 +27,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Depuis une notification de message venue de l'autre appareil, ouvrir l'app du même nom sur celui-ci. En test.
 - Toucher la pochette ou le titre : l'album ou la playlist dans Deezer / Apple Music. Toucher l'artiste : sa page.
 - Passer la musique du Mac au téléphone et inversement, au même endroit du morceau ; choix de l'appareil.
-- Boutons de volume pour le son du Mac. La barre de volume Android passe au-dessus de l'îlot.
+- Boutons de volume pour le son du Mac ; quand c'est le téléphone qui joue, les touches de volume du Mac règlent le téléphone (avec les alertes de volume de Mirror activées). La barre de volume Android passe au-dessus de l'îlot.
 - Notifications synchronisées avec le Mac, agenda du jour, fichiers reçus du Mac.
 - Pause quand le micro du téléphone s'ouvre ou quand une vidéo joue avec le son.
 - Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.

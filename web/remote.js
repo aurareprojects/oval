@@ -861,8 +861,12 @@ function drawLive() {
   liveShown = key;
   if (now?.playing && !$("live").classList.contains("playing"))      // calées sur l'heure, comme la vraie pilule
     [.32, .53, .39, .6, .46].forEach((d, i) => $("liveBars").children[i].style.animationDelay = -((Date.now() / 1000) % (2 * d)) + "s");
+  // Play ou pause : les barres partent de la hauteur qu'on voit (même fondu que sur le Mac et dans l'îlot, `barsFade`).
+  const bars = [...$("liveBars").children], changed = !!now?.playing !== $("live").classList.contains("playing");
+  const seen = changed && bars.map(bar => getComputedStyle(bar).transform);
   $("live").classList.toggle("playing", !!now?.playing);
   $("live").classList.toggle("idle", !now);
+  if (changed) bars.forEach((bar, i) => bar.animate([{ transform: seen[i], offset: 0 }], { duration: 280, easing: "ease-in-out" }));
   $("live").classList.toggle("wide", !!now?.wide);
   $("live").classList.toggle("still", now?.wave === false);
   const colors = now?.colors?.length ? now.colors : ["#f27380"];
@@ -905,9 +909,14 @@ function dockPill() {
     OvalApp.dock(true);
     return;
   }
-  const done = () => { if (docked) return; pill.style.opacity = "0"; OvalApp.dock(false); };
+  // La vraie revient d'abord, celle-ci s'efface juste après, au même endroit : sans ça il y avait un trou entre les deux.
+  const done = () => {
+    if (docked) return;
+    OvalApp.dock(false);
+    setTimeout(() => { if (docked) return; pill.style.opacity = "0"; pill.getAnimations().forEach(a => a.cancel()); }, 90);
+  };
   if (!path || document.hidden) return done();
-  const back = pill.animate([{ transform: "none" }, { transform: up }], { duration: 320, easing: "cubic-bezier(.4,0,.2,1)" });
+  const back = pill.animate([{ transform: "none" }, { transform: up }], { duration: 320, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
   back.onfinish = done;
 }
 // Appelées par l'appli quand on la quitte et quand on y revient.

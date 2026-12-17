@@ -128,10 +128,11 @@ final class AudioWatch {
         return "Logic"
     }
 
-    func showVolume(_ shown: Double) {
+    /// `phone` : c'est le volume du téléphone, la sortie du Mac n'a rien à y voir.
+    func showVolume(_ shown: Double, phone: Bool = false) {
         let s = Settings.shared
         // Une jauge qui bouge ferait croire que ça baisse : on le dit à la place.
-        if let name = unaffected {
+        if !phone, let name = unaffected {
             return model.show(Notice(symbol: "speaker.slash.fill", title: name, detail: tr("Pas concerné"), tint: .orange),
                               for: max(s.soundDuration, 1.8), sound: false)
         }
@@ -142,7 +143,7 @@ final class AudioWatch {
             : shown < 0.34 ? "speaker.wave.1.fill" : shown < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
         let icon = shown > 0 && bluetooth && s.soundIcon == "device" ? symbol : speaker
         // À zéro, Mirror met la musique en pause : on l'écrit, sinon on croirait le son juste baissé.
-        if shown < 0.015, model.track != nil {
+        if shown < 0.015, phone || model.track != nil {
             return model.show(Notice(symbol: icon, title: s.soundHideLabel ? "" : "Volume", detail: tr("En pause"), tint: tint),
                               for: s.soundDuration, sound: false)
         }

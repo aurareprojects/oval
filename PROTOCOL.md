@@ -191,6 +191,8 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 
 | type | champs | rôle |
 |---|---|---|
+| `phone_volume` | `value` | le volume de la musique du téléphone a changé (0 à 1), le Mac le montre quand c'est le téléphone qui joue |
+| `search_text` | `q` | ce qui est tapé dans la recherche de l'îlot du téléphone, pour le retrouver sur le Mac ("" : effacée) |
 | `pair` | `pin, name` | premier branchement |
 | `auth` | `token, name?` | branchements suivants |
 | `command` | `id, action, value?` | agir sur la lecture (voir les actions) |
@@ -226,6 +228,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 
 | type | champs | rôle |
 |---|---|---|
+| `search_text` | `q` | la recherche en cours (tapée sur le Mac ou un autre téléphone), à retrouver dans l'îlot |
 | `handoff_to_phone` | `title, artist, id, position, playing, app` | continuer ce titre sur le téléphone, à cette seconde (app : deezer ou apple, celle à préférer) |
 | `phone_command` | `action, value` | commander ce que joue le téléphone depuis le lecteur du Mac : toggle, next, previous, seek (value en secondes) |
 | `phone_queue` | `op, key, after, kind, q, last, force` | la liste « À suivre » du Mac quand c'est le téléphone qui joue : op = queue_get, queue_play, queue_move, queue_remove, queue_clear, queue_add, queue_launch ou search |

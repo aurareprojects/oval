@@ -16,6 +16,11 @@ extension RemoteServer {
         clients.values.forEach { send(message, to: $0) }
     }
 
+    /// La recherche en cours, la même partout.
+    func tellSearch(_ q: String, except: ObjectIdentifier? = nil) {
+        for (id, connection) in clients where id != except { send(["type": "search_text", "q": q], to: connection) }
+    }
+
     /// Le mode de l'îlot a changé : on prévient les télécommandes.
     func sendMode() {
         let message: [String: Any] = ["type": "mode", "mode": model.mode.rawValue]
@@ -113,6 +118,9 @@ extension RemoteServer {
             send(state(), to: connection)
             send(agendaMessage(), to: connection)
             send(queueMessage(), to: connection)
+            if model.searching, -(model.searchLeft ?? Date()).timeIntervalSinceNow < 600 {
+                send(["type": "search_text", "q": model.searchText], to: connection)
+            }
             readQueue()
             return
         }
@@ -172,6 +180,15 @@ extension RemoteServer {
             if let art = phoneArt, art.title == title { t.artwork = art.image }
             else if let old = model.phoneTrack { t.artwork = old.artwork; t.coverOf = old.title == title ? old.coverOf : (old.coverOf ?? old.title) }
             model.phoneTrack = t
+        case "phone_volume":
+            guard phoneShown == id, model.showsPhone, let value = message["value"] as? Double, value.isFinite else { return }
+            let level = min(max(value, 0), 1)
+            model.phoneVolume = (level, Date())
+            if Settings.shared.sound { model.audio?.showVolume(level, phone: true) }
+        case "search_text":
+            let q = String((message["q"] as? String ?? "").prefix(200))
+            model.searchArrived(q)
+            tellSearch(q, except: id)
         case "phone_art":
             guard let title = message["title"] as? String, let base64 = message["data"] as? String, base64.count < 2_000_000,
                   let data = Data(base64Encoded: base64), let image = NSImage(data: data) else { return }

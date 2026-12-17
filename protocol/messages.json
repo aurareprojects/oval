@@ -2,6 +2,18 @@
   "_doc": "Source unique des messages entre l'hôte (Mac) et les télécommandes. `python3 protocol/check.py` vérifie que le Mac et Android sont d'accord avec cette liste ; `--write` réécrit le tableau de PROTOCOL.md. Un message se déclare ICI d'abord.",
   "to_host": [
     {
+      "type": "phone_volume",
+      "fields": "value",
+      "role": "le volume de la musique du téléphone a changé (0 à 1), le Mac le montre quand c'est le téléphone qui joue",
+      "android": "send"
+    },
+    {
+      "type": "search_text",
+      "fields": "q",
+      "role": "ce qui est tapé dans la recherche de l'îlot du téléphone, pour le retrouver sur le Mac (\"\" : effacée)",
+      "android": "send"
+    },
+    {
       "type": "pair",
       "fields": "pin, name",
       "role": "premier branchement",
@@ -185,6 +197,12 @@
     }
   ],
   "from_host": [
+    {
+      "type": "search_text",
+      "fields": "q",
+      "role": "la recherche en cours (tapée sur le Mac ou un autre téléphone), à retrouver dans l'îlot",
+      "android": "handle"
+    },
     {
       "type": "handoff_to_phone",
       "fields": "title, artist, id, position, playing, app",

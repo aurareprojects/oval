@@ -85,6 +85,11 @@ final class HudKeys {
 
     private func volume(_ step: Float) -> Bool {
         guard Settings.shared.sound, let audio = model.audio else { return false }
+        // C'est le téléphone qui joue : un cran chez lui. Il répond avec son volume, qui s'affiche ici.
+        if model.volumeOnPhone, let send = model.phoneCommand {
+            send("volume", step > 0 ? 1 : -1)
+            return true
+        }
         // Sortie sans réglage de volume (carte son à molette) : celui de l'app qui joue.
         guard let now = audio.level else { return general(Int((step * 100).rounded())) }
         let level = Self.moved(Int((now * 100).rounded()), by: Int((step * 100).rounded()))

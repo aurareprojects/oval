@@ -261,7 +261,9 @@ final class Island {
 
     /** Un bouton du lecteur, pressé sur le Mac alors que c'est le téléphone qui joue. */
     void macAsks(String action, double value) {
-        if (action.equals("seek")) {
+        if (action.equals("volume")) {
+            RemoteService.volumeFromMac(ctx, (int) Math.signum(value));
+        } else if (action.equals("seek")) {
             android.media.session.MediaController c = PhoneWatch.phoneController();
             if (c != null && (appToMac.isEmpty() || appToMac.equals(c.getPackageName()))) c.getTransportControls().seekTo((long) (value * 1000));
         } else if (action.equals("toggle") || action.equals("next") || action.equals("previous")) {
@@ -584,7 +586,7 @@ final class Island {
         if (hide == dockHidden) return;
         dockHidden = hide;
         island.animate().cancel();
-        island.animate().alpha(hide ? 0f : 1f).scaleX(1).scaleY(1).setDuration(hide ? 0 : 90).start();
+        island.animate().alpha(hide ? 0f : 1f).scaleX(1).scaleY(1).setDuration(0).start();
     }
 
     /** Où est la pilule repliée, en dp depuis le haut gauche de l'écran : centre, largeur, hauteur. */
@@ -1864,6 +1866,7 @@ final class Island {
         queueResized();
     }
 
+    void searchText(String q) { main.post(() -> { if (upNext != null) upNext.typedElsewhere(q); }); }
     void searchMessage(JSONObject m) { if (upNext != null) upNext.found(m); }
     void addedMessage(JSONObject m) { if (upNext != null) upNext.added(m); }
 

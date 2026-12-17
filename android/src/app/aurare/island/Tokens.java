@@ -25,6 +25,7 @@ final class Tokens {
     static final float PRESS = 0.82f;
     static final float ROW_GAP = 12.0f;
     static final float SEARCH_ICON = 19.2f;
+    static final float BARS_FADE = 0.28f;
     static final String QUEUE_TITLE = "À suivre";
     static final String SEARCH_TITLE = "Résultats";
     static final String SEARCH_PLACEHOLDER = "Rechercher un titre";

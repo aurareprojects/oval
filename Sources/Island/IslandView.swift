@@ -254,9 +254,23 @@ final class BarsView: NSView {
         guard playing != self.playing else { return }
         self.playing = playing
         for (i, bar) in bars.enumerated() {
+            // Play ou pause : on part de la hauteur qu'on voit, et on rejoint la danse (ou le repos) en fondu.
+            // Le même mouvement sur Android (BarsView.java) et dans la pilule de l'appli (remote.js).
+            let seen = bar.presentation()?.value(forKeyPath: "transform.scale.y") as? CGFloat ?? 0.2
             bar.removeAllAnimations()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
             bar.transform = CATransform3DMakeScale(1, playing ? 0.5 : 0.2, 1)
-            guard playing else { continue }
+            CATransaction.commit()
+            let fade = CABasicAnimation(keyPath: "transform.scale.y")
+            fade.duration = Tokens.barsFade
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            guard playing else {
+                fade.fromValue = seen
+                fade.toValue = 0.2
+                bar.add(fade, forKey: "fade")
+                continue
+            }
             let wave = CABasicAnimation(keyPath: "transform.scale.y")
             wave.fromValue = 0.25
             wave.toValue = 1
@@ -265,10 +279,16 @@ final class BarsView: NSView {
             wave.repeatCount = .infinity
             wave.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             // Calée sur l'heure : le Mac, le téléphone et l'appli dansent au même moment sans rien s'envoyer.
-            wave.beginTime = bar.convertTime(CACurrentMediaTime(), from: nil)
-                - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: wave.duration * 2)
+            let phase = Date().timeIntervalSince1970.truncatingRemainder(dividingBy: wave.duration * 2)
+            wave.beginTime = bar.convertTime(CACurrentMediaTime(), from: nil) - phase
             wave.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
             bar.add(wave, forKey: "wave")
+            // Ajouté par-dessus la danse : l'écart avec la hauteur de départ, qui fond jusqu'à zéro.
+            let x = phase / wave.duration, v = x < 1 ? x : 2 - x
+            fade.isAdditive = true
+            fade.fromValue = seen - (0.25 + 0.75 * CGFloat(v * v * (3 - 2 * v)))
+            fade.toValue = 0
+            bar.add(fade, forKey: "fade")
         }
     }
 }

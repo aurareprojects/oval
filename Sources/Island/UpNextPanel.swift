@@ -514,15 +514,16 @@ private struct HistoryRow: View {
     }
 }
 
-/// Le rond gris à chevron de la liste : « revenir en haut » et les flèches des albums. Le même sur Android (`UpNext.chevron`).
+/// Le chevron de la liste, dans un rond gris pour « revenir en haut », seul pour les albums. Le même sur Android (`UpNext.chevron`).
 private struct RoundChevron: View {
     let symbol: String
+    var bare = false
     let run: () -> Void
 
     var body: some View {
         Button(action: run) {
             Image(systemName: symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                .frame(width: Tokens.toTop, height: Tokens.toTop).background(Color(white: 0.22), in: Circle()).contentShape(Circle())
+                .frame(width: Tokens.toTop, height: Tokens.toTop).background(Color(white: 0.22).opacity(bare ? 0 : 1), in: Circle()).contentShape(Circle())
         }
         .buttonStyle(.plain)
     }
@@ -566,7 +567,7 @@ private struct AlbumCards: View {
             LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0)],
                            startPoint: left ? .leading : .trailing, endPoint: left ? .trailing : .leading)
                 .allowsHitTesting(false)
-            RoundChevron(symbol: left ? "chevron.left" : "chevron.right") { strip.step(left ? -1 : 1) }.padding(.horizontal, 4)
+            RoundChevron(symbol: left ? "chevron.left" : "chevron.right", bare: true) { strip.step(left ? -1 : 1) }.padding(.horizontal, 4)
         }
         .frame(width: 48)
         .opacity(shown ? 1 : 0).allowsHitTesting(shown)

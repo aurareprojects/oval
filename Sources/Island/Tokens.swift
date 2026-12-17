@@ -24,6 +24,7 @@ enum Tokens {
     static let press: CGFloat = 0.82
     static let rowGap: CGFloat = 10
     static let searchIcon: CGFloat = 16
+    static let barsFade: Double = 0.28
     static let queueTitle = "À suivre"
     static let searchTitle = "Résultats"
     static let searchPlaceholder = "Rechercher un titre"

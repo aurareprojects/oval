@@ -395,7 +395,37 @@ final class IslandModel: ObservableObject {
     /// Qui a répondu à la recherche affichée. Les numéros d'Apple Music ne veulent rien dire chez Deezer, et inversement.
     var searchFrom = ""
     var searchService: String { showsPhone ? phoneTrack?.bundleID ?? "phone" : piloted ? "deezer" : "music" }
-    @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
+    @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged(); searchTyped() } } }
+    /// La recherche est la même sur le Mac et sur le téléphone : on prévient quand elle change ici.
+    var onSearchText: ((String) -> Void)?
+    private var searchTell: DispatchWorkItem?
+    private var searchFromPhone = false
+    private func searchTyped() {
+        searchTell?.cancel()
+        guard !searchFromPhone, !Parts.on else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            onSearchText?(searchText.trimmingCharacters(in: .whitespaces))
+        }
+        searchTell = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+    }
+    func searchArrived(_ text: String) {
+        searchLeft = Date()
+        guard text != searchText.trimmingCharacters(in: .whitespaces) else { return }
+        searchFromPhone = true
+        searchText = text
+        searchFromPhone = false
+    }
+    /// Le dernier volume annoncé par le téléphone qui joue.
+    var phoneVolume: (value: Double, at: Date)?
+    /// Les touches de volume du Mac règlent le téléphone quand c'est lui qu'on écoute (ou qu'on vient de l'y mettre à zéro).
+    var volumeOnPhone: Bool {
+        guard showsPhone, let t = phoneTrack else { return false }
+        if t.isPlaying { return true }
+        guard let last = phoneVolume else { return false }
+        return last.value < 0.015 && Date().timeIntervalSince(last.at) < 60
+    }
     @Published var searchHits: [Search.Hit] = []
     @Published var searchAdded: Set<String> = []
     /// On attend les résultats : la liste montre des lignes fantômes.

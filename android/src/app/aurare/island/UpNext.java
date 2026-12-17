@@ -176,7 +176,7 @@ final class UpNext {
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void afterTextChanged(Editable s) { clear.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE); ask(350); }
+            @Override public void afterTextChanged(Editable s) { clear.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE); ask(350); typed(); }
         });
         // Le champ avec sa loupe à gauche et, quand on a tapé, sa croix à droite : comme sur le Mac.
         fieldBox = new FrameLayout(ctx);
@@ -557,7 +557,7 @@ final class UpNext {
         edge.animate().alpha(on ? 1 : 0).setDuration(200).withEndAction(on ? null : () -> edge.setVisibility(View.GONE)).start();
     }
 
-    /** Le rond gris à chevron de la liste : « revenir en haut » et les flèches des albums. Le même sur le Mac (`RoundChevron`). */
+    /** Le chevron de la liste, dans un rond gris pour « revenir en haut », seul pour les albums. Comme `RoundChevron` sur le Mac. */
     private ImageView chevron(float rotation) {
         ImageView v = new ImageView(ctx);
         v.setImageDrawable(new ChevronDrawable(density));
@@ -571,6 +571,7 @@ final class UpNext {
         FrameLayout edge = new FrameLayout(ctx);
         edge.setBackground(new GradientDrawable(left ? GradientDrawable.Orientation.LEFT_RIGHT : GradientDrawable.Orientation.RIGHT_LEFT, new int[]{0xD9000000, 0x00000000}));
         ImageView arrow = chevron(left ? -90 : 90);
+        arrow.setBackground(null);           // sur les albums : le chevron seul, sans rond
         arrow.setContentDescription(left ? "<" : ">");
         arrow.setOnClickListener(v -> strip.smoothScrollTo(snapped(strip, strip.getScrollX() + (left ? -1 : 1) * dp(CARD + 10)), 0));
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(Tokens.TO_TOP), dp(Tokens.TO_TOP), Gravity.CENTER_VERTICAL | (left ? Gravity.START : Gravity.END));
@@ -582,6 +583,32 @@ final class UpNext {
     }
 
     private String query() { return field.getText().toString().trim(); }
+
+    // La recherche est la même sur le Mac et sur le téléphone.
+    private boolean quiet;
+    private final Runnable tellMac = () -> {
+        try { RemoteService.sendMac("search_text", new JSONObject().put("q", query())); } catch (Exception ignored) { }
+    };
+
+    private void typed() {
+        main.removeCallbacks(tellMac);
+        if (!quiet) main.postDelayed(tellMac, 400);
+    }
+
+    /** Une recherche tapée ailleurs : elle nous attend dans le champ. */
+    void typedElsewhere(String q) {
+        leftAt = android.os.SystemClock.elapsedRealtime();
+        if (q.equals(query())) return;
+        setQuietly(q);
+    }
+
+    /** Changer le champ sans le raconter au Mac. */
+    private void setQuietly(String q) {
+        quiet = true;
+        field.setText(q);
+        field.setSelection(field.length());
+        quiet = false;
+    }
 
     /** Le Mac envoie la file (`queue`). */
     void queue(JSONObject m) {
@@ -622,7 +649,7 @@ final class UpNext {
         queue.addAll(next);
         marks.retainAll(keysOf(queue));
         fieldBox.setVisibility(canAdd ? View.VISIBLE : View.GONE);
-        if (!canAdd && query().length() > 0) field.setText("");
+        if (!canAdd && query().length() > 0) setQuietly("");
         if (swipingNow) drawLater = true;
         else if (!dragging) draw();
     }
@@ -1244,25 +1271,32 @@ final class UpNext {
         return t;
     }
 
-    /** Les pochettes en route : la dernière vue qui attend chacune. La liste se redessine souvent, la vue change en chemin. */
-    private final Map<String, ImageView> waiting = new HashMap<>();
+    /** Les pochettes en route : toutes les vues qui attendent chacune (deux titres d'un même album ont la même image). */
+    private final Map<String, List<ImageView>> waiting = new HashMap<>();
 
     private void picture(Song s, ImageView cover) {
         cover.setImageResource(R.drawable.cover_note);      // la note de musique tant que la pochette n'est pas là (comme sur le Mac)
         boolean given = s.art != null && !s.art.isEmpty();
         String id = given ? s.art : "find:" + s.title + "|" + s.artist;
+        cover.setTag(id);
         Bitmap known = pictures.get(id);
         if (known != null) { cover.setImageBitmap(known); return; }
-        boolean busy = waiting.containsKey(id);
-        waiting.put(id, cover);
-        if (!busy) load(s, id, given ? 0 : 3);
+        List<ImageView> views = waiting.get(id);
+        if (views != null) { views.add(cover); return; }
+        List<ImageView> mine = new ArrayList<>();
+        mine.add(cover);
+        waiting.put(id, mine);
+        // Une demande restée sans réponse (Mac parti en chemin) ne doit pas bloquer cette pochette pour de bon.
+        main.postDelayed(() -> { if (waiting.get(id) == mine) waiting.remove(id); }, 25000);
+        load(s, id, given ? 0 : 3);
     }
 
     private void arrived(String id, Bitmap bitmap) {
-        ImageView cover = waiting.remove(id);
-        if (bitmap == null) return;
+        if (bitmap == null) return;          // on laisse les essais suivants faire
         pictures.put(id, bitmap);
-        if (cover != null) cover.setImageBitmap(bitmap);
+        List<ImageView> views = waiting.remove(id);
+        if (views == null) return;
+        for (ImageView cover : views) if (id.equals(cover.getTag())) cover.setImageBitmap(bitmap);
     }
 
     private void load(Song s, String id, int tries) {

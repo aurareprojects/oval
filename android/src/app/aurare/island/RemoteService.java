@@ -281,7 +281,13 @@ public class RemoteService extends Service {
             int stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1);
             if (stream != android.media.AudioManager.STREAM_MUSIC || island == null) return;
             int now = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1);
-            if (now != intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", now)) island.aside(2500);
+            if (now == intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", now)) return;
+            island.aside(2500);
+            Now shown = island.showing();
+            if (now >= 0 && shown != null && !shown.mac && !shown.file) {
+                int max = getSystemService(android.media.AudioManager.class).getStreamMaxVolume(stream);
+                try { send("phone_volume", new JSONObject().put("value", now / (double) max)); } catch (Exception ignored) { }
+            }
         }
     };
 
@@ -488,9 +494,27 @@ public class RemoteService extends Service {
             here = true;
         }
         if (here) {
+            phoneStep(audio, island, way);
+            return true;
+        }
+        if (macIdle) return false;
+        service.setVolume(service.volume.getCurrentVolume() + way);
+        island.gauge(service.volumeWanted / (float) STEPS, service.title != null && !service.title.isEmpty());
+        return true;
+    }
+
+    /** Une touche de volume du Mac pendant que c'est ce téléphone qu'on écoute. */
+    static void volumeFromMac(Context context, int way) {
+        Island island = islandNow();
+        if (island != null && way != 0) phoneStep(context.getSystemService(android.media.AudioManager.class), island, way);
+    }
+
+    /** Un cran du volume de la musique du téléphone : en pause à zéro, ça repart en remontant. */
+    private static void phoneStep(android.media.AudioManager audio, Island island, int way) {
+            int music = android.media.AudioManager.STREAM_MUSIC;
+            android.media.session.MediaController c = zeroApp == null ? PhoneWatch.phoneController() : zeroApp.isEmpty() ? null : PhoneWatch.controllerFor(zeroApp);
             audio.adjustStreamVolume(music, way, 0);
             int now = audio.getStreamVolume(music);
-            android.media.session.MediaController c = zeroApp == null ? PhoneWatch.phoneController() : zeroApp.isEmpty() ? null : PhoneWatch.controllerFor(zeroApp);
             boolean playing = c != null && c.getPlaybackState() != null && c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
             if (now == 0 && playing) { zeroApp = c.getPackageName(); c.getTransportControls().pause(); }
             else if (now == 0 && zeroApp == null && audio.isMusicActive()) { zeroApp = ""; mediaKey(audio, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE); }   // une app sans lecteur déclaré : comme un casque
@@ -499,13 +523,7 @@ public class RemoteService extends Service {
                 else if (c != null && !playing) c.getTransportControls().play();
                 zeroApp = null;
             }
-            island.gauge(now / (float) audio.getStreamMaxVolume(music), zeroApp != null);
-            return true;
-        }
-        if (macIdle) return false;
-        service.setVolume(service.volume.getCurrentVolume() + way);
-        island.gauge(service.volumeWanted / (float) STEPS, service.title != null && !service.title.isEmpty());
-        return true;
+            if (island.canGauge()) island.gauge(now / (float) audio.getStreamMaxVolume(music), zeroApp != null);
     }
 
     private static void mediaKey(android.media.AudioManager audio, int code) {
@@ -599,6 +617,7 @@ public class RemoteService extends Service {
             case "notif_remove": notifMessage("notif_remove", message); break;
             case "notif_reply": notifMessage("notif_reply", message); break;
             case "search": island.searchMessage(message); break;
+            case "search_text": island.searchText(message.optString("q")); break;
             case "added": island.addedMessage(message); break;
             case "artwork":
                 if (artworkId.equals(message.optString("artworkId"))) {

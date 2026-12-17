@@ -1,13 +1,20 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.72** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.73** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
 **Go d'Andy le 17/12 : attaquer tout ce qui reste (bugs et retours ci-dessous, puis « À faire », et la démo de /mirror dans `../site/TODO.md`).** Ordre proposé : file bloquée en première place, réglages de volume, Mix / Station et Album ; puis flicker, swipe et qualité sur Android ; puis le reste.
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
-Après l'audit du 17/12 (1.2.71, 1.2.72), dans cet ordre :
+1.2.73, dans cet ordre :
+- [ ] Play / pause : la waveform monte et retombe en fondu, pareil sur le Mac, l'îlot du téléphone et la pilule dans l'appli.
+- [ ] Musique sur le téléphone : touches de volume du Mac → le téléphone monte et baisse ; boutons du téléphone → la jauge s'affiche sur le Mac.
+- [ ] Taper une recherche sur le Mac, fermer, ouvrir l'îlot du téléphone → elle y est (et dans l'autre sens).
+- [ ] Recherche sur le téléphone : toutes les pochettes arrivent, y compris deux titres du même album.
+- [ ] Quitter Mirror sur le téléphone : plus de clignotement quand la pilule arrive en haut.
+
+Après l'audit du 17/12 (1.2.71, 1.2.72) :
 - [ ] Musique qui joue sur le téléphone, îlot du Mac ouvert : pause, lecture, puis glisser pour passer au suivant → c'est le téléphone qui obéit, rien ne part sur le Mac.
 - [ ] Recherche sur Apple Music, fermer l'îlot, lancer Deezer, rouvrir → les résultats se refont chez Deezer, un clic lance le bon morceau.
 - [ ] Deezer : quitter Deezer pendant que « À suivre » est ouvert, puis repasser sur Apple Music → la liste continue de se mettre à jour.
