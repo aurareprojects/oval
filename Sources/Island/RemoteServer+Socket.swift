@@ -102,11 +102,13 @@ extension RemoteServer {
             welcome["token"] = newToken
             send(welcome, to: connection)
             send(["type": "mode", "mode": model.mode.rawValue], to: connection)
+            // Le volume d'abord : sans téléphone branché on ne le suivait pas, et celui d'il y a une heure partait avec
+            // l'état (le premier « baisser » du téléphone faisait monter le Mac à 90).
+            readVolume()
             send(state(), to: connection)
             send(agendaMessage(), to: connection)
             send(queueMessage(), to: connection)
             readQueue()
-            readVolume()
             return
         }
 

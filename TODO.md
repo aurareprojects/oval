@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.61** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.62** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -34,13 +34,13 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - [ ] **Titres épinglés** : une troisième section dans la liste, avec « Précédemment » et « À suivre » : « Épinglés », les titres qu'on a envie de rejouer souvent en ce moment, quelle que soit la plateforme. Le geste pour épingler est à trouver (les balayages sont déjà chargés) : faire une maquette et la montrer à Andy avant de coder. (17/12)
 
 ### À faire
+0. **Audit « état périmé » entre Mac et téléphone** (Andy, 17/12) : après une reconnexion ou un changement d'appareil, vérifier tout ce qui peut repartir d'une valeur gardée en mémoire au lieu de la vraie (le volume était un cas, corrigé en 1.2.62) : titre et position, lecture/pause, file, like, sortie du son, badge de qualité, source affichée. Puis la pilule qui glisse sous « Mirror » à l'ouverture de l'appli Android (était dans « Plus tard », Andy l'attend).
 1. ~~Recherche : lancer une playlist~~ fait en 1.2.60 pour Deezer (cartes « Playlist » après les albums), **pas encore lancé en vrai : à essayer** sur le Mac et sur le téléphone. Apple Music n'a pas de recherche de playlists sans compte développeur.
 2. Spotify, puis Tidal et YouTube Music (grisés « Bientôt » sur aurare.app/mirror).
 
 ### Plus tard
 - Page aurare.app/mirror : l'îlot Android dans la démo, avec le vrai code.
 - Google Play ; installation refusée (« app non installée ») sur un Oppo à comprendre.
-- Android : à l'ouverture de l'appli Mirror, la vraie pilule glisse se poser sous le nom « Mirror », et remonte à sa place quand on quitte.
 - Préférences grisées « Bientôt » (`PREFERENCES.md`) ; README encore daté.
 
 ## Rappels
