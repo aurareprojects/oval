@@ -357,6 +357,8 @@ final class PhoneQueue {
     // --- Recherche (catalogue Apple) -------------------------------------------------------------------
 
     private static void search(String q, Consumer<JSONObject> found) {
+        java.util.concurrent.CompletableFuture<JSONArray> albums = java.util.concurrent.CompletableFuture.supplyAsync(
+                () -> results("search?entity=album&limit=8&term=" + Uri.encode(q)));
         net.execute(() -> {
             JSONArray rows = results("search?entity=song&limit=25&term=" + Uri.encode(q));
             JSONArray items = new JSONArray();
@@ -366,7 +368,7 @@ final class PhoneQueue {
                     items.put(new JSONObject().put("key", o.optString("trackId")).put("title", o.optString("trackName"))
                             .put("artist", o.optString("artistName")).put("art", o.optString("artworkUrl100")));
                 }
-                items = withAlbums(items, results("search?entity=album&limit=2&term=" + Uri.encode(q)), false);
+                items = withAlbums(items, albums.join(), false);
                 JSONObject out = new JSONObject().put("q", q).put("items", items);
                 main.post(() -> found.accept(out));
             } catch (Exception ignored) {
@@ -553,23 +555,23 @@ final class PhoneQueue {
     /** Ce qu'on sait des résultats de recherche : numéro du morceau → titre, artiste, pochette, numéro de l'album. */
     private static final Map<String, String[]> deezerFound = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Les résultats, avec deux albums glissés après les trois premiers titres (comme `Search.withAlbums` sur le Mac). */
+    /** Les résultats, les albums en tête (comme `Search.withAlbums` sur le Mac). */
     private static JSONArray withAlbums(JSONArray songs, JSONArray albums, boolean deezer) throws org.json.JSONException {
         JSONArray out = new JSONArray();
-        int at = Math.min(3, songs.length());
-        for (int i = 0; i < at; i++) out.put(songs.get(i));
-        for (int i = 0; albums != null && i < Math.min(2, albums.length()); i++) {
+        for (int i = 0; albums != null && i < albums.length(); i++) {
             JSONObject o = albums.getJSONObject(i), artist = o.optJSONObject("artist");
             out.put(new JSONObject().put("key", "album:" + o.optLong(deezer ? "id" : "collectionId"))
                     .put("title", o.optString(deezer ? "title" : "collectionName"))
                     .put("artist", "Album · " + (deezer ? (artist == null ? "" : artist.optString("name")) : o.optString("artistName")))
                     .put("art", o.optString(deezer ? "cover_medium" : "artworkUrl100")));
         }
-        for (int i = at; i < songs.length(); i++) out.put(songs.get(i));
+        for (int i = 0; i < songs.length(); i++) out.put(songs.get(i));
         return out;
     }
 
     private static void deezerSearch(String q, Consumer<JSONObject> found) {
+        java.util.concurrent.CompletableFuture<JSONArray> albums = java.util.concurrent.CompletableFuture.supplyAsync(
+                () -> fetch("https://api.deezer.com/search/album?limit=8&q=" + Uri.encode(q), "data"));
         net.execute(() -> {
             JSONArray rows = fetch("https://api.deezer.com/search?limit=25&q=" + Uri.encode(q), "data");
             JSONArray items = new JSONArray();
@@ -581,7 +583,7 @@ final class PhoneQueue {
                     deezerFound.put(id, new String[]{o.optString("title"), by, art, album == null ? "" : album.optString("id")});
                     items.put(new JSONObject().put("key", id).put("title", o.optString("title")).put("artist", by).put("art", art));
                 }
-                items = withAlbums(items, fetch("https://api.deezer.com/search/album?limit=2&q=" + Uri.encode(q), "data"), true);
+                items = withAlbums(items, albums.join(), true);
                 JSONObject out = new JSONObject().put("q", q).put("items", items);
                 main.post(() -> found.accept(out));
             } catch (Exception ignored) {

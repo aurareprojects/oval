@@ -9,7 +9,8 @@ extension IslandModel {
     var queueHeight: CGFloat {
         guard queueOpen, page == 0 else { return 0 }
         let waiting = searching ? searchLoading : queueLaunching
-        let rows = waiting ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
+        let albums = searching && searchHits.contains { Search.isAlbum($0.key) }
+        let rows = waiting || albums ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
         return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + CGFloat(rows) * UpNextPanel.row + 10
     }
 
@@ -27,22 +28,27 @@ extension IslandModel {
         guard !query.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in
             if self?.showsPhone == true { self?.phoneQueue?("search", ["q": query]); return }
-            let found: (@escaping ([Search.Hit]) -> Void) -> Void = { [weak self] done in
-                if self?.piloted == true { self?.players.deezer.search(query, then: done) } else { Search.run(query, then: done) }
-            }
             let deezer = self?.piloted == true
-            found { songs in Search.withAlbums(songs, query, deezer: deezer) { hits in
-                DispatchQueue.main.async {
-                    guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
-                    withAnimation(Theme.open) { self.searchLoading = false; self.searchHits = hits }
-                }
-            } }
+            Search.withAlbums(query, deezer: deezer, songs: { [weak self] done in
+                if deezer, let self { self.players.deezer.search(query, then: done) } else { Search.run(query, then: done) }
+            }) { hits in
+                guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
+                withAnimation(Theme.open) { self.searchLoading = false; self.searchHits = hits }
+            }
         }
         searchWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 
     func phoneSearchArrived(_ query: String, _ items: [[String: Any]]) {
+        if let ask = historyAsk, ask.query == query {
+            let hits = items.compactMap { row -> Search.Hit? in
+                guard let key = row["key"] as? String, let title = row["title"] as? String else { return nil }
+                return Search.Hit(storeID: key, title: title, artist: row["artist"] as? String ?? "")
+            }
+            historyAsk = nil
+            return historyFound(ask.item, hits, replay: ask.replay)
+        }
         guard showsPhone, searchText.trimmingCharacters(in: .whitespaces) == query else { return }
         let hits = items.compactMap { row -> Search.Hit? in
             guard let key = row["key"] as? String, let title = row["title"] as? String else { return nil }
@@ -142,6 +148,66 @@ extension IslandModel {
     }
 
 
+
+    // MARK: - « Précédemment » : les titres déjà écoutés, au-dessus de « À suivre »
+
+    /// Note le titre qu'on quitte. Un titre zappé en moins de 15 s ne compte pas.
+    func noteHeard(_ title: String?, _ artist: String) {
+        let now = Date()
+        guard title != heardNow?.title else { return }
+        if let last = heardNow, now.timeIntervalSince(last.since) >= 15 {
+            history.removeAll { $0.title == last.title && $0.artist == last.artist }
+            history.append(NowQueue.Item(key: "history:\(last.title)\u{1F}\(last.artist)", title: last.title, artist: last.artist, art: nil, manual: false))
+            if history.count > 30 { history.removeFirst() }
+            UserDefaults.standard.set(history.map { [$0.title, $0.artist] }, forKey: "history")
+        }
+        heardNow = title.map { ($0, artist, now) }
+    }
+
+    static func savedHistory() -> [NowQueue.Item] {
+        (UserDefaults.standard.array(forKey: "history") as? [[String]] ?? []).compactMap {
+            $0.count == 2 ? NowQueue.Item(key: "history:\($0[0])\u{1F}\($0[1])", title: $0[0], artist: $0[1], art: nil, manual: false) : nil
+        }
+    }
+
+    /// Réécouter (`replay`) ou remettre dans la file : on retrouve le titre par la recherche, puis on l'ajoute.
+    func historyPick(_ item: NowQueue.Item, replay: Bool) {
+        guard searchAdded.insert(item.key).inserted else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.searchAdded.remove(item.key) }
+        let query = "\(item.title) \(item.artist)"
+        if showsPhone {
+            historyAsk = (query, item, replay)
+            phoneQueue?("search", ["q": query])
+            return
+        }
+        let found: ([Search.Hit]) -> Void = { [weak self] hits in
+            DispatchQueue.main.async { self?.historyFound(item, hits, replay: replay) }
+        }
+        if piloted { players.deezer.search(query, then: found) } else { Search.run(query, then: found) }
+    }
+
+    private func historyFound(_ item: NowQueue.Item, _ hits: [Search.Hit], replay: Bool) {
+        func plain(_ text: String) -> String { Text_.plain(text) }
+        let songs = hits.filter { !Search.isAlbum($0.key) }
+        guard let hit = songs.first(where: { plain($0.title) == plain(item.title) }) ?? songs.first else {
+            searchAdded.remove(item.key)
+            return
+        }
+        searchAdded.remove(hit.key)
+        searchAdd(hit, last: !replay)
+        guard replay else { return }
+        // Il arrive en premier dans la file : dès qu'on l'y voit, on le joue.
+        func look(_ left: Int) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                guard let self else { return }
+                if let first = queue.first, plain(first.title) == plain(hit.title) { return queuePlay(first) }
+                guard left > 0 else { return }
+                loadQueue()
+                look(left - 1)
+            }
+        }
+        look(10)
+    }
 
     /// Pour les photos de design seulement : montre les deux boutons d'une ligne balayée.
     func designSwipe(key: String) { queueRevealed = key }

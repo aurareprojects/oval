@@ -12,11 +12,19 @@ struct ExpandedContent: View {
             VStack(spacing: track.from == nil ? 10 : 12) {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        TitleLine(track: track, title: cleanTitle(track.title), size: 15)
-                        Button { OpenSource.open(track, .artist) } label: {
-                            Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            TitleLine(track: track, title: cleanTitle(track.title), size: 15)
+                            Button { OpenSource.open(track, .artist) } label: {
+                                Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(PressStyle(scale: 0.96, anchor: .leading))
                         }
-                        .buttonStyle(PressStyle(scale: 0.96, anchor: .leading))
+                        .opacity(model.queueLaunching ? 0 : 1)
+                        .blur(radius: model.queueLaunching ? 6 : 0)
+                        .overlay(alignment: .leading) {
+                            if model.queueLaunching { LaunchShimmer().transition(.opacity) }
+                        }
+                        .animation(.easeInOut(duration: 0.35), value: model.queueLaunching)
                         SourceRow(model: model, track: track)
                     }
                     .lineLimit(1)
@@ -103,6 +111,41 @@ struct ExpandedContent: View {
         }
     }
 
+}
+
+/// Un mix ou un album se prépare : à la place du titre et de l'artiste, deux barres où coule une lumière irisée.
+struct LaunchShimmer: View {
+    private static let colors: [Color] = [0xDCC3F6, 0xC7CDF8, 0xC2E9F0, 0xD3F1C8, 0xF1EDBF, 0xF7D9BD, 0xDCC3F6].map {
+        Color(red: Double($0 >> 16) / 255, green: Double($0 >> 8 & 255) / 255, blue: Double($0 & 255) / 255)
+    }
+
+    var body: some View {
+        TimelineView(.animation) { time in
+            let t = time.date.timeIntervalSinceReferenceDate
+            let phase = t.truncatingRemainder(dividingBy: 2.4) / 2.4
+            let glint = t.truncatingRemainder(dividingBy: 1.5) / 1.5
+            GeometryReader { area in
+                let w = area.size.width
+                ZStack(alignment: .leading) {
+                    // Les couleurs glissent sans fin : deux fois la palette, décalée d'une largeur.
+                    LinearGradient(colors: Self.colors + Self.colors.dropFirst(), startPoint: .leading, endPoint: .trailing)
+                        .frame(width: w * 2).offset(x: -w * phase)
+                        .opacity(0.55 + 0.15 * sin(t * 2.6))
+                    LinearGradient(colors: [.clear, .white.opacity(0.85), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: w * 0.4).offset(x: w * (glint * 1.8 - 0.5))
+                }
+                .frame(width: w, height: area.size.height, alignment: .leading)
+                .mask(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Capsule().frame(width: w * 0.78, height: 11)
+                        Capsule().frame(width: w * 0.5, height: 9)
+                    }
+                    .frame(maxHeight: .infinity)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
 }
 
 /// Titre cliquable, suivi du logo de qualité.

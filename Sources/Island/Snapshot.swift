@@ -65,7 +65,18 @@ enum Snapshot {
             model.designQueue(songs.enumerated().map { NowQueue.Item(key: "k\($0.offset)", title: $0.element.0, artist: $0.element.1, art: nil, manual: $0.offset == 1) },
                               open: true)
         }
+        model.history = []
+        if ProcessInfo.processInfo.environment["ISLAND_HISTORY"] != nil {   // test : des titres « Précédemment »
+            model.history = [("Phantom", "Justice"), ("Save Your Tears", "The Weeknd")].map { NowQueue.Item(key: "history:\($0.0)", title: $0.0, artist: $0.1, art: nil, manual: false) }
+        }
+        if ProcessInfo.processInfo.environment["ISLAND_LAUNCHING"] != nil { model.queueLaunching = true }   // test : un mix se prépare
         if state == "search" { model.searchText = "justice" }
+        if state == "search", ProcessInfo.processInfo.environment["ISLAND_ALBUMS"] != nil {     // test : les albums en cartes
+            model.searchWork?.cancel()
+            model.searchLoading = false
+            model.searchHits = ["Cross", "Woman", "Hyperdrama", "Audio, Video, Disco"].enumerated().map { Search.Hit(storeID: "album:\($0.offset)", title: $0.element, artist: "Album · Justice") }
+                + ["Genesis", "D.A.N.C.E.", "Stress"].enumerated().map { Search.Hit(storeID: "\($0.offset)", title: $0.element, artist: "Justice") }
+        }
         if state == "daw" {     // volume touché alors qu'Ableton est devant
             screen.expanded = false
             model.notice = Notice(symbol: "speaker.slash.fill", title: "Ableton", detail: "Pas concerné", tint: .orange)

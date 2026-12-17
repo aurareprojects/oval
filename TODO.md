@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.56** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.57** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -10,7 +10,9 @@ Dernière version : **1.2.56** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec Apple Music, plus de « On this phone », « Lossless » dès le début, icône devant la qualité.
 - [ ] Notif d'un message : sur le Mac, ouvrir la ligne d'une notif du téléphone → bouton « Ouvrir dans WhatsApp » (seulement si l'app du même nom est installée) ; sur le téléphone, toucher une notif venue du Mac → ouvre l'app du même nom. (1.2.56)
 - [ ] « AirDrop », jamais essayé de bout en bout : téléphone → Mac (Partager → Mirror, le fichier arrive dans Téléchargements), bouton « Ouvrir » sur le téléphone, Mac → téléphone en glissant sur la pilule.
-- [ ] Recherche : deux albums apparaissent après les trois premiers titres (« Album · artiste »). Toucher la ligne ou ▶ lance l'album depuis le début. À essayer : Apple Music et Deezer, sur le Mac et le téléphone. (1.2.55)
+- [ ] Recherche : les albums en cartes carrées en première ligne, défilables de côté, ▶ pour lancer. Et la recherche doit être aussi rapide qu'avant les albums. (1.2.57)
+- [ ] Lancer un mix ou un album : le titre et l'artiste du player laissent place à une lumière irisée le temps que ça charge. (1.2.57)
+- [ ] Historique : écouter deux ou trois titres (15 s minimum chacun), ouvrir la liste et remonter → « Précédemment ». Toucher un titre le rejoue, « + » le remet dans la file. Vu en images, la relecture pas essayée en vrai. (1.2.57)
 - [ ] Rien ne joue, ouvrir Deezer puis Apple Music (sur le Mac, puis sur le téléphone) : l'îlot passe sur le morceau de l'app ouverte. Pas essayé en vrai. (1.2.54)
 - [ ] Téléphone, îlot ouvert : appuyer sur le volume plusieurs fois → aucun clignotement. Cause trouvée sur sa vidéo et reproduite sur l'émulateur (39 images vides avant, 0 après). (1.2.53)
 - [ ] Téléphone, en réorganisant la file : une notif arrive → rien ne bouge, elle s'affiche une fois l'îlot refermé. (1.2.53)
@@ -24,7 +26,9 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - [ ] Mac + téléphone : swipe à droite jusqu'au bout sur un titre de « À suivre » → il remonte en haut. (1.2.44)
 
 ### Bugs et retours d'Andy (17/12, notés depuis son téléphone) : à attaquer en premier
-- [ ] **Historique d'écoute dans l'îlot** (Deezer et Apple Music, Mac et Android) : en scrollant la liste « À suivre », on remonte aux titres déjà écoutés (« Précédemment »), pour réécouter un son ou le remettre dans la file. À voir en même temps : « À suivre » irait peut-être mieux après la barre de recherche (Andy n'est pas sûr : montrer les deux). (17/12) Deux maquettes faites (A : « À suivre » au-dessus de la recherche, B : après) : attend le choix d'Andy, puis coder.
+- [ ] **Volume, îlot ouvert** : la barre Android passe encore derrière, puis devant, et en partant repasse derrière avant de glisser. Elle doit être devant du début à la fin. (17/12)
+- [ ] **Envoyer au Mac depuis l'îlot** : secouer le téléphone, îlot ouvert (même sur le player) → zone d'envoi avec un « + », puis Galerie ou Fichiers. (17/12)
+- [ ] **HiFi Deezer** : Deezer l'écrit sur la pochette de son lecteur et dans « Sortie audio » (« Haute fidélité - Wi-Fi ») : le lire là. (17/12)
 
 ### À faire
 1. **Deezer sur le téléphone : pas de « HiFi »**, seulement le cœur Deezer, et rien non plus sur le Mac quand ça joue sur le téléphone. Cause : `PhoneWatch.badge()` ne lit la qualité que d'Apple Music, Deezer ne la publie pas dans sa session média. Chercher une autre source (réglages ou notification de Deezer, Accessibilité, qualité du Deezer du Mac). (17/12) Deezer ne le donne ni dans sa session ni dans sa notification : il faut voir si « HiFi » est écrit sur l'écran de son lecteur (capture d'Andy), sinon ce n'est pas lisible.

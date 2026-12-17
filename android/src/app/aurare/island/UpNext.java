@@ -42,6 +42,7 @@ final class UpNext {
         /** Le clavier a besoin d'une fenêtre qui prend le focus. */
         void typing(boolean on);
         void resized();                 // la liste a changé de hauteur
+        void launching(boolean on);     // un mix ou un album se prépare : le lecteur attend aussi
     }
 
     static final int MAX_ROWS = 5;                    // lignes visibles d'un coup, au-delà on défile
@@ -63,7 +64,8 @@ final class UpNext {
     private final ImageView clear;
     private final TextView title, empty;
     private final ScrollView scroll;
-    private final LinearLayout rows;
+    private final LinearLayout rows, past;
+    private final FrameLayout head;
 
     private final List<Song> queue = new ArrayList<>(), found = new ArrayList<>();
     private String current = "";
@@ -82,7 +84,12 @@ final class UpNext {
     /** Un mix ou un album est en train de se lancer : la liste montre des lignes en attente. */
     private boolean launching;
     private List<String> beforeLaunch;
-    private final Runnable launchOver = () -> { if (launching) { launching = false; draw(); } };
+    private final Runnable launchOver = () -> { if (launching) { setLaunching(false); draw(); } };
+
+    private void setLaunching(boolean on) {
+        launching = on;
+        host.launching(on);
+    }
     private final Runnable holdOver = () -> {
         hold = null;
         if (held != null) applyQueue(held);
@@ -116,7 +123,8 @@ final class UpNext {
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setTextColor(0x99FFFFFF);
         title.setText(Tr.t(Tokens.QUEUE_TITLE));
-        FrameLayout head = new FrameLayout(ctx);
+        head = new FrameLayout(ctx);
+        head.setPadding(dp(8), 0, dp(8), 0);
         head.addView(title, new FrameLayout.LayoutParams(-1, -1));
         empties = new TextView(ctx);
         empties.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.SECTION);
@@ -140,7 +148,6 @@ final class UpNext {
             draw();
         });
         head.addView(empties, new FrameLayout.LayoutParams(-2, -1, Gravity.END));
-        view.addView(head, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
 
         field = new EditText(ctx);
         field.setHint(Tr.t(Tokens.SEARCH_PLACEHOLDER));
@@ -191,7 +198,15 @@ final class UpNext {
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         rows = new LinearLayout(ctx);
         rows.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(rows, new ViewGroup.LayoutParams(-1, -2));
+        LinearLayout content = new LinearLayout(ctx);
+        content.setOrientation(LinearLayout.VERTICAL);
+        past = new LinearLayout(ctx);
+        past.setOrientation(LinearLayout.VERTICAL);
+        content.addView(past, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(head, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
+        content.addView(rows, new LinearLayout.LayoutParams(-1, -2));
+        scroll.addView(content, new ViewGroup.LayoutParams(-1, -2));
+        loadHistory();
         // Dégradés noirs en haut et en bas de la liste : ils apparaissent quand il reste des lignes à découvrir.
         FrameLayout listBox = new FrameLayout(ctx);
         listBox.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
@@ -209,7 +224,7 @@ final class UpNext {
         toTop.setBackground(topBg);
         toTop.setAlpha(0f);
         toTop.setVisibility(View.INVISIBLE);
-        toTop.setOnClickListener(v -> scroll.smoothScrollTo(0, 0));
+        toTop.setOnClickListener(v -> scroll.smoothScrollTo(0, home()));
         FrameLayout.LayoutParams tt = new FrameLayout.LayoutParams(dp(Tokens.TO_TOP), dp(Tokens.TO_TOP), Gravity.BOTTOM | Gravity.END);
         tt.bottomMargin = dp(8);
         tt.rightMargin = dp(12);
@@ -247,16 +262,231 @@ final class UpNext {
 
     /** Opacité des dégradés selon l'endroit où la liste a défilé (pleine à 20 dp du bord). */
     private void fades() {
-        int max = Math.max(rows.getHeight() - scroll.getHeight(), 0), y = scroll.getScrollY();
+        View content = scroll.getChildAt(0);
+        int max = Math.max(content.getHeight() - scroll.getHeight(), 0), y = scroll.getScrollY(), away = Math.abs(y - home());
         float edge = dp(20);
-        fadeTop.setAlpha(Math.min(y / edge, 1f));
+        fadeTop.setAlpha(Math.min(Math.min(y, away) / edge, 1f));
         fadeBottom.setAlpha(Math.min(Math.max(max - y, 0) / edge, 1f));
-        float top = Math.min(y / edge, 1f);
+        float top = Math.min(away / edge, 1f);
+        toTop.setRotation(y < home() ? 180 : 0);
         toTop.setVisibility(top > 0.02f ? View.VISIBLE : View.INVISIBLE);
         toTop.setAlpha(top);
     }
 
     void look(int[] c) { colors = c; }
+
+    // --- « Précédemment » : les titres déjà écoutés, au-dessus de « À suivre » -----------------------------
+
+    private final List<Song> history = new ArrayList<>();
+    private String heardTitle = "", heardArtist = "";
+    private long heardSince;
+    /** Ce qu'on cherche pour réécouter ou remettre dans la file, puis le titre qu'on attend en tête de file. */
+    private String historyQuery, historyTitle, replayTitle;
+    private boolean historyReplay;
+    private final Runnable historyOver = () -> { historyQuery = null; replayTitle = null; };
+
+    /** Sous « À suivre », la liste s'ouvre là : l'historique est au-dessus. */
+    private int home() { return past.getVisibility() == View.VISIBLE ? past.getHeight() : 0; }
+
+    /** Note le titre qu'on quitte. Un titre zappé en moins de 15 s ne compte pas. */
+    void heard(String t, String by) {
+        if (t == null || t.equals(heardTitle)) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!heardTitle.isEmpty() && now - heardSince >= 15000) {
+            history.removeIf(s -> s.title.equals(heardTitle) && s.artist.equals(heardArtist));
+            history.add(past(heardTitle, heardArtist));
+            if (history.size() > 30) history.remove(0);
+            JSONArray save = new JSONArray();
+            for (Song s : history) save.put(new JSONArray().put(s.title).put(s.artist));
+            ctx.getSharedPreferences("history", 0).edit().putString("songs", save.toString()).apply();
+            main.post(this::draw);
+        }
+        heardTitle = t;
+        heardArtist = by == null ? "" : by;
+        heardSince = now;
+    }
+
+    private Song past(String t, String by) {
+        Song s = new Song();
+        s.key = "history:" + t + "|" + by;
+        s.title = t;
+        s.artist = by;
+        s.art = "";
+        return s;
+    }
+
+    private void loadHistory() {
+        try {
+            JSONArray saved = new JSONArray(ctx.getSharedPreferences("history", 0).getString("songs", "[]"));
+            for (int i = 0; i < saved.length(); i++) history.add(past(saved.getJSONArray(i).optString(0), saved.getJSONArray(i).optString(1)));
+        } catch (org.json.JSONException ignored) {
+        }
+    }
+
+    /** Réécouter (`replay`) ou remettre dans la file : on retrouve le titre par la recherche, puis on l'ajoute. */
+    private void pick(Song s, boolean replay) {
+        historyQuery = s.title + " " + s.artist;
+        historyTitle = s.title;
+        historyReplay = replay;
+        replayTitle = null;
+        main.removeCallbacks(historyOver);
+        main.postDelayed(historyOver, 12000);
+        try {
+            host.send("search", new JSONObject().put("q", historyQuery));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String plainTitle(String t) {
+        return t.toLowerCase().replaceAll("\\(.*?\\)|\\[.*?\\]", "").replaceAll("[^\\p{L}\\p{N}]", "");
+    }
+
+    private void historyFound(JSONArray items) {
+        Song best = null;
+        for (int i = 0; items != null && i < items.length(); i++) {
+            Song s = song(items.optJSONObject(i));
+            if (s.key.startsWith("album:")) continue;
+            if (best == null) best = s;
+            if (plainTitle(s.title).equals(plainTitle(historyTitle))) { best = s; break; }
+        }
+        historyQuery = null;
+        if (best == null) return;
+        try {
+            host.send("queue_add", new JSONObject().put("key", best.key).put("last", !historyReplay));
+        } catch (Exception ignored) {
+        }
+        if (historyReplay) {
+            replayTitle = plainTitle(best.title);
+            askQueue(10);
+        }
+    }
+
+    private void askQueue(int left) {
+        main.postDelayed(() -> {
+            if (replayTitle == null || left <= 0) return;
+            host.send("queue_get", new JSONObject());
+            askQueue(left - 1);
+        }, 800);
+    }
+
+    private void drawPast(boolean show) {
+        boolean was = past.getVisibility() == View.VISIBLE && past.getChildCount() > 0;
+        int size = show ? history.size() + 1 : 0;
+        String stamp = show && !history.isEmpty() ? history.get(history.size() - 1).key + size : "";
+        if (stamp.equals(past.getTag())) return;
+        past.setTag(stamp);
+        past.removeAllViews();
+        past.setVisibility(show && !history.isEmpty() ? View.VISIBLE : View.GONE);
+        if (show && !history.isEmpty()) {
+            TextView label = text(Tokens.SECTION, 0x99FFFFFF, Tr.t("Précédemment"));
+            label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            label.setGravity(Gravity.CENTER_VERTICAL);
+            label.setPadding(dp(8), 0, dp(8), 0);
+            past.addView(label, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
+            for (Song s : history) past.addView(pastRow(s), new LinearLayout.LayoutParams(-1, dp(ROW)));
+        }
+        // Ce qui était au-dessus vient de changer de hauteur : on reste sur « À suivre ».
+        past.post(() -> scroll.post(() -> { scroll.scrollTo(0, home()); fades(); }));
+    }
+
+    private View pastRow(Song s) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(8), 0, dp(8), 0);
+        ImageView cover = cover(dp(Tokens.COVER_RADIUS));
+        cover.setAlpha(.65f);
+        row.addView(cover, new LinearLayout.LayoutParams(dp(Tokens.COVER), dp(Tokens.COVER)));
+        picture(s, cover);
+        LinearLayout names = new LinearLayout(ctx);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.setAlpha(.65f);
+        names.addView(text(Tokens.TITLE, Color.WHITE, s.title));
+        names.addView(text(Tokens.SUBTITLE, 0x8CFFFFFF, s.artist));
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1);
+        nl.leftMargin = dp(Tokens.ROW_GAP);
+        row.addView(names, nl);
+        TextView plus = text(20, Color.WHITE, "+");
+        plus.setGravity(Gravity.CENTER);
+        plus.setBackground(round(0x1FFFFFFF));
+        plus.setOnClickListener(v -> {
+            pick(s, false);
+            plus.setText("");
+            plus.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                    round(Color.WHITE), new GlyphDrawable(GlyphDrawable.CHECK, Color.BLACK, density)}));
+            plus.setEnabled(false);
+            main.postDelayed(() -> {
+                plus.setText("+");
+                plus.setBackground(round(0x1FFFFFFF));
+                plus.setEnabled(true);
+            }, 4000);
+        });
+        row.addView(plus, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+        row.setOnClickListener(v -> pick(s, true));
+        return row;
+    }
+
+    private GradientDrawable round(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        return d;
+    }
+
+    private ImageView cover(float radius) {
+        ImageView cover = new ImageView(ctx);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cover.setBackgroundColor(0x1FFFFFFF);
+        cover.setClipToOutline(true);
+        cover.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius); }
+        });
+        return cover;
+    }
+
+    // --- Les albums trouvés : des pochettes carrées en tête des résultats, qu'on fait défiler de côté -----
+
+    private static final float CARD = 104, CARDS = CARD + 46;
+
+    private View albumCards(List<Song> albums) {
+        android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(ctx) {
+            @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                // Le doigt est aux albums : ni la liste ni l'îlot ne prennent un geste de côté.
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
+                return super.dispatchTouchEvent(e);
+            }
+        };
+        strip.setHorizontalScrollBarEnabled(false);
+        strip.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout line = new LinearLayout(ctx);
+        line.setPadding(dp(8), 0, dp(8), 0);
+        for (Song s : albums) {
+            LinearLayout card = new LinearLayout(ctx);
+            card.setOrientation(LinearLayout.VERTICAL);
+            FrameLayout art = new FrameLayout(ctx);
+            ImageView cover = cover(dp(12));
+            art.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+            picture(s, cover);
+            TextView play = text(11, Color.WHITE, "\u25B6\uFE0E");
+            play.setGravity(Gravity.CENTER);
+            play.setBackground(round(0x99000000));
+            FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM | Gravity.END);
+            pl.rightMargin = pl.bottomMargin = dp(6);
+            art.addView(play, pl);
+            card.addView(art, new LinearLayout.LayoutParams(dp(CARD), dp(CARD)));
+            TextView name = text(12, Color.WHITE, s.title);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
+            tl.topMargin = dp(5);
+            card.addView(name, tl);
+            card.addView(text(11, 0x8CFFFFFF, s.artist.replace("Album · ", "")), new LinearLayout.LayoutParams(-1, -2));
+            card.setContentDescription(Tr.t("Lancer l’album"));
+            card.setOnClickListener(v -> launch(s, "album"));
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(CARD), -2);
+            cl.rightMargin = dp(10);
+            line.addView(card, cl);
+        }
+        strip.addView(line);
+        return strip;
+    }
 
     private String query() { return field.getText().toString().trim(); }
 
@@ -278,8 +508,15 @@ final class UpNext {
         }
         held = null;
         if (launching && !next.isEmpty() && !tracks.equals(beforeLaunch)) {
-            launching = false;
+            setLaunching(false);
             main.removeCallbacks(launchOver);
+        }
+        if (replayTitle != null && !next.isEmpty() && plainTitle(next.get(0).title).equals(replayTitle)) {
+            replayTitle = null;
+            try {
+                host.send("queue_play", new JSONObject().put("key", next.get(0).key));
+            } catch (Exception ignored) {
+            }
         }
         app = m.optString("app");
         current = m.optString("current");
@@ -299,6 +536,10 @@ final class UpNext {
 
     /** Résultats d'une recherche (`search`). */
     void found(JSONObject m) {
+        if (historyQuery != null && m.optString("q").equals(historyQuery)) {
+            main.post(() -> historyFound(m.optJSONArray("items")));
+            return;
+        }
         if (!m.optString("q").equals(query())) return;
         found.clear();
         loading = false;
@@ -359,7 +600,7 @@ final class UpNext {
         loading = false;
         found.clear();
         added.clear();
-        scroll.scrollTo(0, 0);
+        scroll.scrollTo(0, home());
     }
 
     // --- Dessin --------------------------------------------------------------------------
@@ -373,6 +614,7 @@ final class UpNext {
         int body = (int) ROW * Math.max(shown, 1);
         if (searching() && shown < 3) body = Math.max(body, 3 * (int) ROW);
         if (searching() ? loading : launching) body = 5 * (int) ROW;
+        if (searching() && !loading && !found.isEmpty() && found.get(0).key.startsWith("album:")) body = 5 * (int) ROW;
         return dp(Tokens.SECTION_HEIGHT + (canAdd ? FIELD + Tokens.FIELD_GAP : 0) + body);
     }
 
@@ -391,6 +633,9 @@ final class UpNext {
         revealed = null;
         drawLater = false;
         rows.removeAllViews();
+        drawPast(!searching() && !launching && canAdd);
+        // De quoi amener « À suivre » tout en haut, même avec une file courte.
+        rows.setMinimumHeight(heightPx() - dp(Tokens.SECTION_HEIGHT + Tokens.SECTION_HEIGHT + (canAdd ? FIELD + Tokens.FIELD_GAP : 0)) + dp(Tokens.SECTION_HEIGHT));
         main.post(() -> {
             int h = heightPx();
             if (h != lastHeight) { lastHeight = h; host.resized(); }
@@ -416,6 +661,12 @@ final class UpNext {
         }
         drawnKeys = new ArrayList<>();
         int index = 0;
+        if (searching()) {
+            List<Song> albums = new ArrayList<>(), songs = new ArrayList<>();
+            for (Song s : list) (s.key.startsWith("album:") ? albums : songs).add(s);
+            if (!albums.isEmpty()) rows.addView(albumCards(albums), new LinearLayout.LayoutParams(-1, dp(CARDS)));
+            list = songs;
+        }
         for (Song s : list) {
             View row = row(s, searching());
             rows.addView(row, new LinearLayout.LayoutParams(-1, dp(ROW)));
@@ -774,7 +1025,7 @@ final class UpNext {
         hideKeyboard();
         beforeLaunch = tracksOf(queue);
         hold = null;
-        launching = true;
+        setLaunching(true);
         main.removeCallbacks(launchOver);
         main.postDelayed(launchOver, 15000);        // quoi qu'il arrive, la liste revient
         if (searching()) field.setText("");

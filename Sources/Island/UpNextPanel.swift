@@ -20,55 +20,72 @@ struct UpNextPanel: View {
     var body: some View {
         let searching = model.searching
         let rows = searching ? [] : Array(model.queue.prefix(Self.maxRows))
-        let hits = searching ? Array(model.searchHits.prefix(Self.maxRows)) : []
-        let count = searching ? hits.count : rows.count
+        let found = searching ? Array(model.searchHits.prefix(Self.maxRows)) : []
+        let albums = found.filter { Search.isAlbum($0.key) }
+        let hits = found.filter { !Search.isAlbum($0.key) }
         let waiting = searching ? model.searchLoading : model.queueLaunching
-        let shown = waiting ? Self.visibleRows : searching ? max(3, min(count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
-        let content = Self.row * CGFloat(waiting ? Self.visibleRows : max(count, 1))
+        let shown = waiting || !albums.isEmpty ? Self.visibleRows : searching ? max(3, min(hits.count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
+        let viewport = Tokens.sectionHeight + Self.row * CGFloat(shown)
+        let past = searching || waiting ? [] : model.history
+        // Ce qu'il y a au-dessus de « À suivre » : les titres déjà écoutés, qu'on découvre en remontant.
+        let home = past.isEmpty ? 0 : Tokens.sectionHeight + Self.row * CGFloat(past.count)
+        let cards = albums.isEmpty ? 0 : AlbumCards.height
+        let list = waiting ? Self.row * CGFloat(Self.visibleRows) : searching ? cards + Self.row * CGFloat(max(hits.count, albums.isEmpty ? 1 : 0)) : Self.row * CGFloat(max(rows.count, 1))
+        let block = max(Tokens.sectionHeight + list, viewport)
         let scroll = model.queueScroll
         let atTop = scroll < 2
-        let atBottom = count <= Self.visibleRows || scroll > content - Self.row * CGFloat(shown) - 2
+        let atHome = abs(scroll - home) < 6
+        let atBottom = scroll > home + block - viewport - 2
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(tr(searching ? Tokens.searchTitle : Tokens.queueTitle)).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
-                Spacer()
-                if !searching, model.canShowQueue, rows.contains(where: model.isMarked) { ClearQueue { model.queueClear() } }
-            }
-            .frame(height: Tokens.sectionHeight, alignment: .center)
             QueueSearchField(model: model)
                 .frame(height: Self.field)
                 .padding(.bottom, Tokens.fieldGap)
             ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-            ZStack(alignment: .topLeading) {
-                if searching ? model.searchLoading : model.queueLaunching {
-                    SearchLoading().background(Color.black).zIndex(2)
-                } else if rows.isEmpty && hits.isEmpty {
-                    Text(tr(searching ? Tokens.searchEmpty : Tokens.queueEmpty)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
-                        .frame(maxWidth: .infinity, minHeight: Self.row)
+            VStack(alignment: .leading, spacing: 0) {
+                if !past.isEmpty {
+                    header(tr("Précédemment"))
+                    ForEach(past, id: \.key) { item in HistoryRow(model: model, item: item) }
                 }
-                ForEach(hits, id: \.key) { hit in
-                    SearchRow(model: model, hit: hit)
-                        .offset(y: CGFloat(hits.firstIndex { $0.key == hit.key } ?? 0) * Self.row)
+                Color.clear.frame(height: 0).id("home")
+                HStack {
+                    header(tr(searching ? Tokens.searchTitle : Tokens.queueTitle))
+                    Spacer()
+                    if !searching, model.canShowQueue, rows.contains(where: model.isMarked) { ClearQueue { model.queueClear() }.padding(.trailing, Self.rowPad) }
                 }
-                ForEach(Self.identified(rows), id: \.id) { row in
-                    UpNextRow(model: model, item: row.item)
-                        .offset(y: place(row.index, count: rows.count, key: row.item.key))
-                        .zIndex(model.queueDrag?.key == row.item.key || model.queueJustMoved == row.item.key ? 1 : 0)
+                ZStack(alignment: .topLeading) {
+                    if waiting {
+                        SearchLoading().background(Color.black).zIndex(2)
+                    } else if rows.isEmpty && found.isEmpty {
+                        Text(tr(searching ? Tokens.searchEmpty : Tokens.queueEmpty)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                            .frame(maxWidth: .infinity, minHeight: Self.row)
+                    }
+                    if !albums.isEmpty { AlbumCards(model: model, albums: albums) }
+                    ForEach(hits, id: \.key) { hit in
+                        SearchRow(model: model, hit: hit)
+                            .offset(y: cards + CGFloat(hits.firstIndex { $0.key == hit.key } ?? 0) * Self.row)
+                    }
+                    ForEach(Self.identified(rows), id: \.id) { row in
+                        UpNextRow(model: model, item: row.item)
+                            .offset(y: place(row.index, count: rows.count, key: row.item.key))
+                            .zIndex(model.queueDrag?.key == row.item.key || model.queueJustMoved == row.item.key ? 1 : 0)
+                    }
                 }
+                .frame(height: block - Tokens.sectionHeight, alignment: .topLeading)
             }
-            .frame(height: content, alignment: .topLeading)
-            .id("top")
             .background(ScrollSpy { model.queueScroll = $0 })
                         }
             .coordinateSpace(name: "upnext")
-            .onChange(of: model.queueScrollTop) { _ in withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) } }
-            .frame(height: Self.row * CGFloat(shown))
+            .onAppear { DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } }
+            .onChange(of: model.queueScrollTop) { _ in withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo("home", anchor: .top) } }
+            .onChange(of: home) { _ in DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } }
+            .onChange(of: model.queueOpen) { open in if open { DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } } }
+            .frame(height: viewport)
             // Dégradés noirs sur les bords : ils apparaissent et disparaissent en fondu selon le défilement.
             .overlay(alignment: .top) {
                 LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: Tokens.fadeTop).allowsHitTesting(false)
-                    .opacity(atTop ? 0 : 1)
+                    .opacity(atTop || atHome ? 0 : 1)
             }
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
@@ -76,22 +93,28 @@ struct UpNextPanel: View {
                     .opacity(atBottom ? 0 : 1)
             }
             .overlay(alignment: .bottomTrailing) {
-                if !atTop {
+                if !atHome {
                     Button { model.queueScrollTop += 1 } label: {
-                        Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                            .offset(y: -0.5)
+                        Image(systemName: scroll < home ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                             .frame(width: Tokens.toTop, height: Tokens.toTop).background(Color(white: 0.22), in: Circle())
                     }
-                    .buttonStyle(.plain).padding(.trailing, 4 + Self.rowPad).padding(.bottom, Tokens.fieldGap).help("Revenir en haut")
+                    .buttonStyle(.plain).padding(.trailing, 4 + Self.rowPad).padding(.bottom, Tokens.fieldGap).help(tr("À suivre"))
                     .transition(.opacity)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: atTop)
+            .animation(.easeInOut(duration: 0.2), value: atHome)
             .animation(.easeInOut(duration: 0.2), value: atBottom)
             .padding(.horizontal, -Self.rowPad)
             }
         }
         .padding(.horizontal, side)
+    }
+
+    private func header(_ text: String) -> some View {
+        Text(text).font(.system(size: Tokens.section, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+            .frame(height: Tokens.sectionHeight, alignment: .center)
+            .padding(.leading, Self.rowPad)
     }
 
     /// Hauteur de chaque ligne : sa place, plus l'écart pris pendant qu'on en tire une autre.
@@ -422,6 +445,77 @@ private struct SearchRow: View {
                 .onEnded { _ in model.queueSwipeEnded() })
         }
         .frame(height: UpNextPanel.row)
+    }
+}
+
+/// Un titre déjà écouté. Clic : le réécouter. « + » : le remettre dans la file.
+private struct HistoryRow: View {
+    @ObservedObject var model: IslandModel
+    let item: NowQueue.Item
+
+    var body: some View {
+        let busy = model.searchAdded.contains(item.key)
+        HStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Artwork(image: QueueArt.image(item))
+                    .frame(width: Tokens.cover, height: Tokens.cover)
+                    .clipShape(RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title).font(.system(size: Tokens.title, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                    Text(item.artist).font(.system(size: Tokens.subtitle)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+            }
+            .opacity(0.65)
+            .contentShape(Rectangle())
+            .onTapGesture { model.historyPick(item, replay: true) }
+            Button { model.historyPick(item, replay: false) } label: {
+                Image(systemName: busy ? "checkmark" : "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(busy ? .black : .white)
+                    .frame(width: Tokens.action, height: Tokens.action)
+                    .background(busy ? Color.white : Color.white.opacity(0.12), in: Circle())
+                    .contentShape(Circle())
+                    .animation(.spring(response: 0.4, dampingFraction: 0.65), value: busy)
+            }
+            .buttonStyle(.plain).help(tr(Tokens.last))
+        }
+        .padding(.horizontal, UpNextPanel.rowPad)
+        .frame(height: UpNextPanel.row)
+    }
+}
+
+/// Les albums trouvés : des pochettes carrées en tête des résultats, qu'on fait défiler de côté.
+private struct AlbumCards: View {
+    @ObservedObject var model: IslandModel
+    let albums: [Search.Hit]
+
+    static let side: CGFloat = 96
+    static let height: CGFloat = side + 42
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(albums, id: \.key) { album in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Artwork(image: QueueArt.image(NowQueue.Item(key: album.key, title: album.title, artist: album.artist, art: nil, manual: false, artURL: album.art)))
+                            .frame(width: Self.side, height: Self.side)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "play.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                                    .frame(width: 26, height: 26).background(.black.opacity(0.6), in: Circle()).padding(5)
+                            }
+                            .padding(.bottom, 4)
+                        Text(album.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                        Text(album.artist.replacingOccurrences(of: "Album · ", with: "")).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                    }
+                    .frame(width: Self.side, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.searchLaunch(album, kind: "album") }
+                    .help(tr("Lancer l’album"))
+                }
+            }
+            .padding(.horizontal, UpNextPanel.rowPad)
+        }
+        .frame(height: Self.height, alignment: .top)
     }
 }
 

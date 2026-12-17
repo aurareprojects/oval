@@ -147,6 +147,7 @@ final class IslandModel: ObservableObject {
 
     func trackChanged(from old: NowPlaying?) {
         let settings = Settings.shared
+        if !Parts.on, phoneTrack == nil { noteHeard(track?.title, track?.artist ?? "") }
         // Un autre titre : la liste ouverte se relit quand l'app a préparé la suite.
         if let old, let track, old.title != track.title, queueOpen {
             for delay in [0.8, 2.5, 5.0] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
@@ -250,6 +251,7 @@ final class IslandModel: ObservableObject {
     /// Le morceau du téléphone, pochette comprise. Il reste là en pause, jusqu'à ce que le Mac rejoue.
     @Published var phoneTrack: NowPlaying? {
         didSet {
+            if !Parts.on, let phoneTrack { noteHeard(phoneTrack.title, phoneTrack.artist) }
             // On change d'appareil : la liste n'est plus la même. Même appareil, autre titre : elle se relit.
             if (oldValue == nil) != (phoneTrack == nil) {
                 queue = []
@@ -369,6 +371,9 @@ final class IslandModel: ObservableObject {
     }
     @Published var queue: [NowQueue.Item] = []
     @Published var queueOpen = false
+    @Published var history: [NowQueue.Item] = Parts.on ? [] : IslandModel.savedHistory()
+    var heardNow: (title: String, artist: String, since: Date)?
+    var historyAsk: (query: String, item: NowQueue.Item, replay: Bool)?
     var queueCanPlay = false, queueCanMove = false
     var queueLoading = false
     /// L'ordre qu'on vient de donner, tenu quelques secondes : l'app renvoie parfois encore l'ancien.

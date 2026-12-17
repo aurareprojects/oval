@@ -888,6 +888,7 @@ final class Island {
             }
             @Override public void typing(boolean on) { setTyping(on); }
             @Override public void resized() { queueResized(); }
+            @Override public void launching(boolean on) { showLaunching(on); }
         });
         queueBox = new LinearLayout(ctx);
         queueBox.setClipChildren(false);         // le noir des lignes de la liste déborde dans les marges
@@ -923,8 +924,16 @@ final class Island {
         art.setOnClickListener(v -> openPage(false));
         title.setOnClickListener(v -> openPage(false));
         artist.setOnClickListener(v -> openPage(true));
-        text.addView(title);
-        text.addView(artist);
+        LinearLayout names = new LinearLayout(ctx);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.addView(title);
+        names.addView(artist);
+        this.names = names;
+        FrameLayout nameBox = new FrameLayout(ctx);
+        nameBox.addView(names, new FrameLayout.LayoutParams(-2, -2));
+        shimmer = new LaunchShimmer(ctx);
+        nameBox.addView(shimmer, new FrameLayout.LayoutParams(-1, dp(38), Gravity.CENTER_VERTICAL));
+        text.addView(nameBox, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tl.topMargin = dp(7);
         // Étiquette de la source, et (quand ça joue sur le Mac) le bouton pour reprendre ici, sur le téléphone.
@@ -1153,7 +1162,22 @@ final class Island {
         view.setLayoutParams(lp);
     }
 
+    private View names;
+    private LaunchShimmer shimmer;
+
+    /** Un mix ou un album se prépare : le titre et l'artiste laissent la place à une lumière qui coule. */
+    private void showLaunching(boolean on) {
+        names.animate().alpha(on ? 0 : 1).setDuration(350).start();
+        shimmer.animate().cancel();
+        if (on) {
+            shimmer.setVisibility(View.VISIBLE);
+            shimmer.invalidate();
+            shimmer.animate().alpha(1).setDuration(350).withEndAction(null).start();
+        } else shimmer.animate().alpha(0).setDuration(350).withEndAction(() -> shimmer.setVisibility(View.INVISIBLE)).start();
+    }
+
     private void draw(Now now) {
+        if (!now.file && !now.remembered) upNext.heard(now.title, now.artist);
         if (swap == null) swap = new CoverSwap(new View[]{art, pillArt}, new View[]{bars, pillBars});
         swap.update(now.mac + "|" + (now.coverOf.isEmpty() ? now.title : now.coverOf), () -> { if (shown && last != null) draw(last); });
         boolean hold = swap.holding;

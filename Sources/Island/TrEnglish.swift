@@ -56,6 +56,7 @@ extension Tr {
         "Son avant un évènement": "Sound before an event", "Toujours la vue du mois": "Always show the month view",
         "Rien de prévu aujourd'hui": "Nothing planned today", "Rien de prévu": "Nothing planned",
         "Vider": "Clear",
+        "Précédemment": "Earlier",
         "Ouvrir dans": "Open in",
         "Confirmer": "Confirm",
         "Pas concerné": "Not affected",

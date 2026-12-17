@@ -5,15 +5,24 @@ import Foundation
 extension Search {
     static func isAlbum(_ key: String) -> Bool { key.hasPrefix("album:") }
 
-    /// `songs`, avec deux albums glissés après les trois premiers titres.
-    static func withAlbums(_ songs: [Hit], _ query: String, deezer: Bool, then: @escaping ([Hit]) -> Void) {
+    /// Les titres (`songs`) et les albums, demandés en même temps. Les albums viennent en tête de la réponse.
+    static func withAlbums(_ query: String, deezer: Bool, songs: (@escaping ([Hit]) -> Void) -> Void,
+                           then: @escaping ([Hit]) -> Void) {
+        var titles: [Hit] = [], records: [Hit] = []
+        let group = DispatchGroup()
+        group.enter(); songs { found in DispatchQueue.main.async { titles = found; group.leave() } }
+        group.enter(); albums(query, deezer: deezer) { records = $0; group.leave() }
+        group.notify(queue: .main) { then(records + titles) }
+    }
+
+    private static func albums(_ query: String, deezer: Bool, then: @escaping ([Hit]) -> Void) {
         var url = URLComponents(string: deezer ? "https://api.deezer.com/search/album" : "https://itunes.apple.com/search")!
-        url.queryItems = deezer ? [.init(name: "q", value: query), .init(name: "limit", value: "2")]
-            : [.init(name: "term", value: query), .init(name: "entity", value: "album"), .init(name: "limit", value: "2"),
+        url.queryItems = deezer ? [.init(name: "q", value: query), .init(name: "limit", value: "8")]
+            : [.init(name: "term", value: query), .init(name: "entity", value: "album"), .init(name: "limit", value: "8"),
                .init(name: "country", value: Locale.current.region?.identifier ?? "US")]
-        URLSession.shared.dataTask(with: URLRequest(url: url.url!, timeoutInterval: 4)) { data, _, _ in
+        URLSession.shared.dataTask(with: URLRequest(url: url.url!, timeoutInterval: 2.5)) { data, _, _ in
             let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
-            let albums = (json?[deezer ? "data" : "results"] as? [[String: Any]] ?? []).prefix(2).compactMap { row -> Hit? in
+            let found = (json?[deezer ? "data" : "results"] as? [[String: Any]] ?? []).compactMap { row -> Hit? in
                 guard let id = row[deezer ? "id" : "collectionId"] as? Int,
                       let title = row[deezer ? "title" : "collectionName"] as? String else { return nil }
                 let artist = deezer ? (row["artist"] as? [String: Any])?["name"] as? String : row["artistName"] as? String
@@ -21,11 +30,7 @@ extension Search {
                     : (row["artworkUrl100"] as? String ?? "").replacingOccurrences(of: "100x100", with: "240x240")
                 return Hit(storeID: "album:\(id)", title: title, artist: "Album · " + (artist ?? ""), art: art)
             }
-            DispatchQueue.main.async {
-                var all = songs
-                all.insert(contentsOf: albums, at: min(3, all.count))
-                then(all)
-            }
+            DispatchQueue.main.async { then(found) }
         }.resume()
     }
 
