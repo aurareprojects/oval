@@ -25,6 +25,7 @@ Ici seulement l'index. **Avant de toucher à un sujet, lire le fichier de détai
 | Liaison Mac ↔ téléphone | `RemoteServer+*` | `RemoteService`, `IslandLink` | `PROTOCOL.md` |
 | Fichiers (« AirDrop ») | `RemoteServer+Files`, `FilesCard` | `DropZone`, `File*`, `IslandCards` | idem |
 | Notifications, agenda | `Notifs`, `Agenda`, `CalendarColumn` | `NotifCard`, `NotifsView`, `AgendaView` | idem |
+| Appel, minuteur, torche… dans l'îlot | | `Live`, `LiveRules`, `LiveView` | `docs/TELEPHONE.md` |
 | Préférences | `SettingsWindow`, `SettingsPages` | `MainActivity`, `web/remote.*` | idem |
 | Tests | `tests/` (`sh tests/run.sh`) | `android/test/` (`sh android/test/run.sh`) | idem |
 

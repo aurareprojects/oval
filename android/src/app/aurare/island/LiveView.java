@@ -1,0 +1,56 @@
+package app.aurare.island;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.view.View;
+
+/** Ce qui se passe sur le téléphone, dans la pilule repliée : l'icône à gauche de la caméra, le compteur ou le mot à droite. */
+final class LiveView extends View {
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float d;
+    private Live.Item item;
+    private Drawable icon;
+
+    LiveView(Context context) {
+        super(context);
+        d = context.getResources().getDisplayMetrics().density;
+        paint.setTypeface(Type.of(context, 600));
+        paint.setFontFeatureSettings("tnum");
+    }
+
+    void set(Live.Item next) {
+        item = next;
+        icon = null;
+        if (next != null) {
+            int id = getResources().getIdentifier(next.icon, "drawable", getContext().getPackageName());
+            if (id != 0) {
+                icon = getContext().getDrawable(id).mutate();
+                icon.setColorFilter(new PorterDuffColorFilter(next.color, PorterDuff.Mode.SRC_IN));
+            }
+        }
+        setVisibility(next == null ? INVISIBLE : VISIBLE);
+        invalidate();
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        if (item == null) return;
+        float cy = getHeight() / 2f;
+        if (icon != null) {
+            float h = Math.min(17 * d, getHeight() * 0.58f), w = h * icon.getIntrinsicWidth() / icon.getIntrinsicHeight();
+            if (w > 24 * d) { h *= 24 * d / w; w = 24 * d; }
+            icon.setBounds(Math.round(10 * d), Math.round(cy - h / 2), Math.round(10 * d + w), Math.round(cy + h / 2));
+            icon.draw(c);
+        }
+        paint.setTextAlign(Paint.Align.RIGHT);
+        paint.setTextSize(Math.min(12.5f * d, getHeight() * 0.45f));
+        paint.setColor(item.color);
+        c.drawText(item.label(), getWidth() - 11 * d, cy - (paint.ascent() + paint.descent()) / 2, paint);
+        // Un compteur : une image par seconde, au moment où le chiffre change.
+        if (item.when != 0 && isShown()) postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000);
+    }
+}

@@ -62,7 +62,10 @@ abstract class IslandLink extends IslandBase {
 
     /** Largeur de la pilule repliée : le trou, plus une aile de chaque côté. */
     int pillW() {
-        float base = holeW > 0 ? Math.max(holeW + dp(2 * 46), dp(150)) : dp(PILL_W);
+        // Avec un compteur ou un mot à droite de la caméra, les ailes s'élargissent pour lui.
+        Live.Item live = Live.current();
+        int wing = live == null ? 46 : live.label().length() > 5 ? 68 : 56;
+        float base = holeW > 0 ? Math.max(holeW + dp(2 * wing), dp(150)) : dp(PILL_W + 2 * (wing - 46));
         return Math.round(base + dp(nudgeW));
     }
     Now calibrationNow() {
@@ -218,12 +221,26 @@ abstract class IslandLink extends IslandBase {
     /** Ce qu'on montre (les règles sont dans SourceChooser ; ici seulement le mode calibrage). */
     Now current() {
         if (fileNow != null) return fileNow;
+        Now music = currentMusic();
+        if (music != null || calibrating || Live.current() == null) return music;
+        // Pas de musique, mais un appel, un minuteur, la torche… : la pilule apparaît pour ça.
+        if (liveNow == null) { liveNow = new Now(); liveNow.live = true; }
+        return liveNow;
+    }
+
+    /** Quelque chose a commencé ou fini sur le téléphone (voir Live). */
+    void liveChanged() {
+        if (expanded) return;
+        refresh();
+    }
+
+    Now currentMusic() {
         SourceChooser.Pick p = source.pick(mac != null, mac != null && mac.playing, phone != null, phone != null && phone.playing,
                 expanded, pausedSince, SystemClock.elapsedRealtime());
         if (p == SourceChooser.Pick.MAC) return mac;
         if (p == SourceChooser.Pick.PHONE) return phone;
         if (p == SourceChooser.Pick.KEEP) {
-            Now kept = last != null && !last.file && last.mac == source.focusIsMac() ? last : LastPlayed.load(ctx);
+            Now kept = last != null && !last.file && !last.live && last.mac == source.focusIsMac() ? last : LastPlayed.load(ctx);
             if (kept != null && kept.mac == source.focusIsMac()) {
                 if (!kept.remembered && kept.playing) { LastPlayed.save(ctx, kept); kept = LastPlayed.load(ctx); }
                 return kept;

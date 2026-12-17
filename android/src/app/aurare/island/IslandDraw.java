@@ -31,7 +31,23 @@ abstract class IslandDraw extends IslandViews {
     IslandDraw(Context context, Context window) { super(context, window); }
 
 
+    /** La pilule montre ce qui se passe sur le téléphone à la place de la pochette et des barres, s'il y a quelque chose. */
+    void applyLive(Now now) {
+        Live.Item item = now.file ? null : Live.current();
+        if (item != liveItem) {
+            liveItem = item;
+            liveView.set(item);
+            if (!expanded && open < 0.05f && notif == null) { fixWindow(false); setOpen(open); }
+        } else if (item != null) liveView.invalidate();
+        boolean gaugeOn = gauge.getVisibility() == View.VISIBLE;
+        liveView.setAlpha(gaugeOn ? 0f : 1f);
+        int rest = item == null && !now.live ? View.VISIBLE : View.INVISIBLE;
+        pillArt.setVisibility(rest);
+        if (rest == View.INVISIBLE) { pillBars.setVisibility(View.INVISIBLE); pillBars.run(false); }
+    }
+
     void draw(Now now) {
+        if (now.live) { applyLive(now); return; }
         if (!now.file && !now.remembered) upNext.heard(now.title, now.artist, now.app);
         if (swap == null) swap = new CoverSwap(new View[]{art, pillArt}, new View[]{bars, pillBars});
         swap.update(now.mac + "|" + (now.coverOf.isEmpty() ? now.title : now.coverOf), () -> { if (shown && last != null) draw(last); });
@@ -56,6 +72,7 @@ abstract class IslandDraw extends IslandViews {
         pillBars.setVisibility(wave ? View.VISIBLE : View.INVISIBLE);
         pillBars.run(now.playing && wave && !expanded);
         bars.run(now.playing && expanded);
+        applyLive(now);
         title.setText(now.title);
         artist.setText(now.artist);
         // Qualité et sortie du son (Lossless · MacBook Pro) ; sans l'info, on dit seulement où ça joue.

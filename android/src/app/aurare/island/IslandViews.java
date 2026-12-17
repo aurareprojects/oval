@@ -89,8 +89,16 @@ abstract class IslandViews extends IslandVolume {
         gauge = new VolumeGauge(ctx);
         gauge.setVisibility(View.INVISIBLE);
         pill.addView(gauge, new FrameLayout.LayoutParams(-1, -1));
+        liveView = new LiveView(ctx);
+        liveView.setVisibility(View.INVISIBLE);
+        liveItem = null;
+        pill.addView(liveView, new FrameLayout.LayoutParams(-1, -1));
         island.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pill.setOnClickListener(v -> {
+            // Sans musique en cours, toucher va droit à ce que la pilule montre (l'appel, le minuteur ; la torche s'éteint).
+            Live.Item shownLive = liveItem;
+            if (shownLive != null && shownLive.kind != null && last != null && (last.live || !last.playing)) { Live.tap(shownLive); return; }
+            if (last != null && last.live) return;
             if (expanded && open < 0.05f) expanded = false;     // état resté de travers : un toucher doit toujours ouvrir
             setExpanded(true);
         });

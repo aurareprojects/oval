@@ -1,6 +1,6 @@
 # Mirror : tout ce que fait l'app
 
-Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.84.
+Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.85.
 
 ## Sur le Mac
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
@@ -34,6 +34,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Boutons de volume pour le son du Mac ; quand c'est le téléphone qui joue, les touches de volume du Mac règlent le téléphone (avec les alertes de volume de Mirror activées). La barre de volume Android passe au-dessus de l'îlot.
 - Notifications synchronisées avec le Mac, agenda du jour, fichiers reçus du Mac.
 - Pause quand le micro du téléphone s'ouvre ou quand une vidéo joue avec le son.
+- Ce qui se passe sur le téléphone s'affiche dans la pilule, comme sur un iPhone : appel et sa durée, minuteur, chrono, enregistrement, distance du GPS, partage de connexion, lampe torche (un toucher l'éteint) ; et quelques secondes : charge, silencieux ou vibreur, écouteurs branchés. En test.
 - Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.
 
 ## Apps de musique

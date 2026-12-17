@@ -41,8 +41,16 @@ public class PhoneWatch extends NotificationListenerService {
     private final Map<String, MediaController> controllers = new HashMap<>();
     private MediaSessionManager manager;
 
+    /** Les appels, minuteurs, trajets déjà en cours quand l'îlot démarre (voir Live). */
+    static void scanLive() {
+        PhoneWatch watch = instance;
+        if (watch == null) return;
+        try { Live.scan(watch.getActiveNotifications()); } catch (RuntimeException ignored) { }
+    }
+
     @Override public void onListenerConnected() {
         instance = this;
+        main.post(PhoneWatch::scanLive);
         manager = getSystemService(MediaSessionManager.class);
         ComponentName me = new ComponentName(this, PhoneWatch.class);
         manager.addOnActiveSessionsChangedListener(this::follow, me, main);
@@ -63,11 +71,11 @@ public class PhoneWatch extends NotificationListenerService {
 
     // Les notifications des autres apps, montrées dans l'îlot (voir NotifCard).
     @Override public void onNotificationPosted(android.service.notification.StatusBarNotification sbn, RankingMap map) {
-        if (sbn != null) main.post(() -> NotifCard.posted(this, sbn, map));
+        if (sbn != null) main.post(() -> { Live.posted(sbn); NotifCard.posted(this, sbn, map); });
     }
 
     @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification sbn) {
-        main.post(() -> NotifCard.removed(sbn));
+        main.post(() -> { Live.removed(sbn); NotifCard.removed(sbn); });
     }
 
     @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification sbn, RankingMap map, int reason) {

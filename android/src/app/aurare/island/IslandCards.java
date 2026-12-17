@@ -121,7 +121,7 @@ abstract class IslandCards extends IslandLink {
             return;
         }
         last = now;
-        if (!now.file && !calibrating) LastPlayed.save(ctx, now);
+        if (!now.file && !now.live && !calibrating) LastPlayed.save(ctx, now);
         if (!shown) show();
         draw(now);
         main.removeCallbacks(idle);

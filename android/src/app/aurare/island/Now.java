@@ -18,6 +18,7 @@ final class Now {
     int macTint = 0;                       // la couleur calculée par le Mac (0 : pas reçue)
     String badge = "", output = "";      // « lossless » / « hires » / « atmos », et le nom de la sortie du son
     boolean remembered;                  // vrai : plus rien ne joue, c'est le dernier morceau gardé (voir LastPlayed)
+    boolean live;                        // vrai : pas de musique, la pilule ne montre que ce qui se passe sur le téléphone (voir Live)
     boolean file;                        // vrai : ce n'est pas de la musique mais un fichier reçu du Mac
     Bitmap art;
     String artId = "";

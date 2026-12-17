@@ -36,6 +36,7 @@ Dessins à la main : `GlyphDrawable`, `SearchGlyph`, `ChevronDrawable`.
 | Quelle source montrer | `SourceChooser` (règles pures, testées) |
 | Fichiers | `DropZone`, `Shake`, `FileSender`, `FileReceiver`, `FilePreview`, `ShareActivity`, `SendActivity` |
 | Notifications, agenda | `NotifCard`, `NotifsView`, `AgendaView`, `SidePager` |
+| Appel, minuteur, torche… dans la pilule | `Live` (écoute), `LiveRules` (tri, testé), `LiveView` (dessin) ; inventaire : `docs/TELEPHONE.md` |
 | Petites vues | `BarsView`, `ProgressView`, `VolumeGauge`, `CoverSwap`, `LaunchShimmer`, `SearchSkeleton`, `Shine`, `Spring` |
 | Tailles, textes | `Tokens` (généré), `Type`, `Tr` |
 | Divers | `Now`, `Updater`, `CrashLog` |

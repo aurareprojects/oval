@@ -79,6 +79,7 @@ abstract class IslandVolume extends IslandCards {
     /** L'îlot est fermé, seul et à l'écran : il peut montrer le volume à la place du panneau d'Android. */
     boolean canGauge() {
         if (!shown || host == null || gauge == null || notif != null || shadeCovered || asideOn) return false;
+        if (last != null && last.live) return false;             // la pilule d'un appel ou d'un minuteur : le volume reste à Android
         if (!expanded) return open < 0.05f;
         // Ouvert sur le lecteur : la jauge prend la place de la qualité. Sur les notifs ou l'agenda, celle d'Android.
         return open > 0.9f && inlineGauge != null && !pager.away() && !drop.on() && fileNow == null;
@@ -97,6 +98,7 @@ abstract class IslandVolume extends IslandCards {
             main.postDelayed(gaugeEnd, 1500);
             return;
         }
+        if (liveView != null) liveView.setAlpha(0f);
         gauge.set(level, paused);
         gauge.animate().cancel();
         if (gauge.getVisibility() != View.VISIBLE) { gauge.setAlpha(0); gauge.setVisibility(View.VISIBLE); }

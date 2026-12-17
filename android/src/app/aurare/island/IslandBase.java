@@ -166,9 +166,13 @@ abstract class IslandBase {
     VolumeGauge gauge, inlineGauge;
     View tagLine;
     DropZone drop;
+    LiveView liveView;
+    Live.Item liveItem;
+    Now liveNow;
     final Runnable gaugeEnd = () -> {
         if (gauge == null) return;
         gauge.animate().alpha(0).setDuration(180).withEndAction(() -> gauge.setVisibility(View.INVISIBLE)).start();
+        if (liveView != null) liveView.animate().alpha(1).setDuration(180).start();
         if (inlineGauge != null) {
             inlineGauge.animate().alpha(0).setDuration(180).withEndAction(() -> inlineGauge.setVisibility(View.INVISIBLE)).start();
             tagLine.animate().alpha(1).setDuration(180).start();

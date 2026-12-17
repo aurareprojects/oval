@@ -1,0 +1,32 @@
+# Ce qui se passe sur le téléphone, dans l'îlot (inventaire du 17/12/2026, 1.2.85)
+
+Code : `Live` (écoute), `LiveRules` (tri, pur et testé), `LiveView` (dessin dans la pilule).
+Une icône à gauche de la caméra, un compteur ou un mot à droite. Si deux choses sont en cours, l'ordre est :
+appel, minuteur, chrono, enregistrement, GPS, partage de connexion, torche. Un message bref passe devant 2,6 s.
+Sans musique en cours, toucher la pilule ouvre l'app concernée ; avec de la musique, ça ouvre le lecteur.
+
+| Quoi | Dans l'îlot | Toucher | D'où on le sait | Essayé |
+|---|---|---|---|---|
+| Appel qui sonne | téléphone vert | l'appel | notification « appel » en cours | émulateur, vrai appel simulé |
+| Appel en cours | téléphone vert + durée | l'appel | idem, avec son compteur | émulateur |
+| Minuteur (Horloge de Google) | minuteur orange + temps restant | l'Horloge | sa notification (temps lu dans sa clé de tri) | émulateur, vraie app |
+| Chrono | chrono orange + temps | l'app | notification « chrono » avec compteur | émulateur, notification de test ; **pas l'Horloge en vrai** |
+| Navigation GPS | flèche bleue + distance | Maps | notification « navigation », distance lue dans son texte | émulateur, notification de test ; **pas Maps en vrai** |
+| Enregistrement vocal ou d'écran | point rouge (+ durée si donnée) | l'app | notification du dictaphone ou du système | **pas essayé** |
+| Partage de connexion | antenne verte | réglages réseau | annonce du système | **pas essayé** (rien à partager sur l'émulateur) |
+| Lampe torche | torche jaune « On » | **l'éteint** | Android le dit directement | émulateur |
+| Branché au chargeur | éclair vert + %, 2,6 s | | annonce du système | émulateur |
+| Silencieux / vibreur / sonnerie | cloche + mot, 2,6 s | | annonce du système | émulateur (vibreur) |
+| Écouteurs branchés | casque + nom, 2,6 s | | Android le dit directement | **pas essayé** |
+| Musique, vidéo | pochette + barres | le lecteur | déjà là avant | |
+| Notifications, volume, fichiers | cartes et jauge | | déjà là avant | |
+
+## Ce qu'Android ne permet pas, ou mal
+- **Micro ou caméra utilisés par une autre app** (le point vert / orange) : pas d'accès au nom de l'app ni à un état fiable pour la caméra. Android garde ça pour lui.
+- **Face ID / empreinte, paiement sans contact** : aucune annonce aux autres apps.
+- **Batterie des écouteurs Bluetooth** (l'anneau des AirPods) : pas d'API publique.
+- **Raccrocher ou couper le micro depuis l'îlot** : possible seulement via les boutons de la notification de chaque app, ou en devenant l'app Téléphone par défaut. Pour l'instant toucher ouvre l'appel.
+- **Mode Ne pas déranger / Concentration** : lisible seulement avec une autorisation spéciale de plus ; pas demandé.
+- **Partage de connexion** : Android ne le promet pas aux apps ; l'annonce existe mais un constructeur peut la retirer.
+- **Minuteur et chrono d'une autre marque** (Samsung, Oppo…) : ça marche si leur app déclare un compteur dans sa notification ; sinon l'icône peut manquer ou rester sans temps.
+- Il faut l'accès aux notifications de Mirror pour appel, minuteur, chrono, enregistrement et GPS. Le reste marche sans.
