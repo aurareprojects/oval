@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="island_access_description">Affiche l\'îlot de Mirror au-dessus de la barre d\'état. Ne lit l\'écran que pour t\'indiquer un réglage, quand tu le demandes, et seulement dans les Réglages du téléphone.</string>
+    <string name="island_access_description">Affiche l\'îlot de Mirror au-dessus de la barre d\'état. Affiche le volume dans l\'îlot quand tu touches les boutons de volume. Ne lit l\'écran que dans les Réglages (pour t\'indiquer une option, quand tu le demandes) et dans Deezer (pour savoir s\'il joue en HiFi). Rien n\'est enregistré ni envoyé.</string>
 </resources>

@@ -456,6 +456,38 @@ public class RemoteService extends Service {
         }
     }
 
+    /** L'app du téléphone mise en pause parce que son volume est arrivé à zéro : remonter la relance. */
+    private static String zeroApp;
+
+    /**
+     * Un bouton de volume, pris par le service d'accessibilité : on règle ce qu'Android aurait réglé (la musique du
+     * téléphone si elle joue, sinon le Mac relié) et l'îlot montre la jauge. Faux : ce n'est pas à nous, le bouton reste au système.
+     */
+    static boolean volumeKey(Context context, int way) {
+        Island island = islandNow();
+        RemoteService service = instance;
+        if (service == null || island == null || !island.canGauge()) return false;
+        if (!context.getSystemService(android.os.PowerManager.class).isInteractive()
+                || context.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()) return false;
+        android.media.AudioManager audio = context.getSystemService(android.media.AudioManager.class);
+        if (audio.getMode() != android.media.AudioManager.MODE_NORMAL) return false;
+        int music = android.media.AudioManager.STREAM_MUSIC;
+        if (audio.isMusicActive() || zeroApp != null) {
+            audio.adjustStreamVolume(music, way, 0);
+            int now = audio.getStreamVolume(music);
+            android.media.session.MediaController c = zeroApp == null ? PhoneWatch.phoneController() : PhoneWatch.controllerFor(zeroApp);
+            boolean playing = c != null && c.getPlaybackState() != null && c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
+            if (now == 0 && playing) { zeroApp = c.getPackageName(); c.getTransportControls().pause(); }
+            else if (now > 0 && zeroApp != null) { if (c != null && !playing) c.getTransportControls().play(); zeroApp = null; }
+            island.gauge(now / (float) audio.getStreamMaxVolume(music), zeroApp != null);
+            return true;
+        }
+        if (macIdle) return false;
+        service.setVolume(service.volume.getCurrentVolume() + way);
+        island.gauge(service.volumeWanted / (float) STEPS, service.title != null && !service.title.isEmpty());
+        return true;
+    }
+
     private void setVolume(int value) {
         int step = Math.max(0, Math.min(STEPS, value));
         volume.setCurrentVolume(step);

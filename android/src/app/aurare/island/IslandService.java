@@ -120,8 +120,24 @@ public class IslandService extends AccessibilityService {
      */
     @Override protected boolean onKeyEvent(android.view.KeyEvent event) {
         int code = event.getKeyCode();
-        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
-                && (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+        if (code != android.view.KeyEvent.KEYCODE_VOLUME_UP && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+        int way = code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
+        if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+            main.removeCallbacks(volumeRepeat);
+            boolean ours = volumeHeld == code;
+            if (ours) volumeHeld = 0;
+            return ours;
+        }
+        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+            if (volumeHeld == code) return true;              // la répétition, c'est nous qui la faisons
+            // Îlot fermé : le volume s'affiche dedans, comme sur le Mac, et la barre d'Android ne sort pas.
+            if (volumeHeld == 0 && event.getRepeatCount() == 0 && RemoteService.volumeKey(this, way)) {
+                volumeHeld = code;
+                volumeWay = way;
+                main.removeCallbacks(volumeRepeat);
+                main.postDelayed(volumeRepeat, 450);
+                return true;
+            }
             main.post(() -> {
                 Island island = RemoteService.islandNow();
                 if (island != null) island.aside(2500);
@@ -129,6 +145,14 @@ public class IslandService extends AccessibilityService {
         }
         return false;
     }
+
+    private int volumeHeld, volumeWay;
+    private final Runnable volumeRepeat = new Runnable() {
+        @Override public void run() {
+            if (volumeHeld == 0 || !RemoteService.volumeKey(IslandService.this, volumeWay)) return;
+            main.postDelayed(this, 110);
+        }
+    };
 
     /** La barre de volume est encore à l'écran : une fenêtre du système étroite et haute. */
     boolean volumePanelShown() {

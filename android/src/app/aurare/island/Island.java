@@ -565,6 +565,32 @@ final class Island {
 
     private boolean shadeCovered, asideOn, under;
 
+    // --- Le volume dans la pilule ---------------------------------------------------------
+
+    private VolumeGauge gauge;
+    private final Runnable gaugeEnd = () -> {
+        if (gauge == null) return;
+        gauge.setVisibility(View.INVISIBLE);
+        pillArt.animate().alpha(1).setDuration(180).start();
+        pillBars.animate().alpha(1).setDuration(180).start();
+    };
+
+    /** L'îlot est fermé, seul et à l'écran : il peut montrer le volume à la place du panneau d'Android. */
+    boolean canGauge() {
+        return shown && host != null && gauge != null && !expanded && open < 0.05f && notif == null && !shadeCovered && !asideOn;
+    }
+
+    void gauge(float level, boolean paused) {
+        gauge.set(level, paused);
+        gauge.setVisibility(View.VISIBLE);
+        pillArt.animate().cancel();
+        pillBars.animate().cancel();
+        pillArt.setAlpha(0f);
+        pillBars.setAlpha(0f);
+        main.removeCallbacks(gaugeEnd);
+        main.postDelayed(gaugeEnd, 1500);
+    }
+
     /**
      * Refait la fenêtre de l'îlot sous (ou de nouveau au-dessus) des fenêtres du système, avec les mêmes vues. Android
      * oblige à la retirer puis à la reposer, et entre les deux il n'y a rien à l'écran (l'îlot clignotait) : une photo
@@ -877,6 +903,9 @@ final class Island {
         FrameLayout.LayoutParams b = new FrameLayout.LayoutParams(dp(22), dp(14), Gravity.CENTER_VERTICAL | Gravity.END);
         b.rightMargin = dp(10);
         pill.addView(pillBars, b);
+        gauge = new VolumeGauge(ctx);
+        gauge.setVisibility(View.INVISIBLE);
+        pill.addView(gauge, new FrameLayout.LayoutParams(-1, -1));
         island.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pill.setOnClickListener(v -> {
             if (expanded && open < 0.05f) expanded = false;     // état resté de travers : un toucher doit toujours ouvrir

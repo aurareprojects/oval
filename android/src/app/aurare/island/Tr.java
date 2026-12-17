@@ -34,6 +34,7 @@ final class Tr {
         add("Confirmer", "Confirm");
         add("Lancer le mix", "Start the mix");
         add("Lancer l’album", "Play the album");
+        add("En pause", "Paused");
         add("Une mise à jour de Mirror attend ton accord", "A Mirror update needs your OK");
         add("La réponse n'est pas partie", "The reply wasn't sent");
         add("Aucune appli pour ouvrir ce fichier", "No app can open this file");
