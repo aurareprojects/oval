@@ -76,10 +76,13 @@ enum NowQueue {
     /// un changement (une station qui démarre) il peut être encore l'ancien : on retire tout ce qui précède le
     /// titre en cours s'il est dans les trois premiers, sinon seulement le premier.
     static func upcoming(_ items: [Item], current: String?) -> [Item] {
-        guard !items.isEmpty else { return [] }
-        func same(_ a: String, _ b: String) -> Bool { a.lowercased() == b.lowercased() }
-        if let current, let i = items.prefix(3).firstIndex(where: { same($0.title, current) }) { return Array(items.dropFirst(i + 1)) }
-        return Array(items.dropFirst())
+        Array(items.dropFirst(playing(items, current: current) + 1))
+    }
+
+    /// La place du titre en cours dans la liste. C'est après lui qu'on range un titre « en premier ».
+    static func playing(_ items: [Item], current: String?) -> Int {
+        guard let current else { return 0 }
+        return items.prefix(3).firstIndex { $0.title.lowercased() == current.lowercased() } ?? 0
     }
 
     /// Toutes les apps qui ont une lecture en cours ou en pause.

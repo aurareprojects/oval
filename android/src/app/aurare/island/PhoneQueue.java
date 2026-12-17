@@ -88,8 +88,14 @@ final class PhoneQueue {
         if (queue == null) return out;
         PlaybackState st = c.getPlaybackState();
         long active = st == null ? -1 : st.getActiveQueueItemId();
-        int from = 0;
-        for (int i = 0; i < queue.size(); i++) if (queue.get(i).getQueueId() == active) { from = i + 1; break; }
+        List<String> titles = new ArrayList<>();
+        int at = -1;
+        for (MediaSession.QueueItem item : queue) {
+            if (at < 0 && item.getQueueId() == active) at = titles.size();
+            titles.add(String.valueOf(item.getDescription().getTitle()));
+        }
+        android.media.MediaMetadata meta = c.getMetadata();
+        int from = QueueStart.of(titles, at, meta == null ? null : meta.getString(android.media.MediaMetadata.METADATA_KEY_TITLE));
         out.addAll(queue.subList(from, queue.size()));
         return out;
     }
@@ -259,7 +265,7 @@ final class PhoneQueue {
     /** Ajoute ces titres du catalogue ; ceux qui apparaissent dans la file sont notés « à la main ». `then` : une fois là. */
     private static void add(MediaController c, String[] ids, int where, Runnable then) {
         Set<String> before = new HashSet<>();
-        for (MediaSession.QueueItem item : natural(c)) before.add(item.getDescription().getMediaId());
+        for (MediaSession.QueueItem item : natural(c)) before.add(keyOf(APPLE, item));
         Bundle args = new Bundle();
         args.putParcelable(ARG + "ITEM_PROVIDER", new com.apple.android.music.playback.queue.StorePlaybackQueueItemProvider(ids));
         args.putInt(ARG + "INSERTION_TYPE", where);
@@ -271,7 +277,7 @@ final class PhoneQueue {
                 boolean there = false;
                 for (MediaSession.QueueItem item : natural(c)) {
                     String id = item.getDescription().getMediaId();
-                    if (!wanted.contains(id) || before.contains(id)) continue;
+                    if (!wanted.contains(id) || before.contains(keyOf(APPLE, item))) continue;
                     there = true;
                     if (then == null) mine.add(keyOf(APPLE, item));
                 }
@@ -285,17 +291,28 @@ final class PhoneQueue {
 
     /** « Lancer l'album » : ses titres ; « Lancer le mix » : le titre puis d'autres de l'artiste. Ils passent devant, et on saute dessus. */
     private static void launch(MediaController c, String key, String kind) {
-        String track = key;
+        String track = key, title = null, artist = "";
         if (key.startsWith("am:")) {
             MediaSession.QueueItem item = find(c, key);
-            if (item == null || item.getDescription().getMediaId() == null) return;
+            if (item == null) return;
             track = item.getDescription().getMediaId();
+            title = String.valueOf(item.getDescription().getTitle());
+            artist = String.valueOf(item.getDescription().getSubtitle());
         }
-        final String id = track;
+        final String given = track, name = title, by = artist;
         net.execute(() -> {
             List<String> ids = new ArrayList<>();
-            JSONArray me = results("lookup?id=" + id);
+            String found = given;
+            JSONArray me = found == null ? null : results("lookup?id=" + found);
             JSONObject song = me == null ? null : me.optJSONObject(0);
+            // Un titre de la bibliothèque n'a pas toujours son numéro du catalogue : on le retrouve par son nom.
+            if (song == null && name != null) {
+                found = handoffTrack(name, by, false);
+                me = found == null ? null : results("lookup?id=" + found);
+                song = me == null ? null : me.optJSONObject(0);
+            }
+            final String id = found;
+            if (id == null) return;
             boolean album = kind.equals("album");
             if (song != null) {
                 JSONArray more = results("lookup?entity=song&limit=" + (album ? 100 : 30) + "&id=" + song.optLong(album ? "collectionId" : "artistId"));

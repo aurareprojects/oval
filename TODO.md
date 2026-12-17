@@ -1,12 +1,15 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.48** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
 **Go d'Andy le 17/12 : attaquer tout ce qui reste (bugs et retours ci-dessous, puis « À faire », et la démo de /mirror dans `../site/TODO.md`).** Ordre proposé : file bloquée en première place, réglages de volume, Mix / Station et Album ; puis flicker, swipe et qualité sur Android ; puis le reste.
 
-### À tester par Andy (publié dans la nuit du 16 au 17/12, pas essayé sur un vrai appareil)
+### À tester par Andy (pas essayé sur un vrai téléphone)
+- [ ] File d'attente, musique sur le téléphone : ajouter un titre et le glisser en premier, il y reste. Cause supposée (le titre en cours s'affichait en première ligne), pas reproduite sur un téléphone ; sur le Mac avec Apple Music, ça marchait déjà. (1.2.48)
+- [ ] Toucher l'icône ou « On this phone » : plus de réglages de volume Android. (1.2.48)
+- [ ] « Album » et « Mix » avec Apple Music, sur le Mac et le téléphone. Le lancement est refait (testé sur le Mac hors vidage de l'ancienne file). Deezer : code pas touché, pas essayé. (1.2.48)
 - [ ] Téléphone : toucher la pochette ou le titre → album (ou la playlist d'où ça joue) dans Deezer / Apple Music ; toucher l'artiste → sa page. Une playlist Apple Music jouée sur le Mac n'a pas de lien : ça ouvre l'album. (1.2.46)
 - [ ] Téléphone : les pochettes s'affichent dans les résultats de recherche. (1.2.46)
 - [ ] Téléphone : boutons de volume avec l'îlot ouvert → la barre Android passe par-dessus, l'îlot reste ouvert, opaque et entier. (1.2.47)
@@ -19,10 +22,7 @@ Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [ ] **Qualité en retard sur Android** (Deezer et Apple Music) : au début de la lecture on voit le logo de l'app à la place de la pastille « Lossless » (avec la vague d'Apple Music) ou « HiFi » (Deezer), qui n'arrive que plus tard ou par moments. Elle doit être comme sur Mac, tout de suite. Voir aussi « pas de HiFi » plus bas.
 - [ ] **Garder l'icône de la source devant la qualité**, sur Mac et sur Android : [icône Apple Music ou Deezer] puis « Lossless » / « HiFi », pour toujours savoir d'où ça joue.
 - [ ] **Glisser un titre pour le réordonner dans la file** : le fond gris de la ligne n'est pas élégant, il n'a pas de border radius, et il vient coller la poubelle ou les quatre boutons selon le côté ouvert (vu avec la poubelle ouverte ; sans doute pareil à gauche, mais la poignée part à droite). À redessiner, Mac et Android.
-- [ ] **File d'attente : un titre reste bloqué en première place.** Andy ajoute un morceau à la file (il arrive bien, avec sa pastille), le glisse en premier : il redescend tout seul en deuxième. Un autre morceau, qu'il n'a pas ajouté, reste collé en première place quoi qu'il essaie.
-- [ ] **Android : toucher le logo ou « On this phone » ouvre encore les réglages de volume d'Android**, ça ne doit pas. Ça semble dépendre de ce qui joue : regarder aussi le cas d'une app de lecture pas intégrée.
 - [ ] **Historique d'écoute dans l'îlot** (Deezer et Apple Music, Mac et Android) : en scrollant la liste « À suivre », on remonte aux titres déjà écoutés (« Précédemment »), pour réécouter un son ou le remettre dans la file. À voir en même temps : « À suivre » irait peut-être mieux après la barre de recherche (Andy n'est pas sûr : montrer les deux). (17/12)
-- [ ] **Apple Music : le bouton « Mix / Station » ne marche plus, le bouton « Album » non plus.** Vérifier les deux aussi avec Deezer, sur Mac et Android.
 
 ### À faire
 1. **Android : le geste retour** (glisser depuis le bord gauche ou droit de l'écran) doit fermer l'îlot ; aujourd'hui il est ignoré. (17/12)

@@ -213,16 +213,9 @@ static void sources(NSString *action, NSDictionary *env) {
   fwrite(data.bytes, 1, data.length, stdout);
 }
 
-/// Vide la suite. Music n'a pas de commande pour ça : on retire les titres un par un.
-static void clearNext(id path, id request) {
-  NSArray *keys = [list(path, request, NO)[@"items"] valueForKey:@"key"];
-  NSString *itemKey = option("kMRMediaRemoteOptionContentItemID");
-  if (!itemKey) return;
-  for (NSUInteger i = keys.count; i > 1; i--) command(request, kRemove, @{itemKey : keys[i - 1]});
-  [NSThread sleepForTimeInterval:0.6];
-}
-
 /// Remplace ce qui joue, tout de suite, par ces titres d'Apple Music, en partant de celui d'indice `start`.
+/// Dans cet ordre : insérer, jouer, et seulement ensuite retirer l'ancienne suite. Vider d'abord faisait remonter
+/// d'autres titres de la playlist dans la fenêtre lue (pris pour les nôtres), et perdait la file si l'insertion ratait.
 static void launchTracks(id path, id request, NSArray *storeIDs, NSUInteger start) {
   void *(*make)(void *, int) = dlsym(mr, "MRSystemAppPlaybackQueueCreate");
   void (*tracks)(void *, CFArrayRef) = dlsym(mr, "MRSystemAppPlaybackQueueSetTracklistStoreIDs");
@@ -230,7 +223,6 @@ static void launchTracks(id path, id request, NSArray *storeIDs, NSUInteger star
       dlsym(mr, "MRMediaRemoteInsertSystemAppPlaybackQueue");
   NSString *itemKey = option("kMRMediaRemoteOptionContentItemID");
   if (!make || !tracks || !insert || !itemKey || !storeIDs.count) return;
-  clearNext(path, request);
   NSArray *before = [list(path, request, NO)[@"items"] valueForKey:@"key"];
   void *queue = make(NULL, 3);   // 3 : liste de titres
   tracks(queue, (__bridge CFArrayRef)storeIDs);
@@ -239,16 +231,28 @@ static void launchTracks(id path, id request, NSArray *storeIDs, NSUInteger star
     dispatch_semaphore_signal(done);
   });
   waitDone(done);
+  // Music les range un par un : on attend qu'ils soient tous là, ou que le compte ne bouge plus.
   NSMutableArray *added = [NSMutableArray array];
-  for (int tries = 0; tries < 16 && !added.count; tries++) {
+  NSUInteger last = 0, still = 0;
+  for (int tries = 0; tries < 16; tries++) {
     [NSThread sleepForTimeInterval:0.5];
-    for (NSString *key in [list(path, request, NO)[@"items"] valueForKey:@"key"])
-      if (![before containsObject:key]) [added addObject:key];
+    [added removeAllObjects];
+    for (NSDictionary *item in list(path, request, NO)[@"items"])
+      // Ce qu'on insère porte un « + » : un titre de la playlist qui entre dans la fenêtre lue n'en a pas.
+      if (![before containsObject:item[@"key"]] &&
+          [[item[@"key"] componentsSeparatedByString:@"::"].firstObject containsString:@"+"]) [added addObject:item[@"key"]];
+    if (added.count >= MIN(storeIDs.count, (NSUInteger)39)) break;
+    still = added.count && added.count == last ? still + 1 : 0;
+    if (still >= 3) break;
+    last = added.count;
   }
   if (!added.count) return;
   command(request, kPlayItem, @{itemKey : added[MIN(start, added.count - 1)]});
   [NSThread sleepForTimeInterval:0.8];
   command(request, kPlay, nil);
+  // L'ancienne suite s'en va (sans le titre qui jouait, passé dans l'historique).
+  for (NSUInteger i = before.count; i > 1; i--) command(request, kRemove, @{itemKey : before[i - 1]});
+  [NSThread sleepForTimeInterval:0.6];
 }
 
 __attribute__((visibility("default"))) void island_queue(void) {

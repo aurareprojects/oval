@@ -832,14 +832,6 @@ final class Island {
         tag = label(11, Typeface.DEFAULT_BOLD, 0xB0FFFFFF);
         tag.setPadding(0, dp(1), dp(8), dp(2));
         tag.setMaxWidth(dp(130));       // la puce « Reprendre ici » doit toujours rester visible à côté
-        // Sur le téléphone : un appui ouvre le sélecteur de sortie d'Android (écouteurs, haut-parleur…).
-        tag.setOnClickListener(v -> {
-            if (last != null && !last.mac && !last.file) {
-                android.content.Intent panel = new android.content.Intent(android.provider.Settings.Panel.ACTION_VOLUME)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                try { ctx.startActivity(panel); } catch (RuntimeException ignored) { }
-            }
-        });
         // Comme sur le Mac : la pochette et le titre ouvrent l'album (ou la playlist), le nom ouvre l'artiste.
         art.setOnClickListener(v -> openPage(false));
         title.setOnClickListener(v -> openPage(false));

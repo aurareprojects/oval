@@ -122,7 +122,7 @@ extension RemoteServer {
             }
             previous = ["title": last.title, "artist": last.artist, "art": art]
         }
-        return ["type": "queue", "previous": previous, "current": upNext.items.first?.key ?? "", "items": items,
+        return ["type": "queue", "previous": previous, "current": upNext.items.isEmpty ? "" : upNext.items[NowQueue.playing(upNext.items, current: model.track?.title)].key, "items": items,
                 "app": model.track?.sourceName ?? "", "canAdd": canAdd, "canLaunch": canAdd, "canRemove": canAdd, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
     }
 
