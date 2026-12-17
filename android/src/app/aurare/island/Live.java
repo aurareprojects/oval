@@ -126,6 +126,26 @@ final class Live {
         return out;
     }
 
+    private static int torchLevel = 1;
+
+    /** Combien de crans d'intensité la torche a (1 : pas de réglage). Android 13 et après, si le téléphone le permet. */
+    static int torchSteps() {
+        if (ctx == null || torchId == null || Build.VERSION.SDK_INT < 33) return 1;
+        try {
+            Integer max = ctx.getSystemService(CameraManager.class).getCameraCharacteristics(torchId)
+                    .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+            return max == null ? 1 : max;
+        } catch (Exception e) { return 1; }
+    }
+
+    /** Le cran d'intensité actuel, de 1 à `torchSteps()`. */
+    static int torchLevel() { return torchLevel; }
+
+    static void setTorchLevel(int level) {
+        if (ctx == null || torchId == null || Build.VERSION.SDK_INT < 33) return;
+        try { ctx.getSystemService(CameraManager.class).turnOnTorchWithStrengthLevel(torchId, Math.max(1, Math.min(level, torchSteps()))); } catch (Exception ignored) { }
+    }
+
     static void setTorch(boolean on) {
         if (ctx == null || torchId == null) return;
         try { ctx.getSystemService(CameraManager.class).setTorchMode(torchId, on); } catch (Exception ignored) { }
@@ -288,6 +308,12 @@ final class Live {
                 torch.text = "On";
             } else if (id.equals(torchId)) torch = null;
             else return;
+            changed();
+        }
+
+        @Override public void onTorchStrengthLevelChanged(String id, int level) {
+            if (!id.equals(torchId)) return;
+            torchLevel = level;
             changed();
         }
     };

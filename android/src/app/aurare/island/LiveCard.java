@@ -49,11 +49,14 @@ final class LiveCard {
         final ImageView icon = new ImageView(ctx);
         final TextView title = text(17, 700, Color.WHITE), detail = text(14, 500, 0x99FFFFFF), time = text(30, 600, Color.WHITE);
         final LinearLayout buttons = new LinearLayout(ctx);
+        final TorchBar bar = new TorchBar(ctx);          // l'intensité de la torche, quand le téléphone la règle
         Live.Item item;
         float fade = 1;
         TextView torchButton;
         GradientDrawable torchBg;
         int torchFill = -1;
+        boolean barOn;
+        ValueAnimator barAnim;
         String drawn = "";
         final Runnable tick;
         final LiveRules.Kind kind;
@@ -79,6 +82,13 @@ final class LiveCard {
             tl.leftMargin = dp(8);
             head.addView(time, tl);
             column.addView(head, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-1, 0);
+            bar.setAlpha(0);
+            column.addView(bar, ql);
+            // Un bouton qui s'enfonce puis rebondit dépasse un instant de sa case : aucun parent ne doit le couper.
+            column.setClipChildren(false);
+            buttons.setClipChildren(false);
+            root.setClipChildren(false);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(42));
             bl.topMargin = dp(16);
             column.addView(buttons, bl);
@@ -475,6 +485,10 @@ final class LiveCard {
                 p.torchBg = (GradientDrawable) p.torchButton.getBackground();
             }
             torchLook(p, lit, !fresh);
+            int steps = Live.torchSteps();
+            boolean show = lit && steps > 1;
+            if (show) p.bar.set(Live.torchLevel(), steps, Live::setTorchLevel);
+            showBar(p, show, !fresh);
         } else if (p.kind == LiveRules.Kind.ALARM) {
             if (!sig.toString().equals(p.drawn)) {
                 p.drawn = sig.toString();
@@ -519,6 +533,29 @@ final class LiveCard {
 
     /** L'ordre des boutons : annuler d'abord, puis pause / reprendre, puis le reste. */
     private static int rank(String label) { return label.matches(CANCEL) ? 0 : label.matches("(?i).*(pause|reprendre|resume).*") ? 1 : 2; }
+
+    /** La barre d'intensité entre ou sort en douceur : sa hauteur, son voile, et la bulle qui suit. */
+    private void showBar(Page p, boolean show, boolean animate) {
+        if (show == p.barOn) return;
+        p.barOn = show;
+        if (p.barAnim != null) p.barAnim.cancel();
+        final LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) p.bar.getLayoutParams();
+        final float from = p.bar.getAlpha();
+        final int h = dp(34), top = dp(12), startH = lp.height, startTop = lp.topMargin;
+        final int endH = show ? h : 0, endTop = show ? top : 0;
+        p.barAnim = ValueAnimator.ofFloat(0, 1);
+        p.barAnim.setDuration(animate ? 280 : 0);
+        p.barAnim.setInterpolator(new DecelerateInterpolator());
+        p.barAnim.addUpdateListener(a -> {
+            float f = (Float) a.getAnimatedValue();
+            lp.height = Math.round(startH + (endH - startH) * f);
+            lp.topMargin = Math.round(startTop + (endTop - startTop) * f);
+            p.bar.setAlpha(from + ((show ? 1 : 0) - from) * f);
+            p.bar.setLayoutParams(lp);
+            if (session && animate) moved.run();
+        });
+        p.barAnim.start();
+    }
 
     /** La torche : un seul bouton, qui change de couleur en douceur (plein quand allumée, teinté quand éteinte). */
     private void torchLook(Page p, boolean lit, boolean animate) {
@@ -605,6 +642,45 @@ final class LiveCard {
     }
 
     private int dp(float v) { return Math.round(v * d); }
+
+    /** L'intensité de la torche : une barre à crans qu'on touche ou qu'on tire, jaune comme la torche. */
+    private final class TorchBar extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int level = 1, steps = 1;
+        private java.util.function.IntConsumer change;
+        private boolean dragging;
+
+        TorchBar(Context c) { super(c); }
+
+        void set(int level, int steps, java.util.function.IntConsumer change) {
+            this.change = change;
+            this.steps = steps;
+            if (!dragging) this.level = level;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float h = dp(10), top = (getHeight() - h) / 2f, w = getWidth();
+            paint.setColor(0x24FFFFFF);
+            c.drawRoundRect(0, top, w, top + h, h, h, paint);
+            paint.setColor(0xFFFFD60A);
+            c.drawRoundRect(0, top, h + (w - h) * (level - 1) / Math.max(steps - 1, 1), top + h, h, h, paint);
+        }
+
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) { dragging = true; getParent().requestDisallowInterceptTouchEvent(true); }
+            if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) { dragging = false; return true; }
+            int next = 1 + Math.round(Math.max(0, Math.min(1, e.getX() / Math.max(getWidth(), 1))) * (steps - 1));
+            if (next != level) {
+                level = next;
+                invalidate();
+                if (change != null) change.accept(next);
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            }
+            return true;
+        }
+    }
 
     /** Les petites pilules : la page où on est est allongée, et s'étire avec le doigt. Les notifications : une cloche. */
     private static final class Dots extends View {
