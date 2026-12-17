@@ -241,21 +241,6 @@ private struct NotifRow: View {
                 }
                 .buttonStyle(.plain).help(tr("Effacer"))
             }
-            if state.open, let app = SameApp.url(entry.app) {
-                Button {
-                    NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(tr("Ouvrir dans") + " " + entry.app).lineLimit(1)
-                        Image(systemName: "arrow.up.forward").font(.system(size: 8.5, weight: .bold))
-                    }
-                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.75))
-                    .frame(maxWidth: .infinity).frame(height: 26)
-                    .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
             if state.open, entry.replyKey != nil {
                 HStack(spacing: 6) {
                     TextField(tr("Répondre"), text: $state.text)
@@ -278,6 +263,8 @@ private struct NotifRow: View {
         .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture {
+            // Un clic l'ouvre en grand (le message entier, la réponse) ; le suivant ouvre la conversation dans son app.
+            if state.open, let app = SameApp.url(entry.app) { return OpenChat.open(app, conversation: entry.conv) }
             withAnimation(Theme.open) { state.open.toggle() }
             if state.open { reveal() }
         }

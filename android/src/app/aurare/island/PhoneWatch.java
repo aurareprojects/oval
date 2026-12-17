@@ -18,6 +18,24 @@ import java.util.*;
 public class PhoneWatch extends NotificationListenerService {
     private static PhoneWatch instance;
 
+    /** Ce qu'ouvre la notification de cette app pour cette conversation, si elle est encore dans le volet. */
+    static android.app.PendingIntent conversation(String pkg, String name) {
+        PhoneWatch watch = instance;
+        if (watch == null || pkg == null || name == null || name.trim().isEmpty()) return null;
+        try {
+            for (android.service.notification.StatusBarNotification sbn : watch.getActiveNotifications()) {
+                if (!sbn.getPackageName().equals(pkg)) continue;
+                android.os.Bundle e = sbn.getNotification().extras;
+                for (String key : new String[]{"android.conversationTitle", "android.title"}) {
+                    CharSequence title = e.getCharSequence(key);
+                    if (title != null && title.toString().trim().equalsIgnoreCase(name.trim())) return sbn.getNotification().contentIntent;
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return null;
+    }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, MediaController.Callback> watching = new HashMap<>();
     private final Map<String, MediaController> controllers = new HashMap<>();

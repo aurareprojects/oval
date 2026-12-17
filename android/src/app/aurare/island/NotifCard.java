@@ -652,6 +652,18 @@ final class NotifCard {
         }
         android.content.Intent launch = found == null ? null : pm.getLaunchIntentForPackage(found);
         if (launch == null) return;
+        PendingIntent chat = PhoneWatch.conversation(found, content.conv);
+        if (chat != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= 34) {
+                    ActivityOptions options = ActivityOptions.makeBasic();
+                    options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                    chat.send(ctx, 0, null, null, null, null, options.toBundle());
+                } else chat.send();
+                return;
+            } catch (PendingIntent.CanceledException ignored) {
+            }
+        }
         try {
             ctx.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException ignored) {
