@@ -15,6 +15,7 @@ enum Theme {
     static let calendarWidth: CGFloat = 270         // l'agenda, qui s'ajoute à droite du lecteur (l'îlot s'élargit)
     static let notifWidth: CGFloat = 280            // les notifications, qui s'ajoutent à gauche du lecteur
     static let pagedExtraHeight: CGFloat = 10       // de la place en plus sous les commandes quand les pilules des pages sont là (Andy, 17/12)
+    static let queueTrim: CGFloat = 11              // la barre de recherche monte presque à la place des pilules (Andy, 18/12)
     static let dotsHeight: CGFloat = 10             // les points des pages, en bas
 
     // Coins : (haut évasé, bas arrondi)
