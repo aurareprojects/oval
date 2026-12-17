@@ -143,6 +143,7 @@ final class UpNext {
                 return;
             }
             disarmClear();
+            expected.clear();
             host.send("queue_clear", new JSONObject());
             boolean any = false;
             for (Song s : queue) any |= marked(s);
@@ -375,6 +376,7 @@ final class UpNext {
 
     /** Un titre déjà écouté : le réécouter depuis son album (« play »), ou le remettre dans la file (« first », « last »). On le retrouve par la recherche. */
     private void pick(Song s, String what) {
+        if (!what.equals("play")) expect(s, what.equals("last"));
         historyQuery = s.title + " " + s.artist;
         historyTitle = s.title;
         historyPick = what;
@@ -595,6 +597,41 @@ final class UpNext {
         main.post(() -> applyQueue(m));
     }
 
+    /** Un titre qu'on vient d'ajouter : montré dès le geste, en attendant que l'app de musique l'ait (comme sur le Mac). */
+    private static class Pending { Song song; boolean last; int before; long until; }
+    private final List<Pending> expected = new ArrayList<>();
+
+    private static int countOf(List<Song> list, String title) {
+        int n = 0;
+        for (Song s : list) if (!s.key.startsWith("pending:") && plainTitle(s.title).equals(plainTitle(title))) n++;
+        return n;
+    }
+
+    private void place(List<Song> list, Pending p) {
+        int at = 0;
+        if (p.last) while (at < list.size() && marked(list.get(at))) at++;
+        list.add(at, p.song);
+    }
+
+    private void expect(Song from, boolean last) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        for (Pending p : expected) if (p.until > now && plainTitle(p.song.title).equals(plainTitle(from.title))) return;
+        Pending p = new Pending();
+        p.song = new Song();
+        p.song.key = "pending:" + now;
+        p.song.title = from.title;
+        p.song.artist = from.artist;
+        p.song.art = from.art;
+        p.song.manual = true;
+        p.last = last;
+        p.before = countOf(queue, from.title);
+        p.until = now + 8000;
+        expected.add(p);
+        place(queue, p);
+        if (!searching()) main.post(() -> { if (!dragging && !swipingNow) draw(); else drawLater = true; });
+        main.postDelayed(() -> { if (queue.remove(p.song) && !searching() && !dragging && !swipingNow) draw(); }, 8200);
+    }
+
     private void applyQueue(JSONObject m) {
         List<Song> next = new ArrayList<>();
         JSONArray incoming = m.optJSONArray("items");
@@ -607,6 +644,9 @@ final class UpNext {
             if (a.equals(b)) { held = m; return; }      // la file d'avant notre déplacement : on attend la suivante
         }
         held = null;
+        long at = android.os.SystemClock.elapsedRealtime();
+        expected.removeIf(p -> p.until < at || countOf(next, p.song.title) > p.before);
+        for (Pending p : expected) place(next, p);
         if (launching && !next.isEmpty() && !tracks.equals(beforeLaunch)) {
             setLaunching(false);
             main.removeCallbacks(launchOver);
@@ -1099,6 +1139,7 @@ final class UpNext {
     }
 
     private void remove(Song s) {
+        if (s.key.startsWith("pending:")) return;
         try {
             host.send("queue_remove", new JSONObject().put("key", s.key));
         } catch (Exception ignored) {
@@ -1310,6 +1351,7 @@ final class UpNext {
             host.send("queue_add", new JSONObject().put("key", s.key).put("last", last));
         } catch (Exception ignored) {
         }
+        expect(s, last);
         added.add(s.key);
         justAdded = s.key;
         draw();

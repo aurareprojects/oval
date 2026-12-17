@@ -1,17 +1,20 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.74** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.75** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
-État au 17/12 au soir, 1.2.74 en ligne, rien en cours. Dans l'ordre :
-1. Andy teste les points de la 1.2.74 et de la 1.2.73 ci-dessous.
+État au 17/12 au soir, 1.2.75 en ligne, rien en cours. Dans l'ordre :
+1. Andy teste ce qui reste coché vide ci-dessous.
 2. **Titres épinglés** : maquette à lui montrer avant de coder.
 3. **Spotify**, puis Tidal et YouTube Music.
 4. Session à part : découper `Island.java` et `UpNext.java`, et les points restants de `docs/AUDIT.md`.
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
-1.2.74 :
+1.2.75 :
+- [ ] Balayer un titre (ou « + ») vers la file : il y apparaît au moment du ✓, sans attendre. Mac et téléphone.
+
+1.2.74 (premiers points testés par Andy le 17/12, bons) :
 - [ ] Îlot sur les deux écrans : ouvrir « À suivre » sur l'un, bouger la souris, défiler, chercher → rien ne se referme ; ouvrir celui de l'autre écran referme le premier.
 - [ ] « À suivre » défilé jusqu'en bas, avec le rebond : le titre ne saute plus.
 - [ ] Lancer un album, puis toucher un titre de « Précédemment » → il joue depuis son album, l'ancien album a disparu de la file.

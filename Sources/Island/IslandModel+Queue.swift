@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// Un titre qu'on vient d'ajouter : sa ligne d'attente, et combien de fois ce titre était déjà dans la file.
+struct QueuePending { let item: NowQueue.Item; let last: Bool; let before: Int; let until: Date }
+
 // Le « À suivre » et la recherche du Mac (la liste, les marques, le glisser, la recherche en ligne).
 extension IslandModel {
     // MARK: - « À suivre » sous l'îlot (souris en bas de l'îlot ouvert)
@@ -36,6 +39,40 @@ extension IslandModel {
         }
         searchWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    // MARK: - Ajouts montrés tout de suite
+
+    /// Le titre apparaît à sa place au moment du geste : la recherche, l'ajout et la relecture de la file prennent 1 à 3 s.
+    func expectInQueue(_ title: String, _ artist: String, art: String = "", last: Bool) {
+        let name = Text_.plain(title)
+        guard !queuePending.contains(where: { Text_.plain($0.item.title) == name && $0.until > Date() }) else { return }
+        let before = queue.filter { Text_.plain($0.title) == name }.count
+        let pending = QueuePending(item: NowQueue.Item(key: "pending:" + UUID().uuidString, title: title, artist: artist, art: nil, manual: true, artURL: art),
+                                   last: last, before: before, until: Date().addingTimeInterval(8))
+        queuePending.append(pending)
+        withAnimation(Theme.open) { queue.insert(pending.item, at: last ? queue.prefix(while: isMarked).count : 0) }
+        // Jamais arrivé : la ligne s'en va.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8.2) { [weak self] in
+            guard let self, queue.contains(where: { $0.key == pending.item.key }) else { return }
+            withAnimation(Theme.open) { self.queue.removeAll { $0.key == pending.item.key } }
+        }
+    }
+
+    func unexpectInQueue(_ title: String) {
+        let name = Text_.plain(title)
+        queuePending.removeAll { Text_.plain($0.item.title) == name }
+        withAnimation(Theme.open) { queue.removeAll { $0.key.hasPrefix("pending:") && Text_.plain($0.title) == name } }
+    }
+
+    /// La file qu'on vient de lire, avec les ajouts qu'elle n'a pas encore.
+    func withPending(_ next: [NowQueue.Item]) -> [NowQueue.Item] {
+        queuePending.removeAll { pending in
+            pending.until < Date() || next.filter { Text_.plain($0.title) == Text_.plain(pending.item.title) }.count > pending.before
+        }
+        var list = next
+        for pending in queuePending { list.insert(pending.item, at: pending.last ? list.prefix(while: isMarked).count : 0) }
+        return list
     }
 
     // Deezer ou Apple Music : c'est décidé ici, pour l'îlot comme pour la télécommande.
@@ -85,7 +122,7 @@ extension IslandModel {
         }
         if next.count != queue.count { OneAtATime.log("file du téléphone : \(next.count) titres") }
         if queueLaunching, !next.isEmpty, next.map(\.track) != queueBeforeLaunch { queueLaunching = false }
-        if queueDrag == nil, accepts(next) { withAnimation(Theme.open) { queue = next } }
+        if queueDrag == nil, accepts(next) { let shown = withPending(next); withAnimation(Theme.open) { queue = shown } }
     }
 
     /// Faux : c'est la file d'avant notre déplacement (mêmes titres, ancien ordre), on ne la montre pas.
@@ -98,6 +135,7 @@ extension IslandModel {
     private func beginLaunch() {
         queueBeforeLaunch = queue.map(\.track)
         queueHold = nil
+        queuePending = []
         searchReset()
         NSApp.keyWindow?.makeFirstResponder(nil)
         withAnimation(Theme.open) { queueLaunching = true }
@@ -139,6 +177,7 @@ extension IslandModel {
         if searchHits.contains(where: { $0.key == hit.key }), searchFrom != searchService { return searchChanged() }
         // Coché dès le clic, sans attendre la réponse : un second clic ne doit pas l'ajouter deux fois.
         guard searchAdded.insert(hit.key).inserted else { return }
+        expectInQueue(hit.title, hit.artist, art: hit.art, last: last)
         if showsPhone { phoneQueue?("queue_add", last ? ["key": hit.storeID, "last": true] : ["key": hit.storeID]); return }
         let insert = { [weak self] (id: String) in
             let before = Set(self?.queue.map(\.key) ?? []) .union(self?.queueCurrentKey.map { [$0] } ?? [])
@@ -153,7 +192,7 @@ extension IslandModel {
         if piloted {
             return players.deezer.add(hit.storeID, last: last) { [weak self] ok in
                 guard let self else { return }
-                if !ok { self.searchAdded.remove(hit.key) }
+                if !ok { self.searchAdded.remove(hit.key); self.unexpectInQueue(hit.title) }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.loadQueue() }
             }
         }
@@ -221,6 +260,7 @@ extension IslandModel {
     func historyPick(_ item: NowQueue.Item, _ pick: HistoryPick) {
         guard searchAdded.insert(item.key).inserted else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + (pick == .play ? 2 : 6)) { [weak self] in self?.searchAdded.remove(item.key) }
+        if pick != .play { expectInQueue(item.title, item.artist, last: pick == .last) }
         let query = "\(item.title) \(item.artist)"
         if showsPhone {
             historyAsk = (query, item, pick)
@@ -236,7 +276,7 @@ extension IslandModel {
         let songs = hits.filter { !Search.isAlbum($0.key) }
         guard let hit = songs.first(where: { Text_.plain($0.title) == Text_.plain(item.title) }) ?? songs.first else {
             searchAdded.remove(item.key)
-            return
+            return unexpectInQueue(item.title)
         }
         guard pick == .play else {
             searchAdded.remove(hit.key)
@@ -291,13 +331,15 @@ extension IslandModel {
             // Un titre joué ou retiré perd sa pastille (mais une liste vide, pas encore lue, ne doit rien effacer).
             if !next.isEmpty { queueMarked.formIntersection(next.map(\.key)) }
             if queueLaunching, !next.isEmpty, next.map(\.track) != queueBeforeLaunch { queueLaunching = false }
-            if queueDrag == nil, accepts(next), next.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = next } }
+            guard queueDrag == nil, accepts(next) else { return }
+            let shown = withPending(next)
+            if shown.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = shown } }
         }
     }
 
     /// Retire un titre de la file (balayé vers la gauche).
     func queueRemove(_ item: NowQueue.Item) {
-        guard canShowQueue else { return }
+        guard canShowQueue, !item.key.hasPrefix("pending:") else { return }
         withAnimation(Theme.open) { queue.removeAll { $0.key == item.key } }
         if showsPhone { phoneQueue?("queue_remove", ["key": item.key]); return }
         if piloted { return players.deezer.remove(item.key) { [weak self] in self?.loadQueue() } }
@@ -310,6 +352,7 @@ extension IslandModel {
         let marked = queue.filter(isMarked).map(\.key)
         let ours = marked.isEmpty ? queue.map(\.key) : marked
         guard !ours.isEmpty else { return }
+        queuePending = []
         withAnimation(Theme.open) { queue.removeAll { ours.contains($0.key) }; queueRevealed = nil }
         if showsPhone { phoneQueue?("queue_clear", [:]); return }
         if piloted { return players.deezer.clear(all: marked.isEmpty) { [weak self] in self?.loadQueue() } }
@@ -317,6 +360,7 @@ extension IslandModel {
     }
 
     func queuePlay(_ item: NowQueue.Item) {
+        guard !item.key.hasPrefix("pending:") else { return }
         if showsPhone { phoneQueue?("queue_play", ["key": item.key]); return }
         if piloted {
             players.deezer.play(item.key)
@@ -338,6 +382,7 @@ extension IslandModel {
     func queueMove(_ item: NowQueue.Item, to: Int, animated: Bool = true) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }), let current = queueCurrentKey else { return }
         var list = queue
+        guard !item.key.hasPrefix("pending:") else { return }
         list.remove(at: from)
         let to = min(max(to, 0), list.count)
         // Déjà à cette place : on l'épingle quand même (pastille + ordre envoyé à Music), pour qu'elle y reste.
