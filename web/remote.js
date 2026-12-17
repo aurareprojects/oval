@@ -889,6 +889,7 @@ function dockPill() {
   const on = slotSeen && !away && !$("settings").hidden && !document.hidden && Date.now() > calibratingUntil;
   if (on === docked) return;
   docked = on;
+  if (on) drawLive();                                   // la bonne pochette avant de descendre, pas celle d'avant
   const pill = $("live"), path = pillPath();
   pill.getAnimations().forEach(a => a.cancel());
   const up = path && `translate(${path.dx}px, ${path.dy}px) scale(${path.sx}, ${path.sy})`;
@@ -905,7 +906,7 @@ function dockPill() {
     return;
   }
   const done = () => { if (docked) return; pill.style.opacity = "0"; OvalApp.dock(false); };
-  if (!path || away || document.hidden) return done();
+  if (!path || document.hidden) return done();
   const back = pill.animate([{ transform: "none" }, { transform: up }], { duration: 320, easing: "cubic-bezier(.4,0,.2,1)" });
   back.onfinish = done;
 }

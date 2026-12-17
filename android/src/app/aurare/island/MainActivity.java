@@ -458,6 +458,35 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    // Quitter d'un swipe vers le haut : Android annule notre toucher dès les premiers pixels du geste, bien avant
+    // onPause (mesuré : 0,1 s contre 3 s). La pilule part donc remonter à cet instant.
+    private float downY;
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        int action = e.getActionMasked();
+        if (action == android.view.MotionEvent.ACTION_DOWN) downY = e.getRawY();
+        else if (action == android.view.MotionEvent.ACTION_CANCEL
+                && downY > getResources().getDisplayMetrics().heightPixels - 56 * getResources().getDisplayMetrics().density) {
+            leaving();
+            // Geste abandonné (le doigt revient) : on est toujours là, elle redescend.
+            getWindow().getDecorView().postDelayed(() -> { if (hasWindowFocus()) back(); }, 1800);
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) back(); else leaving();
+    }
+
+    private void leaving() {
+        if (web != null) web.evaluateJavascript("window.mirrorLeft && mirrorLeft()", null);
+    }
+
+    private void back() {
+        if (web != null) web.evaluateJavascript("window.mirrorBack && mirrorBack()", null);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         RemoteService.calibrating(true);
@@ -471,8 +500,9 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         RemoteService.calibrating(false);
-        RemoteService.dock(false);      // on quitte Mirror : la pilule remonte à sa place
-        if (web != null) web.evaluateJavascript("window.mirrorLeft && mirrorLeft()", null);
+        leaving();
+        // Filet : la page rend la vraie pilule à la fin de sa remontée ; si elle ne dessine plus, on la rend d'ici.
+        getWindow().getDecorView().postDelayed(() -> { if (!hasWindowFocus()) RemoteService.dock(false); }, 360);
     }
 
     @Override public void onBackPressed() {

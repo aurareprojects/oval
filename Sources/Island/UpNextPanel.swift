@@ -102,11 +102,8 @@ struct UpNextPanel: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if !atHome {
-                    Button { model.queueScrollTop += 1 } label: {
-                        Image(systemName: scroll < home ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                            .frame(width: Tokens.toTop, height: Tokens.toTop).background(Color(white: 0.22), in: Circle())
-                    }
-                    .buttonStyle(.plain).padding(.trailing, 4 + Self.rowPad).padding(.bottom, Tokens.fieldGap).help(tr("À suivre"))
+                    RoundChevron(symbol: scroll < home ? "chevron.down" : "chevron.up") { model.queueScrollTop += 1 }
+                    .padding(.trailing, 4 + Self.rowPad).padding(.bottom, Tokens.fieldGap).help(tr("À suivre"))
                     .transition(.opacity)
                 }
             }
@@ -517,73 +514,59 @@ private struct HistoryRow: View {
     }
 }
 
-/// Les albums trouvés : des pochettes carrées en tête des résultats. On les fait défiler au trackpad,
-/// en les tirant à la souris, ou avec les flèches posées sur les dégradés des bords.
+/// Le rond gris à chevron de la liste : « revenir en haut » et les flèches des albums. Le même sur Android (`UpNext.chevron`).
+private struct RoundChevron: View {
+    let symbol: String
+    let run: () -> Void
+
+    var body: some View {
+        Button(action: run) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                .frame(width: Tokens.toTop, height: Tokens.toTop).background(Color(white: 0.22), in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Les albums trouvés : des pochettes carrées en tête des résultats. On les fait défiler librement au trackpad,
+/// en les tirant à la souris, ou avec les flèches des bords ; elles ne s'aimantent qu'une fois lâchées.
 private struct AlbumCards: View {
     @ObservedObject var model: IslandModel
     let albums: [Search.Hit]
     @StateObject private var strip = AlbumStrip()
-    private var x: CGFloat { strip.x }
-    private var room: CGFloat { strip.room }
 
     static let side: CGFloat = 96
     static let height: CGFloat = side + 42
-    private static let step = side + 10
-    private var total: CGFloat { CGFloat(albums.count) * Self.step - 10 + 2 * UpNextPanel.rowPad }
+    static let step = side + 10
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(albums, id: \.key) { album in card(album).id(album.key) }
-                }
-                .padding(.horizontal, UpNextPanel.rowPad)
-                .background(GeometryReader { area in
-                    Color.clear.preference(key: AlbumOffset.self, value: -area.frame(in: .named("albums")).minX)
-                })
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(albums, id: \.key) { album in card(album) }
             }
-            .coordinateSpace(name: "albums")
-            .onPreferenceChange(AlbumOffset.self) { strip.x = $0 }
-            .background(GeometryReader { area in
-                Color.clear.onAppear { strip.room = area.size.width }.onChange(of: area.size.width) { strip.room = $0 }
-            })
-            .simultaneousGesture(DragGesture(minimumDistance: 6)
-                .onChanged { drag in
-                    let from = strip.dragFrom ?? index
-                    strip.dragFrom = from
-                    go(from - Int((drag.translation.width / (Self.step * 0.6)).rounded()), proxy)
-                }
-                .onEnded { _ in strip.dragFrom = nil })
-            .overlay(alignment: .top) {
-                HStack(spacing: 0) {
-                    edge(left: true, shown: x > 4) { go(index - 1, proxy) }
-                    Spacer(minLength: 0).allowsHitTesting(false)
-                    edge(left: false, shown: total - x > room + 4) { go(index + 1, proxy) }
-                }
-                .frame(height: Self.side)
+            .background(AlbumSpy(strip: strip))
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 6)
+            .onChanged { strip.drag($0.translation.width) }
+            .onEnded { strip.release($0.predictedEndTranslation.width) })
+        .overlay(alignment: .top) {
+            HStack(spacing: 0) {
+                edge(left: true, shown: strip.x > 4)
+                Spacer(minLength: 0).allowsHitTesting(false)
+                edge(left: false, shown: strip.x < strip.end - 4)
             }
+            .frame(height: Self.side)
         }
         .frame(height: Self.height, alignment: .top)
+        .padding(.horizontal, UpNextPanel.rowPad)      // dehors : rien ne dépasse de la barre de recherche, même en défilant
     }
 
-    private var index: Int { max(0, Int((x / Self.step).rounded())) }
-
-    private func go(_ to: Int, _ proxy: ScrollViewProxy) {
-        let last = max(0, Int(((total - room) / Self.step).rounded(.up)))
-        let at = min(max(to, 0), min(last, albums.count - 1))
-        withAnimation(.easeInOut(duration: 0.28)) { proxy.scrollTo(albums[at].key, anchor: .leading) }
-    }
-
-    private func edge(left: Bool, shown: Bool, _ run: @escaping () -> Void) -> some View {
+    private func edge(left: Bool, shown: Bool) -> some View {
         ZStack(alignment: left ? .leading : .trailing) {
             LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0)],
                            startPoint: left ? .leading : .trailing, endPoint: left ? .trailing : .leading)
                 .allowsHitTesting(false)
-            Button(action: run) {
-                Image(systemName: left ? "chevron.left" : "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 24, height: 24).background(Color(white: 0.22), in: Circle()).contentShape(Circle())
-            }
-            .buttonStyle(.plain).padding(.horizontal, 6)
+            RoundChevron(symbol: left ? "chevron.left" : "chevron.right") { strip.step(left ? -1 : 1) }.padding(.horizontal, 4)
         }
         .frame(width: 48)
         .opacity(shown ? 1 : 0).allowsHitTesting(shown)
@@ -610,15 +593,80 @@ private struct AlbumCards: View {
     }
 }
 
+/// La position de la rangée d'albums, lue et posée directement sur la vue qui défile (SwiftUI ne la donne pas).
 private final class AlbumStrip: ObservableObject {
     @Published var x: CGFloat = 0
-    @Published var room: CGFloat = 0
-    var dragFrom: Int?
+    @Published var end: CGFloat = 0
+    weak var scroll: NSScrollView?
+    private var dragFrom: CGFloat?
+
+    func read() {
+        guard let scroll, let content = scroll.documentView else { return }
+        let now = scroll.contentView.bounds.origin.x, most = max(0, content.frame.width - scroll.contentView.bounds.width)
+        if now != x { x = now }
+        if most != end { end = most }
+    }
+
+    /// L'album le plus proche de `target`, ou le bout de la rangée.
+    private func snapped(_ target: CGFloat) -> CGFloat {
+        let step = AlbumCards.step
+        if target > end - step / 2 { return end }
+        return min(max((target / step).rounded() * step, 0), end)
+    }
+
+    private func move(to target: CGFloat, animated: Bool) {
+        guard let scroll else { return }
+        let clip = scroll.contentView, point = NSPoint(x: target, y: clip.bounds.origin.y)
+        guard animated else { clip.scroll(to: point); return scroll.reflectScrolledClipView(clip) }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.28
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            clip.animator().setBoundsOrigin(point)
+        }, completionHandler: { [weak self] in scroll.reflectScrolledClipView(clip); self?.read() })
+    }
+
+    func settle() { read(); if abs(snapped(x) - x) > 0.5 { move(to: snapped(x), animated: true) } }
+    func step(_ by: Int) { read(); move(to: snapped(x + CGFloat(by) * AlbumCards.step), animated: true) }
+    func drag(_ dx: CGFloat) {
+        read()
+        let from = dragFrom ?? x
+        dragFrom = from
+        move(to: min(max(from - dx, 0), end), animated: false)
+    }
+    func release(_ predicted: CGFloat) {
+        let from = dragFrom ?? x
+        dragFrom = nil
+        move(to: snapped(from - predicted), animated: true)
+    }
 }
 
-private struct AlbumOffset: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+private struct AlbumSpy: NSViewRepresentable {
+    let strip: AlbumStrip
+
+    func makeNSView(context: Context) -> NSView { Spy(strip) }
+    func updateNSView(_ view: NSView, context: Context) { DispatchQueue.main.async { strip.read() } }
+
+    final class Spy: NSView {
+        let strip: AlbumStrip
+        private var observers: [NSObjectProtocol] = []
+        init(_ strip: AlbumStrip) { self.strip = strip; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let scroll = enclosingScrollView else { return }
+            strip.scroll = scroll
+            scroll.contentView.postsBoundsChangedNotifications = true
+            let center = NotificationCenter.default
+            observers.forEach(center.removeObserver)
+            observers = [
+                center.addObserver(forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main) { [weak strip] _ in strip?.read() },
+                center.addObserver(forName: NSScrollView.didEndLiveScrollNotification, object: scroll, queue: .main) { [weak strip] _ in strip?.settle() },
+            ]
+            DispatchQueue.main.async { [weak strip] in strip?.read() }
+        }
+        deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+    }
 }
 
 /// « Lancer le mix » (des ondes) et « Lancer l’album » (une pile de disques), sur une grille de 24 points.

@@ -231,13 +231,7 @@ final class UpNext {
         listBox.addView(fadeTop, ft);
         listBox.addView(fadeBottom, new FrameLayout.LayoutParams(-1, dp(Tokens.FADE_BOTTOM), Gravity.BOTTOM));
         // « Revenir en haut » : un rond gris avec un chevron, comme sur le Mac, quand la liste a défilé.
-        toTop = new ImageView(ctx);
-        toTop.setImageDrawable(new ChevronDrawable(density));
-        toTop.setScaleType(ImageView.ScaleType.CENTER);
-        GradientDrawable topBg = new GradientDrawable();
-        topBg.setShape(GradientDrawable.OVAL);
-        topBg.setColor(0xFF383838);
-        toTop.setBackground(topBg);
+        toTop = chevron(0);
         toTop.setAlpha(0f);
         toTop.setVisibility(View.INVISIBLE);
         toTop.setOnClickListener(v -> scroll.smoothScrollTo(0, home()));
@@ -477,7 +471,23 @@ final class UpNext {
     private static final float CARD = 104, CARDS = CARD + 46;
 
     private View albumCards(List<Song> albums) {
+        // Défilement libre sous le doigt ; l'aimant ne joue qu'une fois lâché, comme sur le Mac.
         android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(ctx) {
+            boolean flung;
+
+            @Override public void fling(int velocity) {
+                flung = true;
+                smoothScrollTo(snapped(this, getScrollX() + velocity * .12f), 0);
+            }
+
+            @Override public boolean onTouchEvent(MotionEvent e) {
+                int action = e.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) flung = false;
+                boolean done = super.onTouchEvent(e);
+                if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && !flung) smoothScrollTo(snapped(this, getScrollX()), 0);
+                return done;
+            }
+
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
                 // Le doigt est aux albums : ni la liste ni l'îlot ne prennent un geste de côté.
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
@@ -487,7 +497,6 @@ final class UpNext {
         strip.setHorizontalScrollBarEnabled(false);
         strip.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout line = new LinearLayout(ctx);
-        line.setPadding(dp(8), 0, dp(8), 0);
         for (Song s : albums) {
             LinearLayout card = new LinearLayout(ctx);
             card.setOrientation(LinearLayout.VERTICAL);
@@ -516,32 +525,57 @@ final class UpNext {
         strip.addView(line);
         // Les dégradés des bords, avec une flèche : un album de plus ou de moins à chaque toucher.
         FrameLayout box = new FrameLayout(ctx);
+        box.setPadding(dp(8), 0, dp(8), 0);      // dehors : rien ne dépasse de la barre de recherche, même en défilant
         box.addView(strip, new FrameLayout.LayoutParams(-1, -1));
         View left = albumEdge(strip, true), right = albumEdge(strip, false);
         box.addView(left, new FrameLayout.LayoutParams(dp(52), dp(CARD), Gravity.START));
         box.addView(right, new FrameLayout.LayoutParams(dp(52), dp(CARD), Gravity.END));
         Runnable sync = () -> {
             int x = strip.getScrollX(), max = line.getWidth() - strip.getWidth();
-            left.setVisibility(x > dp(4) ? View.VISIBLE : View.GONE);
-            right.setVisibility(x < max - dp(4) ? View.VISIBLE : View.GONE);
+            appear(left, x > dp(4));
+            appear(right, x < max - dp(4));
         };
         strip.setOnScrollChangeListener((v, x, y, ox, oy) -> sync.run());
         line.addOnLayoutChangeListener((v, a, b, c, d, e, f, g, h) -> main.post(sync));
         return box;
     }
 
+    /** L'album le plus proche de `target`, ou le bout de la rangée. */
+    private int snapped(android.widget.HorizontalScrollView strip, float target) {
+        int max = Math.max(0, strip.getChildAt(0).getWidth() - strip.getWidth()), step = dp(CARD + 10);
+        if (target > max - step / 2f) return max;
+        return Math.min(Math.max(Math.round(target / step) * step, 0), max);
+    }
+
+    /** Une flèche de bord arrive et part en fondu. */
+    private void appear(View edge, boolean on) {
+        if (on == Boolean.TRUE.equals(edge.getTag())) return;
+        edge.setTag(on);
+        edge.animate().cancel();
+        if (on) edge.setVisibility(View.VISIBLE);
+        edge.animate().alpha(on ? 1 : 0).setDuration(200).withEndAction(on ? null : () -> edge.setVisibility(View.GONE)).start();
+    }
+
+    /** Le rond gris à chevron de la liste : « revenir en haut » et les flèches des albums. Le même sur le Mac (`RoundChevron`). */
+    private ImageView chevron(float rotation) {
+        ImageView v = new ImageView(ctx);
+        v.setImageDrawable(new ChevronDrawable(density));
+        v.setScaleType(ImageView.ScaleType.CENTER);
+        v.setRotation(rotation);
+        v.setBackground(round(0xFF383838));
+        return v;
+    }
+
     private View albumEdge(android.widget.HorizontalScrollView strip, boolean left) {
         FrameLayout edge = new FrameLayout(ctx);
         edge.setBackground(new GradientDrawable(left ? GradientDrawable.Orientation.LEFT_RIGHT : GradientDrawable.Orientation.RIGHT_LEFT, new int[]{0xD9000000, 0x00000000}));
-        TextView arrow = text(20, Color.WHITE, left ? "\u2039" : "\u203A");
-        arrow.setGravity(Gravity.CENTER);
-        arrow.setIncludeFontPadding(false);
-        arrow.setBackground(round(0xFF383838));
+        ImageView arrow = chevron(left ? -90 : 90);
         arrow.setContentDescription(left ? "<" : ">");
-        arrow.setOnClickListener(v -> strip.smoothScrollBy((left ? -1 : 1) * dp(CARD + 10), 0));
-        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER_VERTICAL | (left ? Gravity.START : Gravity.END));
-        at.leftMargin = at.rightMargin = dp(6);
+        arrow.setOnClickListener(v -> strip.smoothScrollTo(snapped(strip, strip.getScrollX() + (left ? -1 : 1) * dp(CARD + 10)), 0));
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(Tokens.TO_TOP), dp(Tokens.TO_TOP), Gravity.CENTER_VERTICAL | (left ? Gravity.START : Gravity.END));
+        at.leftMargin = at.rightMargin = dp(4);
         edge.addView(arrow, at);
+        edge.setAlpha(0);
         edge.setVisibility(View.GONE);
         return edge;
     }

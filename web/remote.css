@@ -58,7 +58,7 @@ body.app #settings header { display: none; }
 #live { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 185px; height: 32px;
   zoom: 1.3; margin: 7px auto 20px; padding: 0 10px; border-radius: 999px; background: #000; box-shadow: 0 0 36px 5px #8b5cf652; }
 #liveArt { flex: none; width: 20px; height: 20px; border-radius: 5px; object-fit: cover;
-  background: linear-gradient(45deg, #ff7b59, #7a298a); }
+  background: #ffffff1f; }
 #live.wide #liveArt { width: 22px; height: 13px; }
 #liveArt:not([src]) { color: transparent; }
 #liveBars { display: flex; align-items: center; justify-content: center; gap: 2px; width: 22px; height: 14px; }
