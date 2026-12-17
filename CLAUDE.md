@@ -16,3 +16,6 @@ Montrer un résultat visible à la fin de chaque phase avant de continuer.
 Sur `aurare.app/mirror`, l’île n’est pas dessinée en web : ce sont des images que l’app fait d’elle-même (`Parts.swift`, états dans `PartsStates.swift`), animées par la page (`rawbyaurare/components/landing/mirror/`). `release.sh` les refait et les pousse à chaque version ; à la main : `sh web-demo.sh --push`.
 
 - `FONCTIONNALITES.md` : tout ce que fait l’app, à mettre à jour dans le même commit que la fonctionnalité. `TODO.md` : où on en est, à lire en début de session.
+
+## Règle (Andy, 17/12)
+Toute fonction se fait sur **toutes les plateformes** : Mac et Android, Deezer et Apple Music (et les suivantes). Si une plateforme ne le permet pas, le dire avant de livrer.
