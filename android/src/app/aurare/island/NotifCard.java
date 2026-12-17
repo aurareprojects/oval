@@ -465,7 +465,7 @@ final class NotifCard {
         row.addView(words, wl);
         Notification.Action reply = replyAction();
         if (reply != null) {
-            TextView button = label(13, Color.WHITE, Typeface.DEFAULT_BOLD, 1, Tr.t("Répondre"));
+            TextView button = label(13, Color.WHITE, Type.of(ctx, 600), 1, Tr.t("Répondre"));
             GradientDrawable chip = new GradientDrawable();
             chip.setColor(0x24FFFFFF);
             chip.setCornerRadius(dp(99));
@@ -515,9 +515,9 @@ final class NotifCard {
         words.removeAllViews();
         LinearLayout head = new LinearLayout(ctx);
         head.setBaselineAligned(true);
-        if (!c.conv.isEmpty()) head.addView(label(15, Color.WHITE, Typeface.DEFAULT_BOLD, 1, c.conv), new LinearLayout.LayoutParams(0, -2, 1));
+        if (!c.conv.isEmpty()) head.addView(label(15, Color.WHITE, Type.of(ctx, 600), 1, c.conv), new LinearLayout.LayoutParams(0, -2, 1));
         if (!c.app.isEmpty() && !c.app.equalsIgnoreCase(c.conv)) {
-            TextView app = label(11, 0x59FFFFFF, Typeface.DEFAULT, 1, c.app);
+            TextView app = label(11, 0x59FFFFFF, Type.of(ctx, 400), 1, c.app);
             app.setMaxWidth(dp(96));
             LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-2, -2);
             al.leftMargin = c.conv.isEmpty() ? 0 : dp(8);
@@ -531,7 +531,7 @@ final class NotifCard {
         for (int i = 0; i < n; i++) {
             if (folded && i > 0 && i < n - 1) continue;
             if (folded && i > 0) {
-                words.addView(label(11, 0x59FFFFFF, Typeface.DEFAULT, 1,
+                words.addView(label(11, 0x59FFFFFF, Type.of(ctx, 400), 1,
                         "···  " + (n == 3 ? Tr.t("1 autre message") : String.format(Tr.t("%d autres messages"), n - 2))));
             }
             String[] line = lines.get(i);
@@ -544,7 +544,7 @@ final class NotifCard {
             }
             t.append(line[1]);
             boolean last = i == n - 1;
-            words.addView(label(13, last ? 0xB8FFFFFF : 0x80FFFFFF, Typeface.DEFAULT, last ? 2 : 1, t));
+            words.addView(label(13, last ? 0xB8FFFFFF : 0x80FFFFFF, Type.of(ctx, 400), last ? 2 : 1, t));
         }
     }
 

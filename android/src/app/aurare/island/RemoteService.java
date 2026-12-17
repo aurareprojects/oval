@@ -60,6 +60,7 @@ public class RemoteService extends Service {
     private boolean retryNow;
     private long volumeSetAt = -10_000;
     private int volumeWanted;
+    private double macVolume = -1;       // le dernier volume annoncé par le Mac
     /** Une coupure de quelques secondes ne se voit pas : on ne déclare le Mac perdu qu'après ce délai. */
     private static final long LOST_AFTER_MS = 8000;
     private boolean losing;
@@ -111,6 +112,11 @@ public class RemoteService extends Service {
     }
 
     /** Réglages ouverts ou fermés : l'îlot de calibrage apparaît ou part. */
+    static void dock(boolean on) {
+        RemoteService service = instance;
+        if (service != null) service.main.post(() -> service.island.dock(on));
+    }
+
     static void calibrating(boolean on) {
         Island.calibrating = on;
         RemoteService service = instance;
@@ -400,6 +406,7 @@ public class RemoteService extends Service {
                     heard = SystemClock.elapsedRealtime();
                     if (!announced[0] && "state".equals(message.optString("type"))) {
                         announced[0] = true;
+                        macVolume = -1;
                         main.post(() -> {
                             main.removeCallbacks(lost);
                             losing = false;
@@ -512,6 +519,13 @@ public class RemoteService extends Service {
             case "state": {
                 // Juste après un réglage d'ici, le Mac peut encore annoncer l'ancienne valeur : on ne recule pas.
                 if (!message.isNull("volume") && SystemClock.elapsedRealtime() - volumeSetAt > 1200) volume.setCurrentVolume((int) Math.round(message.optDouble("volume") * STEPS));
+                // Le volume bougé sur le Mac lui-même : l'îlot du téléphone le montre aussi.
+                double heardVolume = message.isNull("volume") ? -1 : message.optDouble("volume");
+                if (heardVolume >= 0 && macVolume >= 0 && Math.abs(heardVolume - macVolume) > 0.004
+                        && SystemClock.elapsedRealtime() - volumeSetAt > 1200 && island.canGauge()
+                        && island.showing() != null && island.showing().mac)
+                    island.gauge((float) heardVolume, true);
+                macVolume = heardVolume;
                 JSONObject media = message.optJSONObject("media");
                 // Reliés au Mac = télécommande : son volume se règle même sans rien en lecture.
                 hold(!message.isNull("volume"));

@@ -43,9 +43,9 @@ public class SendActivity extends Activity {
         GradientDrawable dashed = round(0x0DFFFFFF, 24);
         dashed.setStroke(dp(1.5f), 0x40FFFFFF, dp(7), dp(5));
         zone.setBackground(dashed);
-        TextView plus = text(44, Color.WHITE, "+", Typeface.create("sans-serif-light", Typeface.NORMAL));
+        TextView plus = text(44, Color.WHITE, "+", Type.of(this, 300));
         zone.addView(plus);
-        zone.addView(text(14, 0x99FFFFFF, Tr.t("Envoyer au Mac"), Typeface.create("sans-serif-medium", Typeface.NORMAL)));
+        zone.addView(text(14, 0x99FFFFFF, Tr.t("Envoyer au Mac"), Type.of(this, 500)));
         card.addView(zone, new LinearLayout.LayoutParams(-1, dp(150)));
 
         LinearLayout choices = new LinearLayout(this);
@@ -89,7 +89,7 @@ public class SendActivity extends Activity {
     }
 
     private TextView choice(String label, View.OnClickListener click) {
-        TextView t = text(15, Color.WHITE, label, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextView t = text(15, Color.WHITE, label, Type.of(this, 500));
         t.setBackground(round(0x26FFFFFF, 99));
         t.setOnClickListener(click);
         return t;

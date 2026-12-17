@@ -55,8 +55,9 @@ final class BarsView extends FrameLayout {
             a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
             a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
             a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-            a.setCurrentPlayTime((i * 90) % 320);
             a.start();
+            // Calée sur l'heure, comme sur le Mac : les deux dansent au même moment sans rien s'envoyer.
+            a.setCurrentPlayTime(System.currentTimeMillis() % (2 * a.getDuration()));
             waves[i] = a;
         }
     }

@@ -59,7 +59,7 @@ final class Island {
     private float open;                 // 0 replié, 1 déplié (pendant l'animation, entre les deux)
     private int cutoutTop, cutoutBottom;     // px : le trou de la caméra (ou la barre d'état, faute de trou)
     private int holeW, holeDx;               // px : sa largeur et son écart au milieu de l'écran
-    private float nudgeX, nudgeY, nudgeW;    // dp : calibrage réglé par Andy dans les réglages
+    private float nudgeX, nudgeY, nudgeW, nudgeH;    // dp : calibrage réglé par Andy dans les réglages
     /** Réglages ouverts : l'îlot se montre avec un faux titre, pour qu'on puisse le caler sur la caméra. */
     static boolean calibrating;
     // Page 2 (« À suivre », Mac seulement).
@@ -87,6 +87,7 @@ final class Island {
         nudgeX = prefs.getFloat("nudge.x", 0);
         nudgeY = prefs.getFloat("nudge.y", 0);
         nudgeW = prefs.getFloat("nudge.w", 0);
+        nudgeH = prefs.getFloat("nudge.h", 0);
     }
 
     /** Le calibrage a changé (réglages) : on relit et on replace. */
@@ -95,6 +96,7 @@ final class Island {
         nudgeX = prefs.getFloat("nudge.x", 0);
         nudgeY = prefs.getFloat("nudge.y", 0);
         nudgeW = prefs.getFloat("nudge.w", 0);
+        nudgeH = prefs.getFloat("nudge.h", 0);
         if (shown) { if (!expanded) fixWindow(false); setOpen(open); }
     }
 
@@ -567,6 +569,31 @@ final class Island {
 
     // --- Le volume dans la pilule ---------------------------------------------------------
 
+    // --- Dans l'appli Mirror : la pilule va se poser sous le logo (la page la dessine), la vraie s'efface --------
+
+    private boolean docked, dockHidden;
+
+    void dock(boolean on) {
+        docked = on;
+        applyDock();
+    }
+
+    private void applyDock() {
+        if (island == null) return;
+        boolean hide = docked && !expanded && open < 0.05f && notif == null;
+        if (hide == dockHidden) return;
+        dockHidden = hide;
+        island.animate().cancel();
+        island.animate().alpha(hide ? 0f : 1f).scaleX(1).scaleY(1).setDuration(hide ? 120 : 260).start();
+    }
+
+    /** Où est la pilule repliée, en dp depuis le haut gauche de l'écran : centre, largeur, hauteur. */
+    String pillSpot() {
+        float cx = screenW() / 2f + pillShift();
+        return String.format(java.util.Locale.ROOT, "{\"x\":%.1f,\"y\":%.1f,\"w\":%.1f,\"h\":%.1f}",
+                cx / density, (collapsedTop() + pillH() / 2f) / density, pillW() / density, pillH() / density);
+    }
+
     private VolumeGauge gauge;
     /** Ce que l'îlot montre en ce moment : les boutons de volume le suivent. */
     Now showing() { return last; }
@@ -864,6 +891,7 @@ final class Island {
     }
 
     private void build() {
+        dockHidden = false;
         swap = null;
         backCallback = null;        // une nouvelle fenêtre : le geste retour sera réécouté
         host = new FrameLayout(ctx) {
@@ -968,9 +996,9 @@ final class Island {
         head.addView(art, new LinearLayout.LayoutParams(dp(64), dp(64)));
         LinearLayout text = new LinearLayout(ctx);
         text.setOrientation(LinearLayout.VERTICAL);
-        title = label(17, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 700, false), Color.WHITE);   // gras, comme le Mac
-        artist = label(14, Typeface.create("sans-serif-medium", Typeface.NORMAL), 0x99FFFFFF);
-        tag = label(11, Typeface.DEFAULT_BOLD, 0xB0FFFFFF);
+        title = label(17, Type.of(ctx, 700), Color.WHITE);   // gras, comme le Mac
+        artist = label(14, Type.of(ctx, 500), 0x99FFFFFF);
+        tag = label(11, Type.of(ctx, 600), 0xB0FFFFFF);
         tag.setPadding(0, dp(1), dp(8), dp(2));
         tag.setMaxWidth(dp(130));       // la puce « Reprendre ici » doit toujours rester visible à côté
         // Comme sur le Mac : la pochette et le titre ouvrent l'album (ou la playlist), le nom ouvre l'artiste.
@@ -1002,7 +1030,7 @@ final class Island {
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         gl.gravity = Gravity.CENTER_VERTICAL;
         tagRow.addView(tag, gl);
-        handoffB = label(11, Typeface.DEFAULT_BOLD, 0xFF000000);
+        handoffB = label(11, Type.of(ctx, 600), 0xFF000000);
         handoffB.setPadding(dp(8), dp(1), dp(8), dp(2));
         GradientDrawable chip2 = new GradientDrawable();
         chip2.setColor(0xE6FFFFFF);
@@ -1036,10 +1064,12 @@ final class Island {
 
         LinearLayout time = new LinearLayout(ctx);
         time.setGravity(Gravity.CENTER_VERTICAL);
-        left = label(12, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 600, false), 0x99FFFFFF);
-        right = label(12, Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 600, false), 0x99FFFFFF);
-        left.setTypeface(Typeface.create(Typeface.MONOSPACE, 600, false));
-        right.setTypeface(Typeface.create(Typeface.MONOSPACE, 600, false));
+        left = label(12, Type.of(ctx, 600), 0x99FFFFFF);
+        right = label(12, Type.of(ctx, 600), 0x99FFFFFF);
+        left.setTypeface(Type.of(ctx, 500));
+        right.setTypeface(Type.of(ctx, 500));
+        left.setFontFeatureSettings("tnum");
+        right.setFontFeatureSettings("tnum");
         right.setGravity(Gravity.END);
         progress = new ProgressView(ctx);
         progress.onSeek = this::seek;
@@ -1532,7 +1562,7 @@ final class Island {
 
     /** Hauteur de la pilule repliée. */
     private int pillH() {
-        return dp(PILL_H);   // hauteur fixe (30 dp), centrée sur la caméra
+        return dp(PILL_H + Math.max(-10, Math.min(14, nudgeH)));   // 30 dp, plus le réglage, centrée sur la caméra
     }
 
     /** Décalage horizontal de la pilule repliée vers la caméra, sans sortir de l'écran. */
@@ -1577,6 +1607,7 @@ final class Island {
     /** Une image de l'animation : taille, coins, fondu. `t` dépasse 1 un instant (le rebond du ressort). */
     private void setOpen(float t) {
         open = t;
+        applyDock();
         float tc = Math.min(Math.max(t, 0), 1);
         int boxH = boxHeight(), queueH = listHeight() + dp(14);
         float q = Math.min(Math.max(pageT, 0), 1.05f);
@@ -1607,6 +1638,11 @@ final class Island {
         island.setTranslationX(shift);
         ((GradientDrawable) island.getBackground()).setCornerRadius(radius);
         island.invalidateOutline();
+        int artSide = Math.min(dp(20), pillH() - dp(7));
+        if (pillArt.getLayoutParams().height != artSide) {
+            pillArt.getLayoutParams().width = pillArt.getLayoutParams().height = artSide;
+            pillArt.requestLayout();
+        }
         pill.setAlpha((1 - Math.min(tc * 2.2f, 1)) * (1 - Math.min(ntc * 2.5f, 1)));
         pill.setVisibility(tc > 0.45f || ntc > 0.35f ? View.INVISIBLE : View.VISIBLE);
         // Le contenu arrive en grandissant un peu, comme sur le Mac.
@@ -1784,9 +1820,9 @@ final class Island {
         row.addView(icon, new LinearLayout.LayoutParams(dp(23), dp(16)));
         LinearLayout names = new LinearLayout(ctx);
         names.setOrientation(LinearLayout.VERTICAL);
-        TextView a = label(13, Typeface.create("sans-serif-medium", Typeface.NORMAL), Color.WHITE);
+        TextView a = label(13, Type.of(ctx, 500), Color.WHITE);
         a.setText(Tr.t(name));
-        TextView b = label(11, Typeface.DEFAULT, 0x8CFFFFFF);
+        TextView b = label(11, Type.of(ctx, 400), 0x8CFFFFFF);
         b.setText(detail);
         names.addView(a);
         names.addView(b);

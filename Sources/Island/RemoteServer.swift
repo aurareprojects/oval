@@ -177,6 +177,11 @@ final class RemoteServer: ObservableObject {
             volumeWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
         }
+        // Pareil pour notre volume général (carte son à molette), que macOS ne connaît pas.
+        NotificationCenter.default.addObserver(forName: AppVolume.masterChanged, object: nil, queue: .main) { [weak self] _ in
+            guard let self, !clients.isEmpty else { return }
+            readVolume()
+        }
         readVolume()
     }
 

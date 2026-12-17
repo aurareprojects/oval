@@ -120,7 +120,7 @@ final class UpNext {
         title = new TextView(ctx);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.SECTION);
         title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setTypeface(Type.of(ctx, 500));
         title.setTextColor(0x99FFFFFF);
         title.setText(Tr.t(Tokens.QUEUE_TITLE));
         head = new FrameLayout(ctx);
@@ -130,7 +130,7 @@ final class UpNext {
         empties = new TextView(ctx);
         empties.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.SECTION);
         empties.setGravity(Gravity.CENTER_VERTICAL);
-        empties.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        empties.setTypeface(Type.of(ctx, 500));
         empties.setPadding(dp(16), 0, 0, 0);
         empties.setVisibility(View.GONE);
         empties.setOnClickListener(v -> {
@@ -407,7 +407,7 @@ final class UpNext {
         past.setVisibility(show && !history.isEmpty() ? View.VISIBLE : View.GONE);
         if (show && !history.isEmpty()) {
             TextView label = text(Tokens.SECTION, 0x99FFFFFF, Tr.t("Précédemment"));
-            label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            label.setTypeface(Type.of(ctx, 500));
             label.setGravity(Gravity.CENTER_VERTICAL);
             label.setPadding(dp(8), 0, dp(8), 0);
             pin(label);
@@ -1139,6 +1139,7 @@ final class UpNext {
 
     private TextView text(float sp, int color, String value) {
         TextView t = new TextView(ctx);
+        t.setTypeface(Type.of(ctx, 400));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
         t.setSingleLine(true);

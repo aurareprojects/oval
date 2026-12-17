@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
                         .put("access", IslandService.instance != null)
                         .put("notifIsland", NotifCard.enabled(MainActivity.this))
                         .put("nudgeX", prefs.getFloat("nudge.x", 0)).put("nudgeY", prefs.getFloat("nudge.y", 0))
-                        .put("nudgeW", prefs.getFloat("nudge.w", 0))
+                        .put("nudgeW", prefs.getFloat("nudge.w", 0)).put("nudgeH", prefs.getFloat("nudge.h", 0))
                         .put("updateNote", prefs.getString("update.note", ""))
                         .put("crashNote", prefs.getString("crash.note", ""))
                         .put("maker", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT))
@@ -315,6 +315,22 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String now() {
             Island island = RemoteService.islandNow();
             return island == null ? "null" : island.liveJson();
+        }
+
+        @JavascriptInterface public void dock(boolean on) { RemoteService.dock(on); }
+
+        @JavascriptInterface public String pillSpot() {
+            Island island = RemoteService.islandNow();
+            if (island == null || web == null) return "null";
+            int[] at = new int[2];
+            web.getLocationOnScreen(at);
+            float d = getResources().getDisplayMetrics().density;
+            try {
+                JSONObject spot = new JSONObject(island.pillSpot());
+                return spot.put("x", spot.getDouble("x") - at[0] / d).put("y", spot.getDouble("y") - at[1] / d).toString();
+            } catch (org.json.JSONException e) {
+                return "null";
+            }
         }
 
         @JavascriptInterface public void setNotifIsland(boolean on) { prefs.edit().putBoolean("notifs.island", on).apply(); }
@@ -338,10 +354,11 @@ public class MainActivity extends Activity {
         /** Cale l'îlot sur la caméra : `axis` x, y ou w (dp), `delta` en dp ; « reset » remet tout à zéro. */
         @JavascriptInterface public void nudge(String axis, float delta) {
             android.content.SharedPreferences.Editor edit = prefs.edit();
-            if ("reset".equals(axis)) edit.remove("nudge.x").remove("nudge.y").remove("nudge.w");
-            else if ("x".equals(axis) || "y".equals(axis) || "w".equals(axis)) {
+            if ("reset".equals(axis)) edit.remove("nudge.x").remove("nudge.y").remove("nudge.w").remove("nudge.h");
+            else if ("x".equals(axis) || "y".equals(axis) || "w".equals(axis) || "h".equals(axis)) {
                 String key = "nudge." + axis;
-                edit.putFloat(key, Math.max(-80, Math.min(80, prefs.getFloat(key, 0) + delta)));
+                boolean tall = "h".equals(axis);
+                edit.putFloat(key, Math.max(tall ? -10 : -80, Math.min(tall ? 14 : 80, prefs.getFloat(key, 0) + delta)));
             }
             edit.apply();
             RemoteService.recalibrate();
@@ -453,6 +470,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         RemoteService.calibrating(false);
+        RemoteService.dock(false);      // on quitte Mirror : la pilule remonte à sa place
     }
 
     @Override public void onBackPressed() {

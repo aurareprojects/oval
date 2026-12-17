@@ -793,7 +793,7 @@ function drawSettings() {
   }
   $("appNote").textContent = app.updateNote || "";      // les notes de diagnostic ne s'affichent que sous « Voir ce que permet l'app qui joue »
   $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour · " + app.build : "";
-  for (const axis of ["X", "Y", "W"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
+  for (const axis of ["X", "Y", "W", "H"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
   $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";
   $("notifIslandState").textContent = app.notifIsland ? "Activé" : "Désactivé";
   $("notifTest").onclick = () => OvalApp.testNotif();
@@ -852,6 +852,8 @@ function drawLive() {
   const key = JSON.stringify(now);
   if (key === liveShown) return;
   liveShown = key;
+  if (now?.playing && !$("live").classList.contains("playing"))      // calées sur l'heure, comme la vraie pilule
+    [.32, .53, .39, .6, .46].forEach((d, i) => $("liveBars").children[i].style.animationDelay = -((Date.now() / 1000) % (2 * d)) + "s");
   $("live").classList.toggle("playing", !!now?.playing);
   $("live").classList.toggle("idle", !now);
   $("live").classList.toggle("wide", !!now?.wide);
@@ -862,6 +864,35 @@ function drawLive() {
   if (now?.art) $("liveArt").src = now.art; else $("liveArt").removeAttribute("src");
 }
 setInterval(drawLive, 1000);
+
+// Dans l'appli Android : la pilule descend de la caméra se poser sous le logo, et la vraie s'efface le temps qu'on la voit là.
+// Elle remonte si on fait défiler, si on quitte, ou pendant qu'on règle sa position (il faut alors voir la vraie).
+let docked = false, liveSeen = false, calibratingUntil = 0;
+function dockPill() {
+  if (!window.OvalApp?.dock) return;
+  const on = liveSeen && !$("settings").hidden && !document.hidden && Date.now() > calibratingUntil;
+  if (on === docked) return;
+  docked = on;
+  const pill = $("live");
+  pill.getAnimations().forEach(a => a.cancel());
+  let spot = null;
+  try { spot = JSON.parse(OvalApp.pillSpot()); } catch {}
+  if (on && spot) {
+    const r = pill.getBoundingClientRect();
+    const dx = spot.x - (r.left + r.width / 2), dy = spot.y - (r.top + r.height / 2), sx = spot.w / r.width, sy = spot.h / r.height;
+    pill.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, easing: "cubic-bezier(.5,0,.75,.4)" },
+      { transform: `translate(${dx * .3}px, ${dy * .42}px) scale(${sx * .88}, ${sy * 1.28})`, offset: .38, easing: "cubic-bezier(.2,.7,.3,1)" },
+      { transform: "translate(0, 7px) scale(1.08, .9)", offset: .68, easing: "ease-in-out" },
+      { transform: "translate(0, -2.5px) scale(.975, 1.04)", offset: .86, easing: "ease-in-out" },
+      { transform: "none" },
+    ], { duration: 900 });
+  }
+  OvalApp.dock(on);
+}
+new IntersectionObserver(seen => { liveSeen = seen[0].intersectionRatio > .6; dockPill(); }, { threshold: [0, .6, 1] }).observe($("live"));
+document.addEventListener("visibilitychange", () => { if (document.hidden) docked = false; setTimeout(dockPill, 120); });
+setInterval(dockPill, 500);
 
 function openSettings() {
   openSheet(false);
@@ -887,7 +918,7 @@ $("appRow").onclick = () => { const app = appInfo(); if (app && latestApp > app.
 // Un appui = un cran (1 dp) ; en maintenant, ça répète de plus en plus vite.
 for (const button of document.querySelectorAll("[data-nudge]")) {
   let timer = 0;
-  const step = () => { window.OvalApp?.nudge(button.dataset.nudge, Number(button.dataset.delta)); drawSettings(); };
+  const step = () => { calibratingUntil = Date.now() + 6000; dockPill(); window.OvalApp?.nudge(button.dataset.nudge, Number(button.dataset.delta)); drawSettings(); };
   const stop = () => { clearTimeout(timer); timer = 0; };
   button.onpointerdown = e => {
     e.preventDefault();
@@ -898,7 +929,22 @@ for (const button of document.querySelectorAll("[data-nudge]")) {
   };
   for (const end of ["onpointerup", "onpointerleave", "onpointercancel"]) button[end] = stop;
 }
-$("nudgeReset").onclick = () => { window.OvalApp?.nudge("reset", 0); drawSettings(); };
+// En deux touchers : un réglage fait au millimètre ne doit pas sauter sur un doigt qui glisse.
+let resetArmed = 0;
+$("nudgeReset").onclick = () => {
+  const label = $("nudgeReset").querySelector("span");
+  const say = text => { label.textContent = document.documentElement.lang === "en" || window.OvalApp?.language() === "en" ? { "Remettre par défaut": "Reset to default", "Toucher encore pour confirmer": "Tap again to confirm" }[text] : text; };
+  const disarm = () => { clearTimeout(resetArmed); resetArmed = 0; label.style.color = ""; say("Remettre par défaut"); };
+  if (!resetArmed) {
+    say("Toucher encore pour confirmer");
+    label.style.color = "#ff6961";
+    resetArmed = setTimeout(disarm, 3500);
+    return;
+  }
+  disarm();
+  window.OvalApp?.nudge("reset", 0);
+  drawSettings();
+};
 $("diagBtn").onclick = () => { $("diag").textContent = [window.OvalApp?.phoneDiag() || "", appInfo()?.crashNote ? "\n— Dernier incident —\n" + appInfo().crashNote : ""].join(""); };
 $("sysNotif").onclick = () => window.OvalApp?.openSystemIsland("notifications");
 $("sysLock").onclick = () => window.OvalApp?.openSystemIsland("lock");
@@ -1108,7 +1154,7 @@ const EN = {
   "Voir ce que permet l'app qui joue": "See what the playing app allows", "Diagnostic ›": "Diagnostics ›",
   "Îlot du système": "System island", "Notifications en direct": "Live notifications", "Écran de verrouillage": "Lock screen",
   "Ouvrir ›": "Open ›", "Position de l'îlot": "Island position", "Monter / descendre": "Up / down", "Gauche / droite": "Left / right",
-  "Largeur de la pilule": "Pill width", "Remettre par défaut": "Reset to default", "Autorisations": "Permissions", "Notifications dans l'îlot": "Notifications in the island", "M'envoyer une notif test": "Send me a test notification", "Activé": "On", "Désactivé": "Off",
+  "Largeur de la pilule": "Pill width", "Hauteur de la pilule": "Pill height", "Toucher encore pour confirmer": "Tap again to confirm", "Remettre par défaut": "Reset to default", "Autorisations": "Permissions", "Notifications dans l'îlot": "Notifications in the island", "M'envoyer une notif test": "Send me a test notification", "Activé": "On", "Désactivé": "Off",
   "Îlot au-dessus de la barre d'état": "Island above the status bar", "Îlot par-dessus les applis": "Island over apps",
   "Lire ce que joue le téléphone": "Read what the phone plays", "Notifications": "Notifications", "Réseau local": "Local network",
   "Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.": "A test pill shows at the top while this screen is open: line it up with the camera.",

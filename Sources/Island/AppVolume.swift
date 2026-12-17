@@ -16,10 +16,12 @@ final class AppVolume {
                                     "com.apple.avconferenced", "us.zoom.", "com.hnc.Discord", "com.microsoft.teams"]
 
     /// Curseur du volume général (1 : Island ne touche à rien).
+    static let masterChanged = Notification.Name("MirrorMasterVolume")
     var master = UserDefaults.standard.object(forKey: "master") as? Double ?? 1 {
         didSet {
             UserDefaults.standard.set(master, forKey: "master")
             apply()
+            NotificationCenter.default.post(name: Self.masterChanged, object: nil)
         }
     }
     /// Mirror est-il dans le chemin du son (un branchement « tap » rejoue le son, plus bas) ? Voir AudioQuality.

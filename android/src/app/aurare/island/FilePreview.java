@@ -51,11 +51,11 @@ final class FilePreview {
         frame.addView(image, new FrameLayout.LayoutParams(-1, -1));
         card.addView(frame, new LinearLayout.LayoutParams(-1, dp(density, 190)));
 
-        TextView title = text(ctx, 15, Color.WHITE, Typeface.DEFAULT_BOLD, name);
+        TextView title = text(ctx, 15, Color.WHITE, Type.of(ctx, 600), name);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
         tl.topMargin = dp(density, 12);
         card.addView(title, tl);
-        TextView hint = text(ctx, 12, 0x80FFFFFF, Typeface.DEFAULT, "");
+        TextView hint = text(ctx, 12, 0x80FFFFFF, Type.of(ctx, 400), "");
         card.addView(hint, new LinearLayout.LayoutParams(-1, -2));
 
         Handler main = new Handler(Looper.getMainLooper());

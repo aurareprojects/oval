@@ -263,6 +263,10 @@ final class BarsView: NSView {
             wave.duration = 0.32 + Double((i * 3) % 5) * 0.07
             wave.autoreverses = true
             wave.repeatCount = .infinity
+            wave.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            // Calée sur l'heure : le Mac, le téléphone et l'appli dansent au même moment sans rien s'envoyer.
+            wave.beginTime = bar.convertTime(CACurrentMediaTime(), from: nil)
+                - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: wave.duration * 2)
             wave.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
             bar.add(wave, forKey: "wave")
         }

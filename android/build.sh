@@ -12,6 +12,7 @@ rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$KEYS"
 cp -R res "$OUT/res"
 # La page des réglages voyage dans l'appli : elle s'ouvre aussi quand le Mac est injoignable (4G, Mac éteint).
 mkdir -p "$OUT/assets"
+cp fonts/inter.ttf "$OUT/assets/inter.ttf"
 for f in remote.html remote.css remote.js wordmark.png halo.png icon-192.png manifest.webmanifest; do cp "../web/$f" "$OUT/assets/$f"; done
 "$TOOLS/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
 "$TOOLS/aapt2" link -o "$OUT/base.apk" -I "$JAR" -A "$OUT/assets" --manifest AndroidManifest.xml "$OUT/res.zip" \
