@@ -556,6 +556,7 @@ final class Island {
         if (!shown || host == null || !(expanded || notif != null)) return;   // la petite pilule ne le gêne pas
         main.removeCallbacks(asideEnd);
         main.postDelayed(asideEnd, ms);
+        panelGone = 0;
         if (asideOn) return;
         asideOn = true;
         if (windowContext != ctx && Settings.canDrawOverlays(ctx)) under = moveWindow(true);
@@ -667,7 +668,21 @@ final class Island {
         }
     }
 
-    private final Runnable asideEnd = () -> {
+    private long panelGone;
+    private final Runnable asideEnd = new Runnable() {
+        @Override public void run() {
+            // On ne remonte qu'une fois la barre de volume partie, glissé de sortie compris : sinon elle
+            // repassait derrière l'îlot avant de s'en aller.
+            long t = SystemClock.elapsedRealtime();
+            IslandService service = IslandService.instance;
+            if (service != null && service.volumePanelShown()) { panelGone = 0; main.postDelayed(this, 250); return; }
+            if (panelGone == 0) { panelGone = t; main.postDelayed(this, 650); return; }
+            panelGone = 0;
+            back();
+        }
+    };
+
+    private void back() {
         asideOn = false;
         if (under && shown && host != null) moveWindow(false);
         under = false;
@@ -692,6 +707,7 @@ final class Island {
 
     private void hide(boolean animate) {
         if (!shown) return;
+        if (shake != null) shake.watch(false);
         shown = false;
         expanded = false;
         asideOn = under = false;
@@ -1380,6 +1396,8 @@ final class Island {
     private final Spring openSpring = new Spring(t -> setOpen(t));
     private final Spring queueSpring = new Spring(t -> { pageT = t; setOpen(open); });
 
+    private Shake shake;
+
     private void setExpanded(boolean value) {
         if (expanded == value || !shown) return;
         loosen();
@@ -1387,6 +1405,8 @@ final class Island {
         // Déplié, l'écran reste allumé (sinon il s'éteint au bout de quelques secondes, même sur l'écran verrouillé).
         host.setKeepScreenOn(value);
         focus();
+        if (shake == null) shake = new Shake(ctx, host);
+        shake.watch(value);
         if (!value) {
             page = 0;
             closeDevices();

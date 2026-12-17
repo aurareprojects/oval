@@ -161,7 +161,7 @@ extension RemoteServer {
                                title: title, artist: artist, album: "", duration: message["duration"] as? Double ?? 0,
                                isPlaying: playing, position: position)
             let badge = message["badge"] as? String ?? ""
-            t.badge = ["lossless", "hires", "atmos"].contains(badge) ? badge : nil
+            t.badge = ["lossless", "hires", "atmos", "hifi"].contains(badge) ? badge : nil
             if let art = phoneArt, art.title == title { t.artwork = art.image }
             else if let old = model.phoneTrack { t.artwork = old.artwork; t.coverOf = old.title == title ? old.coverOf : (old.coverOf ?? old.title) }
             model.phoneTrack = t

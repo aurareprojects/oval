@@ -37,6 +37,9 @@
             </intent-filter>
         </activity>
         <!-- Le menu « Partager » d'Android : envoyer un fichier au Mac. -->
+        <activity android:name=".SendActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"
+            android:taskAffinity="" />
         <activity android:name=".ShareActivity" android:exported="true" android:label="Mirror (Mac)"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"
             android:taskAffinity="">

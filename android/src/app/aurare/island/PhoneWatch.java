@@ -396,6 +396,10 @@ public class PhoneWatch extends NotificationListenerService {
     private static String lastBadge = "";
 
     private static String badge(MediaController c) {
+        if (PhoneQueue.DEEZER.equals(c.getPackageName())) {
+            IslandService screen = IslandService.instance;     // lu sur l'écran de Deezer, voir IslandService
+            return screen != null && screen.getSharedPreferences("island", android.content.Context.MODE_PRIVATE).getBoolean("deezer.hifi", false) ? "hifi" : "";
+        }
         PlaybackState state = c.getPlaybackState();
         android.os.Bundle extras = state == null || state.getExtras() == null ? c.getExtras() : state.getExtras();
         if (!PhoneQueue.APPLE.equals(c.getPackageName())) return "";

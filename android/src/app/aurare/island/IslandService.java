@@ -114,7 +114,63 @@ public class IslandService extends AccessibilityService {
         RemoteService.islandCovered(now);
     }
 
+    /**
+     * Un bouton de volume : l'îlot passe sous les fenêtres du système AVANT qu'Android dessine sa barre (attendre
+     * l'annonce du volume la laissait apparaître derrière lui). La touche n'est jamais retenue.
+     */
+    @Override protected boolean onKeyEvent(android.view.KeyEvent event) {
+        int code = event.getKeyCode();
+        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
+                && (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            main.post(() -> {
+                Island island = RemoteService.islandNow();
+                if (island != null) island.aside(2500);
+            });
+        }
+        return false;
+    }
+
+    /** La barre de volume est encore à l'écran : une fenêtre du système étroite et haute. */
+    boolean volumePanelShown() {
+        try {
+            android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+            Rect r = new Rect();
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) continue;
+                w.getBoundsInScreen(r);
+                if (r.width() > 0 && r.width() < screen.widthPixels * 0.6f && r.height() > screen.heightPixels * 0.12f) return true;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return false;
+    }
+
     private String frontPlayer = "";
+
+    /**
+     * Deezer ne publie pas sa qualité : il l'écrit seulement à l'écran (« HiFi » sur la pochette, « Haute fidélité »
+     * dans « Sortie audio »). Tant qu'il est devant, on regarde si ces mots y sont, et on retient la réponse.
+     */
+    private final Runnable readQuality = new Runnable() {
+        @Override public void run() {
+            if (!PhoneQueue.DEEZER.equals(frontPlayer)) return;
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null && PhoneQueue.DEEZER.contentEquals(String.valueOf(root.getPackageName()))) {
+                Boolean hifi = null;
+                for (String no : new String[]{"Haute qualité - Wi", "High Quality - Wi", "Qualité standard - Wi", "Standard Quality - Wi"})
+                    if (!root.findAccessibilityNodeInfosByText(no).isEmpty()) hifi = false;
+                if (hifi == null) for (String yes : new String[]{"HiFi", "Hi-Fi", "Haute fidélité", "High Fidelity"})
+                    if (!root.findAccessibilityNodeInfosByText(yes).isEmpty()) { hifi = true; break; }
+                android.content.SharedPreferences prefs = getSharedPreferences("island", MODE_PRIVATE);
+                if (hifi != null && hifi != prefs.getBoolean("deezer.hifi", false)) {
+                    prefs.edit().putBoolean("deezer.hifi", hifi).apply();
+                    RemoteService.phoneChanged();
+                }
+            }
+            if (root != null) root.recycle();
+            main.postDelayed(this, 4000);
+        }
+    };
 
     /** Deezer ou Apple Music vient de passer devant : on le dit à l'îlot (une fois par ouverture). */
     private void noteApp(CharSequence name) {
@@ -122,9 +178,11 @@ public class IslandService extends AccessibilityService {
         String pkg = name.toString();
         if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui")) return;
         boolean player = pkg.equals(PhoneQueue.APPLE) || pkg.equals(PhoneQueue.DEEZER);
-        if (!player) { frontPlayer = ""; return; }
+        if (!player) { frontPlayer = ""; main.removeCallbacks(readQuality); return; }
         if (pkg.equals(frontPlayer)) return;
         frontPlayer = pkg;
+        main.removeCallbacks(readQuality);
+        if (pkg.equals(PhoneQueue.DEEZER)) main.postDelayed(readQuality, 1500);
         // Une app qui démarre à froid met un moment à déclarer son lecteur : on repasse.
         for (long delay : new long[]{0, 1500, 4000}) main.postDelayed(() -> {
             if (!pkg.equals(frontPlayer)) return;
