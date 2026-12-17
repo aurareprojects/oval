@@ -915,7 +915,9 @@ final class Island {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     // Dans la liste ouverte, c'est elle qui défile et qui balaie ses lignes.
                     if (pageT > 0.5f && downLocalY > box.getMeasuredHeight()) return false;
-                    return Math.abs(dy) > dp(14) && Math.abs(dy) > Math.abs(dx) * 1.5f;
+                    if (Math.abs(dy) > dp(14) && Math.abs(dy) > Math.abs(dx) * 1.5f) return true;
+                    // De côté, sur le lecteur : notifications ou agenda, même parti d'un bouton. Jamais parti de la barre de lecture.
+                    return Math.abs(dx) > dp(24) && Math.abs(dx) > Math.abs(dy) * 1.5f && !onProgress();
                 }
                 return false;
             }
@@ -1134,8 +1136,12 @@ final class Island {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
                     if (!vertical && Math.abs(dx) > dp(56)) {                  // glisser de côté
-                        // Sous le lecteur : notifications ← liste → agenda (changer de source : toucher l'étiquette)
-                        if (page == 1) showSide(Math.max(-1, Math.min(1, sidePage + (dx < 0 ? 1 : -1))));
+                        // Notifications ← lecteur / liste → agenda. Depuis le lecteur, la page sort dessous ; le geste inverse la rentre.
+                        int to = Math.max(-1, Math.min(1, sidePage + (dx < 0 ? 1 : -1)));
+                        if (page == 0) { if (notif == null) { setPage(1); showSide(dx < 0 ? 1 : -1); sideOnly = true; } return true; }
+                        else if (to == 0 && (sideOnly || !pagesOn())) setPage(0);
+                        else showSide(to);
+                        if (to == 0) sideOnly = false;
                         return true;
                     }
                     if (vertical && dy > dp(36) && pagesOn() && page == 0) setPage(1);         // vers le bas : « À suivre »
@@ -1146,6 +1152,16 @@ final class Island {
         });
         if (lastQueue != null) upNext.queue(lastQueue);
         setOpen(0);
+    }
+
+    /** La page de côté a été ouverte depuis le lecteur : le geste inverse y revient, sans passer par « À suivre ». */
+    private boolean sideOnly;
+
+    private boolean onProgress() {
+        if (progress == null || !progress.isShown()) return false;
+        int[] at = new int[2];
+        progress.getLocationOnScreen(at);
+        return downY > at[1] - dp(16) && downY < at[1] + progress.getHeight() + dp(16);
     }
 
     private void openPage(boolean artistPage) {

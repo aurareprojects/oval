@@ -410,7 +410,7 @@ final class IslandModel: ObservableObject {
     var searchLeft: Date?
     /// Qui a répondu à la recherche affichée. Les numéros d'Apple Music ne veulent rien dire chez Deezer, et inversement.
     var searchFrom = ""
-    var searchService: String { showsPhone ? phoneTrack?.bundleID ?? "phone" : piloted ? "deezer" : "music" }
+    var searchService: String { showsPhone ? phoneTrack?.bundleID ?? "phone" : searchPiloted ? "deezer" : "music" }
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged(); searchTyped() } } }
     /// La recherche est la même sur le Mac et sur le téléphone : on prévient quand elle change ici.
     var onSearchText: ((String) -> Void)?
@@ -453,7 +453,11 @@ final class IslandModel: ObservableObject {
     /// La file existe seulement pour Music (seule app dont on lit la suite).
     /// Deezer a sa propre file, lue et rangée par son pilote : même liste, même recherche, mêmes gestes que Music.
     var piloted: Bool { track?.bundleID == DeezerPilot.bundle && players.deezer.connected }
-    var canShowQueue: Bool { designMode || (showsPhone ? ["phone:deezer.android.app", "phone:com.apple.android.music"].contains(phoneTrack?.bundleID) : piloted) || !showsPhone && (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
+    /// Une recherche Deezer en cours reste chez Deezer, même si une vidéo prend le lecteur entre-temps.
+    var searchPiloted: Bool {
+        piloted || !showsPhone && searching && searchFrom == "deezer" && players.deezer.connected && track?.bundleID != "com.apple.Music"
+    }
+    var canShowQueue: Bool { designMode || (showsPhone ? ["phone:deezer.android.app", "phone:com.apple.android.music"].contains(phoneTrack?.bundleID) : searchPiloted) || !showsPhone && (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
     /// « --snapshot » : l'îlot est dessiné avec de fausses données, sans lecteur ni réseau (voir Snapshot.swift).
     var designMode = false
     @Published var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {

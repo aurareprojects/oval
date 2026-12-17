@@ -59,6 +59,11 @@ final class MediaPlayers {
     private var holding: Bool { Date() < holdUntil }
     private func noteFlip(_ bundle: String, playing: Bool) {
         defer { lastPlaying[bundle] = playing }
+        // Une autre app s'est mise à jouer pendant la dictée : c'est elle qu'on écoute maintenant, à la fin du micro on ne relance rien.
+        if playing, lastPlaying[bundle] != true, let cut = micCut, bundle != cut {
+            micBack?.cancel(); micCut = nil
+            OneAtATime.log("micro : \(bundle) lancé depuis, \(cut) ne sera pas relancé")
+        }
         guard let before = lastPlaying[bundle], before != playing else { return }
         let now = Date()
         flips = flips.filter { now.timeIntervalSince($0) < 5 } + [now]
@@ -119,6 +124,8 @@ final class MediaPlayers {
 
     init(model: IslandModel) {
         self.model = model
+        // Démo du site, images de design : un second Mirror tourne à côté du vrai. Il n'écoute et ne commande rien.
+        if Parts.on || CommandLine.arguments.contains("--snapshot") { return }
         for player in Player.allCases {
             DistributedNotificationCenter.default().addObserver(
                 forName: Notification.Name(player.notification), object: nil, queue: .main

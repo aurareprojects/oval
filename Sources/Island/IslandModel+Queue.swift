@@ -79,14 +79,14 @@ extension IslandModel {
 
     /// Les titres seuls.
     func findSongs(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
-        if piloted { players.deezer.search(query, then: then) } else { Search.run(query, then: then) }
+        if searchPiloted { players.deezer.search(query, then: then) } else { Search.run(query, then: then) }
     }
     /// Les titres, avec les albums (et les playlists) devant.
     func findAll(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
-        Search.withAlbums(query, deezer: piloted, songs: { findSongs(query, then: $0) }, then: then)
+        Search.withAlbums(query, deezer: searchPiloted, songs: { findSongs(query, then: $0) }, then: then)
     }
-    func launch(_ hit: Search.Hit, kind: String, then: @escaping (Bool) -> Void) {
-        if piloted { players.deezer.launch(hit.storeID, kind: kind, then: then) } else { MusicLaunch.run(hit, kind: kind, then: then) }
+    func launch(_ hit: Search.Hit, kind: String, deezer: Bool? = nil, then: @escaping (Bool) -> Void) {
+        if deezer ?? searchPiloted { players.deezer.launch(hit.storeID, kind: kind, then: then) } else { MusicLaunch.run(hit, kind: kind, then: then) }
     }
     func launch(_ item: NowQueue.Item, kind: String, then: @escaping (Bool) -> Void) {
         if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: then) }
@@ -154,9 +154,10 @@ extension IslandModel {
     /// Lance tout de suite le mix ou l'album d'un résultat : ça remplace ce qui joue.
     func searchLaunch(_ hit: Search.Hit, kind: String) {
         guard searchFrom == searchService else { return searchChanged() }
+        let deezer = searchPiloted          // avant d'effacer la recherche
         beginLaunch()
         if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": kind]); return }
-        launch(hit, kind: kind, then: launched)
+        launch(hit, kind: kind, deezer: deezer, then: launched)
     }
 
     /// Pareil depuis une ligne de la file (repère « place:numéro »).
@@ -189,7 +190,7 @@ extension IslandModel {
                 }
             }
         }
-        if piloted {
+        if searchPiloted {
             return players.deezer.add(hit.storeID, last: last) { [weak self] ok in
                 guard let self else { return }
                 if !ok { self.searchAdded.remove(hit.key); self.unexpectInQueue(hit.title) }

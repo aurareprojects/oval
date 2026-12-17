@@ -318,6 +318,8 @@ public class RemoteService extends Service {
             @Override public void onSetVolumeTo(int value) { setVolume(value); }
             @Override public void onAdjustVolume(int direction) {
                 if (island != null) main.post(() -> island.aside(2500));   // le panneau de volume s'affiche : l'îlot lui laisse la place
+                android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+                if (direction != 0 && phoneSounding(audio)) { audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, Integer.signum(direction), android.media.AudioManager.FLAG_SHOW_UI); return; }
                 if (direction != 0) setVolume(getCurrentVolume() + Integer.signum(direction));
             }
         };
@@ -498,9 +500,26 @@ public class RemoteService extends Service {
             return true;
         }
         if (macIdle) return false;
+        // Le Mac joue, mais une app du téléphone fait du son en ce moment (Insta, un jeu) : les boutons sont pour elle,
+        // et rien n'est mis en pause, ni ici ni sur le Mac.
+        if (phoneSounding(audio)) {
+            int music2 = android.media.AudioManager.STREAM_MUSIC;
+            audio.adjustStreamVolume(music2, way, 0);
+            island.gauge(audio.getStreamVolume(music2) / (float) audio.getStreamMaxVolume(music2), false);
+            return true;
+        }
         service.setVolume(service.volume.getCurrentVolume() + way);
         island.gauge(service.volumeWanted / (float) STEPS, service.title != null && !service.title.isEmpty());
         return true;
+    }
+
+    /** Une app fait du son sur ce téléphone, là, maintenant (avec ou sans lecteur déclaré). Une app en pause n'y est plus. */
+    private static boolean phoneSounding(android.media.AudioManager audio) {
+        for (android.media.AudioPlaybackConfiguration playing : audio.getActivePlaybackConfigurations()) {
+            int usage = playing.getAudioAttributes().getUsage();
+            if (usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME) return true;
+        }
+        return false;
     }
 
     /** Une touche de volume du Mac pendant que c'est ce téléphone qu'on écoute. */
