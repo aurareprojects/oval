@@ -1477,7 +1477,10 @@ final class Island {
             upNext.reset();
             setTyping(false);
             queueSpring.to(0, .36f, .9f, null);
-        } else if (last != null && last.mac) {
+        } else if (upNext.resumeSearch() && pagesOn()) {
+            host.post(() -> setPage(1));
+        }
+        if (value && last != null && last.mac) {
             RemoteService.sendMac("queue_get", new JSONObject());
         }
         if (value) RemoteService.nudge();      // on va s'en servir : la liaison est-elle bien vivante ?

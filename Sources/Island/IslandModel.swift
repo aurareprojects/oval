@@ -362,7 +362,12 @@ final class IslandModel: ObservableObject {
 
     var openIslands = 0
     func islandOpened(_ open: Bool) {
-        if !open { queueOpen = false; searchReset() }
+        // Une recherche en cours nous attend : on la retrouve en revenant, pendant dix minutes.
+        if !open { queueOpen = false; searchLeft = Date() }
+        else if searching {
+            if let left = searchLeft, Date().timeIntervalSince(left) > 600 { searchReset() }
+            else { DispatchQueue.main.async { [weak self] in self?.setQueue(open: true) } }
+        }
         // On va sur une notification qui vient d'arriver : c'est elle qui s'ouvre, pas le lecteur.
         if open, let shown = banner {
             notifFocus = shown.group                // sa ligne s'ouvre, avec de quoi répondre
@@ -395,6 +400,7 @@ final class IslandModel: ObservableObject {
     var queueGlideTimer: Timer?
     /// Largeur des boutons que découvre la ligne balayée (deux dans la file, quatre sur un résultat Deezer).
     var queueSwipeLimit: CGFloat = IslandModel.swipeWidth
+    var searchLeft: Date?
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged() } } }
     @Published var searchHits: [Search.Hit] = []
     @Published var searchAdded: Set<String> = []

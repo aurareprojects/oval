@@ -1,6 +1,6 @@
 # Mirror : tout ce que fait l'app
 
-Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.68.
+Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.69.
 
 ## Sur le Mac
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
@@ -18,6 +18,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 ## Sur le téléphone (Android)
 - La même pilule, autour de la caméra, par-dessus les autres apps ; ouverte, le geste retour la referme. Elle montre ce que joue le Mac ou le téléphone.
 - Le même lecteur et la même « À suivre » (file, recherche, ajout, réorganisation, swipes), pour Apple Music et Deezer.
+- Recherche : toucher un titre lance sa radio ; le glisser (ou « + ») le met à la suite. Les albums défilent avec des flèches sur les bords. La recherche est gardée dix minutes si on referme l'îlot.
 - Lancer un album directement depuis la recherche (Apple Music et Deezer, Mac et Android). En test.
 - Secouer le téléphone, îlot ouvert, pour envoyer une photo ou un fichier au Mac. En test.
 - Qualité « HiFi » de Deezer sur le téléphone, lue sur l'écran de Deezer. En test.

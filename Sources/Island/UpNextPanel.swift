@@ -468,6 +468,8 @@ private struct SearchRow: View {
             .onTapGesture {
                 if model.queueRevealed != nil { model.queueCloseReveal() }
                 else if album { model.searchLaunch(hit, kind: "album") }
+                // Un clic sur un titre : sa radio, tout de suite. Le mettre à la suite : le glisser, ou le « + ».
+                else if model.canShowQueue { model.searchLaunch(hit, kind: "mix") }
             }
             .gesture(DragGesture(minimumDistance: 10)
                 .onChanged { drag in
@@ -515,40 +517,108 @@ private struct HistoryRow: View {
     }
 }
 
-/// Les albums trouvés : des pochettes carrées en tête des résultats, qu'on fait défiler de côté.
+/// Les albums trouvés : des pochettes carrées en tête des résultats. On les fait défiler au trackpad,
+/// en les tirant à la souris, ou avec les flèches posées sur les dégradés des bords.
 private struct AlbumCards: View {
     @ObservedObject var model: IslandModel
     let albums: [Search.Hit]
+    @StateObject private var strip = AlbumStrip()
+    private var x: CGFloat { strip.x }
+    private var room: CGFloat { strip.room }
 
     static let side: CGFloat = 96
     static let height: CGFloat = side + 42
+    private static let step = side + 10
+    private var total: CGFloat { CGFloat(albums.count) * Self.step - 10 + 2 * UpNextPanel.rowPad }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 10) {
-                ForEach(albums, id: \.key) { album in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Artwork(image: QueueArt.image(NowQueue.Item(key: album.key, title: album.title, artist: album.artist, art: nil, manual: false, artURL: album.art)))
-                            .frame(width: Self.side, height: Self.side)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(alignment: .bottomTrailing) {
-                                Image(systemName: "play.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                                    .frame(width: 26, height: 26).background(.black.opacity(0.6), in: Circle()).padding(5)
-                            }
-                            .padding(.bottom, 4)
-                        Text(album.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-                        Text(album.artist.replacingOccurrences(of: "Album · ", with: "")).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                    }
-                    .frame(width: Self.side, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.searchLaunch(album, kind: "album") }
-                    .help(tr("Lancer l’album"))
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(albums, id: \.key) { album in card(album).id(album.key) }
                 }
+                .padding(.horizontal, UpNextPanel.rowPad)
+                .background(GeometryReader { area in
+                    Color.clear.preference(key: AlbumOffset.self, value: -area.frame(in: .named("albums")).minX)
+                })
             }
-            .padding(.horizontal, UpNextPanel.rowPad)
+            .coordinateSpace(name: "albums")
+            .onPreferenceChange(AlbumOffset.self) { strip.x = $0 }
+            .background(GeometryReader { area in
+                Color.clear.onAppear { strip.room = area.size.width }.onChange(of: area.size.width) { strip.room = $0 }
+            })
+            .simultaneousGesture(DragGesture(minimumDistance: 6)
+                .onChanged { drag in
+                    let from = strip.dragFrom ?? index
+                    strip.dragFrom = from
+                    go(from - Int((drag.translation.width / (Self.step * 0.6)).rounded()), proxy)
+                }
+                .onEnded { _ in strip.dragFrom = nil })
+            .overlay(alignment: .top) {
+                HStack(spacing: 0) {
+                    edge(left: true, shown: x > 4) { go(index - 1, proxy) }
+                    Spacer(minLength: 0).allowsHitTesting(false)
+                    edge(left: false, shown: total - x > room + 4) { go(index + 1, proxy) }
+                }
+                .frame(height: Self.side)
+            }
         }
         .frame(height: Self.height, alignment: .top)
     }
+
+    private var index: Int { max(0, Int((x / Self.step).rounded())) }
+
+    private func go(_ to: Int, _ proxy: ScrollViewProxy) {
+        let last = max(0, Int(((total - room) / Self.step).rounded(.up)))
+        let at = min(max(to, 0), min(last, albums.count - 1))
+        withAnimation(.easeInOut(duration: 0.28)) { proxy.scrollTo(albums[at].key, anchor: .leading) }
+    }
+
+    private func edge(left: Bool, shown: Bool, _ run: @escaping () -> Void) -> some View {
+        ZStack(alignment: left ? .leading : .trailing) {
+            LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0)],
+                           startPoint: left ? .leading : .trailing, endPoint: left ? .trailing : .leading)
+                .allowsHitTesting(false)
+            Button(action: run) {
+                Image(systemName: left ? "chevron.left" : "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 24, height: 24).background(Color(white: 0.22), in: Circle()).contentShape(Circle())
+            }
+            .buttonStyle(.plain).padding(.horizontal, 6)
+        }
+        .frame(width: 48)
+        .opacity(shown ? 1 : 0).allowsHitTesting(shown)
+        .animation(.easeInOut(duration: 0.2), value: shown)
+    }
+
+    private func card(_ album: Search.Hit) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Artwork(image: QueueArt.image(NowQueue.Item(key: album.key, title: album.title, artist: album.artist, art: nil, manual: false, artURL: album.art)))
+                .frame(width: Self.side, height: Self.side)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "play.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 26, height: 26).background(.black.opacity(0.6), in: Circle()).padding(5)
+                }
+                .padding(.bottom, 4)
+            Text(album.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+            Text(album.artist.replacingOccurrences(of: "Album · ", with: "")).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+        }
+        .frame(width: Self.side, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { model.searchLaunch(album, kind: "album") }
+        .help(tr("Lancer l’album"))
+    }
+}
+
+private final class AlbumStrip: ObservableObject {
+    @Published var x: CGFloat = 0
+    @Published var room: CGFloat = 0
+    var dragFrom: Int?
+}
+
+private struct AlbumOffset: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 /// « Lancer le mix » (des ondes) et « Lancer l’album » (une pile de disques), sur une grille de 24 points.

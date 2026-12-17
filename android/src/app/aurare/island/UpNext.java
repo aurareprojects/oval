@@ -514,7 +514,36 @@ final class UpNext {
             line.addView(card, cl);
         }
         strip.addView(line);
-        return strip;
+        // Les dégradés des bords, avec une flèche : un album de plus ou de moins à chaque toucher.
+        FrameLayout box = new FrameLayout(ctx);
+        box.addView(strip, new FrameLayout.LayoutParams(-1, -1));
+        View left = albumEdge(strip, true), right = albumEdge(strip, false);
+        box.addView(left, new FrameLayout.LayoutParams(dp(52), dp(CARD), Gravity.START));
+        box.addView(right, new FrameLayout.LayoutParams(dp(52), dp(CARD), Gravity.END));
+        Runnable sync = () -> {
+            int x = strip.getScrollX(), max = line.getWidth() - strip.getWidth();
+            left.setVisibility(x > dp(4) ? View.VISIBLE : View.GONE);
+            right.setVisibility(x < max - dp(4) ? View.VISIBLE : View.GONE);
+        };
+        strip.setOnScrollChangeListener((v, x, y, ox, oy) -> sync.run());
+        line.addOnLayoutChangeListener((v, a, b, c, d, e, f, g, h) -> main.post(sync));
+        return box;
+    }
+
+    private View albumEdge(android.widget.HorizontalScrollView strip, boolean left) {
+        FrameLayout edge = new FrameLayout(ctx);
+        edge.setBackground(new GradientDrawable(left ? GradientDrawable.Orientation.LEFT_RIGHT : GradientDrawable.Orientation.RIGHT_LEFT, new int[]{0xD9000000, 0x00000000}));
+        TextView arrow = text(20, Color.WHITE, left ? "\u2039" : "\u203A");
+        arrow.setGravity(Gravity.CENTER);
+        arrow.setIncludeFontPadding(false);
+        arrow.setBackground(round(0xFF383838));
+        arrow.setContentDescription(left ? "<" : ">");
+        arrow.setOnClickListener(v -> strip.smoothScrollBy((left ? -1 : 1) * dp(CARD + 10), 0));
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER_VERTICAL | (left ? Gravity.START : Gravity.END));
+        at.leftMargin = at.rightMargin = dp(6);
+        edge.addView(arrow, at);
+        edge.setVisibility(View.GONE);
+        return edge;
     }
 
     private String query() { return field.getText().toString().trim(); }
@@ -622,14 +651,30 @@ final class UpNext {
         host.typing(false);
     }
 
-    /** À la fermeture de l'îlot : on repart d'une page propre. */
+    private long leftAt;
+
+    /** À la fermeture de l'îlot : on repart d'une page propre, sauf une recherche en cours, qu'on retrouve. */
     void reset() {
         hideKeyboard();
+        leftAt = android.os.SystemClock.elapsedRealtime();
+        if (searching()) return;
+        clearSearch();
+    }
+
+    private void clearSearch() {
         field.setText("");
         loading = false;
         found.clear();
         added.clear();
         scroll.scrollTo(0, home());
+    }
+
+    /** L'îlot se rouvre. Vrai : une recherche de moins de dix minutes attend, la liste doit sortir avec. */
+    boolean resumeSearch() {
+        if (!searching()) return false;
+        if (android.os.SystemClock.elapsedRealtime() - leftAt > 600000) { clearSearch(); return false; }
+        if (found.isEmpty()) ask(0);       // partie avant d'avoir eu sa réponse
+        return true;
     }
 
     // --- Dessin --------------------------------------------------------------------------
@@ -942,6 +987,8 @@ final class UpNext {
                         } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.abs(e.getRawX() - sx) < dp(10) && Math.abs(e.getRawY() - sy) < dp(10)) {
                             if (revealed != null) closeRow();
                             else if (album) launch(s, "album");
+                            // Un résultat touché : sa radio, tout de suite. Le mettre à la suite : le glisser, ou le « + ».
+                            else if (result && canLaunch) launch(s, "mix");
                             else if (canPlay && !result) {
                                 try {
                                     host.send("queue_play", new JSONObject().put("key", s.key));

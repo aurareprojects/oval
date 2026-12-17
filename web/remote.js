@@ -386,7 +386,14 @@ function drawFound() {
       content.append(liked);
     }
     row.dataset.key = song.key;
-    row.onclick = () => { if (!closeChoice()) { buzz(); choosing = song.key; offer(row); } };
+    row.onclick = () => {
+      if (closeChoice()) return;
+      buzz();
+      // Un résultat touché : sa radio (ou l'album). Le mettre à la suite : le glisser.
+      if (queue.canLaunch) { send({ type: "queue_launch", key: song.key, kind: song.key.startsWith("album:") ? "album" : "mix" }); return clearSearch(); }
+      choosing = song.key;
+      offer(row);
+    };
     return row;
   }));
 }
