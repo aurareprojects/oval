@@ -102,7 +102,7 @@ struct IslandView: View {
             if open, player, model.paging, model.queueHeight == 0, !model.filesShown {
                 PageDots(count: model.pageRange.count, bell: Settings.shared.notifications, position: CGFloat(page - model.pageRange.lowerBound) - model.dragX / Theme.expandedWidth)
                     .frame(width: size.width, height: 12)
-                    .offset(y: size.height - 16)
+                    .offset(y: size.height - 24)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }

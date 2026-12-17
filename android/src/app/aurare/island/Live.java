@@ -387,11 +387,11 @@ final class Live {
                 final String shortName = name.length() > 9 ? name.substring(0, 8).trim() + "…" : name, address = d.getAddress();
                 boolean bluetooth = t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLE_HEADSET;
                 int level = bluetooth ? earLevel(address) : -1;
-                flash("sym_headphones", level >= 0 ? level + " %" : shortName, WHITE);
+                flash("sym_headphones", level >= 0 ? level + " %" : shortName, WHITE, 4000);
                 // Les écouteurs donnent souvent leur niveau une ou deux secondes après s'être connectés.
                 if (bluetooth && level < 0) main.postDelayed(() -> {
                     int late = earLevel(address);
-                    if (late >= 0 && flash != null && SystemClock.elapsedRealtime() < flashUntil) flash("sym_headphones", late + " %", WHITE, 2000);
+                    if (late >= 0 && flash != null && SystemClock.elapsedRealtime() < flashUntil) flash("sym_headphones", late + " %", WHITE, 3000);
                 }, 1800);
                 return;
             }

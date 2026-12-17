@@ -23,12 +23,14 @@ final class LiveRules {
         if (cat.equals("call")) return Kind.CALL;
         // Un minuteur ou un réveil qui sonne (Samsung : canal « firing »), sans compteur : c'est à nous de proposer Arrêter.
         if (clockApp && chan.contains("firing") && !chrono) return Kind.ALARM;
-        if (cat.equals("navigation")) return Kind.NAVIGATION;
+        // L'enregistreur d'écran (Samsung : « smartcapture ») passe avant le trajet : les deux peuvent durer en même temps.
+        boolean recorder = app.contains("recorder") || app.contains("voicenote") || app.contains("voicememo") || app.contains("smartcapture")
+                || app.contains("screenrecord") || (app.equals("com.android.systemui") && chan.contains("record")) || chan.contains("recording");
+        if (recorder) return Kind.RECORD;
+        if (cat.equals("navigation") || app.equals("com.google.android.apps.maps")) return Kind.NAVIGATION;
         boolean clock = app.contains("deskclock") || app.contains("clockpackage") || app.endsWith(".clock");
         if (cat.equals("stopwatch") || (clock && chan.contains("stopwatch"))) return Kind.STOPWATCH;
         if ((chrono && down) || (clock && chan.contains("timer"))) return Kind.TIMER;
-        boolean recorder = app.contains("recorder") || app.contains("voicenote") || app.contains("voicememo");
-        if (recorder || (app.equals("com.android.systemui") && chan.contains("record"))) return Kind.RECORD;
         if (clock && chrono) return Kind.STOPWATCH;
         return null;
     }

@@ -14,6 +14,8 @@ public class LiveRulesTest {
         is(STOPWATCH, LiveRules.of("com.google.android.deskclock", "", "Stopwatch", true, true, false, false), "chrono par canal");
         is(NAVIGATION, LiveRules.of("com.google.android.apps.maps", "navigation", "nav", true, false, false, false), "GPS");
         is(RECORD, LiveRules.of("com.google.android.apps.recorder", "", "rec", true, true, false, false), "dictaphone");
+        is(RECORD, LiveRules.of("com.samsung.android.app.smartcapture", "navigation", "CHANNEL_ID_RECORDING_SCREEN", true, true, false, false), "enregistreur Samsung, même si sa catégorie dit trajet");
+        is(NAVIGATION, LiveRules.of("com.google.android.apps.maps", "", "nav", true, false, false, false), "Maps");
         is(RECORD, LiveRules.of("com.android.systemui", "", "screen_record", true, false, false, false), "enregistrement d'écran");
         is(null, LiveRules.of("com.android.systemui", "", "battery", true, false, false, false), "autre notif du système");
         is(null, LiveRules.of("deezer.android.app", "transport", "player", true, true, false, true), "la musique a déjà l'îlot");

@@ -64,7 +64,7 @@ abstract class IslandLink extends IslandBase {
     int pillW() {
         // Avec un compteur ou un mot à droite de la caméra, les ailes s'élargissent pour lui.
         Live.Item live = Live.current();
-        int wing = live == null ? 46 : live.label().length() > 5 ? 68 : 56;
+        int wing = live == null ? 46 : live.label().length() > 8 ? 84 : live.label().length() > 5 ? 68 : 56;
         float base = holeW > 0 ? Math.max(holeW + dp(2 * wing), dp(150)) : dp(PILL_W + 2 * (wing - 46));
         return Math.round(base + dp(nudgeW));
     }

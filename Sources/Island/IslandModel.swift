@@ -102,7 +102,7 @@ final class IslandScreen: ObservableObject {
             // Même taille sur toutes les pages : les points ne bougent pas.
             // Les notifications ne changent pas la hauteur : l'îlot ne s'ouvre que sur le côté, la liste défile.
             let height = topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
-                + model.queueHeight
+                + (model.paging ? Theme.pagedExtraHeight : 0) + model.queueHeight
             return CGSize(width: Theme.expandedWidth, height: height)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
