@@ -1,12 +1,18 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.71** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.72** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
 **Go d'Andy le 17/12 : attaquer tout ce qui reste (bugs et retours ci-dessous, puis « À faire », et la démo de /mirror dans `../site/TODO.md`).** Ordre proposé : file bloquée en première place, réglages de volume, Mix / Station et Album ; puis flicker, swipe et qualité sur Android ; puis le reste.
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
+Après l'audit du 17/12 (1.2.71, 1.2.72), dans cet ordre :
+- [ ] Musique qui joue sur le téléphone, îlot du Mac ouvert : pause, lecture, puis glisser pour passer au suivant → c'est le téléphone qui obéit, rien ne part sur le Mac.
+- [ ] Recherche sur Apple Music, fermer l'îlot, lancer Deezer, rouvrir → les résultats se refont chez Deezer, un clic lance le bon morceau.
+- [ ] Deezer : quitter Deezer pendant que « À suivre » est ouvert, puis repasser sur Apple Music → la liste continue de se mettre à jour.
+- [ ] Albums de la recherche : flèches des deux côtés, aimant seulement au lâcher (Mac au trackpad, puis téléphone).
+- [ ] Mirror ouverte sur le téléphone, swipe vers le haut pour quitter → la pilule remonte dès le début du geste, et elle descend avec la bonne pochette en revenant.
 Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec Apple Music, plus de « On this phone », « Lossless » dès le début, icône devant la qualité.
 - [ ] Notif d'un message : sur le Mac, ouvrir la ligne d'une notif du téléphone → bouton « Ouvrir dans WhatsApp » (seulement si l'app du même nom est installée) ; sur le téléphone, toucher une notif venue du Mac → ouvre l'app du même nom. (1.2.56)
 - [ ] « AirDrop », jamais essayé de bout en bout : téléphone → Mac (Partager → Mirror, le fichier arrive dans Téléchargements), bouton « Ouvrir » sur le téléphone, Mac → téléphone en glissant sur la pilule.

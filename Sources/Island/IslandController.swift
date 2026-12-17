@@ -362,7 +362,7 @@ final class IslandWindow {
             }
             guard abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height), state.expanded, settings.swipeToSkip else { return }
             swiped = true; dragSwiped = true
-            if swipe.width < 0 { model.next() } else { model.previous() }
+            if swipe.width < 0 { model.playerNext() } else { model.playerPrevious() }
         default: break
         }
     }
@@ -393,7 +393,7 @@ final class IslandWindow {
             lastWheelStep = Date()
             let forward = step < 0
             if settings.swipeToSkip {
-                if forward { model.next() } else { model.previous() }
+                if forward { model.playerNext() } else { model.playerPrevious() }
             }
             return
         }
@@ -440,7 +440,7 @@ final class IslandWindow {
                 model.show(page: model.page + (swipe.width < 0 ? 1 : -1))
             } else if settings.swipeToSkip {
                 swiped = true
-                if swipe.width < 0 { model.next() } else { model.previous() }
+                if swipe.width < 0 { model.playerNext() } else { model.playerPrevious() }
             }
         }
     }

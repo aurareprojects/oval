@@ -39,6 +39,8 @@ final class PhoneQueue {
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final java.util.concurrent.ExecutorService net = java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** La recherche a son fil : elle n'attend pas derrière un morceau qu'on est en train de retrouver pour le lancer. */
+    private static final java.util.concurrent.ExecutorService searches = java.util.concurrent.Executors.newSingleThreadExecutor();
 
     // --- Se faire connaître d'Apple Music ----------------------------------------------------------
     // Apple Music ignore toute commande d'une app qu'Android lui cache. Se brancher une fois à son
@@ -359,7 +361,7 @@ final class PhoneQueue {
     private static void search(String q, Consumer<JSONObject> found) {
         java.util.concurrent.CompletableFuture<JSONArray> albums = java.util.concurrent.CompletableFuture.supplyAsync(
                 () -> results("search?entity=album&limit=8&term=" + Uri.encode(q)));
-        net.execute(() -> {
+        searches.execute(() -> {
             JSONArray rows = results("search?entity=song&limit=25&term=" + Uri.encode(q));
             JSONArray items = new JSONArray();
             try {
@@ -587,7 +589,7 @@ final class PhoneQueue {
                 () -> fetch("https://api.deezer.com/search/album?limit=8&q=" + Uri.encode(q), "data"));
         java.util.concurrent.CompletableFuture<JSONArray> lists = java.util.concurrent.CompletableFuture.supplyAsync(
                 () -> fetch("https://api.deezer.com/search/playlist?limit=5&q=" + Uri.encode(q), "data"));
-        net.execute(() -> {
+        searches.execute(() -> {
             JSONArray rows = fetch("https://api.deezer.com/search?limit=25&q=" + Uri.encode(q), "data");
             JSONArray items = new JSONArray();
             try {

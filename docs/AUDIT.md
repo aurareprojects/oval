@@ -106,3 +106,22 @@ la pilule choisit son mode (lecteur, « déposer ici », réception de fichier) 
 - **À faire** : fin de la phase 3 (géométrie de fenêtre d'Island.java), phases 5 à 7 (rangement Mac, cadre des modes, AirDrop, web).
 
 - 15/12 : les réglages du téléphone voyagent dans l'appli (`assets/`, servis par `shouldInterceptRequest`) : ils s'ouvrent sans le Mac. Non testé sur un vrai téléphone appairé.
+
+## Audit du 17/12/2026 (1.2.71 et 1.2.72)
+
+Relu : file et recherche des deux côtés, pilotes Deezer et Apple Music, serveur et liaison du téléphone, fichiers, notifications ; planche Mac / Android ; recherche mécanique du code mort.
+
+Corrigé :
+- Bouton lecture/pause et gestes « suivant / précédent » du Mac : ils visaient le Mac quand l'îlot montrait le téléphone (`playerToggle` n'était appelé nulle part).
+- Deezer qui décroche : « À suivre » restait verrouillé jusqu'au redémarrage ; une recherche pouvait charger sans fin.
+- Serveur : un minuteur et un écouteur de volume de plus à chaque changement de réseau.
+- Recherche gardée : ses résultats étaient utilisables après un changement d'app (numéros Apple envoyés à Deezer).
+- Reconnexion : file d'il y a des heures et agenda de la veille envoyés au téléphone.
+- Android : graisses de la liste et des temps, champs de saisie en Roboto au lieu d'Inter ; recherche en attente derrière les lancements.
+- Doublon : « Deezer ou Apple Music ? » était écrit deux fois (îlot et télécommande), une seule fois maintenant (`IslandModel+Queue`).
+
+Vu et pas touché (rien d'urgent) :
+- `Island.java` (1 900 lignes) et `UpNext.java` (1 500) dépassent largement la règle des 400 lignes : à découper dans un chantier à part, sans autre changement en même temps.
+- `deezerTrack` (Android) prend le premier résultat quand il ne trouve pas le titre exact : peut lancer une autre version.
+- `PhoneQueue.handle` vise le lecteur actif du téléphone, pas forcément l'app que le Mac affiche, si deux apps de musique sont ouvertes.
+- Une notification ouverte en grand ne se referme plus d'un clic (le clic ouvre son app).

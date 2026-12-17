@@ -78,7 +78,7 @@ struct ExpandedContent: View {
                         .disabled(!settings.showShuffle)
                     ControlButton(symbol: "backward.fill", size: 18, action: model.playerPrevious)
                     ControlButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 26,
-                                  action: { model.togglePlay() })
+                                  action: model.playerToggle)
                     ControlButton(symbol: "forward.fill", size: 18, action: model.playerNext)
                     ControlButton(symbol: track.repeatMode == .one ? "repeat.1" : "repeat", size: 14,
                                   on: track.repeatMode.map { $0 != .off }, action: model.cycleRepeat)
