@@ -67,14 +67,17 @@ public class IslandService extends AccessibilityService {
 
     private final Runnable expire = this::endGuide;
 
-    /** Pendant le guidage seulement : écouter aussi le contenu des fenêtres (défilement, changement de page). */
-    private void listen(boolean content) {
+    /** Pendant le guidage (et le réglage de One UI, voir OneUi) seulement : écouter aussi le contenu des fenêtres (défilement, changement de page). */
+    void listen(boolean content) {
         android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
         if (info == null) return;
         int base = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | AccessibilityEvent.TYPE_WINDOWS_CHANGED;
         info.eventTypes = content
                 ? base | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED | AccessibilityEvent.TYPE_VIEW_SCROLLED
                 : base;
+        // Les interrupteurs de One UI ne se déclarent pas « importants » : sans ça on ne les voit pas.
+        int hidden = android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
+        info.flags = content ? info.flags | hidden : info.flags & ~hidden;
         setServiceInfo(info);
     }
 

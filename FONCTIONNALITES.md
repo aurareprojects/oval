@@ -35,6 +35,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Notifications synchronisées avec le Mac, agenda du jour, fichiers reçus du Mac.
 - Pause quand le micro du téléphone s'ouvre ou quand une vidéo joue avec le son.
 - Ce qui se passe sur le téléphone s'affiche dans la pilule, comme sur un iPhone : appel et sa durée, minuteur, chrono, enregistrement, distance du GPS, partage de connexion, lampe torche (un toucher l'éteint) ; et quelques secondes : charge, silencieux ou vibreur, écouteurs branchés. En test.
+- Samsung : « Remplacer l'affichage d'Android », un interrupteur qui enlève les pastilles de One UI en double avec l'îlot (torche, minuteur, chrono, Maps, lecteur) et remet tout comme avant quand on le désactive. En test.
 - Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.
 
 ## Apps de musique

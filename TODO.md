@@ -1,18 +1,18 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.85** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.86** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
-État au 17/12 au soir, 1.2.85 en ligne, rien en cours. Les quatre chantiers d'avant sont faits (Ableton 1.2.82, parité Apple Music / Deezer 1.2.83, rangement 1.2.84, téléphone dans l'îlot 1.2.85). Andy a essayé la torche : elle apparaît.
+État au 17/12 au soir, 1.2.86 en ligne, **lot A fait**, suite = lot B. Vu en passant pour B1 : avec l'Horloge Samsung, la pilule montre l'icône du minuteur mais pas le temps restant. Les quatre chantiers d'avant sont faits (Ableton 1.2.82, parité Apple Music / Deezer 1.2.83, rangement 1.2.84, téléphone dans l'îlot 1.2.85). Andy a essayé la torche : elle apparaît.
 
 **Suite : la liste d'Andy du 17/12 au soir, ci-dessous, à valider AVANT Spotify / Tidal / YouTube Music.** Sa raison : « si l'utilisation au quotidien bloque les gens sur leur interface Android, ça peut bloquer tout le reste ». Une version par lot, testée sur l'émulateur, publiée et poussée sans redemander. Il a un Samsung (One UI) : ce qui dépend de One UI ne se valide pas sur l'émulateur Pixel, le dire et lui donner le test à faire.
 
 **Le téléphone d'Andy en débogage USB** : il propose de le brancher pendant toute la session (17/12). Commencer par `adb devices` ; s'il est là, essayer dessus A1, A2, B1 à B4 (`adb -s <série>`, à côté de l'émulateur), sinon le lui demander. C'est son vrai téléphone : pas de `pm clear` ni de désinstallation de Mirror (appairage, réglages), noter tout réglage Android avant de le changer et le remettre, ne lire ni notifs ni messages au-delà de ce que le test demande, pas d'appel vers quelqu'un sans lui. `parity/run.sh` et les scripts de démo restent sur l'émulateur.
 
 ### Lot A : ne jamais gêner au quotidien (en premier)
-- [ ] A1. **Bug** : îlot ouvert avec une app ouverte en dessous (n'importe laquelle) → il ne veut pas se refermer, le morphing ne se termine pas. Reproduire sur l'émulateur avec une vraie app derrière (toucher dehors, geste retour, glisser vers le haut, touches de volume pendant l'animation). Pistes : `IslandMotion` (`setExpanded`, `tighten`), `IslandVolume` (`aside`, `moveWindow`), `IslandService.checkShade`.
-- [ ] A2. **Pas de doublon avec One UI** : torche, appel, minuteur… s'affichent dans Mirror ET dans One UI (Now Bar, pastilles, notifs). Il faut un écran « Remplacer l'affichage d'Android » qui règle ça en un clic ou au plus près, avec l'accord de la personne (le guidage par accessibilité existe déjà : `IslandService.startGuide`). D'abord recenser ce que One UI affiche pour chaque cas et ce qui peut le masquer. Désactiver dans Mirror = tout remettre comme avant (noter l'état d'origine avant de toucher). Désinstallation : Android n'exécute aucun code d'une app qu'on désinstalle, donc préférer ce qui tombe tout seul avec l'app ; pour le reste, bouton « Remettre comme avant » et le dire.
+- [x] A1. (1.2.86, vérifié sur le S25 d'Andy : la fenêtre restait touchable pendant la fermeture, un toucher ou un défilement dans l'app le rouvrait) **Bug** : îlot ouvert avec une app ouverte en dessous (n'importe laquelle) → il ne veut pas se refermer, le morphing ne se termine pas. Reproduire sur l'émulateur avec une vraie app derrière (toucher dehors, geste retour, glisser vers le haut, touches de volume pendant l'animation). Pistes : `IslandMotion` (`setExpanded`, `tighten`), `IslandVolume` (`aside`, `moveWindow`), `IslandService.checkShade`.
+- [x] A2. (1.2.86, réglages de Mirror › Lecture › « Remplacer l'affichage d'Android », aller-retour vérifié sur le S25 ; reste : appel et enregistrement d'écran, pas recensés) **Pas de doublon avec One UI** : torche, appel, minuteur… s'affichent dans Mirror ET dans One UI (Now Bar, pastilles, notifs). Il faut un écran « Remplacer l'affichage d'Android » qui règle ça en un clic ou au plus près, avec l'accord de la personne (le guidage par accessibilité existe déjà : `IslandService.startGuide`). D'abord recenser ce que One UI affiche pour chaque cas et ce qui peut le masquer. Désactiver dans Mirror = tout remettre comme avant (noter l'état d'origine avant de toucher). Désinstallation : Android n'exécute aucun code d'une app qu'on désinstalle, donc préférer ce qui tombe tout seul avec l'app ; pour le reste, bouton « Remettre comme avant » et le dire.
 
 ### Lot B : ouvrir l'îlot sur ce qui se passe
 - [ ] B1. Une vue ouverte par activité, de la même famille que le lecteur : **appel** (qui, durée, raccrocher, micro coupé, haut-parleur, via les boutons de la notification), **torche** (éteindre, intensité si le téléphone le permet : `turnOnTorchWithStrengthLevel`), **minuteur / chrono** (pause, arrêt), **enregistrement** (arrêter).
@@ -38,6 +38,12 @@ Dernière version : **1.2.85** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 Tester l'Android sans le téléphone : AVD `Pixel_10` (`~/Library/Android/sdk/emulator/emulator -avd Pixel_10 -port 5554 -no-window -no-audio`), activer `app.aurare.island/.IslandService` en accessibilité (le remettre à `null` puis l'activer après chaque install), `am start -n app.aurare.island/.MainActivity --es demo mac --ez playing true`, toucher en 540,72 pour ouvrir l'îlot, secousse par `adb emu sensor set acceleration 30:5:5`. Appel : `adb emu gsm call 5551234` puis `adb emu gsm accept 5551234`. Les builds de test patchés se restaurent avant de commiter.
 
 ## À tester par Andy
+
+1.2.86 (lot A) :
+- [ ] Îlot ouvert sur une app, toucher dehors et continuer tout de suite à scroller → il se referme et reste fermé.
+- [ ] Mirror › Lecture › « Remplacer l'affichage d'Android » → allume la torche, lance un minuteur : plus de pastille One UI. Désactive : tout revient.
+- [ ] Même chose pendant un appel et pendant un enregistrement d'écran : me dire si One UI double encore (pas pu l'essayer).
+- [ ] Un trajet Maps avec l'option activée : la pastille One UI ne doit plus être là (interrupteur vérifié, pas un vrai trajet).
 
 1.2.85 (le téléphone dans l'îlot, voir `docs/TELEPHONE.md`) :
 - [ ] Allumer la lampe torche → torche jaune dans l'îlot ; toucher → elle s'éteint.

@@ -21,6 +21,21 @@ Sans musique en cours, toucher la pilule ouvre l'app concernée ; avec de la mus
 | Musique, vidéo | pochette + barres | le lecteur | déjà là avant | |
 | Notifications, volume, fichiers | cartes et jauge | | déjà là avant | |
 
+## Doublons avec One UI (recensé sur un S25, One UI 9, 17/12, 1.2.86)
+Option « Remplacer l'affichage d'Android », code : `OneUi`.
+
+| Quoi | One UI montre | Comment on l'enlève |
+|---|---|---|
+| Lampe torche | pastille bleue dans la barre d'état | sa notification (`com.android.systemui`, tag `Flashlight`) mise en sourdine par Mirror |
+| Minuteur, chrono | pastille + Now Bar | Réglages « Contenu dynamique » › Horloge, coupé par accessibilité |
+| Maps | pastille + Now Bar | « Contenu dynamique » › Maps |
+| Dictaphone, lecteur de musique | pastille + Now Bar | « Contenu dynamique » › Enregistreur vocal, Lecteur multimédia |
+| Appel, enregistrement d'écran | pas recensés | rien pour l'instant |
+
+La page s'ouvre par `com.samsung.settings.NowBarLiveNotificationSettings`. Ses interrupteurs ne sont pas « importants pour l'accessibilité » :
+il faut `FLAG_INCLUDE_NOT_IMPORTANT_VIEWS` et écouter les changements de contenu le temps du réglage. `uiautomator dump` suspend les services
+d'accessibilité : ne pas s'en servir pendant que Mirror fait le réglage.
+
 ## Ce qu'Android ne permet pas, ou mal
 - **Micro ou caméra utilisés par une autre app** : Android dit qu'un micro enregistre (`MicWatch` s'en sert déjà) et qu'une caméra est prise, sans permission, mais pas par quelle app. Faisable, pas encore dans la pilule (TODO B4).
 - **Face ID / empreinte, paiement sans contact** : aucune annonce aux autres apps.

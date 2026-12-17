@@ -792,8 +792,11 @@ function drawSettings() {
     const maker = app.maker || "";
     const samsung = maker.includes("samsung");
     $("sysLock").hidden = !samsung;
+    $("replaceBox").hidden = $("replaceHint").hidden = !samsung;
+    $("replaceState").textContent = app.replace ? "Activé" : "Désactivé";
+    $("replaceRow").onclick = () => OvalApp.toggleReplace();
     $("sysHint").textContent = samsung
-      ? "Samsung affiche sa propre pilule (Now Bar / Now Brief) en plus de celle de Mirror. Pour ne garder que Mirror : désactive les « Notifications en direct », puis le Now Bar dans « Écran de verrouillage »."
+      ? "Pour couper aussi Now brief ou le Now Bar entier, ouvre « Écran de verrouillage »."
       : /xiaomi|redmi|poco|oppo|oneplus|realme|vivo|honor|huawei/.test(maker)
         ? "Ton téléphone peut afficher son propre îlot ou ses notifications en direct. Dans les réglages des notifications, désactive celui du lecteur multimédia pour ne garder que celui de Mirror."
         : "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.";
@@ -1172,8 +1175,8 @@ connect();
 // --- Langue : Automatique (celle du téléphone), Français ou English ----------------------------
 // Les textes de la page sont écrits en français ; en anglais, chaque texte connu est remplacé (et remis si on revient au français).
 const EN = {
-  "Samsung affiche sa propre pilule (Now Bar / Now Brief) en plus de celle de Mirror. Pour ne garder que Mirror : désactive les « Notifications en direct », puis le Now Bar dans « Écran de verrouillage ».":
-    "Samsung shows its own pill (Now Bar / Now Brief) on top of Mirror's. To keep only Mirror: turn off “Live notifications”, then the Now Bar in “Lock screen”.",
+  "Pour couper aussi Now brief ou le Now Bar entier, ouvre « Écran de verrouillage ».":
+    "To also turn off Now brief or the whole Now Bar, open “Lock screen”.",
   "Ton téléphone peut afficher son propre îlot ou ses notifications en direct. Dans les réglages des notifications, désactive celui du lecteur multimédia pour ne garder que celui de Mirror.":
     "Your phone may show its own island or live notifications. In the notification settings, turn off the media player's to keep only Mirror's.",
   "Si ton téléphone affiche son propre lecteur ou îlot, désactive-le dans les réglages des notifications pour ne garder que celui de Mirror.":
@@ -1187,6 +1190,8 @@ const EN = {
   "Toucher encore pour confirmer": "Tap again to confirm", "Mises à jour": "Updates", "Rechercher une mise à jour": "Check for updates",
   "Appli Android": "Android app", "Mirror sur l'ordinateur": "Mirror on the computer", "Lecteur du téléphone": "Phone player",
   "Voir ce que permet l'app qui joue": "See what the playing app allows", "Diagnostic ›": "Diagnostics ›",
+  "Remplacer l'affichage d'Android": "Replace Android's display",
+  "Plus de doublon avec One UI pour la torche, le minuteur, le chrono, Maps et le lecteur. Mirror ouvre les Réglages quelques secondes pour le faire : ne touche pas l'écran. Désactive pour tout remettre comme avant (à faire avant de désinstaller Mirror).": "No more duplicates with One UI for the flashlight, timer, stopwatch, Maps and the player. Mirror opens Settings for a few seconds to do it: don't touch the screen. Turn it off to put everything back (do that before uninstalling Mirror).",
   "Îlot du système": "System island", "Notifications en direct": "Live notifications", "Écran de verrouillage": "Lock screen",
   "Ouvrir ›": "Open ›", "Position de l'îlot": "Island position", "Monter / descendre": "Up / down", "Gauche / droite": "Left / right",
   "Largeur de la pilule": "Pill width", "Hauteur de la pilule": "Pill height", "Toucher encore pour confirmer": "Tap again to confirm", "Remettre par défaut": "Reset to default", "Autorisations": "Permissions", "Notifications dans l'îlot": "Notifications in the island", "M'envoyer une notif test": "Send me a test notification", "Activé": "On", "Désactivé": "Off",

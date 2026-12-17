@@ -36,6 +36,9 @@ public class PhoneWatch extends NotificationListenerService {
         return null;
     }
 
+    /** L'accès aux notifications, quand Android nous l'a ouvert (voir OneUi). */
+    static NotificationListenerService listener() { return instance; }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, MediaController.Callback> watching = new HashMap<>();
     private final Map<String, MediaController> controllers = new HashMap<>();
@@ -71,7 +74,7 @@ public class PhoneWatch extends NotificationListenerService {
 
     // Les notifications des autres apps, montrées dans l'îlot (voir NotifCard).
     @Override public void onNotificationPosted(android.service.notification.StatusBarNotification sbn, RankingMap map) {
-        if (sbn != null) main.post(() -> { Live.posted(sbn); NotifCard.posted(this, sbn, map); });
+        if (sbn != null) main.post(() -> { OneUi.posted(this, sbn); Live.posted(sbn); NotifCard.posted(this, sbn, map); });
     }
 
     @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification sbn) {

@@ -294,6 +294,7 @@ public class MainActivity extends Activity {
                         .put("overlay", IslandService.instance != null || android.provider.Settings.canDrawOverlays(MainActivity.this))
                         .put("access", IslandService.instance != null)
                         .put("notifIsland", NotifCard.enabled(MainActivity.this))
+                        .put("replace", OneUi.on(MainActivity.this))
                         .put("nudgeX", prefs.getFloat("nudge.x", 0)).put("nudgeY", prefs.getFloat("nudge.y", 0))
                         .put("nudgeW", prefs.getFloat("nudge.w", 0)).put("nudgeH", prefs.getFloat("nudge.h", 0))
                         .put("updateNote", prefs.getString("update.note", ""))
@@ -332,6 +333,8 @@ public class MainActivity extends Activity {
                 return "null";
             }
         }
+
+        @JavascriptInterface public void toggleReplace() { OneUi.toggle(MainActivity.this); }
 
         @JavascriptInterface public void setNotifIsland(boolean on) { prefs.edit().putBoolean("notifs.island", on).apply(); }
 
