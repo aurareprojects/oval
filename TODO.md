@@ -20,6 +20,7 @@ Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [ ] **File d'attente : un titre reste bloqué en première place.** Andy ajoute un morceau à la file (il arrive bien, avec sa pastille), le glisse en premier : il redescend tout seul en deuxième. Un autre morceau, qu'il n'a pas ajouté, reste collé en première place quoi qu'il essaie.
 - [ ] **Android : toucher le logo ou « On this phone » ouvre encore les réglages de volume d'Android**, ça ne doit pas. Ça semble dépendre de ce qui joue : regarder aussi le cas d'une app de lecture pas intégrée.
 - [ ] **Historique d'écoute dans l'îlot** (Deezer et Apple Music, Mac et Android) : en scrollant la liste « À suivre », on remonte aux titres déjà écoutés (« Précédemment »), pour réécouter un son ou le remettre dans la file. À voir en même temps : « À suivre » irait peut-être mieux après la barre de recherche (Andy n'est pas sûr : montrer les deux). (17/12)
+- [ ] **Apple Music : le bouton « Mix / Station » ne marche plus, le bouton « Album » non plus.** Vérifier les deux aussi avec Deezer, sur Mac et Android.
 
 ### À faire
 1. **Android : le geste retour** (glisser depuis le bord gauche ou droit de l'écran) doit fermer l'îlot ; aujourd'hui il est ignoré. (17/12)
