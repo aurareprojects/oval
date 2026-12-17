@@ -38,7 +38,7 @@ abstract class IslandMotion extends IslandDraw {
         if (typing) upNext.hideKeyboard();
         closeDevices();
         if (page == 1) setPage(0);
-        pager.reset();
+        card.reset();
         drop.show(openW(), boxHeight(), topPad(), dp(SIDE), () -> setExpanded(false));
     }
 
@@ -53,6 +53,7 @@ abstract class IslandMotion extends IslandDraw {
         watchHome(value);
         if (shake == null) shake = new Shake(ctx, host, this::showDrop);
         shake.watch(value);
+        if (value) card.open();
         if (!value) {
             main.removeCallbacks(gaugeEnd);
             gaugeEnd.run();
@@ -83,7 +84,6 @@ abstract class IslandMotion extends IslandDraw {
                 closing = false;
                 box.setVisibility(View.INVISIBLE);
                 drop.reset();
-                pager.reset();
                 card.hide();
                 fixWindow(false);
             } else {
@@ -272,15 +272,14 @@ abstract class IslandMotion extends IslandDraw {
         float shownAlpha = Math.max((tc - 0.3f) / 0.7f, 0) * (1 - Math.min(ntc * 2.5f, 1));
         box.setAlpha(shownAlpha * (1 - drop.amount()));
         drop.alpha(shownAlpha);
-        if (nt > 0 && pager.away()) pager.reset();
-        pager.alpha(shownAlpha);
+        if (nt > 0 && card.away()) card.reset();
         box.setPivotX(openW / 2f);
         box.setPivotY(0);
         float grow = (0.92f + 0.08f * tc) * (1 - 0.1f * drop.amount());
         box.setScaleX(grow);
         box.setScaleY(grow);
         if (card != null) card.place();
-        if (card != null) card.layout(openW, Math.round(h), topPad(), shownAlpha * (1 - drop.amount()), grow);
+        if (card != null) card.layout(openW, Math.round(pillH() + (boxH - pillH()) * Math.max(t, 0)), topPad(), shownAlpha * (1 - drop.amount()) * (1 - Math.min(q, 1)), grow);
         FrameLayout.LayoutParams ql = (FrameLayout.LayoutParams) queueBox.getLayoutParams();
         if (ql.topMargin != boxH) { ql.topMargin = boxH; queueBox.setLayoutParams(ql); }
         queueBox.setPadding(dp(SIDE), 0, dp(SIDE), dp(14));

@@ -60,11 +60,11 @@ abstract class IslandViews extends IslandVolume {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     // Dans la liste ouverte, c'est elle qui défile et qui balaie ses lignes.
                     if (pageT > 0.5f && downLocalY > box.getMeasuredHeight()) return false;
-                    boolean away = pager != null && pager.away();
+                    boolean away = card != null && card.away();
                     // Sur les notifications ou l'agenda, monter et descendre fait défiler leur liste.
                     if (Math.abs(dy) > dp(14) && Math.abs(dy) > Math.abs(dx) * 1.5f) return !away;
                     // De côté : le lecteur glisse, même parti d'un bouton. Jamais parti de la barre de lecture.
-                    return page == 0 && (!card.on() || card.paging()) && Math.abs(dx) > dp(16) && Math.abs(dx) > Math.abs(dy) * 1.5f && (away || !onProgress());
+                    return page == 0 && card.paging() && Math.abs(dx) > dp(16) && Math.abs(dx) > Math.abs(dy) * 1.5f && (away || !onProgress());
                 }
                 return false;
             }
@@ -137,7 +137,6 @@ abstract class IslandViews extends IslandVolume {
         agenda = new AgendaView(ctx);
         if (lastAgenda != null) agenda.set(lastAgenda);
         notifs = new NotifsView(ctx);
-        pager = new SidePager(ctx, island, box, notifs.view, agenda.view);
         notifs.opened = agenda.opened = () -> setExpanded(false);
         drop = new DropZone(ctx, island, box);
         queueBox.setAlpha(0);
@@ -304,7 +303,7 @@ abstract class IslandViews extends IslandVolume {
                 // De côté, le lecteur suit le doigt : notifications à gauche, agenda à droite, dans la même bulle.
                 // Plusieurs aperçus : le glissé de côté les fait défiler, comme pour les notifications.
                 if (action == MotionEvent.ACTION_MOVE && !cardSliding && card.paging() && page == 0 && notif == null && !drop.on()
-                        && Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.5f && !onProgress()) {
+                        && Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.5f && (card.away() || !onProgress())) {
                     cardSliding = true;
                     card.begin(openW());
                 }
@@ -316,29 +315,15 @@ abstract class IslandViews extends IslandVolume {
                     }
                     return true;
                 }
-                if (action == MotionEvent.ACTION_MOVE && !sliding && page == 0 && notif == null && !drop.on() && !card.on() && !card.paging()
-                        && Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.5f && (pager.away() || !onProgress())) {
-                    sliding = true;
-                    notifs.refresh();
-                    pager.begin(openW(), boxHeight(), topPad() - dp(4));
-                }
-                if (sliding) {
-                    if (action == MotionEvent.ACTION_MOVE) pager.drag(dx);
-                    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                        sliding = false;
-                        pager.release(action == MotionEvent.ACTION_UP ? dx : 0);
-                    }
-                    return true;
-                }
                 if (action == MotionEvent.ACTION_UP) {
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
-                    if (vertical && dy > dp(36) && pagesOn() && page == 0 && !pager.away() && !drop.on() && !card.on()) setPage(1);   // vers le bas : « À suivre »
+                    if (vertical && dy > dp(36) && pagesOn() && page == 0 && !card.away() && !drop.on()) setPage(1);   // vers le bas : « À suivre »
                     else if (vertical && -dy > dp(36)) { if (page == 1) setPage(0); else setExpanded(false); }
                 }
                 return true;
             }
         });
-        card = new LiveCard(ctx, island, box, () -> last != null && !last.live && !last.file && !last.title.isEmpty(), () -> setExpanded(false), () -> { if (shown) setOpen(open); });
+        card = new LiveCard(ctx, island, box, notifs.view, agenda.view, notifs::refresh, () -> last != null && !last.live && !last.file && !last.title.isEmpty(), () -> setExpanded(false), () -> { if (shown) setOpen(open); });
         if (lastQueue != null) upNext.queue(lastQueue);
         setOpen(0);
     }

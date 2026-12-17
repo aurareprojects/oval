@@ -59,7 +59,6 @@ public class PhoneWatch extends NotificationListenerService {
             if (wifi != null && wifi == now) return;
             wifi = now;
             main.post(() -> {
-                lastBadge = "";
                 for (int delay : new int[]{0, 2500, 8000, 20000}) main.postDelayed(PhoneWatch.this::changed, delay);
             });
         }
@@ -429,6 +428,14 @@ public class PhoneWatch extends NotificationListenerService {
             for (String k : m.keySet()) b.append(' ').append(k.replace("android.media.metadata.", "")).append(',');
             b.append("\n");
         }
+        for (int source = 0; source < 2; source++) {
+            android.os.Bundle ex = source == 0 ? (st == null ? null : st.getExtras()) : c.getExtras();
+            b.append(source == 0 ? "Infos de l’état :" : "Infos de la session :");
+            if (ex == null) b.append(" aucune");
+            else for (String k : ex.keySet()) b.append(' ').append(k.replace("com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_", "")).append('=').append(String.valueOf(ex.get(k))).append(',');
+            b.append("\n");
+        }
+        b.append("Badge retenu : ").append(lastBadge.isEmpty() ? "aucun" : lastBadge).append("\n");
         List<MediaSession.QueueItem> q = c.getQueue();
         b.append("File : ").append(q == null ? "non fournie" : q.size() + " titres").append("\n");
         if (q != null) {

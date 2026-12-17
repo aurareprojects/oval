@@ -47,7 +47,7 @@ final class Live {
         String label() {
             if (when == 0) return text;
             long ms = System.currentTimeMillis();
-            return LiveRules.clock(down ? (when - ms + 999) / 1000 : (ms - when) / 1000);
+            return LiveRules.clock(down ? Math.max(when - ms, 0) / 1000 : (ms - when) / 1000);
         }
     }
 

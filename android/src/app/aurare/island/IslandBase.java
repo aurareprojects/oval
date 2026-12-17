@@ -203,7 +203,6 @@ abstract class IslandBase {
         }
     };
 
-    SidePager pager;
     boolean sliding, cardSliding;
 
     CoverSwap swap;

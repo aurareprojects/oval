@@ -82,7 +82,7 @@ abstract class IslandVolume extends IslandCards {
         if (last != null && last.live) return false;             // la pilule d'un appel ou d'un minuteur : le volume reste à Android
         if (!expanded) return open < 0.05f;
         // Ouvert sur le lecteur : la jauge prend la place de la qualité. Sur les notifs ou l'agenda, celle d'Android.
-        return open > 0.9f && inlineGauge != null && !pager.away() && !drop.on() && !card.on() && fileNow == null;
+        return open > 0.9f && inlineGauge != null && !card.away() && !drop.on() && fileNow == null;
     }
 
     void gauge(float level, boolean paused) {

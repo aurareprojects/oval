@@ -35,7 +35,7 @@ Dessins à la main : `GlyphDrawable`, `SearchGlyph`, `ChevronDrawable`.
 | Lecteurs du téléphone | `PhoneWatch` (qui joue, commandes), `PhoneQueue` (file, recherche, lancer, Apple Music et Deezer), `QueueStart`, `AlbumStart`, `LastPlayed`, `CoverFind`, `Output`, `MicWatch` |
 | Quelle source montrer | `SourceChooser` (règles pures, testées) |
 | Fichiers | `DropZone`, `Shake`, `FileSender`, `FileReceiver`, `FilePreview`, `ShareActivity`, `SendActivity` |
-| Notifications, agenda | `NotifCard`, `NotifsView`, `AgendaView`, `SidePager` |
+| Notifications, agenda | `NotifCard`, `NotifsView`, `AgendaView` ; les pages côte à côte (notifications, lecteur, agenda, activités) : `LiveCard` |
 | Appel, minuteur, torche… dans la pilule | `Live` (écoute), `LiveRules` (tri, testé), `LiveView` (dessin) ; inventaire : `docs/TELEPHONE.md` |
 | Petites vues | `BarsView`, `ProgressView`, `VolumeGauge`, `CoverSwap`, `LaunchShimmer`, `SearchSkeleton`, `Shine`, `Spring` |
 | Tailles, textes | `Tokens` (généré), `Type`, `Tr` |

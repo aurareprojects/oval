@@ -1,10 +1,10 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.87** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.89** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
-État au 17/12 au soir, 1.2.87 en ligne, **lots A et A bis faits**, suite = lots B, C, D à la suite (une version par lot, D1 en dernier et coupé par défaut). Une partie de B1 est déjà là (aperçus, `LiveCard`) : reste l'appel et l'enregistrement à essayer en vrai, l'intensité de la torche, et B2 avec Maps en vrai. Les quatre chantiers d'avant sont faits (Ableton 1.2.82, parité Apple Music / Deezer 1.2.83, rangement 1.2.84, téléphone dans l'îlot 1.2.85). Andy a essayé la torche : elle apparaît.
+État au 17/12 au soir, 1.2.89 en ligne (bandeau notifications ◂ lecteur ▸ agenda ▸ activités), **lots A et A bis faits**, suite = lots B, C, D à la suite (une version par lot, D1 en dernier et coupé par défaut). Une partie de B1 est déjà là (aperçus, `LiveCard`) : reste l'appel et l'enregistrement à essayer en vrai, l'intensité de la torche, et B2 avec Maps en vrai. Les quatre chantiers d'avant sont faits (Ableton 1.2.82, parité Apple Music / Deezer 1.2.83, rangement 1.2.84, téléphone dans l'îlot 1.2.85). Andy a essayé la torche : elle apparaît.
 
 **Suite : la liste d'Andy du 17/12 au soir, ci-dessous, à valider AVANT Spotify / Tidal / YouTube Music.** Sa raison : « si l'utilisation au quotidien bloque les gens sur leur interface Android, ça peut bloquer tout le reste ». Une version par lot, testée sur l'émulateur, publiée et poussée sans redemander. Il a un Samsung (One UI) : ce qui dépend de One UI ne se valide pas sur l'émulateur Pixel, le dire et lui donner le test à faire.
 
@@ -48,6 +48,12 @@ Dernière version : **1.2.87** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 Tester l'Android sans le téléphone : AVD `Pixel_10` (`~/Library/Android/sdk/emulator/emulator -avd Pixel_10 -port 5554 -no-window -no-audio`), activer `app.aurare.island/.IslandService` en accessibilité (le remettre à `null` puis l'activer après chaque install), `am start -n app.aurare.island/.MainActivity --es demo mac --ez playing true`, toucher en 540,72 pour ouvrir l'îlot, secousse par `adb emu sensor set acceleration 30:5:5`. Appel : `adb emu gsm call 5551234` puis `adb emu gsm accept 5551234`. Les builds de test patchés se restaurent avant de commiter.
 
 ## À tester par Andy
+
+1.2.89 (bandeau) :
+- [ ] Îlot ouvert : cloche (notifications) à gauche, lecteur au centre, agenda à droite ; avec un minuteur ou la torche, leur page vient après l'agenda. Chaque glissé suit le doigt, les pilules du bas s'étirent.
+- [ ] « Annuler » du minuteur en rouge ; torche : « Allumer » teinté, « Éteindre » plein.
+- [ ] Le chrono du minuteur n'a plus 1 s de retard sur celui de l'Horloge.
+- [ ] Lossless : Apple Music en 4G puis Wi-Fi, morceau suivant → le badge revient. Sinon : Mirror › Lecture › « Voir ce que permet l'app qui joue » et me copier le bloc « Infos de l'état / de la session ».
 
 1.2.88 (aperçus) :
 - [ ] Plusieurs choses en cours : glisser de côté suit le doigt, la bulle change de hauteur, les pilules en bas s'étirent.
