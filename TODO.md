@@ -4,7 +4,11 @@ Dernière version : **1.2.73** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 ## Où on en est : reprendre ici
 
-**Go d'Andy le 17/12 : attaquer tout ce qui reste (bugs et retours ci-dessous, puis « À faire », et la démo de /mirror dans `../site/TODO.md`).** Ordre proposé : file bloquée en première place, réglages de volume, Mix / Station et Album ; puis flicker, swipe et qualité sur Android ; puis le reste.
+État au 17/12 au soir, 1.2.73 en ligne, rien en cours. Dans l'ordre :
+1. Andy teste les cinq points de la 1.2.73 ci-dessous.
+2. **Titres épinglés** : maquette à lui montrer avant de coder.
+3. **Spotify**, puis Tidal et YouTube Music.
+4. Session à part : découper `Island.java` et `UpNext.java`, et les points restants de `docs/AUDIT.md`.
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
 1.2.73, dans cet ordre :
