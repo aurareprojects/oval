@@ -179,6 +179,7 @@ extension RemoteServer {
             t.badge = ["lossless", "hires", "atmos", "hifi"].contains(badge) ? badge : nil
             if let art = phoneArt, art.title == title { t.artwork = art.image }
             else if let old = model.phoneTrack { t.artwork = old.artwork; t.coverOf = old.title == title ? old.coverOf : (old.coverOf ?? old.title) }
+            t.tint = t.artwork?.tint      // sans ça, les barres du Mac restaient blanches pour un morceau du téléphone
             model.phoneTrack = t
         case "phone_volume":
             guard phoneShown == id, model.showsPhone, let value = message["value"] as? Double, value.isFinite else { return }
@@ -195,6 +196,7 @@ extension RemoteServer {
             phoneArt = (title, image)
             if phoneShown == id, model.phoneTrack?.title == title {
                 model.phoneTrack?.artwork = image
+                model.phoneTrack?.tint = image.tint
                 model.phoneTrack?.coverOf = nil
             }
         case "phone_queue_state":
