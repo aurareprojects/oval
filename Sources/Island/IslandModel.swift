@@ -251,6 +251,7 @@ final class IslandModel: ObservableObject {
     /// Le morceau du téléphone, pochette comprise. Il reste là en pause, jusqu'à ce que le Mac rejoue.
     @Published var phoneTrack: NowPlaying? {
         didSet {
+            if oldValue?.isPlaying != nil, phoneTrack == nil, track?.isPlaying != true { phoneLostAt = Date() }
             if !Parts.on, let phoneTrack { noteHeard(phoneTrack.title, phoneTrack.artist) }
             // On change d'appareil : la liste n'est plus la même. Même appareil, autre titre : elle se relit.
             if (oldValue == nil) != (phoneTrack == nil) {
@@ -272,10 +273,16 @@ final class IslandModel: ObservableObject {
     var showsPhone: Bool { track?.isPlaying != true && phoneTrack != nil }
     /// Posé par le serveur : un bouton du lecteur, pour le téléphone.
     var phoneCommand: ((String, Double) -> Void)?
+    var phoneLostAt: Date?
 
     /// Les boutons du lecteur visent l'appareil montré.
     func playerToggle() {
-        guard showsPhone else { return togglePlay() }
+        guard showsPhone else {
+            // Le lecteur du téléphone vient de disparaître sous la souris (un message vocal mis en pause) :
+            // ce clic lui était destiné, il ne doit pas lancer la musique du Mac.
+            if track?.isPlaying != true, let lost = phoneLostAt, Date().timeIntervalSince(lost) < 4 { return }
+            return togglePlay()
+        }
         if let t = phoneTrack { phoneTrack?.position = t.position(at: Date()); phoneTrack?.updatedAt = Date(); phoneTrack?.isPlaying.toggle() }
         phoneCommand?("toggle", 0)
     }

@@ -188,6 +188,7 @@ final class Island {
             toldPosition = now == null ? 0 : now.now();
             toldAt = t;
             try {
+            if (now != null) appToMac = now.app;
                 RemoteService.sendMac("phone_state", new JSONObject().put("playing", now != null && now.playing)
                         .put("title", now == null ? "" : now.title).put("artist", now == null ? "" : now.artist)
                         .put("position", toldPosition / 1000.0).put("duration", now == null ? 0 : now.duration / 1000.0)
@@ -260,12 +261,15 @@ final class Island {
     void macAsks(String action, double value) {
         if (action.equals("seek")) {
             android.media.session.MediaController c = PhoneWatch.phoneController();
-            if (c != null) c.getTransportControls().seekTo((long) (value * 1000));
+            if (c != null && (appToMac.isEmpty() || appToMac.equals(c.getPackageName()))) c.getTransportControls().seekTo((long) (value * 1000));
         } else if (action.equals("toggle") || action.equals("next") || action.equals("previous")) {
             Now now = PhoneWatch.phoneNow();
-            PhoneWatch.control(ctx, action, now != null && now.playing);
+            PhoneWatch.control(ctx, appToMac, action, now != null && now.playing && now.app.equals(appToMac.isEmpty() ? now.app : appToMac));
         }
     }
+
+    /** L'app du téléphone que le Mac est en train de montrer : ses boutons ne visent qu'elle. */
+    private String appToMac = "";
 
     void lookChanged(JSONObject look) {
         if (look == null) return;
@@ -1648,7 +1652,7 @@ final class Island {
     /** Le titre du téléphone continue sur le Mac, à la même seconde ; le téléphone se met en pause. */
     private void toMac(Now now) {
         if (!RemoteService.linked()) { toast(Tr.t("Ordinateur injoignable")); return; }     // sinon on se tairait pour rien
-        if (now.playing) PhoneWatch.control(ctx, "toggle", true);     // se taire d'abord : un seul appareil par compte
+        if (now.playing) PhoneWatch.control(ctx, "", "toggle", true);     // se taire d'abord : un seul appareil par compte
         try {
             RemoteService.sendMac("handoff_to_mac", new JSONObject().put("title", now.title).put("artist", now.artist)
                     .put("position", now.now() / 1000.0).put("app", PhoneQueue.DEEZER.equals(now.app) ? "deezer" : "apple"));
@@ -1794,7 +1798,7 @@ final class Island {
             return;
         }
         if (action.equals("favorite") && now.favorite != null) { now.favorite = !now.favorite; draw(now); }
-        PhoneWatch.control(ctx, action, wasPlaying);
+        PhoneWatch.control(ctx, now.app, action, wasPlaying);
         if (action.equals("shuffle") || action.equals("repeat")) phoneChanged();   // l'état supposé a changé
         // Le shuffle refait l'ordre de « À suivre » : on relit la liste du téléphone un instant après.
         if (action.equals("shuffle")) for (int d : new int[]{1000, 2500}) main.postDelayed(() -> { if (shown && last != null && !last.mac) feedPhoneQueue(true); }, d);

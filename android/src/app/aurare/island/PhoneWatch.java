@@ -148,8 +148,11 @@ public class PhoneWatch extends NotificationListenerService {
      * (certaines ne le font pas), on lui envoie la touche média, comme un casque. Un refus est noté dans les
      * réglages de Mirror (sous « Mises à jour »).
      */
-    static void control(android.content.Context ctx, String action, boolean playing) {
-        MediaController c = phoneController();
+    static void control(android.content.Context ctx, String app, String action, boolean playing) {
+        // Le bouton vise l'app qu'on voyait. Si elle a fermé son lecteur (un message vocal mis en pause, par exemple),
+        // on ne fait rien : « lecture » partait sinon vers l'app suivante, et relançait Apple Music.
+        boolean named = app != null && !app.isEmpty();
+        MediaController c = named ? controllerFor(app) : phoneController();
         if (c == null) return;
         try {
             PlaybackState st = c.getPlaybackState();
@@ -191,7 +194,7 @@ public class PhoneWatch extends NotificationListenerService {
             final long beforeActions = actions;
             final int sysKey = key;
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                MediaController now = phoneController();
+                MediaController now = controllerFor(pkg);
                 boolean moved;
                 if (now == null) moved = true;
                 else if (action.equals("toggle")) {

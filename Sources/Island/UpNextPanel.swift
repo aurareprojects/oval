@@ -44,7 +44,10 @@ struct UpNextPanel: View {
             ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 if !past.isEmpty {
+                    // Le titre de section reste collé en haut, jusqu'à ce que « À suivre » le pousse.
                     header(tr("Précédemment"))
+                        .frame(maxWidth: .infinity, alignment: .leading).background(Color.black)
+                        .offset(y: min(max(scroll, 0), home - Tokens.sectionHeight)).zIndex(5)
                     ForEach(past, id: \.key) { item in HistoryRow(model: model, item: item) }
                 }
                 Color.clear.frame(height: 0).id("home")
@@ -53,6 +56,8 @@ struct UpNextPanel: View {
                     Spacer()
                     if !searching, model.canShowQueue, rows.contains(where: model.isMarked) { ClearQueue { model.queueClear() }.padding(.trailing, Self.rowPad) }
                 }
+                .background(Color.black)
+                .offset(y: max(0, scroll - home)).zIndex(5)
                 ZStack(alignment: .topLeading) {
                     if waiting {
                         SearchLoading().background(Color.black).zIndex(2)
@@ -73,7 +78,7 @@ struct UpNextPanel: View {
                 }
                 .frame(height: block - Tokens.sectionHeight, alignment: .topLeading)
             }
-            .background(ScrollSpy { model.queueScroll = $0 })
+            .background(ScrollSpy(detent: home) { model.queueScroll = $0 })
                         }
             .coordinateSpace(name: "upnext")
             .onAppear { DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } }
@@ -85,7 +90,8 @@ struct UpNextPanel: View {
             .overlay(alignment: .top) {
                 LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: Tokens.fadeTop).allowsHitTesting(false)
-                    .opacity(atTop || atHome ? 0 : 1)
+                    .opacity(atTop || (scroll > home - 2 && scroll < home + 3) ? 0 : 1)
+                    .padding(.top, Tokens.sectionHeight)      // sous le titre de section, qui reste collé
             }
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
@@ -171,14 +177,22 @@ private struct ClearQueue: View {
 
 /// Lit le défilement réel de la liste (la vue AppKit qui défile) : sûr, contrairement aux préférences.
 private struct ScrollSpy: NSViewRepresentable {
+    /// « À suivre » : un défilement parti d'en dessous s'y arrête ; il faut un second geste pour entrer dans l'historique.
+    var detent: CGFloat = 0
     let changed: (CGFloat) -> Void
 
     func makeNSView(context: Context) -> NSView { Spy(changed) }
-    func updateNSView(_ view: NSView, context: Context) { (view as? Spy)?.changed = changed }
+    func updateNSView(_ view: NSView, context: Context) {
+        (view as? Spy)?.changed = changed
+        (view as? Spy)?.detent = detent
+    }
 
     final class Spy: NSView {
         var changed: (CGFloat) -> Void
+        var detent: CGFloat = 0
+        private var floor: CGFloat?
         private var observer: NSObjectProtocol?
+        private var live: [NSObjectProtocol] = []
         init(_ changed: @escaping (CGFloat) -> Void) { self.changed = changed; super.init(frame: .zero) }
         required init?(coder: NSCoder) { nil }
 
@@ -189,10 +203,26 @@ private struct ScrollSpy: NSViewRepresentable {
             observer = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
                                                               object: scroll.contentView, queue: .main) { [weak self, weak scroll] _ in
                 guard let scroll else { return }
-                self?.changed(scroll.contentView.bounds.origin.y)
+                let clip = scroll.contentView
+                if let floor = self?.floor, clip.bounds.origin.y < floor {
+                    clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: floor))
+                    scroll.reflectScrolledClipView(clip)
+                }
+                self?.changed(clip.bounds.origin.y)
             }
+            live.forEach(NotificationCenter.default.removeObserver)
+            live = [
+                NotificationCenter.default.addObserver(forName: NSScrollView.willStartLiveScrollNotification, object: scroll, queue: .main) { [weak self, weak scroll] _ in
+                    guard let self, let scroll else { return }
+                    floor = detent > 0 && scroll.contentView.bounds.origin.y > detent + 2 ? detent : nil
+                },
+                NotificationCenter.default.addObserver(forName: NSScrollView.didEndLiveScrollNotification, object: scroll, queue: .main) { [weak self] _ in self?.floor = nil },
+            ]
         }
-        deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+        deinit {
+            live.forEach(NotificationCenter.default.removeObserver)
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+        }
     }
 }
 

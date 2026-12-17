@@ -125,6 +125,7 @@ final class UpNext {
         title.setText(Tr.t(Tokens.QUEUE_TITLE));
         head = new FrameLayout(ctx);
         head.setPadding(dp(8), 0, dp(8), 0);
+        pin(head);
         head.addView(title, new FrameLayout.LayoutParams(-1, -1));
         empties = new TextView(ctx);
         empties.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tokens.SECTION);
@@ -193,7 +194,20 @@ final class UpNext {
         fl.bottomMargin = dp(Tokens.FIELD_GAP);
         view.addView(fieldBox, fl);
 
-        scroll = new ScrollView(ctx);
+        scroll = new ScrollView(ctx) {
+            // « À suivre » : un défilement parti d'en dessous s'y arrête ; il faut un second geste pour entrer dans l'historique.
+            private int floor;
+
+            @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) floor = home() > 0 && getScrollY() > home() + dp(2) ? home() : 0;
+                return super.dispatchTouchEvent(e);
+            }
+
+            @Override protected boolean overScrollBy(int dx, int dy, int x, int y, int rx, int ry, int mx, int my, boolean touch) {
+                if (floor > 0 && dy < 0 && y + dy < floor) dy = Math.min(0, floor - y);
+                return super.overScrollBy(dx, dy, x, y, rx, ry, mx, my, touch);
+            }
+        };
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         rows = new LinearLayout(ctx);
@@ -212,7 +226,9 @@ final class UpNext {
         listBox.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         fadeTop = fade(true);
         fadeBottom = fade(false);
-        listBox.addView(fadeTop, new FrameLayout.LayoutParams(-1, dp(Tokens.FADE_TOP), Gravity.TOP));
+        FrameLayout.LayoutParams ft = new FrameLayout.LayoutParams(-1, dp(Tokens.FADE_TOP), Gravity.TOP);
+        ft.topMargin = dp(Tokens.SECTION_HEIGHT);      // sous le titre de section, qui reste collé
+        listBox.addView(fadeTop, ft);
         listBox.addView(fadeBottom, new FrameLayout.LayoutParams(-1, dp(Tokens.FADE_BOTTOM), Gravity.BOTTOM));
         // « Revenir en haut » : un rond gris avec un chevron, comme sur le Mac, quand la liste a défilé.
         toTop = new ImageView(ctx);
@@ -260,12 +276,21 @@ final class UpNext {
         return v;
     }
 
+    /** Un titre de section qui reste collé en haut de la liste : opaque, et dessiné par-dessus les lignes. */
+    private void pin(View header) {
+        header.setBackgroundColor(Color.BLACK);
+        header.setTranslationZ(dp(12));
+        header.setOutlineProvider(null);
+    }
+
     /** Opacité des dégradés selon l'endroit où la liste a défilé (pleine à 20 dp du bord). */
     private void fades() {
         View content = scroll.getChildAt(0);
         int max = Math.max(content.getHeight() - scroll.getHeight(), 0), y = scroll.getScrollY(), away = Math.abs(y - home());
         float edge = dp(20);
         fadeTop.setAlpha(Math.min(Math.min(y, away) / edge, 1f));
+        head.setTranslationY(Math.max(0, y - home()));
+        if (home() > 0) past.getChildAt(0).setTranslationY(Math.min(y, home() - dp(Tokens.SECTION_HEIGHT)));
         fadeBottom.setAlpha(Math.min(Math.max(max - y, 0) / edge, 1f));
         float top = Math.min(away / edge, 1f);
         toTop.setRotation(y < home() ? 180 : 0);
@@ -382,6 +407,7 @@ final class UpNext {
             label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             label.setGravity(Gravity.CENTER_VERTICAL);
             label.setPadding(dp(8), 0, dp(8), 0);
+            pin(label);
             past.addView(label, new LinearLayout.LayoutParams(-1, dp(Tokens.SECTION_HEIGHT)));
             for (Song s : history) past.addView(pastRow(s), new LinearLayout.LayoutParams(-1, dp(ROW)));
         }

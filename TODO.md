@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.57** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.58** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -10,6 +10,8 @@ Dernière version : **1.2.57** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec Apple Music, plus de « On this phone », « Lossless » dès le début, icône devant la qualité.
 - [ ] Notif d'un message : sur le Mac, ouvrir la ligne d'une notif du téléphone → bouton « Ouvrir dans WhatsApp » (seulement si l'app du même nom est installée) ; sur le téléphone, toucher une notif venue du Mac → ouvre l'app du même nom. (1.2.56)
 - [ ] « AirDrop », jamais essayé de bout en bout : téléphone → Mac (Partager → Mirror, le fichier arrive dans Téléchargements), bouton « Ouvrir » sur le téléphone, Mac → téléphone en glissant sur la pilule.
+- [ ] « À suivre » reste collé en haut quand on scrolle ; en remontant ça s'aimante sur « À suivre », le geste d'après entre dans « Précédemment », qui se colle en haut à son tour. Vu sur l'émulateur, pas essayé sur le Mac au trackpad. (1.2.58)
+- [ ] Vocal Beeper qui joue sur le téléphone : pause puis lecture depuis le Mac ne doit plus lancer Apple Music (le bouton ne vise que l'app affichée ; si elle a fermé son lecteur, rien ne part). Pas reproduit en vrai. (1.2.58)
 - [ ] Recherche : les albums en cartes carrées en première ligne, défilables de côté, ▶ pour lancer. Et la recherche doit être aussi rapide qu'avant les albums. (1.2.57)
 - [ ] Lancer un mix ou un album : le titre et l'artiste du player laissent place à une lumière irisée le temps que ça charge. (1.2.57)
 - [ ] Historique : écouter deux ou trois titres (15 s minimum chacun), ouvrir la liste et remonter → « Précédemment ». Toucher un titre le rejoue, « + » le remet dans la file. Vu en images, la relecture pas essayée en vrai. (1.2.57)
@@ -29,6 +31,8 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - [ ] **Volume, îlot ouvert** : la barre Android passe encore derrière, puis devant, et en partant repasse derrière avant de glisser. Elle doit être devant du début à la fin. (17/12)
 - [ ] **Envoyer au Mac depuis l'îlot** : secouer le téléphone, îlot ouvert (même sur le player) → zone d'envoi avec un « + », puis Galerie ou Fichiers. (17/12)
 - [ ] **HiFi Deezer** : Deezer l'écrit sur la pochette de son lecteur et dans « Sortie audio » (« Haute fidélité - Wi-Fi ») : le lire là. (17/12)
+
+- [ ] **Titres épinglés** : une troisième section dans la liste, avec « Précédemment » et « À suivre » : « Épinglés », les titres qu'on a envie de rejouer souvent en ce moment, quelle que soit la plateforme. Le geste pour épingler est à trouver (les balayages sont déjà chargés) : faire une maquette et la montrer à Andy avant de coder. (17/12)
 
 ### À faire
 1. **Deezer sur le téléphone : pas de « HiFi »**, seulement le cœur Deezer, et rien non plus sur le Mac quand ça joue sur le téléphone. Cause : `PhoneWatch.badge()` ne lit la qualité que d'Apple Music, Deezer ne la publie pas dans sa session média. Chercher une autre source (réglages ou notification de Deezer, Accessibilité, qualité du Deezer du Mac). (17/12) Deezer ne le donne ni dans sa session ni dans sa notification : il faut voir si « HiFi » est écrit sur l'écran de son lecteur (capture d'Andy), sinon ce n'est pas lisible.
