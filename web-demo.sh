@@ -6,8 +6,8 @@
 # Les pochettes viennent du dossier ASSETS, gardé hors de ce dépôt public.
 set -e
 cd "$(dirname "$0")"
-SITE="${SITE:-$(cd ../raw && pwd)}"
-ASSETS="${ASSETS:-$SITE/.workbench/mirror-page/assets}"
+SITE="${SITE:-$(cd ../site && pwd)}"
+ASSETS="${ASSETS:-$(cd ../raw && pwd)/.workbench/mirror-page/assets}"
 [ -d "$ASSETS" ] || { echo "Dossier des images introuvable : $ASSETS"; exit 1; }
 swift build -c release
 TMP="$(mktemp -d)"
