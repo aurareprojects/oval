@@ -526,12 +526,18 @@ final class UpNext {
             remove(s);
         });
         row.setOnTouchListener(new View.OnTouchListener() {
-            float sx, sy, base;
+            float sx, sy, base, need;
             boolean swiping, armed;
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         sx = e.getRawX(); sy = e.getRawY(); base = row.getTranslationX(); swiping = false;
+                        // Combien tirer au-delà des boutons pour « En premier » : 82 dp, ou moins si le bord de l'écran
+                        // arrive avant (au trackpad du Mac il n'y a pas de bord ; ici, parti du titre, c'était impossible).
+                        int[] at = new int[2];
+                        holder.getLocationOnScreen(at);
+                        float room = at[0] + holder.getWidth() - sx - dp(28) - (dp(reach) - base);
+                        need = Math.min(dp(82), Math.max(dp(28), room));
                         return true;
                     case MotionEvent.ACTION_MOVE: {
                         float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
@@ -550,7 +556,7 @@ final class UpNext {
                             // Au-delà des boutons, la ligne suit encore un peu, de moins en moins : l'élastique.
                             if (x > open) {
                                 // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
-                                float over = x - open;
+                                float over = (x - open) * dp(82) / need;
                                 boolean armable = result || (!queue.isEmpty() && !queue.get(0).key.equals(s.key));
                                 if (!armable) x = open + dp(26) * over / (over + dp(70));
                                 else if (over <= dp(84)) x = open + over * 0.7f;

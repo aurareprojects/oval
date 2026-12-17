@@ -85,6 +85,8 @@ public class PhoneWatch extends NotificationListenerService {
                         changed();
                     }
                     @Override public void onMetadataChanged(MediaMetadata metadata) { PhoneQueue.changed(controller); changed(); }
+                    // Apple Music écrit la qualité ici, parfois après coup et sans autre nouvelle.
+                    @Override public void onExtrasChanged(android.os.Bundle extras) { changed(); }
                     @Override public void onQueueChanged(List<MediaSession.QueueItem> queue) { PhoneQueue.changed(controller); changed(); }
                 };
                 controller.registerCallback(callback, main);
@@ -379,18 +381,23 @@ public class PhoneWatch extends NotificationListenerService {
     }
 
     /** La qualité en cours, lue dans ce que l'app publie. Apple Music donne son codec ; Deezer ne dit rien. */
+    /** La dernière qualité lue : montrée tant que l'app n'a pas encore dit celle du nouveau titre. */
+    private static String lastBadge = "";
+
     private static String badge(MediaController c) {
         PlaybackState state = c.getPlaybackState();
         android.os.Bundle extras = state == null || state.getExtras() == null ? c.getExtras() : state.getExtras();
-        if (extras == null || !PhoneQueue.APPLE.equals(c.getPackageName())) return "";
+        if (!PhoneQueue.APPLE.equals(c.getPackageName())) return "";
+        if (extras == null) return lastBadge;
         String key = "com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_PLAYBACK_FORMAT_";
         try {
             String codec = (extras.getString(key + "CODEC_MIME_TYPE", "") + " " + extras.getString(key + "CODECS", "")).toLowerCase();
-            if (codec.contains("alac")) return extras.getInt(key + "SAMPLE_RATE") > 48000 ? "hires" : "lossless";
-            if (codec.contains("eac3") || codec.contains("ec-3") || codec.contains("ec+3")) return "atmos";
+            if (codec.trim().isEmpty()) return lastBadge;
+            if (codec.contains("alac")) return lastBadge = extras.getInt(key + "SAMPLE_RATE") > 48000 ? "hires" : "lossless";
+            if (codec.contains("eac3") || codec.contains("ec-3") || codec.contains("ec+3")) return lastBadge = "atmos";
         } catch (RuntimeException ignored) {
         }
-        return "";
+        return lastBadge = "";
     }
 
     /** `null` : rien sur le téléphone. */

@@ -163,6 +163,10 @@ struct SourceRow: View {
                 // Qualité (le logo officiel d'Apple Music) à gauche, sortie du son à droite, qu'on change d'un clic.
                 if let badge = track.badge {
                     HStack(spacing: 4) {
+                        // L'icône de l'app qui joue, toujours devant la qualité (comme sur le téléphone).
+                        if let icon = AppIcons.of(track.bundleID) {
+                            Image(nsImage: icon).resizable().frame(width: 14, height: 14).padding(.trailing, 1)
+                        }
                         QualityBadge(kind: badge)
                         if badge != "hifi" && !badge.hasPrefix("kbps:") {      // Deezer : le cadre « HiFi » suffit
                         Text(badge == "hires" ? "Hi-Res Lossless" : badge == "atmos" ? "Dolby Atmos" : "Lossless")

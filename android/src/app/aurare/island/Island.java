@@ -50,6 +50,7 @@ final class Island {
     private ImageView pillArt, art, star;
     private BarsView pillBars, bars;
     private TextView title, artist, tag, left, right, handoffB;
+    private ImageView tagIcon;
     private ImageView deviceB;          // « sur quel appareil », ancré à droite des commandes
     private View deviceMenu;            // son menu, quand il est ouvert
     private ProgressView progress;
@@ -530,16 +531,10 @@ final class Island {
                 }
             }
         }
-        if (icon != null) {
-            Drawable copy = icon.getConstantState() == null ? icon : icon.getConstantState().newDrawable().mutate();
-            copy.setBounds(0, 0, dp(14), dp(14));
-            tag.setCompoundDrawablesRelative(copy, null, null, null);
-            tag.setCompoundDrawablePadding(dp(5));
-            tag.setPadding(0, dp(1), dp(8), dp(2));
-        } else {
-            tag.setCompoundDrawablesRelative(null, null, null, null);
-            tag.setPadding(0, dp(1), dp(8), dp(2));
-        }
+        tagIcon.setVisibility(icon == null || now.file ? View.GONE : View.VISIBLE);
+        if (icon != null) tagIcon.setImageDrawable(icon.getConstantState() == null ? icon : icon.getConstantState().newDrawable().mutate());
+        tag.setCompoundDrawablesRelative(null, null, null, null);
+        tag.setPadding(0, dp(1), dp(8), dp(2));
     }
 
     /** Volet des notifications ouvert : l'îlot s'efface (et ne reçoit plus les touchers) puis revient. */
@@ -843,7 +838,15 @@ final class Island {
         // Étiquette de la source, et (quand ça joue sur le Mac) le bouton pour reprendre ici, sur le téléphone.
         LinearLayout tagRow = new LinearLayout(ctx);
         tagRow.setOrientation(LinearLayout.HORIZONTAL);
-        tagRow.addView(tag);
+        // L'icône de l'app qui joue, toujours devant la qualité (comme sur le Mac).
+        tagIcon = new ImageView(ctx);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(14), dp(14));
+        il.gravity = Gravity.CENTER_VERTICAL;
+        il.rightMargin = dp(5);
+        tagRow.addView(tagIcon, il);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gl.gravity = Gravity.CENTER_VERTICAL;
+        tagRow.addView(tag, gl);
         handoffB = label(11, Typeface.DEFAULT_BOLD, 0xFF000000);
         handoffB.setPadding(dp(8), dp(1), dp(8), dp(2));
         GradientDrawable chip2 = new GradientDrawable();

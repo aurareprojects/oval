@@ -1,11 +1,11 @@
 # Mirror : tout ce que fait l'app
 
-Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.48.
+Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.49.
 
 ## Sur le Mac
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
 - Fermé : pochette et barres audio. Au survol : le lecteur (lecture, pause, suivant, précédent, barre de temps, favori, mélange, répétition).
-- « Lecture depuis … » : la playlist, l'album ou le mix en cours. Qualité du son (Lossless, Hi-Res, Atmos, HiFi).
+- « Lecture depuis … » : la playlist, l'album ou le mix en cours. Qualité du son (Lossless, Hi-Res, Atmos, HiFi), avec l'icône de l'app qui joue devant.
 - Clic sur la pochette ou le titre : l'album ou la playlist dans l'app qui joue. Clic sur l'artiste : sa page.
 - « À suivre » : voir la file, jouer un titre, réordonner, chercher et ajouter, swipe pour supprimer, swipe jusqu'au bout pour remonter en haut, vider la file.
 - Pages de côté : calendrier du jour (clic sur un évènement : Calendrier), notifications.
