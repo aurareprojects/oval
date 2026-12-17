@@ -2,7 +2,7 @@
 // que sur le Mac. Blanc sur fond transparent, à teinter côté Android.
 import AppKit
 let names = ["shuffle", "backward.fill", "play.fill", "pause.fill", "forward.fill", "repeat", "repeat.1",
-             "star", "star.fill", "speaker.slash.fill", "speaker.wave.1.fill", "speaker.wave.2.fill", "speaker.wave.3.fill", "doc.on.doc", "music.note", "chevron.up"]
+             "star", "star.fill", "speaker.slash.fill", "speaker.wave.1.fill", "speaker.wave.2.fill", "speaker.wave.3.fill", "doc.on.doc", "music.note", "chevron.up", "mic.fill", "video.fill"]
 let out = CommandLine.arguments[1]
 for name in names {
     let config = NSImage.SymbolConfiguration(pointSize: 100, weight: .regular)

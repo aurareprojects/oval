@@ -97,7 +97,7 @@ abstract class IslandViews extends IslandVolume {
         pill.setOnClickListener(v -> {
             // La pilule montre un minuteur, un trajet, la torche… : l'îlot s'ouvre sur son aperçu. Sinon, sur le lecteur.
             Live.Item shownLive = liveItem;
-            if (shownLive != null && shownLive.kind != null) card.show(shownLive);
+            if (shownLive != null && shownLive.kind != null && shownLive.kind != LiveRules.Kind.MIC && shownLive.kind != LiveRules.Kind.CAMERA) card.show(shownLive);
             else if (last != null && last.live) return;
             if (expanded && open < 0.05f) expanded = false;     // état resté de travers : un toucher doit toujours ouvrir
             setExpanded(true);

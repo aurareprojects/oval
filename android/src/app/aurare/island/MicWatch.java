@@ -45,6 +45,7 @@ final class MicWatch {
             }
             if (now == on) return;
             on = now;
+            Live.mic(on);
             tell();
             main.removeCallbacks(pause);
             main.removeCallbacks(resume);

@@ -56,7 +56,8 @@ final class Live {
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final Map<String, Item> notes = new HashMap<>();      // par clé de notification
-    private static Item torch, hotspot, flash, work;
+    private static Item torch, hotspot, flash, work, mic, camera;
+    private static final java.util.Set<String> camerasBusy = new java.util.HashSet<>();
     private static long flashUntil;
     private static Context ctx;
     private static String torchId;
@@ -77,7 +78,9 @@ final class Live {
         Item best = null;
         for (Item i : notes.values()) if (best == null || i.kind.ordinal() < best.kind.ordinal() || (i.kind == best.kind && i.posted > best.posted)) best = i;
         if (best != null) return best;
-        return hotspot != null ? hotspot : torch;
+        if (hotspot != null) return hotspot;
+        Item privacy = find(LiveRules.Kind.MIC) != null ? find(LiveRules.Kind.MIC) : camera;
+        return privacy != null ? privacy : torch;
     }
 
     private static void changed() {
@@ -114,6 +117,12 @@ final class Live {
     static Item find(LiveRules.Kind kind) {
         if (kind == LiveRules.Kind.TORCH) return torch;
         if (kind == LiveRules.Kind.HOTSPOT) return hotspot;
+        if (kind == LiveRules.Kind.CAMERA) return camera;
+        if (kind == LiveRules.Kind.MIC) {
+            // Un appel ou un enregistrement se sert du micro : le dire en plus serait redondant.
+            for (Item i : notes.values()) if (i.kind == LiveRules.Kind.CALL || i.kind == LiveRules.Kind.RECORD) return null;
+            return mic;
+        }
         Item best = null;
         for (Item i : notes.values()) if (i.kind == kind && (best == null || i.posted > best.posted)) best = i;
         return best;
@@ -122,7 +131,7 @@ final class Live {
     /** Tout ce qui est en cours, dans l'ordre de priorité : les pages de l'aperçu. */
     static java.util.List<LiveRules.Kind> kinds() {
         java.util.List<LiveRules.Kind> out = new java.util.ArrayList<>();
-        for (LiveRules.Kind k : LiveRules.Kind.values()) if (find(k) != null) out.add(k);
+        for (LiveRules.Kind k : LiveRules.Kind.values()) if (k != LiveRules.Kind.MIC && k != LiveRules.Kind.CAMERA && find(k) != null) out.add(k);
         return out;
     }
 
@@ -145,6 +154,36 @@ final class Live {
         if (ctx == null || torchId == null || Build.VERSION.SDK_INT < 33) return;
         try { ctx.getSystemService(CameraManager.class).turnOnTorchWithStrengthLevel(torchId, Math.max(1, Math.min(level, torchSteps()))); } catch (Exception ignored) { }
     }
+
+    /** Une app du téléphone se sert (ou ne se sert plus) du micro : voir MicWatch. */
+    static void mic(boolean on) {
+        if (ctx == null) return;
+        if (!on) mic = null;
+        else if (mic == null) mic = privacy(LiveRules.Kind.MIC, "sym_mic_fill", ORANGE);
+        changed();
+    }
+
+    /** Micro et caméra : un simple témoin dans la pilule, sans page (un toucher ouvre le lecteur, comme sur iPhone). */
+    private static Item privacy(LiveRules.Kind kind, String icon, int color) {
+        Item i = new Item();
+        i.kind = kind;
+        i.icon = icon;
+        i.color = color;
+        i.posted = System.currentTimeMillis();
+        return i;
+    }
+
+    private static final CameraManager.AvailabilityCallback eye = new CameraManager.AvailabilityCallback() {
+        @Override public void onCameraUnavailable(String id) { camerasBusy.add(id); look(); }
+        @Override public void onCameraAvailable(String id) { camerasBusy.remove(id); look(); }
+
+        private void look() {
+            boolean on = !camerasBusy.isEmpty();
+            if (on == (camera != null)) return;
+            camera = on ? privacy(LiveRules.Kind.CAMERA, "sym_video_fill", GREEN) : null;
+            changed();
+        }
+    };
 
     static void setTorch(boolean on) {
         if (ctx == null || torchId == null) return;
@@ -344,6 +383,7 @@ final class Live {
         else ctx.registerReceiver(system, f);
         ctx.getSystemService(CameraManager.class).registerTorchCallback(lamp, main);
         ctx.getSystemService(AudioManager.class).registerAudioDeviceCallback(ears, main);
+        ctx.getSystemService(CameraManager.class).registerAvailabilityCallback(eye, main);
         PhoneWatch.scanLive();
     }
 
@@ -352,8 +392,10 @@ final class Live {
         try { ctx.unregisterReceiver(system); } catch (RuntimeException ignored) { }
         ctx.getSystemService(CameraManager.class).unregisterTorchCallback(lamp);
         ctx.getSystemService(AudioManager.class).unregisterAudioDeviceCallback(ears);
+        ctx.getSystemService(CameraManager.class).unregisterAvailabilityCallback(eye);
         ctx = null;
-        torch = hotspot = flash = work = null;
+        torch = hotspot = flash = work = mic = camera = null;
+        camerasBusy.clear();
         earsKnown = false;
         notes.clear();
     }

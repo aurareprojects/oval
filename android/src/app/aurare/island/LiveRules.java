@@ -8,7 +8,7 @@ final class LiveRules {
     private LiveRules() { }
 
     /** Dans l'ordre de priorité : si deux choses sont en cours, la première de la liste est montrée. */
-    enum Kind { CALL, ALARM, TIMER, STOPWATCH, RECORD, NAVIGATION, HOTSPOT, TORCH }
+    enum Kind { CALL, ALARM, TIMER, STOPWATCH, RECORD, NAVIGATION, HOTSPOT, MIC, CAMERA, TORCH }
 
     /**
      * À quoi correspond une notification, d'après ce qu'elle déclare. `null` : rien pour l'îlot.
