@@ -168,7 +168,7 @@ public class IslandService extends AccessibilityService {
                 }
             }
             if (root != null) root.recycle();
-            main.postDelayed(this, 4000);
+            main.postDelayed(this, 1500);
         }
     };
 
@@ -179,7 +179,11 @@ public class IslandService extends AccessibilityService {
         if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui")) return;
         boolean player = pkg.equals(PhoneQueue.APPLE) || pkg.equals(PhoneQueue.DEEZER);
         if (!player) { frontPlayer = ""; main.removeCallbacks(readQuality); return; }
-        if (pkg.equals(frontPlayer)) return;
+        if (pkg.equals(frontPlayer)) {
+            // Une feuille qui s'ouvre dans Deezer (« Sortie audio ») : la qualité y est écrite, parfois deux secondes seulement.
+            if (pkg.equals(PhoneQueue.DEEZER)) { main.removeCallbacks(readQuality); main.postDelayed(readQuality, 350); }
+            return;
+        }
         frontPlayer = pkg;
         main.removeCallbacks(readQuality);
         if (pkg.equals(PhoneQueue.DEEZER)) main.postDelayed(readQuality, 1500);

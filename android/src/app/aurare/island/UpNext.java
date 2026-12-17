@@ -291,6 +291,9 @@ final class UpNext {
         fadeTop.setAlpha(Math.min(Math.min(y, away) / edge, 1f));
         head.setTranslationY(Math.max(0, y - home()));
         if (home() > 0) past.getChildAt(0).setTranslationY(Math.min(y, home() - dp(Tokens.SECTION_HEIGHT)));
+        // « À suivre » qui monte vers son titre collé passe devant le dégradé : celui-ci s'arrête à lui.
+        int room = y < home() ? Math.max(0, home() - y - dp(Tokens.SECTION_HEIGHT)) : dp(Tokens.FADE_TOP);
+        fadeTop.setClipBounds(new android.graphics.Rect(0, 0, scroll.getWidth(), Math.min(room, dp(Tokens.FADE_TOP))));
         fadeBottom.setAlpha(Math.min(Math.max(max - y, 0) / edge, 1f));
         float top = Math.min(away / edge, 1f);
         toTop.setRotation(y < home() ? 180 : 0);

@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.60** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.61** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -49,3 +49,7 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - Toute modif d'interface : Mac **et** Android. Protocole : `PROTOCOL.md` avant le code.
 - Sauvegarder le certificat local « Island (signature locale) » et `android.keystore` / `android.pass` (`~/Library/Application Support/Island/`).
 - Ne jamais appeler `MRMediaRemoteSetOverriddenNowPlayingApplication`.
+
+
+## Idée notée (Andy, 17/12), ne pas commencer sans son go
+- [ ] **Mirror hors du même Wi-Fi** (téléphone en 4G, Mac en Wi-Fi) : en Wi-Fi rien ne change ; sinon les deux apps passent par un petit relais Cloudflare (Workers + Durable Objects), chiffré de bout en bout avec la clé de l'appairage actuel, sans compte Google. Photos et fichiers en Wi-Fi seulement au début. **Condition d'Andy : aucun coût sans qu'il le sache** : plan gratuit sans carte bancaire (la limite coupe, elle ne facture pas), passage au payant seulement sur sa décision.

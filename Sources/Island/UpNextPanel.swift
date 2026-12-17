@@ -91,6 +91,8 @@ struct UpNextPanel: View {
                 LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: Tokens.fadeTop).allowsHitTesting(false)
                     .opacity(atTop || (scroll > home - 2 && scroll < home + 3) ? 0 : 1)
+                    // « À suivre » qui monte vers son titre collé passe devant le dégradé : celui-ci s'arrête à lui.
+                    .mask(alignment: .top) { Rectangle().frame(height: scroll < home ? min(max(home - scroll - Tokens.sectionHeight, 0), Tokens.fadeTop) : Tokens.fadeTop) }
                     .padding(.top, Tokens.sectionHeight)      // sous le titre de section, qui reste collé
             }
             .overlay(alignment: .bottom) {
