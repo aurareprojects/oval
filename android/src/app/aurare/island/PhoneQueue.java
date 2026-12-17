@@ -352,8 +352,23 @@ final class PhoneQueue {
                 for (JSONObject o : songs) ids.add(o.optString("trackId"));
             }
             if (!album) { ids.remove(id); ids.add(0, id); }
+            else {
+                List<String> from = AlbumStart.from(ids, id);
+                // Un single, ou le dernier titre de l'album : rien ne suivrait. D'autres titres de l'artiste derrière, comme sur le Mac.
+                JSONArray more = from.size() == 1 && song != null ? results("lookup?entity=song&limit=30&id=" + song.optLong("artistId")) : null;
+                List<String> extra = new ArrayList<>();
+                for (int i = 0; more != null && i < more.length(); i++) {
+                    JSONObject o = more.optJSONObject(i);
+                    if (!"track".equals(o.optString("wrapperType")) || !"song".equals(o.optString("kind"))) continue;
+                    if (!ids.contains(o.optString("trackId")) && !sameTitle(o.optString("trackName"), song.optString("trackName"))) extra.add(o.optString("trackId"));
+                }
+                Collections.shuffle(extra);
+                from.addAll(extra.subList(0, Math.min(20, extra.size())));
+                ids = from;
+            }
             if (ids.isEmpty()) ids.add(id);
-            main.post(() -> add(c, ids.toArray(new String[0]), AFTER_CURRENT, () -> {
+            final String[] all = ids.toArray(new String[0]);
+            main.post(() -> add(c, all, AFTER_CURRENT, () -> {
                 c.getTransportControls().skipToNext();
                 c.getTransportControls().play();
             }));
@@ -555,8 +570,35 @@ final class PhoneQueue {
             else id = from.track != null ? from.track : deezerTrack(from.title, from.artist, "id");
             if (id == null || id.isEmpty()) return;
             Uri uri = Uri.parse(album ? "https://www.deezer.com/album/" + id + "?autoplay=true" : "https://www.deezer.com/track/" + id);
-            main.post(() -> c.getTransportControls().playFromUri(uri, null));
+            String[] info = deezerFound.get(key);
+            String wanted = !album ? null : from != null ? from.title : info == null ? null : info[0];
+            main.post(() -> {
+                List<Long> before = idsOf(c);
+                int mine = ++launches;
+                c.getTransportControls().playFromUri(uri, null);
+                if (wanted != null) startAt(c, mine, before, wanted, 0);
+            });
         });
+    }
+
+    private static int launches;
+
+    /** Deezer ouvre un album à sa première piste : dès que sa file est arrivée, on saute sur le titre demandé. */
+    private static void startAt(MediaController c, int mine, List<Long> before, String title, int tries) {
+        main.postDelayed(() -> {
+            if (mine != launches || order != null) return;          // autre chose a été demandé depuis
+            List<MediaSession.QueueItem> queue = c.getQueue();
+            // Tant que c'est l'ancienne file, on attend (sauf si c'était déjà cet album, après 4 s).
+            boolean fresh = !idsOf(c).equals(before) || tries >= 8;
+            if (fresh && queue != null) for (MediaSession.QueueItem item : queue) {
+                if (!sameTitle(String.valueOf(item.getDescription().getTitle()), title)) continue;
+                android.media.MediaMetadata meta = c.getMetadata();
+                if (meta == null || !sameTitle(meta.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), title))
+                    c.getTransportControls().skipToQueueItem(item.getQueueId());
+                return;
+            }
+            if (tries < 20) startAt(c, mine, before, title, tries + 1);
+        }, 500);
     }
 
     /** Ce qu'on sait des résultats de recherche : numéro du morceau → titre, artiste, pochette, numéro de l'album. */
@@ -613,16 +655,22 @@ final class PhoneQueue {
         });
     }
 
-    /** Retrouve un titre de la file chez Deezer : le numéro du morceau (`"id"`) ou de son album (`"album"`). */
+    /**
+     * Retrouve un titre de la file chez Deezer : le numéro du morceau (`"id"`) ou de son album (`"album"`).
+     * Le titre exact d'abord, puis le même titre sans ses parenthèses ; toujours du même artiste.
+     * Rien de tel : `null`. Mieux vaut ne rien lancer qu'une autre chanson (« Aerodynamic » ramène « Aerodynamite »).
+     */
     private static String deezerTrack(String title, String artist, String what) {
         JSONArray rows = fetch("https://api.deezer.com/search?limit=15&q=" + Uri.encode(title + " " + artist), "data");
-        // Le premier résultat n'est pas toujours le bon (« Aerodynamic » ramène « Aerodynamite ») : le titre exact d'abord.
-        JSONObject o = rows == null ? null : rows.optJSONObject(0);
-        for (int i = rows == null ? -1 : rows.length() - 1; i >= 0; i--) {
+        JSONObject exact = null, close = null;
+        for (int i = 0; rows != null && i < rows.length() && exact == null; i++) {
             JSONObject row = rows.optJSONObject(i), by = row.optJSONObject("artist");
-            boolean sameArtist = by != null && artist.toLowerCase().contains(by.optString("name").toLowerCase());
-            if (row.optString("title").equalsIgnoreCase(title) && sameArtist) o = row;
+            String who = plain(by == null ? "" : by.optString("name")), wanted = plain(artist);
+            if (who.isEmpty() || !(wanted.isEmpty() || wanted.contains(who) || who.contains(wanted))) continue;
+            if (row.optString("title").equalsIgnoreCase(title)) exact = row;
+            else if (close == null && sameTitle(row.optString("title"), title)) close = row;
         }
+        JSONObject o = exact != null ? exact : close;
         if (o != null && what.equals("album")) o = o.optJSONObject("album");
         String id = o == null ? "" : o.optString("id");
         return id.isEmpty() ? null : id;

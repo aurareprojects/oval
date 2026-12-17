@@ -276,7 +276,14 @@ extension IslandModel {
 
     private func historyFound(_ item: NowQueue.Item, _ hits: [Search.Hit], _ pick: HistoryPick) {
         let songs = hits.filter { !Search.isAlbum($0.key) }
-        guard let hit = songs.first(where: { Text_.plain($0.title) == Text_.plain(item.title) }) ?? songs.first else {
+        // Le même titre, sinon le premier du même artiste ; jamais une chanson de quelqu'un d'autre.
+        let artist = Text_.plain(item.artist)
+        let sameArtist = { (hit: Search.Hit) -> Bool in
+            let who = Text_.plain(hit.artist)
+            return artist.isEmpty || (!who.isEmpty && (who.contains(artist) || artist.contains(who)))
+        }
+        guard let hit = songs.first(where: { Text_.plain($0.title) == Text_.plain(item.title) && sameArtist($0) })
+                ?? songs.first(where: { Text_.plain($0.title) == Text_.plain(item.title) }) else {
             searchAdded.remove(item.key)
             return unexpectInQueue(item.title)
         }

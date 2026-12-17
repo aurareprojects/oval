@@ -3,6 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
-javac -d "$out" src/app/aurare/island/SourceChooser.java src/app/aurare/island/QueueStart.java test/*.java
+javac -d "$out" src/app/aurare/island/SourceChooser.java src/app/aurare/island/QueueStart.java src/app/aurare/island/AlbumStart.java test/*.java
 java -cp "$out" app.aurare.island.SourceChooserTest
 java -cp "$out" app.aurare.island.QueueStartTest
+java -cp "$out" app.aurare.island.AlbumStartTest
