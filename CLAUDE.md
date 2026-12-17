@@ -11,9 +11,26 @@ Montrer un résultat visible à la fin de chaque phase avant de continuer.
 - Preuve visuelle : `sh parity/run.sh` avant et après ; règles pures testées par `sh android/test/run.sh`.
 - Pas de fichier de plus de 400 lignes sans raison : Mac en extensions (`RemoteServer+*.swift`, `IslandModel+Queue.swift`), Android une classe par rôle.
 
+## Carte des fichiers
+Ici seulement l'index. **Avant de toucher à un sujet, lire le fichier de détail**, puis aller droit aux fichiers sans scanner le projet.
+
+| Sujet | Mac (`Sources/Island/`) | Android (`android/src/…/island/`) | Détail |
+|---|---|---|---|
+| Fenêtre de l'îlot, ouvrir / fermer | `IslandController`, `IslandWindow` | `IslandMotion`, `IslandVolume` | `docs/claude/mac.md`, `android.md` |
+| Lecteur (dessin, boutons) | `ExpandedContent`, `IslandModel+Commands` | `IslandViews`, `IslandDraw` | idem |
+| « À suivre », recherche, historique | `UpNextPanel`, `UpNextRows`, `UpNextAlbums`, `IslandModel+Queue` | `UpNext*`, `PhoneQueue` | idem |
+| Qui joue | `MediaPlayers`, `SystemSource` | `PhoneWatch`, `SourceChooser` | idem |
+| Une seule musique à la fois, sons ignorés | `OneAtATime`, `SoundWatch`, `SoundRules` | `RemoteService` | idem |
+| Apple Music / Deezer | `MusicLaunch`, `DeezerPilot` | `PhoneQueue` | `docs/PARITE.md` |
+| Liaison Mac ↔ téléphone | `RemoteServer+*` | `RemoteService`, `IslandLink` | `PROTOCOL.md` |
+| Fichiers (« AirDrop ») | `RemoteServer+Files`, `FilesCard` | `DropZone`, `File*`, `IslandCards` | idem |
+| Notifications, agenda | `Notifs`, `Agenda`, `CalendarColumn` | `NotifCard`, `NotifsView`, `AgendaView` | idem |
+| Préférences | `SettingsWindow`, `SettingsPages` | `MainActivity`, `web/remote.*` | idem |
+| Tests | `tests/` (`sh tests/run.sh`) | `android/test/` (`sh android/test/run.sh`) | idem |
+
 ## Démo du site
 
-Sur `aurare.app/mirror`, l’île n’est pas dessinée en web : ce sont des images que l’app fait d’elle-même (`Parts.swift`, états dans `PartsStates.swift`), animées par la page (`rawbyaurare/components/landing/mirror/`). `release.sh` les refait et les pousse à chaque version ; à la main : `sh web-demo.sh --push`.
+Sur `aurare.app/mirror`, l’île n’est pas dessinée en web : ce sont des images que l’app fait d’elle-même (`Parts.swift`, états dans `PartsStates.swift`), animées par la page (`../site/components/landing/mirror/`). `release.sh` les refait et les pousse à chaque version ; à la main : `sh web-demo.sh --push`.
 
 - `FONCTIONNALITES.md` : tout ce que fait l’app, à mettre à jour dans le même commit que la fonctionnalité. `TODO.md` : où on en est, à lire en début de session.
 

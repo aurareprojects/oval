@@ -165,8 +165,11 @@ final class PhoneQueue {
     // --- Ce que la liste demande ---------------------------------------------------------------------
 
     /** `found` : où rendre les résultats d'une recherche (appelé sur le fil principal). */
-    static void handle(String type, JSONObject m, Consumer<JSONObject> found) {
-        MediaController c = PhoneWatch.phoneController();
+    static void handle(String type, JSONObject m, Consumer<JSONObject> found) { handle(type, m, found, ""); }
+
+    /** `app` : l'app visée. Le Mac vise celle qu'il montre, pas celle qui a joué en dernier sur le téléphone ; vide : le lecteur en cours. */
+    static void handle(String type, JSONObject m, Consumer<JSONObject> found, String app) {
+        MediaController c = app.isEmpty() ? PhoneWatch.phoneController() : PhoneWatch.controllerFor(app);
         if (c == null) return;
         String pkg = c.getPackageName(), key = m.optString("key");
         boolean isApple = APPLE.equals(pkg);

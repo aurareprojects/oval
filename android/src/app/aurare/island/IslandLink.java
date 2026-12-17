@@ -145,7 +145,7 @@ abstract class IslandLink extends IslandBase {
     void macQueue(JSONObject m) {
         String op = m.optString("op");
         if (op.equals("queue_get")) { tellMacQueue(m.optBoolean("force")); return; }
-        PhoneQueue.handle(op, m, found -> RemoteService.sendMac("phone_search", found));
+        PhoneQueue.handle(op, m, found -> RemoteService.sendMac("phone_search", found), appToMac);
         // L'app met un instant à refaire sa file.
         for (int delay : new int[]{700, 2200}) main.postDelayed(() -> tellMacQueue(false), delay);
     }

@@ -125,3 +125,9 @@ Vu et pas touché (rien d'urgent) :
 - `deezerTrack` (Android) prend le premier résultat quand il ne trouve pas le titre exact : peut lancer une autre version.
 - `PhoneQueue.handle` vise le lecteur actif du téléphone, pas forcément l'app que le Mac affiche, si deux apps de musique sont ouvertes.
 - Une notification ouverte en grand ne se referme plus d'un clic (le clic ouvre son app).
+
+## Rangement du 17/12/2026 (1.2.84)
+- `Island.java` (2 005 lignes) en 8 fichiers, `UpNext.java` (1 584) en 5 + 3 dessins, gros `.swift` en extensions. Vérifié : 125 états du Mac identiques au pixel, 4 états Android identiques.
+- Corrigé depuis la liste « vu et pas touché » : `deezerTrack` (1.2.83), commande de file du Mac qui visait le lecteur actif du téléphone (1.2.84).
+- Restent au-dessus de 500 lignes : `PhoneQueue.java`, `RemoteService.java`, `NotifCard.java`, `MainActivity.java`, `MediaPlayers.swift`.
+- Restent ouverts : une notification ouverte en grand ne se referme pas d'un clic (choix de comportement) ; archiver le lecteur web (phase 7) ; crochets de démo dans une classe `Dev`.
