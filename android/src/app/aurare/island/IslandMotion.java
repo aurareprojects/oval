@@ -46,6 +46,7 @@ abstract class IslandMotion extends IslandDraw {
         if (expanded == value || !shown) return;
         loosen();
         expanded = value;
+        closing = !value;
         // Déplié, l'écran reste allumé (sinon il s'éteint au bout de quelques secondes, même sur l'écran verrouillé).
         host.setKeepScreenOn(value);
         focus();
@@ -78,6 +79,7 @@ abstract class IslandMotion extends IslandDraw {
         if (now != null) draw(now);
         openSpring.to(value ? 1 : 0, value ? .42f : .36f, value ? .76f : .9f, () -> {
             if (!expanded) {
+                closing = false;
                 box.setVisibility(View.INVISIBLE);
                 drop.reset();
                 pager.reset();
@@ -120,6 +122,7 @@ abstract class IslandMotion extends IslandDraw {
         if (notif != null) { full = true; tight = false; winY = 0; }
         if (!full) { tight = false; winY = 0; }
         params.y = winY;
+        params.flags = touchFlag(params.flags, asideOn ? !under : shadeCovered);
         int edge = dp(14);
         // Fenêtre toujours centrée sur l'écran ; fermée, juste assez large pour la pilule décalée vers la caméra.
         int shift = Math.abs(pillShift());
@@ -278,6 +281,7 @@ abstract class IslandMotion extends IslandDraw {
         int flags = params.flags & ~(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         if (!expanded && !typing) flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         else if (!typing) flags |= WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
+        flags = touchFlag(flags, asideOn ? !under : shadeCovered);
         if (flags == params.flags) return;
         params.flags = flags;
         try {

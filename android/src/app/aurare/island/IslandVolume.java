@@ -219,15 +219,23 @@ abstract class IslandVolume extends IslandCards {
     void applyCovered() {
         boolean covered = asideOn ? !under : shadeCovered;
         if (!shown || host == null || params == null) return;
-        // Jamais « non touchable » sous le panneau de volume : Android rend alors la fenêtre transparente (80 %).
-        if (covered) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-        else params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        params.flags = touchFlag(params.flags, covered);
         try {
             wm.updateViewLayout(host, params);
         } catch (RuntimeException ignored) {
         }
         host.animate().cancel();
         host.animate().alpha(covered ? 0f : 1f).setDuration(160).start();
+    }
+
+    /**
+     * La fenêtre ne prend pas les touchers quand l'îlot est couvert, ni pendant qu'il se referme : elle est encore grande,
+     * et un toucher dans l'app en dessous était pris pour un toucher sur la pilule, ce qui le rouvrait en plein morphing.
+     * Jamais « non touchable » sous le panneau de volume : Android rend alors la fenêtre transparente (80 %).
+     */
+    int touchFlag(int flags, boolean covered) {
+        boolean off = covered || (closing && !expanded && notif == null && !under);
+        return off ? flags | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
     }
 
     void hide() { hide(true); }
@@ -237,6 +245,7 @@ abstract class IslandVolume extends IslandCards {
         if (shake != null) shake.watch(false);
         shown = false;
         expanded = false;
+        closing = false;
         asideOn = under = false;
         main.removeCallbacks(asideEnd);
         main.removeCallbacks(moveRun);

@@ -41,6 +41,8 @@ abstract class IslandBase {
     Now mac, phone;
     long pausedSince;
     boolean expanded, shown;
+    /** L'îlot est en train de se refermer : sa fenêtre est encore grande, mais elle ne doit plus prendre aucun toucher. */
+    boolean closing;
     String barStyle = "colored";
     boolean showFavorite = true, showShuffle = true, showRepeat = true, showCopy = false, wave = true;
 
@@ -303,6 +305,7 @@ abstract class IslandBase {
     abstract void setPage(int value);
     abstract void setTyping(boolean on);
     abstract void focus();
+    abstract int touchFlag(int flags, boolean covered);
     abstract void feedQueue(Now now);
     abstract void feedPhoneQueue(boolean force);
     abstract void closeDevices();
