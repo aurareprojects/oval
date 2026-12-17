@@ -261,9 +261,15 @@ struct SourceRow: View {
 enum AppIcons {
     private static var cache: [String: NSImage] = [:]
 
+    /// Une app du téléphone (« phone:deezer.android.app ») : le logo de la même app sur le Mac, si elle y est installée.
+    private static let phoneApps = ["deezer.android.app": "com.deezer.deezer-desktop", "com.apple.android.music": "com.apple.Music",
+                                    "com.spotify.music": "com.spotify.client"]
+
     static func of(_ bundle: String) -> NSImage? {
         if let icon = cache[bundle] { return icon }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return nil }
+        var name = bundle
+        if bundle.hasPrefix("phone:") { name = phoneApps[String(bundle.dropFirst(6))] ?? bundle }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name) else { return nil }
         let icon = NSWorkspace.shared.icon(forFile: url.path)
         cache[bundle] = icon
         return icon

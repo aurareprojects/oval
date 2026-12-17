@@ -53,6 +53,8 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 - [x] Mac : les barres et la progression restaient blanches pour un morceau qui joue sur le téléphone (la couleur de la pochette n'était calculée que pour les morceaux du Mac) ; corrigé en 1.2.99 (`RemoteServer+Socket`, `phone_now` et `phone_art`). À revoir en vrai.
 
+- [~] Mac : le logo de la source à côté de « HiFi » manquait pour un morceau du téléphone (1.2.100 : on prend le logo de la même app sur le Mac, Deezer / Apple Music / Spotify). Si l'app n'est pas installée sur le Mac, toujours rien : le plus propre serait que le téléphone envoie lui-même l'icône de son app, comme il envoie la pochette (`phone_art`). À vérifier en vrai ; Android a déjà le logo de la source Mac (`fetchAppIcon`).
+
 ### Lot C : réglages partout
 - [ ] C1. (inventaire fait : `docs/REGLAGES.md`, quatre questions à trancher avec Andy avant de coder) **Mêmes réglages sur le Mac et sur Android, synchronisés, modifiables des deux côtés** (Andy a dit « Windows » en dictant : compris comme Android). Faire l'inventaire des réglages, dire lesquels n'ont de sens que d'un côté. Premier cas : le volume « Décibel » (blanc, orange, rouge tout en haut) n'existe que sur le Mac et ne s'active pas depuis le téléphone. À voir avec : seuil différent quand des écouteurs sont branchés.
 - [ ] C2. (Android n'autorise pas de dessiner sur l'AOD Samsung : proposer un écran de veille `DreamService` pendant la charge, voir `docs/REGLAGES.md`) **Mode Always On Display**, en option, coupé par défaut.
