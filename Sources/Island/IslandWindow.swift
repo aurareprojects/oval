@@ -146,7 +146,6 @@ final class IslandWindow {
         let inside = onIsland || (state.expanded && NSRect(x: rect.minX - Self.overshoot, y: rect.minY - Self.overshoot,
             width: rect.width + 2 * Self.overshoot, height: rect.height + Self.overshoot).contains(NSEvent.mouseLocation))
         updateQueue(inside: inside)
-        updateEdge(inside: inside)
         guard inside != state.hovering else { return }
 
         withAnimation(Theme.hover) { state.hovering = inside }
@@ -172,10 +171,8 @@ final class IslandWindow {
     /// De combien la souris peut dépasser de l'îlot ouvert, à droite et en bas, sans en sortir.
     private static let overshoot: CGFloat = 24
 
-    // L'agenda (bord droit) et « À suivre » (bord bas). On passe de l'un à l'autre directement, et le délai court
-    // dès que la souris entre dans la zone : bouger dedans ne le relance pas.
-    private var edgeWork: DispatchWorkItem?
-    private var edgeTarget: Int?
+    // « À suivre » (bord bas) : le délai court dès que la souris entre dans la zone, bouger dedans ne le relance pas.
+    // (Les notifications et l'agenda ne s'ouvrent plus au bord : on feuillette, comme sur Android.)
     private var queueTarget: Bool?
     /// Hauteur de la bande qui ouvre « À suivre » : le vide sous les boutons de lecture, sans mordre sur eux.
     private static let queueZone: CGFloat = 14
@@ -188,38 +185,6 @@ final class IslandWindow {
     /// Après une bascule, on regarde de nouveau où est la souris : elle n'a pas besoin de bouger.
     private func settle() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.mouseMoved() }
-    }
-
-    /// Le bord droit de l'îlot ouvert amène l'agenda ; revenir sur le lecteur le referme.
-    private func updateEdge(inside: Bool) {
-        func cancel() { edgeWork?.cancel(); edgeWork = nil; edgeTarget = nil }
-        guard state.expanded, inside, !model.filesShown, !model.searchActive, !model.searching, !model.replying else { return cancel() }
-        let rect = islandRect
-        let x = NSEvent.mouseLocation.x
-        let zone = playerZone
-        let target: Int?
-        switch model.page {
-        case 0:
-            let above = zone.fromTop < zone.base - Self.queueZone
-            if model.hasPages, above, x > rect.maxX - state.sidePad - 4 { target = 1 }
-            else if settings.notifications, above, x < rect.minX + state.sidePad - 4 { target = -1 }
-            else { target = nil }
-        case 1: target = x < rect.minX + Theme.expandedWidth - 40 ? 0 : nil
-        case -1: target = x > rect.maxX - Theme.expandedWidth + 40 ? 0 : nil
-        default: target = nil      // à la place du lecteur : elles restent jusqu'à ce qu'on parte
-        }
-        guard let target else { return cancel() }
-        guard target != edgeTarget else { return }
-        cancel()
-        edgeTarget = target
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            edgeWork = nil; edgeTarget = nil
-            model.show(page: target)      // referme « À suivre » au passage
-            settle()
-        }
-        edgeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
     }
 
     /// « À suivre » : la souris en bas du lecteur ouvre la liste (même depuis l'agenda), la remonter (ou sortir) la ferme.
@@ -292,7 +257,7 @@ final class IslandWindow {
             guard !swiped, !model.scrubbing, !startedOnQueue else { return }
             swipe.width += event.deltaX
             swipe.height += event.deltaY
-            let pages = false      // plus de pages à glisser : l'agenda s'ouvre au bord droit
+            let pages = state.expanded && model.paging
             if pages && !startedOnArtwork {
                 guard dragLive || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) else { return }
                 dragLive = true
@@ -338,12 +303,8 @@ final class IslandWindow {
         }
         // Sur la liste « À suivre » : les doigts qui montent ou descendent la font défiler, rien d'autre (sinon l'îlot se refermait).
         if state.expanded, model.queueOpen, overQueue(event.locationInWindow) { swipe = .zero; return }
-        // Même chose sur les notifications : les doigts font défiler la liste (pour atteindre « Répondre »), ils ne ferment pas.
-        if state.expanded, model.notifsOnly
-            || (model.notifsSide && event.locationInWindow.x < panel.frame.width / 2 - Theme.expandedWidth / 2) {
-            swipe = .zero
-            return
-        }
+        // Notifications à la place du lecteur : les doigts font défiler la liste (pour atteindre « Répondre »), ils ne ferment pas.
+        if state.expanded, model.notifsOnly { swipe = .zero; return }
         guard event.momentumPhase == [] else { return }
         if event.phase == .began { swipe = .zero; swiped = false }
         // Ramené au mouvement des doigts, quel que soit le réglage de défilement du Mac.
@@ -352,10 +313,9 @@ final class IslandWindow {
         swipe.width += event.scrollingDeltaX * sign
         swipe.height += event.scrollingDeltaY * sign
         // Sur l'agenda, les doigts qui montent ou descendent font défiler sa liste, rien d'autre.
-        let pages = false
-        // Agenda ouvert : sur lui, les doigts qui montent ou descendent font défiler sa liste, rien d'autre.
-        if state.expanded, model.calendarOpen, abs(swipe.height) >= abs(swipe.width),
-           event.locationInWindow.x > panel.frame.width / 2 - Theme.expandedWidth / 2 + Theme.expandedWidth { return }
+        let pages = state.expanded && model.paging
+        // Sur les notifications ou l'agenda, les doigts qui montent ou descendent font défiler leur liste, rien d'autre.
+        if state.expanded, model.page != 0, !scrolling, abs(swipe.height) >= abs(swipe.width) { return }
         // Les pages suivent les doigts en direct ; au lâcher, elles s'aimantent.
         if pages, !overArtwork(event.locationInWindow),
            scrolling || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) {

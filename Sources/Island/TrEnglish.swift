@@ -60,8 +60,8 @@ extension Tr {
         "Ouvrir dans": "Open in",
         "Confirmer": "Confirm",
         "Pas concerné": "Not affected",
-        "Dans l’îlot ouvert, la souris collée au bord droit élargit l’îlot vers la droite et montre les évènements du jour ; revenir sur le lecteur le referme.":
-            "In the open island, keeping the mouse on the right edge widens the island to the right and shows today's events; moving back over the player closes it.",
+        "Dans l’îlot ouvert, glisse à deux doigts vers la gauche pour l’agenda (et vers la droite pour les notifications) ; au bout, ça rebondit.":
+            "In the open island, swipe left with two fingers for the agenda (and right for notifications); at the end it bounces.",
         "Mirror n'a pas accès au Calendrier : Réglages Système → Confidentialité et sécurité → Calendriers.":
             "Mirror can't access Calendar: System Settings → Privacy & Security → Calendars.",
         "Accent": "Accent", "Blanc": "White", "Symboles": "Symbols", "Mix": "Mix", "Studio": "Studio", "Sport": "Sport",

@@ -30,5 +30,7 @@ enum Theme {
     // Ressorts. response = durée ressentie, damping = 1 sans rebond.
     static let open = Animation.spring(response: 0.42, dampingFraction: 0.76)
     static let close = Animation.spring(response: 0.36, dampingFraction: 0.9)
+    /// Lâcher au bout des pages : ça rebondit (le même élan qu'à l'ouverture, un peu plus souple).
+    static let bounce = Animation.spring(response: 0.5, dampingFraction: 0.5)
     static let hover = Animation.spring(response: 0.3, dampingFraction: 0.65)
 }

@@ -93,11 +93,8 @@ final class IslandScreen: ObservableObject {
     /// Place de la ligne « Lecture depuis… », quand il y en a une.
     func fromHeight(_ model: IslandModel) -> CGFloat { model.track?.from == nil ? 0 : Theme.fromHeight }
 
-    /// Décalage horizontal de l'îlot ouvert quand l'agenda s'ajoute à droite : le bord gauche ne bouge pas, tout pousse vers la droite.
-    func shift(_ model: IslandModel) -> CGFloat {
-        guard expanded else { return 0 }
-        return model.calendarOpen ? Theme.calendarWidth / 2 : model.notifsSide ? -Theme.notifWidth / 2 : 0
-    }
+    /// L'îlot ouvert garde sa place et sa largeur : les pages (notifications, lecteur, agenda) glissent dedans.
+    func shift(_ model: IslandModel) -> CGFloat { 0 }
 
     /// Taille de l'îlot dans son état actuel (coins compris).
     func size(_ model: IslandModel) -> CGSize {
@@ -106,8 +103,7 @@ final class IslandScreen: ObservableObject {
             // Les notifications ne changent pas la hauteur : l'îlot ne s'ouvre que sur le côté, la liste défile.
             let height = topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
                 + model.queueHeight
-            return CGSize(width: Theme.expandedWidth + (model.calendarOpen ? Theme.calendarWidth : model.notifsSide ? Theme.notifWidth : 0),
-                          height: height)
+            return CGSize(width: Theme.expandedWidth, height: height)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0
@@ -204,32 +200,42 @@ final class IslandModel: ObservableObject {
     /// Évènements du jour, relus à chaque ouverture de l'îlot.
     @Published var events: [DayEvent] = []
     var demoCalendar = false
-    /// L'îlot ouvert a des pages côte à côte : 0 la musique, 1 l'agenda.
+    /// L'îlot ouvert est un bandeau de pages côte à côte, comme sur Android : -1 les notifications, 0 la musique, 1 l'agenda
+    /// (-2 : les notifications à la place du lecteur, quand on va sur une qui vient d'arriver).
     @Published var page = 0
     /// L'agenda est ouvert à droite du lecteur (la souris collée au bord droit) : l'îlot s'élargit vers la droite.
     var calendarOpen: Bool { hasPages && page == 1 }
     var hasPages: Bool { demoCalendar || (Settings.shared.calendar && Agenda.allowed) }
     /// Décalage en direct pendant qu'on fait glisser les pages (0 au repos). Au bord, ça résiste.
     @Published var dragX: CGFloat = 0
+    /// Les pages qu'il y a : les notifications à gauche (si elles sont activées), l'agenda à droite (s'il l'est).
+    var pageRange: ClosedRange<Int> { (Settings.shared.notifications ? -1 : 0)...(hasPages ? 1 : 0) }
+    /// Il y a au moins deux pages à feuilleter.
+    var paging: Bool { page >= -1 && pageRange.count > 1 }
     func drag(_ x: CGFloat) {
-        guard hasPages else { return }
-        let edge = (page == 0 && x > 0) || (page == 1 && x < 0)
-        dragX = edge ? x * 0.25 : x
+        guard paging else { return }
+        let r = pageRange
+        let over = (page == r.lowerBound && x > 0) || (page == r.upperBound && x < 0)
+        let w = Theme.expandedWidth
+        // Au bout, on peut encore tirer : ça résiste (le quart du geste) et l'îlot s'étire.
+        dragX = over ? x * 0.25 : max(-w, min(w, x))
     }
-    /// On lâche : la page voisine si on est allé assez loin, sinon retour. L'îlot s'aimante.
+    /// On lâche : la page voisine si on est allé assez loin, sinon retour. L'îlot s'aimante, et rebondit s'il était tiré au bout.
     func endDrag() {
         let x = dragX
+        let r = pageRange
         let target = x < -Theme.expandedWidth * 0.15 ? page + 1 : x > Theme.expandedWidth * 0.15 ? page - 1 : page
-        withAnimation(Theme.open) {
+        let over = (page == r.lowerBound && x > 0) || (page == r.upperBound && x < 0)
+        withAnimation(over ? Theme.bounce : Theme.open) {
             dragX = 0
-            let newPage = hasPages ? min(max(target, 0), 1) : 0
+            let newPage = paging ? min(max(target, r.lowerBound), r.upperBound) : page
             if newPage != page { queueOpen = false }
             page = newPage
         }
     }
 
     func show(page value: Int) {
-        let value = min(max(value, Settings.shared.notifications ? -2 : 0), hasPages ? 1 : 0)
+        let value = min(max(value, Settings.shared.notifications ? -1 : 0), hasPages ? 1 : 0)
         if value != page { withAnimation(Theme.open) { queueOpen = false; page = value } }
     }
     var noticeWork: DispatchWorkItem?

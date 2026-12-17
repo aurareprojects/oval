@@ -23,11 +23,13 @@ struct IslandView: View {
         // Pochette et barres : une seule vue chacune, qui glisse d'une place à l'autre.
         let wide = model.shownTrack?.isWide ?? false
         // Les pages sont côte à côte : changer de page décale tout vers la gauche.
+        // Notifications (-1) ◂ lecteur (0) ▸ agenda (1) : le bandeau glisse avec le doigt (`dragX`), l'îlot garde sa taille.
         let page = open ? model.page : 0
-        let slide: CGFloat = 0          // l'agenda ne fait plus glisser le lecteur : l'îlot s'élargit vers la droite
+        let slide: CGFloat = open && page >= -1 ? -CGFloat(page) * Theme.expandedWidth + model.dragX : 0
+        let stretch: CGFloat = open && model.paging && ((page == model.pageRange.lowerBound && model.dragX > 0) || (page == model.pageRange.upperBound && model.dragX < 0))
+            ? min(abs(model.dragX) / Theme.expandedWidth, 0.3) * 0.5 : 0
         let playerWidth = open ? Theme.expandedWidth : size.width
-        // Les notifications ouvertes à gauche poussent le lecteur d'autant.
-        let lead: CGFloat = open && model.notifsSide ? Theme.notifWidth : 0
+        let lead: CGFloat = 0
         let player = !(open && model.notifsOnly)
         // La ligne « Lecture depuis… » pousse le lecteur vers le bas.
         let top = screen.topInset + screen.fromHeight(model)
@@ -61,12 +63,13 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
-            if open, model.notifsOpen {
+            if open, settings.notifications, model.notifsOnly || page <= 0 {
                 NotifColumn(model: model)
                     .padding(.horizontal, screen.sidePad)
-                    .frame(width: model.notifsSide ? Theme.notifWidth : Theme.expandedWidth, height: size.height - screen.topInset - 16)
+                    .frame(width: Theme.expandedWidth, height: size.height - model.queueHeight - screen.topInset - 28)
                     .padding(.top, screen.topInset + 2)
-                    .transition(.opacity)
+                    .offset(x: model.notifsOnly ? 0 : slide - Theme.expandedWidth)
+                    .allowsHitTesting(model.notifsOpen)
             }
 
             if open, player {
@@ -87,12 +90,20 @@ struct IslandView: View {
                                       identity: Appear(progress: 1, blur: settings.progressiveBlur)))
             }
 
-            if open, player, model.calendarOpen {
+            if open, player, model.hasPages, page >= 0 {
                 CalendarColumn(events: model.events)
                     .padding(.horizontal, screen.sidePad)
-                    .frame(width: Theme.calendarWidth, height: size.height - model.queueHeight - screen.topInset - 14)
+                    .frame(width: Theme.expandedWidth, height: size.height - model.queueHeight - screen.topInset - 26)
                     .padding(.top, screen.topInset)
-                    .offset(x: Theme.expandedWidth)
+                    .offset(x: slide + Theme.expandedWidth)
+                    .allowsHitTesting(model.calendarOpen)
+            }
+
+            if open, player, model.paging, model.queueHeight == 0, !model.filesShown {
+                PageDots(count: model.pageRange.count, bell: Settings.shared.notifications, position: CGFloat(page - model.pageRange.lowerBound) - model.dragX / Theme.expandedWidth)
+                    .frame(width: size.width, height: 12)
+                    .offset(y: size.height - 17)
+                    .allowsHitTesting(false)
                     .transition(.opacity)
             }
 
@@ -166,6 +177,7 @@ struct IslandView: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipShape(shape)
+        .scaleEffect(x: 1 + stretch, y: 1, anchor: model.dragX > 0 ? .leading : .trailing)      // tiré au bout : l'îlot s'étire
         .overlay { if settings.contrastOutline { shape.stroke(.white.opacity(0.18), lineWidth: 1) } }
         .contentShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: 14, y: 6)
@@ -298,5 +310,30 @@ func barColors(_ track: NowPlaying) -> [NSColor] {
     case "mono": return [NSColor(white: 0.85, alpha: 1)]
     case "gradient": return [tint, NSColor(red: 0.95, green: 0.6, blue: 0.4, alpha: 1)]
     default: return [tint]
+    }
+}
+
+/// Les petites pilules du bas : celle de la page où on est s'allonge, et s'étire avec le doigt.
+/// La cloche, à gauche, est celle des notifications. Le même dessin sur Android (LiveCard).
+struct PageDots: View {
+    var count: Int
+    var bell: Bool
+    var position: CGFloat
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<count, id: \.self) { i in
+                let near = max(0, 1 - abs(CGFloat(i) - position))
+                if bell && i == 0 {
+                    Image(systemName: "bell.fill")
+                        .font(.system(size: 8 + 3 * near))
+                        .foregroundStyle(.white.opacity(0.25 + 0.65 * near))
+                } else {
+                    Capsule().fill(.white.opacity(0.25 + 0.65 * near))
+                        .frame(width: 6 + 12 * near, height: 6)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 }

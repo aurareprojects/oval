@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.89** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.90** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -48,6 +48,12 @@ Dernière version : **1.2.89** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 Tester l'Android sans le téléphone : AVD `Pixel_10` (`~/Library/Android/sdk/emulator/emulator -avd Pixel_10 -port 5554 -no-window -no-audio`), activer `app.aurare.island/.IslandService` en accessibilité (le remettre à `null` puis l'activer après chaque install), `am start -n app.aurare.island/.MainActivity --es demo mac --ez playing true`, toucher en 540,72 pour ouvrir l'îlot, secousse par `adb emu sensor set acceleration 30:5:5`. Appel : `adb emu gsm call 5551234` puis `adb emu gsm accept 5551234`. Les builds de test patchés se restaurent avant de commiter.
 
 ## À tester par Andy
+
+1.2.90 (Mac comme Android, retours du 17/12) :
+- [ ] **Mac** : îlot ouvert, glisser à deux doigts (ou à la souris) de côté : notifications ◂ lecteur ▸ agenda, l'îlot ne s'élargit plus, plus de geste au bord ; au bout, ça s'étire et rebondit. Sur la pochette, glisser change toujours de morceau. Ça n'a été vu qu'en images (snapshots), pas au trackpad : me dire si la détection du glissé est bonne.
+- [ ] Android : rebond au bout du bandeau ; annuler une activité (minuteur…) → la page s'efface et le lecteur revient en glissant ; boutons qui s'enfoncent à l'appui ; torche : le bouton change de couleur en douceur.
+- [ ] Enregistrement : Annuler (rouge) / Pause / Arrêter (blanc), dans cet ordre. Annuler ferme l'îlot pour que la confirmation d'Android en bas de l'écran soit à portée d'un seul toucher (je ne peux pas la valider à ta place). Pas essayé en vrai.
+- [ ] Trajet Maps : la ligne d'arrivée (sous-texte de la notification) s'ajoute sous la rue. À vérifier en vrai : distance, rue, heure d'arrivée.
 
 1.2.89 (bandeau) :
 - [ ] Îlot ouvert : cloche (notifications) à gauche, lecteur au centre, agenda à droite ; avec un minuteur ou la torche, leur page vient après l'agenda. Chaque glissé suit le doigt, les pilules du bas s'étirent.
