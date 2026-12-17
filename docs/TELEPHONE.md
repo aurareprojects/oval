@@ -22,9 +22,9 @@ Sans musique en cours, toucher la pilule ouvre l'app concernée ; avec de la mus
 | Notifications, volume, fichiers | cartes et jauge | | déjà là avant | |
 
 ## Ce qu'Android ne permet pas, ou mal
-- **Micro ou caméra utilisés par une autre app** (le point vert / orange) : pas d'accès au nom de l'app ni à un état fiable pour la caméra. Android garde ça pour lui.
+- **Micro ou caméra utilisés par une autre app** : Android dit qu'un micro enregistre (`MicWatch` s'en sert déjà) et qu'une caméra est prise, sans permission, mais pas par quelle app. Faisable, pas encore dans la pilule (TODO B4).
 - **Face ID / empreinte, paiement sans contact** : aucune annonce aux autres apps.
-- **Batterie des écouteurs Bluetooth** (l'anneau des AirPods) : pas d'API publique.
+- **Batterie des écouteurs Bluetooth** : pas d'API publique propre, mais plusieurs chemins non garantis existent. À essayer (TODO B3).
 - **Raccrocher ou couper le micro depuis l'îlot** : possible seulement via les boutons de la notification de chaque app, ou en devenant l'app Téléphone par défaut. Pour l'instant toucher ouvre l'appel.
 - **Mode Ne pas déranger / Concentration** : lisible seulement avec une autorisation spéciale de plus ; pas demandé.
 - **Partage de connexion** : Android ne le promet pas aux apps ; l'annonce existe mais un constructeur peut la retirer.
