@@ -730,7 +730,14 @@ final class Island {
 
     private void build() {
         swap = null;
+        backCallback = null;        // une nouvelle fenêtre : le geste retour sera réécouté
         host = new FrameLayout(ctx) {
+            // Avant Android 13, le retour arrive comme une touche.
+            @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+                if (e.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK || !expanded) return super.dispatchKeyEvent(e);
+                if (e.getAction() == android.view.KeyEvent.ACTION_UP) setExpanded(false);
+                return true;
+            }
             
         };
         host.setClipChildren(false);
@@ -1254,6 +1261,7 @@ final class Island {
         expanded = value;
         // Déplié, l'écran reste allumé (sinon il s'éteint au bout de quelques secondes, même sur l'écran verrouillé).
         host.setKeepScreenOn(value);
+        focus();
         if (!value) {
             page = 0;
             closeDevices();
@@ -1458,12 +1466,36 @@ final class Island {
     private void setTyping(boolean on) {
         if (typing == on || params == null) return;
         typing = on;
-        if (on) params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
-        else params.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        focus();
+    }
+
+    /**
+     * Déplié, la fenêtre prend le focus : c'est à elle qu'Android donne alors le geste retour (qui ferme l'îlot).
+     * Sans clavier tant qu'on n'écrit pas, pour ne pas fermer celui de l'app en dessous.
+     */
+    private void focus() {
+        if (params == null) return;
+        int flags = params.flags & ~(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+        if (!expanded && !typing) flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        else if (!typing) flags |= WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
+        if (flags == params.flags) return;
+        params.flags = flags;
         try {
             wm.updateViewLayout(host, params);
         } catch (RuntimeException ignored) {
         }
+        listenBack();
+    }
+
+    private Object backCallback;
+
+    private void listenBack() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || backCallback != null) return;
+        android.window.OnBackInvokedDispatcher back = host.findOnBackInvokedDispatcher();
+        if (back == null) return;
+        android.window.OnBackInvokedCallback callback = () -> setExpanded(false);
+        back.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+        backCallback = callback;
     }
 
     // Ces messages arrivent dès la connexion, avant que l'îlot ait été construit (pas d'autorisation, ou
