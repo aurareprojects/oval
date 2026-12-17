@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.50** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.51** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
@@ -8,10 +8,9 @@ Dernière version : **1.2.50** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
 Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec Apple Music, plus de « On this phone », « Lossless » dès le début, icône devant la qualité.
-- [ ] Mettre un titre en premier : il monte une seule fois, sans redescendre. (1.2.50)
-- [ ] Balayer à droite : la ligne bute peu après les boutons ; « En premier » s'irise sans grossir, et ne l'est plus si on revient à gauche. (1.2.50)
-- [ ] Balayer le titre déjà en premier : « En premier » est effacé, « En dernier » est blanc. (1.2.50)
-- [ ] Lancer un mix ou un album : lignes en attente pendant le chargement, puis la file, sans pastilles. (1.2.50)
+- [ ] Recherche (« Benson Boone ») : toutes les pochettes dès la première fois. (1.2.51)
+- [ ] Mix ou album : cinq lignes de chargement, pas de vide noir. (1.2.51)
+- [ ] Glisser une ligne par sa poignée : fond gris arrondi, sans corbeille ni boutons autour, même si elle était ouverte. (1.2.51)
 - [ ] Téléphone : toucher la pochette ou le titre → album (ou la playlist d'où ça joue) dans Deezer / Apple Music ; toucher l'artiste → sa page. Une playlist Apple Music jouée sur le Mac n'a pas de lien : ça ouvre l'album. (1.2.46)
 - [ ] Téléphone : les pochettes s'affichent dans les résultats de recherche. (1.2.46)
 - [ ] Téléphone : boutons de volume avec l'îlot ouvert → la barre Android passe par-dessus, l'îlot reste ouvert, opaque et entier. (1.2.47)
@@ -20,7 +19,6 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 ### Bugs et retours d'Andy (17/12, notés depuis son téléphone) : à attaquer en premier
 - [ ] **Clignotement de l'îlot sur Android** : il reste des flickers par moments, pilule fermée, ouverte, ou déployée avec la file d'attente, notamment quand la barre de volume Android s'ouvre sur le côté (bouton de volume), quelle que soit l'app en cours. La 1.2.47 ne suffit pas.
 - [ ] **Bascule en direct à l'ouverture d'une app de musique** : dès qu'on ouvre Deezer ou Apple Music, le contenu en haut de l'îlot doit passer dessus, pour montrer qu'il est lié et synchronisé avec ce qui se passe.
-- [ ] **Glisser un titre pour le réordonner dans la file** : le fond gris de la ligne n'est pas élégant, il n'a pas de border radius, et il vient coller la poubelle ou les quatre boutons selon le côté ouvert (vu avec la poubelle ouverte ; sans doute pareil à gauche, mais la poignée part à droite). À redessiner, Mac et Android.
 - [ ] **Historique d'écoute dans l'îlot** (Deezer et Apple Music, Mac et Android) : en scrollant la liste « À suivre », on remonte aux titres déjà écoutés (« Précédemment »), pour réécouter un son ou le remettre dans la file. À voir en même temps : « À suivre » irait peut-être mieux après la barre de recherche (Andy n'est pas sûr : montrer les deux). (17/12)
 
 ### À faire

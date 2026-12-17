@@ -34,7 +34,7 @@ extension RemoteServer {
         if hitArt.count > 200 { hitArt = [:] }
         let items: [[String: Any]] = last.hits.map { hit in
             var art = ""
-            if let data = ArtFetch.data(hit.art) {
+            if let data = ArtFetch.data(for: NowQueue.Item(key: hit.key, title: hit.title, artist: hit.artist, art: nil, manual: false, artURL: hit.art)) {
                 art = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
                 hitArt[art] = data
             }

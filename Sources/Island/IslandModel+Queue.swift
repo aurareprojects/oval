@@ -8,7 +8,8 @@ extension IslandModel {
     /// Hauteur ajoutée à l'îlot ouvert par la liste (0 fermée) : titre, barre de recherche, lignes.
     var queueHeight: CGFloat {
         guard queueOpen, page == 0 else { return 0 }
-        let rows = searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
+        let waiting = searching ? searchLoading : queueLaunching
+        let rows = waiting ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
         return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + CGFloat(rows) * UpNextPanel.row + 10
     }
 
@@ -316,6 +317,7 @@ extension IslandModel {
 
     func queueDragChanged(_ item: NowQueue.Item, dy: CGFloat) {
         guard let from = queue.firstIndex(where: { $0.key == item.key }) else { return }
+        if queueRevealed != nil { queueCloseReveal() }      // on soulève la ligne : plus de boutons ni de corbeille autour
         queueDrag = (item.key, from, dy)
     }
 

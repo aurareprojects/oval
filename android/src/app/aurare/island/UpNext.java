@@ -372,6 +372,7 @@ final class UpNext {
         int shown = list.isEmpty() ? 0 : Math.min(list.size(), MAX_ROWS);
         int body = (int) ROW * Math.max(shown, 1);
         if (searching() && shown < 3) body = Math.max(body, 3 * (int) ROW);
+        if (searching() ? loading : launching) body = 5 * (int) ROW;
         return dp(Tokens.SECTION_HEIGHT + (canAdd ? FIELD + Tokens.FIELD_GAP : 0) + body);
     }
 
@@ -402,7 +403,7 @@ final class UpNext {
         if (clearable && empties.getVisibility() != View.VISIBLE) disarmClear();
         empties.setVisibility(clearable ? View.VISIBLE : View.GONE);
         if (searching() ? loading : launching) {
-            for (int i = 0; i < 3; i++) rows.addView(new SearchSkeleton(ctx, i), new LinearLayout.LayoutParams(-1, dp(ROW)));
+            for (int i = 0; i < 5; i++) rows.addView(new SearchSkeleton(ctx, i % 3), new LinearLayout.LayoutParams(-1, dp(ROW)));
             drawnKeys = new ArrayList<>();
             rows.post(this::fades);
             return;
@@ -876,9 +877,13 @@ final class UpNext {
 
     private void load(Song s, String id, int tries) {
         if (tries >= 3) {
-            // Au bout de 15 s sans réponse (rien trouvé, pas de réseau), la ligne pourra redemander.
-            main.postDelayed(() -> waiting.remove(id), 15000);
+            // Cherchée par titre et artiste ; toujours rien au bout de 3 s (réseau lent) : on redemande, trois fois.
             CoverFind.find(ctx, s.title, s.artist, bitmap -> arrived(id, bitmap));
+            main.postDelayed(() -> {
+                if (!waiting.containsKey(id)) return;
+                if (tries < 6) load(s, id, tries + 1); else waiting.remove(id);
+            }, 3000);
+            if (tries > 3 && s.art != null && !s.art.isEmpty()) host.art(s.art, bitmap -> arrived(id, bitmap));
             return;
         }
         host.art(s.art, bitmap -> {
@@ -917,7 +922,17 @@ final class UpNext {
                 from = rows.indexOfChild(row);
                 startY = e.getRawY();
                 row.setElevation(dp(8));
-                line(row).setBackgroundColor(0xFF1C1C1E);
+                // On soulève la ligne : ses boutons et sa corbeille se referment, et son fond est arrondi.
+                closeRow();
+                revealedTrack = null;
+                line(row).animate().cancel();
+                line(row).setTranslationX(0);
+                behind(row, 0, row.getWidth());
+                GradientDrawable lifted = new GradientDrawable();
+                lifted.setColor(0xFF1C1C1E);
+                lifted.setCornerRadius(dp(12));
+                line(row).setBackground(lifted);
+                row.setOutlineProvider(null);
                 row.getParent().requestDisallowInterceptTouchEvent(true);
                 scroll.requestDisallowInterceptTouchEvent(true);
                 return true;

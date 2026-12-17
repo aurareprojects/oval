@@ -22,8 +22,9 @@ struct UpNextPanel: View {
         let rows = searching ? [] : Array(model.queue.prefix(Self.maxRows))
         let hits = searching ? Array(model.searchHits.prefix(Self.maxRows)) : []
         let count = searching ? hits.count : rows.count
-        let shown = searching ? max(3, min(count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
-        let content = Self.row * CGFloat(max(count, 1))
+        let waiting = searching ? model.searchLoading : model.queueLaunching
+        let shown = waiting ? Self.visibleRows : searching ? max(3, min(count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
+        let content = Self.row * CGFloat(waiting ? Self.visibleRows : max(count, 1))
         let scroll = model.queueScroll
         let atTop = scroll < 2
         let atBottom = count <= Self.visibleRows || scroll > content - Self.row * CGFloat(shown) - 2
@@ -255,7 +256,7 @@ private struct UpNextRow: View {
             .padding(.horizontal, UpNextPanel.rowPad)   // du noir de chaque côté : balayée, la ligne recouvre proprement les icônes
             .frame(height: UpNextPanel.row)
             // Soulevée, c'est la ligne qui s'éclaire : un fond derrière elle se verrait autour de la corbeille.
-            .background(dragging ? Color(white: 0.11) : Color.black)
+            .background(RoundedRectangle(cornerRadius: dragging ? 12 : 0, style: .continuous).fill(dragging ? Color(white: 0.11) : Color.black))
             .contentShape(Rectangle())
             .offset(x: x)
             .onTapGesture {
@@ -270,7 +271,7 @@ private struct UpNextRow: View {
                 .onEnded { _ in model.queueSwipeEnded() })
         }
         .frame(height: UpNextPanel.row)
-        .clipShape(RoundedRectangle(cornerRadius: dragging ? 10 : 0, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: dragging ? 12 : 0, style: .continuous))
         .scaleEffect(dragging ? 1.02 : 1)
         .shadow(color: .black.opacity(dragging ? 0.5 : 0), radius: 8, y: 3)
         .animation(dragging ? nil : Theme.open, value: model.queueTarget)
@@ -375,11 +376,8 @@ private struct SearchRow: View {
             .opacity(min(x / 40, 1))
 
             HStack(spacing: 10) {
-                AsyncImage(url: URL(string: hit.art)) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.white.opacity(0.12)
-                }
+                // Le même chargeur que la file (AsyncImage abandonnait quand la ligne se redessinait).
+                Artwork(image: QueueArt.image(NowQueue.Item(key: hit.key, title: hit.title, artist: hit.artist, art: nil, manual: false, artURL: hit.art)))
                 .frame(width: Tokens.cover, height: Tokens.cover)
                 .clipShape(RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
@@ -476,12 +474,12 @@ private struct SearchLoading: View {
 
     private var bones: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(0..<3, id: \.self) { i in
+            ForEach(0..<UpNextPanel.visibleRows, id: \.self) { i in
                 HStack(spacing: 10) {
                     RoundedRectangle(cornerRadius: Tokens.coverRadius, style: .continuous).frame(width: Tokens.cover, height: Tokens.cover)
                     VStack(alignment: .leading, spacing: 6) {
-                        Capsule().frame(width: [150, 118, 134][i], height: 9)
-                        Capsule().frame(width: [92, 76, 104][i], height: 7)
+                        Capsule().frame(width: [150, 118, 134][i % 3], height: 9)
+                        Capsule().frame(width: [92, 76, 104][i % 3], height: 7)
                     }
                     Spacer()
                 }
