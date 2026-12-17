@@ -4,6 +4,8 @@ Dernière version : **1.2.47** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 ## Où on en est : reprendre ici
 
+**Go d'Andy le 17/12 : attaquer tout ce qui reste (bugs et retours ci-dessous, puis « À faire », et la démo de /mirror dans `../site/TODO.md`).** Ordre proposé : file bloquée en première place, réglages de volume, Mix / Station et Album ; puis flicker, swipe et qualité sur Android ; puis le reste.
+
 ### À tester par Andy (publié dans la nuit du 16 au 17/12, pas essayé sur un vrai appareil)
 - [ ] Téléphone : toucher la pochette ou le titre → album (ou la playlist d'où ça joue) dans Deezer / Apple Music ; toucher l'artiste → sa page. Une playlist Apple Music jouée sur le Mac n'a pas de lien : ça ouvre l'album. (1.2.46)
 - [ ] Téléphone : les pochettes s'affichent dans les résultats de recherche. (1.2.46)
