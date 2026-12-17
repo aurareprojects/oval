@@ -457,6 +457,7 @@ final class UpNext {
         // Défilement libre sous le doigt ; l'aimant ne joue qu'une fois lâché, comme sur le Mac.
         android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(ctx) {
             boolean flung;
+            float fromX, fromY;
 
             @Override public void fling(int velocity) {
                 flung = true;
@@ -472,8 +473,15 @@ final class UpNext {
             }
 
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
-                // Le doigt est aux albums : ni la liste ni l'îlot ne prennent un geste de côté.
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
+                // Le doigt est aux albums : ni la liste ni l'îlot ne prennent un geste de côté. Un geste vers le haut ou le bas
+                // est rendu à la liste : clavier ouvert, les pochettes occupent presque tout ce qu'on peut toucher.
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    fromX = e.getRawX(); fromY = e.getRawY();
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    float dx = Math.abs(e.getRawX() - fromX), dy = Math.abs(e.getRawY() - fromY);
+                    if (dy > dp(8) && dy > dx * 1.5f) getParent().requestDisallowInterceptTouchEvent(false);
+                }
                 return super.dispatchTouchEvent(e);
             }
         };

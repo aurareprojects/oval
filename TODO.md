@@ -1,16 +1,21 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.79** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.80** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 ## Où on en est : reprendre ici
 
-État au 17/12 au soir, 1.2.79 en ligne, rien en cours. Dans l'ordre (décidé par Andy le 17/12) :
+État au 17/12 au soir, 1.2.80 en ligne, rien en cours. Dans l'ordre (décidé par Andy le 17/12) :
 1. **Spotify, Tidal, YouTube Music** : exactement les mêmes fonctionnalités partout (file d'attente, recherche, historique, favoris, lancement…), Mac et Android.
 2. **Ensuite : post sur Reddit** pour avoir des avis.
 3. Plus tard : la drop zone dans l'animation du site (pas obligé), titres épinglés (maquette d'abord).
 4. Session à part : découper `Island.java` et `UpNext.java`, et les points restants de `docs/AUDIT.md`.
 
 ### À tester par Andy (pas essayé sur un vrai téléphone)
+1.2.80 :
+- [ ] Téléphone : faire une recherche, clavier ouvert, glisser vers le haut en partant des pochettes d'albums → les résultats défilent.
+
+Vu par Andy, pas reproduit (mis de côté le 17/12) : dans la file d'attente, parfois un morceau qu'on n'a pas touché reste à une place inattendue ou remonte tout seul (vu avec Apple Music sur le téléphone, sans doute pareil avec Deezer). À reprendre quand on a une façon de le refaire.
+
 1.2.79 :
 - [ ] Téléphone : toucher un événement de l'agenda → Google Agenda (ou le calendrier par défaut) ; toucher une notif → son app.
 - [ ] Téléphone : îlot ouvert, secouer → le lecteur laisse sa place à « Envoyer au Mac ».
