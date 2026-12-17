@@ -183,7 +183,7 @@ abstract class IslandDraw extends IslandViews {
         }
         long p = now.now();
         left.setText(format(p));
-        right.setText(now.duration > 0 ? "-" + format(now.duration - p) : "");
+        right.setText(now.duration > 0 ? format(now.duration) : "");      // la durée du morceau, pas ce qui reste
         progress.setFraction(now.duration > 0 ? p / (float) now.duration : 0);
     }
     Runnable tickRef() { return tick; }

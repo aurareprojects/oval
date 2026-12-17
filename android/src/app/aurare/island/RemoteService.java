@@ -492,7 +492,8 @@ public class RemoteService extends Service {
         // On suit ce que l'îlot montre. Pas « est-ce que du son joue ? » : Android répond oui encore un moment après une pause,
         // et les boutons partaient sur le téléphone alors que la musique était sur le Mac.
         Now shown = island.showing();
-        boolean here = shown != null && !shown.mac && (shown.playing || zeroApp != null);
+        // Le lecteur du téléphone est celui qu'on voit, même en pause : le volume reste à nous (sinon la barre d'Android reprenait la main).
+        boolean here = shown != null && !shown.mac && !shown.remembered;
         if (!here && macIdle) {
             if (!audio.isMusicActive() && zeroApp == null) return false;
             here = true;

@@ -51,12 +51,14 @@ extension Search {
     }
 
     /// Le premier titre d'un album Deezer : c'est par lui que son lecteur lance l'album.
-    static func firstDeezerTrack(ofAlbum key: String, then: @escaping (String?) -> Void) {
-        guard let url = URL(string: "https://api.deezer.com/album/\(key.dropFirst(6))/tracks?limit=1") else { return then(nil) }
+    /// `single` : l'album n'a qu'un titre. Rien ne suivrait : on lance alors le mix du titre, comme un clic sur « mix ».
+    static func firstDeezerTrack(ofAlbum key: String, then: @escaping (_ track: String?, _ single: Bool) -> Void) {
+        guard let url = URL(string: "https://api.deezer.com/album/\(key.dropFirst(6))/tracks?limit=2") else { return then(nil, false) }
         URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 8)) { data, _, _ in
             let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
-            let id = (json?["data"] as? [[String: Any]])?.first?["id"] as? Int
-            DispatchQueue.main.async { then(id.map { "\($0)" }) }
+            let list = json?["data"] as? [[String: Any]] ?? []
+            let id = list.first?["id"] as? Int
+            DispatchQueue.main.async { then(id.map { "\($0)" }, list.count == 1) }
         }.resume()
     }
 }

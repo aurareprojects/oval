@@ -55,6 +55,18 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 - [~] Mac : le logo de la source à côté de « HiFi » manquait pour un morceau du téléphone (1.2.100 : on prend le logo de la même app sur le Mac, Deezer / Apple Music / Spotify). Si l'app n'est pas installée sur le Mac, toujours rien : le plus propre serait que le téléphone envoie lui-même l'icône de son app, comme il envoie la pochette (`phone_art`). À vérifier en vrai ; Android a déjà le logo de la source Mac (`fetchAppIcon`).
 
+### Retours d'Andy du 18/12 au soir (faits en 1.2.101 sauf mention)
+- [x] Single lancé depuis la recherche : Deezer (Mac et téléphone) lance le mix du titre quand l'album n'a qu'un titre (`Search.firstDeezerTrack`, `PhoneQueue.deezerSingle`) ; Apple Music complétait déjà avec des titres de l'artiste. **À essayer en vrai** (Deezer surtout) : « suivant » après un single.
+- [x] La liste grandit quand « Précédemment » existe (file courte) pour qu'on voie l'historique en remontant, Mac et Android. Pas progressif au doigt : la fenêtre prend d'un coup la hauteur de 5 lignes.
+- [x] Durée totale du morceau à droite de la barre au lieu du temps restant en négatif (Mac et Android).
+- [x] Un titre long se raccourcit avant de pousser l'étoile / le cœur (Mac, `layoutPriority`). Android : à vérifier.
+- [x] Volume avec l'îlot ouvert sur le lecteur du téléphone en pause : la barre d'Android reprenait la main (`RemoteService.volumeKey`) ; maintenant la jauge reste à nous.
+- [ ] **Volume Android, suite** : pas de pourcentage dans la jauge ouverte, et pas fluide comme sur le Mac (animation de l'icône). Après une pression, la barre One UI revient : à reprendre sur le téléphone avec de la musique qui joue.
+- [ ] **Apple Music sur le Mac** : un morceau lossless n'a ni logo Apple Music ni badge « Lossless », ni étoile de favori (Andy, 18/12) ; sur le téléphone, pas de badge lossless non plus. Piste : le morceau vient d'une source sans `favorite` ni `bundleID` d'Apple Music (lecture par le système plutôt que par Music) ; à reproduire avec le morceau en cours (`MediaPlayers+Read`, `badge`).
+- [ ] **Vidéo Instagram** : l'îlot garde un vieux morceau en pause (« 10 h ») au lieu du logo d'Instagram qui joue ; à voir avec B5 (sons d'apps : n'importe quelle app qui fait du son).
+
+- [ ] **Shuffle et repeat absents sur le téléphone** (Andy, 18/12, Deezer en pause) : Android ne les montre que si l'app déclare une action « shuffle » / « repeat » dans sa session média (`PhoneWatch`, ligne 516) ; Deezer ne la déclare pas toujours (seulement en lecture ?). À regarder avec Deezer en lecture puis en pause ; sinon, les montrer quand même et passer par les touches média ou l'intent de l'app.
+
 ### Lot C : réglages partout
 - [ ] C1. (inventaire fait : `docs/REGLAGES.md`, quatre questions à trancher avec Andy avant de coder) **Mêmes réglages sur le Mac et sur Android, synchronisés, modifiables des deux côtés** (Andy a dit « Windows » en dictant : compris comme Android). Faire l'inventaire des réglages, dire lesquels n'ont de sens que d'un côté. Premier cas : le volume « Décibel » (blanc, orange, rouge tout en haut) n'existe que sur le Mac et ne s'active pas depuis le téléphone. À voir avec : seuil différent quand des écouteurs sont branchés.
 - [ ] C2. (Android n'autorise pas de dessiner sur l'AOD Samsung : proposer un écran de veille `DreamService` pendant la charge, voir `docs/REGLAGES.md`) **Mode Always On Display**, en option, coupé par défaut.

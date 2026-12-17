@@ -307,8 +307,8 @@ final class DeezerPilot {
             return call("launch", ["\(number)", "playlist"]) { then($0 as? Bool ?? false) }
         }
         if Search.isAlbum(id) {
-            return Search.firstDeezerTrack(ofAlbum: id) { [weak self] track in
-                if let self, let track { self.launch(track, kind: "album", then: then) } else { then(false) }
+            return Search.firstDeezerTrack(ofAlbum: id) { [weak self] track, single in
+                if let self, let track { self.launch(track, kind: single ? "mix" : "album", then: then) } else { then(false) }
             }
         }
         guard let number = Int(id), ["mix", "album"].contains(kind) else { return then(false) }

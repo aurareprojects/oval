@@ -569,7 +569,17 @@ final class PhoneQueue {
         if (key.startsWith("album:")) {
             release();
             boolean list = key.startsWith("album:p");
-            c.getTransportControls().playFromUri(Uri.parse("https://www.deezer.com/" + (list ? "playlist/" + key.substring(7) : "album/" + key.substring(6)) + "?autoplay=true"), null);
+            if (list) {
+                c.getTransportControls().playFromUri(Uri.parse("https://www.deezer.com/playlist/" + key.substring(7) + "?autoplay=true"), null);
+                return;
+            }
+            final String albumId = key.substring(6);
+            net.execute(() -> {
+                // Un single : l'album n'a qu'un titre et rien ne suivrait. On lance le mix du titre, comme un clic sur « mix ».
+                String only = deezerSingle(albumId);
+                Uri uri = Uri.parse(only != null ? "https://www.deezer.com/track/" + only : "https://www.deezer.com/album/" + albumId + "?autoplay=true");
+                main.post(() -> c.getTransportControls().playFromUri(uri, null));
+            });
             return;
         }
         Row r = orderRow(key);
@@ -585,9 +595,10 @@ final class PhoneQueue {
             } else if (album) id = deezerTrack(from.title, from.artist, "album");
             else id = from.track != null ? from.track : deezerTrack(from.title, from.artist, "id");
             if (id == null || id.isEmpty()) return;
-            Uri uri = Uri.parse(album ? "https://www.deezer.com/album/" + id + "?autoplay=true" : "https://www.deezer.com/track/" + id);
+            String only = album ? deezerSingle(id) : null;       // un single : son mix, pas un album d'un titre
+            Uri uri = Uri.parse(album && only == null ? "https://www.deezer.com/album/" + id + "?autoplay=true" : "https://www.deezer.com/track/" + (only != null ? only : id));
             String[] info = deezerFound.get(key);
-            String wanted = !album ? null : from != null ? from.title : info == null ? null : info[0];
+            String wanted = !album || only != null ? null : from != null ? from.title : info == null ? null : info[0];
             main.post(() -> {
                 List<Long> before = idsOf(c);
                 int mine = ++launches;
@@ -598,6 +609,12 @@ final class PhoneQueue {
     }
 
     private static int launches;
+
+    /** Le numéro du titre d'un album qui n'en a qu'un (un single), ou `null`. */
+    private static String deezerSingle(String albumId) {
+        JSONArray list = fetch("https://api.deezer.com/album/" + albumId + "/tracks?limit=2", "data");
+        return list != null && list.length() == 1 ? list.optJSONObject(0).optString("id", null) : null;
+    }
 
     /** Deezer ouvre un album à sa première piste : dès que sa file est arrivée, on saute sur le titre demandé. */
     private static void startAt(MediaController c, int mine, List<Long> before, String title, int tries) {

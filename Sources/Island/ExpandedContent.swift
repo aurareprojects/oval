@@ -29,6 +29,7 @@ struct ExpandedContent: View {
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(-1)      // un titre long se raccourcit, jamais l'étoile ni le cœur
 
                     if settings.showCopy {
                         ControlButton(symbol: "doc.on.doc", size: 13) {
@@ -323,7 +324,7 @@ struct ProgressRow: View {
                     }.onEnded { _ in model.playerEndScrub() })
                 }
                 .frame(height: 14)
-                Text("-" + format(total - now)).frame(width: 38, alignment: .trailing)
+                Text(format(total)).frame(width: 38, alignment: .trailing)      // la durée du morceau, pas ce qui reste (Andy, 18/12)
             }
             .font(.system(size: 11, weight: .medium).monospacedDigit())
             .foregroundStyle(.secondary)
