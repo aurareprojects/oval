@@ -21,6 +21,8 @@ final class VolumeGauge extends View {
     private final float d;
     private float level, drawn, words, from, goal;      // words : 0 la jauge, 1 « En pause », entre les deux le fondu
     private long since, last;
+    /** Dans le lecteur ouvert, à la place de la qualité : sans marge à gauche, et une barre plus longue (comme sur le Mac). */
+    boolean wide;
 
     VolumeGauge(Context context) {
         super(context);
@@ -55,19 +57,19 @@ final class VolumeGauge extends View {
         Bitmap icon = icons[level <= 0 ? 0 : level < 0.34f ? 1 : level < 0.67f ? 2 : 3];
         // Toutes à la même échelle (celle de la plus large), calées à gauche : les ondes s'ajoutent sans que le haut-parleur bouge.
         float scale = 18 * d / Math.max(icons[3].getWidth() - 16, 1);
-        float left = 12 * d - 8 * scale, h = icon.getHeight() * scale;
+        float left = (wide ? 0 : 12 * d) - 8 * scale, h = icon.getHeight() * scale;
         box.set(left, cy - h / 2, left + icon.getWidth() * scale, cy + h / 2);
         c.drawBitmap(icon, null, box, ink);
-        float right = getWidth() - 9 * d;
+        float right = wide ? 94 * d : getWidth() - 9 * d;
         if (words > 0) {
-            paint.setTextAlign(Paint.Align.RIGHT);
+            paint.setTextAlign(wide ? Paint.Align.LEFT : Paint.Align.RIGHT);
             paint.setTextSize(Math.min(11.5f * d, getHeight() * 0.42f));
             paint.setColor(0xFFFFFFFF);
             paint.setAlpha(Math.round(255 * words));
-            c.drawText(Tr.t("En pause"), right, cy - (paint.ascent() + paint.descent()) / 2, paint);
+            c.drawText(Tr.t("En pause"), wide ? 24 * d : right, cy - (paint.ascent() + paint.descent()) / 2, paint);
         }
         if (words < 1) {
-            float w = 32 * d, bar = 5 * d, start = right - w;
+            float w = (wide ? 70 : 32) * d, bar = (wide ? 4 : 5) * d, start = right - w;
             paint.setColor(0xFFFFFFFF);
             paint.setAlpha(Math.round(56 * (1 - words)));
             c.drawRoundRect(start, cy - bar / 2, right, cy + bar / 2, bar / 2, bar / 2, paint);

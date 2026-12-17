@@ -1,6 +1,6 @@
 # Mirror : tout ce que fait l'app
 
-Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.78.
+Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.79.
 
 ## Sur le Mac
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
@@ -20,7 +20,9 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Le même lecteur et la même « À suivre » (file, recherche, ajout, réorganisation, swipes), pour Apple Music et Deezer.
 - Recherche : toucher un titre lance sa radio ; le glisser (ou « + ») le met à la suite. Les albums défilent avec des flèches sur les bords. La recherche est gardée dix minutes si on referme l'îlot, et c'est la même sur le Mac et sur le téléphone.
 - Lancer un album directement depuis la recherche (Apple Music et Deezer, Mac et Android). En test.
-- Secouer le téléphone, îlot ouvert, pour envoyer une photo ou un fichier au Mac. En test.
+- Secouer le téléphone, îlot ouvert : le lecteur laisse sa place à « Envoyer au Mac » (photos ou fichiers). En test.
+- Îlot ouvert, les touches de volume montrent la jauge à la place de la qualité (Mac et Android). En test.
+- Sur le téléphone, toucher un événement de l'agenda l'ouvre dans le calendrier par défaut, toucher une notification ouvre son app. En test.
 - Qualité « HiFi » de Deezer sur le téléphone, lue sur l'écran de Deezer. En test.
 - Sur Android, îlot ouvert : le lecteur se glisse de côté sous le doigt : les notifications arrivent de la gauche, l'agenda de la droite, dans la même bulle. En test.
 - Lancer la lecture avec le son à zéro le remonte à 10 % (Mac et Android). En test.

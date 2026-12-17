@@ -597,22 +597,43 @@ final class Island {
                 cx / density, (collapsedTop() + pillH() / 2f) / density, pillW() / density, pillH() / density);
     }
 
-    private VolumeGauge gauge;
+    private VolumeGauge gauge, inlineGauge;
+    private View tagLine;
+    private DropZone drop;
     /** Ce que l'îlot montre en ce moment : les boutons de volume le suivent. */
     Now showing() { return last; }
     private final Runnable gaugeEnd = () -> {
         if (gauge == null) return;
         gauge.animate().alpha(0).setDuration(180).withEndAction(() -> gauge.setVisibility(View.INVISIBLE)).start();
+        if (inlineGauge != null) {
+            inlineGauge.animate().alpha(0).setDuration(180).withEndAction(() -> inlineGauge.setVisibility(View.INVISIBLE)).start();
+            tagLine.animate().alpha(1).setDuration(180).start();
+        }
         pillArt.animate().alpha(1).setDuration(180).start();
         pillBars.animate().alpha(1).setDuration(180).start();
     };
 
     /** L'îlot est fermé, seul et à l'écran : il peut montrer le volume à la place du panneau d'Android. */
     boolean canGauge() {
-        return shown && host != null && gauge != null && !expanded && open < 0.05f && notif == null && !shadeCovered && !asideOn;
+        if (!shown || host == null || gauge == null || notif != null || shadeCovered || asideOn) return false;
+        if (!expanded) return open < 0.05f;
+        // Ouvert sur le lecteur : la jauge prend la place de la qualité. Sur les notifs ou l'agenda, celle d'Android.
+        return open > 0.9f && inlineGauge != null && !pager.away() && !drop.on() && fileNow == null;
     }
 
     void gauge(float level, boolean paused) {
+        if (expanded) {
+            if (inlineGauge == null) return;
+            inlineGauge.set(level, paused);
+            inlineGauge.animate().cancel();
+            if (inlineGauge.getVisibility() != View.VISIBLE) { inlineGauge.setAlpha(0); inlineGauge.setVisibility(View.VISIBLE); }
+            inlineGauge.animate().alpha(1).withEndAction(null).setDuration(140).start();
+            tagLine.animate().cancel();
+            tagLine.animate().alpha(0).setDuration(140).start();
+            main.removeCallbacks(gaugeEnd);
+            main.postDelayed(gaugeEnd, 1500);
+            return;
+        }
         gauge.set(level, paused);
         gauge.animate().cancel();
         if (gauge.getVisibility() != View.VISIBLE) { gauge.setAlpha(0); gauge.setVisibility(View.VISIBLE); }
@@ -986,6 +1007,8 @@ final class Island {
         if (lastAgenda != null) agenda.set(lastAgenda);
         notifs = new NotifsView(ctx);
         pager = new SidePager(ctx, island, box, notifs.view, agenda.view);
+        notifs.opened = agenda.opened = () -> setExpanded(false);
+        drop = new DropZone(ctx, island, box);
         queueBox.setAlpha(0);
         queueBox.setVisibility(View.INVISIBLE);
         island.addView(queueBox, new FrameLayout.LayoutParams(openW(), ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1043,7 +1066,14 @@ final class Island {
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hl.leftMargin = dp(6);
         tagRow.addView(handoffB, hl);
-        text.addView(tagRow, tl);
+        FrameLayout tagBox = new FrameLayout(ctx);
+        tagBox.addView(tagRow, new FrameLayout.LayoutParams(-2, -2));
+        inlineGauge = new VolumeGauge(ctx);
+        inlineGauge.wide = true;
+        inlineGauge.setVisibility(View.INVISIBLE);
+        tagBox.addView(inlineGauge, new FrameLayout.LayoutParams(dp(98), dp(16)));
+        tagLine = tagRow;
+        text.addView(tagBox, tl);
         LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         textLp.leftMargin = dp(12);
         head.addView(text, textLp);
@@ -1134,7 +1164,7 @@ final class Island {
                 if (action == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); sliding = false; }
                 float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                 // De côté, le lecteur suit le doigt : notifications à gauche, agenda à droite, dans la même bulle.
-                if (action == MotionEvent.ACTION_MOVE && !sliding && page == 0 && notif == null
+                if (action == MotionEvent.ACTION_MOVE && !sliding && page == 0 && notif == null && !drop.on()
                         && Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.5f && (pager.away() || !onProgress())) {
                     sliding = true;
                     notifs.refresh();
@@ -1150,7 +1180,7 @@ final class Island {
                 }
                 if (action == MotionEvent.ACTION_UP) {
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
-                    if (vertical && dy > dp(36) && pagesOn() && page == 0 && !pager.away()) setPage(1);   // vers le bas : « À suivre »
+                    if (vertical && dy > dp(36) && pagesOn() && page == 0 && !pager.away() && !drop.on()) setPage(1);   // vers le bas : « À suivre »
                     else if (vertical && -dy > dp(36)) { if (page == 1) setPage(0); else setExpanded(false); }
                 }
                 return true;
@@ -1484,6 +1514,16 @@ final class Island {
 
     private Shake shake;
 
+    /** Secoué, îlot ouvert : le lecteur laisse sa place à « Envoyer au Mac ». */
+    private void showDrop() {
+        if (!expanded || notif != null) return;
+        if (typing) upNext.hideKeyboard();
+        closeDevices();
+        if (page == 1) setPage(0);
+        pager.reset();
+        drop.show(openW(), boxHeight(), topPad(), dp(SIDE), () -> setExpanded(false));
+    }
+
     private void setExpanded(boolean value) {
         if (expanded == value || !shown) return;
         loosen();
@@ -1491,8 +1531,12 @@ final class Island {
         // Déplié, l'écran reste allumé (sinon il s'éteint au bout de quelques secondes, même sur l'écran verrouillé).
         host.setKeepScreenOn(value);
         focus();
-        if (shake == null) shake = new Shake(ctx, host);
+        if (shake == null) shake = new Shake(ctx, host, this::showDrop);
         shake.watch(value);
+        if (!value) {
+            main.removeCallbacks(gaugeEnd);
+            gaugeEnd.run();
+        }
         if (!value) {
             page = 0;
             closeDevices();
@@ -1517,6 +1561,7 @@ final class Island {
         openSpring.to(value ? 1 : 0, value ? .42f : .36f, value ? .76f : .9f, () -> {
             if (!expanded) {
                 box.setVisibility(View.INVISIBLE);
+                drop.reset();
                 pager.reset();
                 fixWindow(false);
             } else {
@@ -1673,12 +1718,13 @@ final class Island {
         pill.setVisibility(tc > 0.45f || ntc > 0.35f ? View.INVISIBLE : View.VISIBLE);
         // Le contenu arrive en grandissant un peu, comme sur le Mac.
         float shownAlpha = Math.max((tc - 0.3f) / 0.7f, 0) * (1 - Math.min(ntc * 2.5f, 1));
-        box.setAlpha(shownAlpha);
+        box.setAlpha(shownAlpha * (1 - drop.amount()));
+        drop.alpha(shownAlpha);
         if (nt > 0 && pager.away()) pager.reset();
         pager.alpha(shownAlpha);
         box.setPivotX(openW / 2f);
         box.setPivotY(0);
-        float grow = 0.92f + 0.08f * tc;
+        float grow = (0.92f + 0.08f * tc) * (1 - 0.1f * drop.amount());
         box.setScaleX(grow);
         box.setScaleY(grow);
         FrameLayout.LayoutParams ql = (FrameLayout.LayoutParams) queueBox.getLayoutParams();

@@ -27,6 +27,8 @@ final class AgendaView {
     private final TextView weekday, day, month, none;
     private final Context ctx;
     private final float density;
+    /** Un évènement s'ouvre : l'îlot se referme. */
+    Runnable opened = () -> { };
 
     AgendaView(Context context) {
         ctx = context;
@@ -70,6 +72,29 @@ final class AgendaView {
     }
 
     private int dp(float v) { return Math.round(v * density); }
+
+    /** Le calendrier par défaut du téléphone, sur la journée, à l'heure de l'évènement. */
+    private void open(String time) {
+        java.time.LocalTime at = java.time.LocalTime.now();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2})[:h](\\d{2})\\s*([AaPp])?").matcher(time);
+        if (m.find()) {
+            int h = Integer.parseInt(m.group(1));
+            if (m.group(3) != null) h = h % 12 + (m.group(3).equalsIgnoreCase("p") ? 12 : 0);
+            if (h < 24 && Integer.parseInt(m.group(2)) < 60) at = java.time.LocalTime.of(h, Integer.parseInt(m.group(2)));
+        }
+        long when = LocalDate.now().atTime(at).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        android.content.Intent go = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("content://com.android.calendar/time/" + when)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            ctx.startActivity(go);
+        } catch (RuntimeException none) {
+            try {
+                ctx.startActivity(android.content.Intent.makeMainSelectorActivity(android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_CALENDAR)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException ignored) { return; }
+        }
+        opened.run();
+    }
 
     private void date() {
         Locale locale = Locale.forLanguageTag(Tr.t("Rien aujourd'hui").startsWith("Rien") ? "fr" : "en");
@@ -129,6 +154,8 @@ final class AgendaView {
             cl.leftMargin = dp(7);
             row.addView(col, cl);
             row.setAlpha(past ? 0.45f : 1f);
+            String time = e.optString("time");
+            row.setOnClickListener(v -> open(time));
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(39));
             if (list.getChildCount() > 0) rl.topMargin = dp(4);
             list.addView(row, rl);

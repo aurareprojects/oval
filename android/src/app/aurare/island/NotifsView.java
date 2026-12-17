@@ -20,12 +20,15 @@ final class NotifsView {
     private final LinearLayout list;
     private final Context ctx;
     private final float density;
+    /** Une notification s'ouvre : l'îlot se referme. */
+    Runnable opened = () -> { };
 
     NotifsView(Context context) {
         ctx = context;
         density = context.getResources().getDisplayMetrics().density;
         view = new ScrollView(context);
         view.setVerticalScrollBarEnabled(false);
+        view.setFillViewport(true);
         // Fondu en haut et en bas selon le défilement, comme la liste d'attente.
         view.setVerticalFadingEdgeEnabled(true);
         view.setFadingEdgeLength(dp(Tokens.FADE_BOTTOM));
@@ -52,8 +55,32 @@ final class NotifsView {
         return t;
     }
 
+    /** Ce qui ouvre une notification : la sienne sur ce téléphone ; venue du Mac, l'app du même nom si elle est installée. */
+    private boolean open(NotifCard.Kept entry) {
+        if (entry.open != null) try {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                android.app.ActivityOptions how = android.app.ActivityOptions.makeBasic();
+                how.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                entry.open.send(ctx, 0, null, null, null, null, how.toBundle());
+            } else entry.open.send();
+            return true;
+        } catch (android.app.PendingIntent.CanceledException ignored) {
+        }
+        String name = entry.app.isEmpty() ? entry.conv : entry.app;
+        android.content.pm.PackageManager apps = ctx.getPackageManager();
+        android.content.Intent all = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        for (android.content.pm.ResolveInfo app : apps.queryIntentActivities(all, 0)) {
+            if (!String.valueOf(app.loadLabel(apps)).equalsIgnoreCase(name)) continue;
+            android.content.Intent go = apps.getLaunchIntentForPackage(app.activityInfo.packageName);
+            if (go == null) continue;
+            try { ctx.startActivity(go.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (RuntimeException ignored) { }
+        }
+        return false;
+    }
+
     void refresh() {
         list.removeAllViews();
+        list.setPadding(0, 0, 0, dp(10));
         java.util.List<NotifCard.Kept> all = NotifCard.kept();
         LinearLayout head = new LinearLayout(ctx);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -67,8 +94,10 @@ final class NotifsView {
         list.addView(head);
         if (all.isEmpty()) {
             TextView none = text(Tr.t("Rien de neuf"), 13, 0x99FFFFFF, false);
-            none.setPadding(0, dp(10), 0, 0);
-            list.addView(none);
+            none.setGravity(Gravity.CENTER);
+            // Au milieu de toute la tuile : en bas, la place que le titre prend en haut.
+            list.setPadding(0, 0, 0, dp(20));
+            list.addView(none, new LinearLayout.LayoutParams(-1, 0, 1));
             return;
         }
         for (NotifCard.Kept entry : all) {
@@ -92,9 +121,10 @@ final class NotifsView {
             x.setContentDescription(Tr.t("Effacer"));
             x.setOnClickListener(v -> NotifCard.discard(ctx, java.util.Collections.singletonList(entry)));
             row.addView(x, new LinearLayout.LayoutParams(dp(36), dp(36)));
-            if (entry.open != null) row.setOnClickListener(v -> {
-                try { entry.open.send(); } catch (android.app.PendingIntent.CanceledException ignored) { }
+            row.setOnClickListener(v -> {
+                if (!open(entry)) return;
                 NotifCard.discard(ctx, java.util.Collections.singletonList(entry));
+                opened.run();
             });
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
             rl.topMargin = dp(6);

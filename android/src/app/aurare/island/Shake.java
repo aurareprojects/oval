@@ -1,7 +1,6 @@
 package app.aurare.island;
 
 import android.content.Context;
-import android.content.Intent;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -12,15 +11,15 @@ import android.view.View;
 
 /** Secouer le téléphone, îlot ouvert, ouvre « Envoyer au Mac ». Le capteur n'est écouté que pendant que l'îlot est ouvert. */
 final class Shake implements SensorEventListener {
-    private final Context ctx;
+    private final Runnable shaken;
     private final View feel;
     private final SensorManager sensors;
     private boolean on;
     private long first, last;
     private int jolts;
 
-    Shake(Context context, View haptics) {
-        ctx = context;
+    Shake(Context context, View haptics, Runnable then) {
+        shaken = then;
         feel = haptics;
         sensors = context.getSystemService(SensorManager.class);
     }
@@ -46,10 +45,7 @@ final class Shake implements SensorEventListener {
         if (!RemoteService.linked()) return;
         watch(false);
         feel.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        try {
-            ctx.startActivity(new Intent(ctx, SendActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException ignored) {
-        }
+        shaken.run();
     }
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) { }
