@@ -33,13 +33,17 @@ struct IslandView: View {
         let player = !(open && model.notifsOnly)
         // La ligne « Lecture depuis… » pousse le lecteur vers le bas.
         let top = screen.topInset + screen.fromHeight(model)
-        let art: CGSize = wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
+        let big = open && model.coverBig
+        let bigArt = screen.bigCover(model)
+        let art: CGSize = big ? bigArt : wide ? (open ? CGSize(width: 96, height: 54) : CGSize(width: 22, height: 13))
                                : (open ? CGSize(width: 60, height: 60) : CGSize(width: 20, height: 20))
-        let artOrigin = open
+        let artOrigin = big
+            ? CGPoint(x: (playerWidth - art.width) / 2 + slide + lead, y: top + 8)      // au milieu, titre et artiste dessous
+            : open
             ? CGPoint(x: screen.sidePad + slide + lead, y: top + 8)
             : CGPoint(x: side, y: (height - art.height) / 2)
         let barsOrigin = open
-            ? CGPoint(x: playerWidth - screen.sidePad - 22 + slide + lead, y: top + 11)     // haut de la pochette
+            ? CGPoint(x: playerWidth - screen.sidePad - 22 + slide + lead, y: top + 11 + (big ? bigArt.height + 14 : 0))     // haut de la pochette, ou de la ligne du titre
             : CGPoint(x: size.width - side - 22, y: (height - 14) / 2)
 
         let banner = open ? nil : model.banner
@@ -77,7 +81,7 @@ struct IslandView: View {
                 // il partait de travers quand l'agenda s'en allait pendant que les notifications arrivaient.
                 Group {
                         if model.shownTrack != nil {
-                            ExpandedContent(model: model, side: screen.sidePad)
+                            ExpandedContent(model: model, side: screen.sidePad, screen: screen)
                         } else {
                             Text(tr("Rien en lecture")).font(.system(size: 13)).foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, minHeight: 100)
@@ -150,9 +154,10 @@ struct IslandView: View {
 
             if let track = model.shownTrack, (open && player) || (!open && model.showsWings && notice == nil && banner == nil) {
                 Button {
-                    if open { OpenSource.open(track, .track) } else { expand() }
+                    // Ouvert : la pochette s'agrandit au milieu (ou se rend). Le titre ouvre le morceau dans son app.
+                    if open { withAnimation(Theme.open) { model.bigCover.toggle() } } else { expand() }
                 } label: {
-                    FlipArtwork(image: track.artwork, key: track.coverKey, playing: track.isPlaying || !open, radius: open ? 12 : 5)
+                    FlipArtwork(image: track.artwork, key: track.coverKey, playing: track.isPlaying || !open, radius: open ? (big ? 20 : 12) : 5)
                         .frame(width: art.width, height: art.height)
                 }
                 .buttonStyle(PressStyle(scale: open ? 0.94 : 0.88))

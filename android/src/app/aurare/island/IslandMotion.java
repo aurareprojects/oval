@@ -42,11 +42,26 @@ abstract class IslandMotion extends IslandDraw {
         drop.show(openW(), boxHeight(), topPad(), dp(SIDE), () -> setExpanded(false));
     }
 
+    /**
+     * Pendant la fermeture la fenêtre ne prend pas les touchers. Si la fin de l'animation ne vient jamais (ressort remplacé,
+     * écran éteint en route), elle restait intouchable : la pilule était là mais un toucher passait à l'app derrière.
+     */
+    final Runnable closeSafety = () -> {
+        if (expanded || !closing) return;
+        closing = false;
+        if (box != null) box.setVisibility(View.INVISIBLE);
+        fixWindow(false);
+        setOpen(open);
+    };
+
     void setExpanded(boolean value) {
         if (expanded == value || !shown) return;
         loosen();
         expanded = value;
         closing = !value;
+        closingAt = System.currentTimeMillis();
+        main.removeCallbacks(closeSafety);
+        if (!value) main.postDelayed(closeSafety, 1000);
         // Déplié, l'écran reste allumé (sinon il s'éteint au bout de quelques secondes, même sur l'écran verrouillé).
         host.setKeepScreenOn(value);
         focus();
@@ -54,6 +69,8 @@ abstract class IslandMotion extends IslandDraw {
         if (shake == null) shake = new Shake(ctx, host, this::showDrop);
         shake.watch(value);
         if (value) card.open();
+        if (value && !bigCover) placeBigCover();         // la pochette agrandie est rendue à l'ouverture suivante, pas pendant qu'elle se ferme
+        if (!value) bigCover = false;
         if (!value) {
             main.removeCallbacks(gaugeEnd);
             gaugeEnd.run();
@@ -86,6 +103,7 @@ abstract class IslandMotion extends IslandDraw {
                 drop.reset();
                 card.hide();
                 fixWindow(false);
+                setOpen(open);          // replié : la marge invisible sous la pilule est posée maintenant que la fermeture est finie
             } else {
                 settle();
             }
@@ -257,7 +275,8 @@ abstract class IslandMotion extends IslandDraw {
         island.setLayoutParams(lp);
         // Replié : décalé vers le trou de la caméra (et le calibrage) ; déplié ou en carte : au milieu de l'écran.
         int shift = Math.round(pillShift() * (1 - tc) * (1 - ntc));
-        host.setPadding(0, 0, 0, 0);
+        // Replié, la fenêtre dépasse un peu sous la pilule (invisible) : une pilule de 30 dp au bord de l'écran était dure à viser.
+        host.setPadding(0, 0, 0, notif == null && !expanded && !closing ? dp(12) : 0);
         island.setTranslationX(shift);
         ((GradientDrawable) island.getBackground()).setCornerRadius(radius);
         island.invalidateOutline();
@@ -299,6 +318,7 @@ abstract class IslandMotion extends IslandDraw {
         if (value == page || !expanded) return;
         loosen();
         page = value;
+        if (value == 1 && bigCover) { bigCover = false; applyBigCover(); }      // la fenêtre ne tient pas avec la liste en plus
         if (value == 0) upNext.hideKeyboard();
         queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, this::settle);
         if (value == 1 && last != null && last.mac) RemoteService.sendMac("queue_get", new JSONObject());

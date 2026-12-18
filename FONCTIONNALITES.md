@@ -6,7 +6,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
 - Fermé : pochette et barres audio. Au survol : le lecteur (lecture, pause, suivant, précédent, barre de temps, favori, mélange, répétition).
 - « Lecture depuis … » : la playlist, l'album ou le mix en cours. Qualité du son (Lossless, Hi-Res, Atmos, HiFi), avec l'icône de l'app qui joue devant.
-- Clic sur la pochette ou le titre : l'album ou la playlist dans l'app qui joue. Clic sur l'artiste : sa page.
+- Clic sur le titre : l'album ou la playlist dans l'app qui joue. Clic sur l'artiste : sa page. Clic sur la pochette : elle grandit au milieu du lecteur (titre et artiste dessous, tout le reste suit) ; un second clic la rend.
 - « À suivre » : voir la file, jouer un titre, réordonner, chercher et ajouter, swipe pour supprimer, swipe jusqu'au bout pour remonter en haut, vider la file (d'abord les titres ajoutés à la main, puis toute la suite).
 - Pages de côté, au trackpad à deux doigts (ou en glissant à la souris) : notifications à gauche, lecteur, calendrier du jour à droite (clic sur un évènement : Calendrier) ; l'îlot garde sa taille, des pilules en bas disent où on est (une cloche pour les notifications), et au bout ça rebondit en s'étirant. Plus de geste au bord de l'îlot. Même chose sur Android. En test.
 - Notifications de messages dans l'îlot : empilées (premier message, « n autres », dernier), réponse depuis l'îlot.
@@ -29,7 +29,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - « Précédemment » : en remontant la liste « À suivre », les titres déjà écoutés de la source qui joue. Toucher : le réécouter depuis son album. « + » ou swipe : le remettre en dernier ou en premier (Mac et Android). En test.
 - Pendant qu'un mix ou un album se lance, le titre du lecteur devient une lumière irisée. En test.
 - Depuis une notification de message venue de l'autre appareil, ouvrir l'app du même nom sur celui-ci. En test.
-- Toucher la pochette ou le titre : l'album ou la playlist dans Deezer / Apple Music. Toucher l'artiste : sa page.
+- Toucher le titre : l'album ou la playlist dans Deezer / Apple Music. Toucher l'artiste : sa page. Toucher la pochette : elle grandit au milieu du lecteur, un second toucher la rend.
 - Passer la musique du Mac au téléphone et inversement, au même endroit du morceau ; choix de l'appareil.
 - Boutons de volume pour le son du Mac ; quand c'est le téléphone qui joue, les touches de volume du Mac règlent le téléphone (avec les alertes de volume de Mirror activées). La barre de volume Android passe au-dessus de l'îlot.
 - Notifications synchronisées avec le Mac, agenda du jour, fichiers reçus du Mac.

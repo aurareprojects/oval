@@ -235,7 +235,7 @@ abstract class IslandVolume extends IslandCards {
      * Jamais « non touchable » sous le panneau de volume : Android rend alors la fenêtre transparente (80 %).
      */
     int touchFlag(int flags, boolean covered) {
-        boolean off = covered || (closing && !expanded && notif == null && !under);
+        boolean off = covered || (closing && System.currentTimeMillis() - closingAt < 1000 && !expanded && notif == null && !under);
         return off ? flags | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
     }
 

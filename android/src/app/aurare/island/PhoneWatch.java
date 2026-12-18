@@ -221,6 +221,7 @@ public class PhoneWatch extends NotificationListenerService {
             PlaybackState st = c.getPlaybackState();
             long actions = st == null ? 0 : st.getActions();
             MediaController.TransportControls t = c.getTransportControls();
+            if (action.equals("next") && PhoneQueue.next(c)) return;      // Deezer sans titre derrière : on lance le nôtre
             int key;
             boolean declared;
             switch (action) {

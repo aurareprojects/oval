@@ -6,6 +6,7 @@ struct ExpandedContent: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var settings = Settings.shared
     let side: CGFloat
+    let screen: IslandScreen
 
     var body: some View {
         if let track = model.shownTrack {
@@ -66,9 +67,10 @@ struct ExpandedContent: View {
                         }
                     }
                 }
-                .frame(minHeight: 60, alignment: .top)
-                .padding(.leading, track.isWide ? 108 : 72)   // place de la pochette
+                .frame(minHeight: model.coverBig ? 44 : 60, alignment: .top)
+                .padding(.leading, model.coverBig ? 0 : track.isWide ? 108 : 72)   // place de la pochette (agrandie : elle est au-dessus)
                 .padding(.trailing, 30)     // place des barres
+                .padding(.top, model.coverBig ? screen.bigCover(model).height + 12 : 0)
 
                 ProgressRow(model: model, track: track).partSpot("progress", hidden: true)
 
@@ -135,7 +137,7 @@ struct ExpandedContent: View {
                 }
             }
             .onChange(of: model.showsPhone) { _ in model.handoffDone() }      // le morceau est arrivé de l'autre côté
-            .onDisappear { model.devicesOpen = false; model.earbudsOpen = false }
+            .onDisappear { model.devicesOpen = false; model.earbudsOpen = false; model.bigCover = false }
             .padding(.horizontal, side)
             .foregroundStyle(.white)
         }

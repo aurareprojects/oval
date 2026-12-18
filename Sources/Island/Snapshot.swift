@@ -135,6 +135,7 @@ enum Snapshot {
             model.page = 1
         }
         if state == "swipe" { model.designSwipe(key: "k2") }
+        if state == "bigcover" { model.bigCover = true }      // la pochette agrandie
 
         let size = NSSize(width: ["calendar", "notifs", "anim"].contains(state) ? 960 : 780, height: 520)
         if state == "probe" { Probe.run(model: model, screen: screen, size: size) }

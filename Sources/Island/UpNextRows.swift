@@ -264,13 +264,18 @@ struct HistoryRow: View {
 
     var body: some View {
         let busy = model.searchAdded.contains(item.key)
-        let width = 2 * Tokens.action + Tokens.actionGap + UpNextPanel.rowPad
+        let buttons: CGFloat = model.canShowQueue ? 4 : 2
+        let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap + UpNextPanel.rowPad
         let x = model.queueRowX(item.key, width: width)
 
         ZStack(alignment: .leading) {
             HStack(spacing: Tokens.actionGap) {
                 QueueAction(next: true, armed: x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.historyPick(item, .first); model.queueCloseReveal() }
                 QueueAction(next: false, help: tr(Tokens.last)) { model.historyPick(item, .last); model.queueCloseReveal() }
+                if model.canShowQueue {
+                    LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.historyPick(item, .mix) }
+                    LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.historyPick(item, .album) }
+                }
             }
             .padding(.leading, UpNextPanel.rowPad)
             .opacity(min(max(x, 0) / 40, 1))

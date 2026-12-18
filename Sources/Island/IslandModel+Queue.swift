@@ -258,13 +258,17 @@ extension IslandModel {
     }
 
     /// Ce qu'on fait d'un titre déjà écouté : le réécouter (depuis son album), ou le remettre dans la file.
-    enum HistoryPick { case play, first, last }
+    /// `play` : un toucher, l'album ; `mix` et `album` : les deux boutons de la ligne balayée, comme sur un résultat de recherche.
+    enum HistoryPick { case play, first, last, mix, album
+        var launches: Bool { self == .play || self == .mix || self == .album }
+        var kind: String { self == .mix ? "mix" : "album" }
+    }
 
     /// On retrouve le titre par la recherche, puis on le lance ou on l'ajoute.
     func historyPick(_ item: NowQueue.Item, _ pick: HistoryPick) {
         guard searchAdded.insert(item.key).inserted else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (pick == .play ? 2 : 6)) { [weak self] in self?.searchAdded.remove(item.key) }
-        if pick != .play { expectInQueue(item.title, item.artist, last: pick == .last) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (pick.launches ? 2 : 6)) { [weak self] in self?.searchAdded.remove(item.key) }
+        if !pick.launches { expectInQueue(item.title, item.artist, last: pick == .last) }
         let query = "\(item.title) \(item.artist)"
         if showsPhone {
             historyAsk = (query, item, pick)
@@ -289,14 +293,14 @@ extension IslandModel {
             searchAdded.remove(item.key)
             return unexpectInQueue(item.title)
         }
-        guard pick == .play else {
+        guard pick.launches else {
             searchAdded.remove(hit.key)
             return searchAdd(hit, last: pick == .last)
         }
         // Réécouter remplace ce qui jouait : glissé dans la file en cours, il restait suivi de l'album d'avant.
         beginLaunch()
-        if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": "album"]); return }
-        launch(hit, kind: "album", then: launched)
+        if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": pick.kind]); return }
+        launch(hit, kind: pick.kind, then: launched)
     }
 
     /// Pour les photos de design seulement : montre les deux boutons d'une ligne balayée.

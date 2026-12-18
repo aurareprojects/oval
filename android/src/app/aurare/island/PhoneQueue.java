@@ -502,6 +502,24 @@ final class PhoneQueue {
         });
     }
 
+    /**
+     * « Suivant » sur Deezer alors que sa file n'a plus rien derrière le titre qui joue (un single, un titre lancé par son adresse)
+     * mais que des titres à nous attendent : Deezer ne bougerait pas et ne préviendrait personne, on lance notre titre nous-mêmes.
+     * Vrai si c'est fait.
+     */
+    static boolean next(MediaController c) {
+        if (order == null || order.isEmpty() || loading != null || !DEEZER.equals(c.getPackageName())) return false;
+        List<Long> ids = idsOf(c);
+        PlaybackState st = c.getPlaybackState();
+        int at = ids.indexOf(st == null ? -1L : st.getActiveQueueItemId());
+        if (at >= 0 && at + 1 < ids.size()) return false;         // Deezer a un titre derrière : changed() fera le reste
+        Row row = order.remove(0);
+        mine.remove(row.key);
+        playRow(c, row);
+        RemoteService.phoneChanged();
+        return true;
+    }
+
     /** À chaque nouvelle du lecteur de Deezer : s'il vient de passer tout seul au titre suivant, on l'envoie sur le nôtre. */
     static void changed(MediaController c) {
         if (order == null || !DEEZER.equals(c.getPackageName())) return;

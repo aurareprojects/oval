@@ -43,6 +43,7 @@ abstract class IslandBase {
     boolean expanded, shown;
     /** L'îlot est en train de se refermer : sa fenêtre est encore grande, mais elle ne doit plus prendre aucun toucher. */
     boolean closing;
+    long closingAt;          // depuis quand : une fermeture ne rend jamais la fenêtre intouchable plus d'une seconde
     String barStyle = "colored";
     boolean showFavorite = true, showShuffle = true, showRepeat = true, showCopy = false, wave = true;
 
@@ -123,6 +124,10 @@ abstract class IslandBase {
 
     String liveArtKey = "", liveArtData = "";
     LinearLayout controls;
+    /** Toucher la pochette l'agrandit au milieu du lecteur (titre et artiste dessous) ; la toucher encore la rend. */
+    boolean bigCover, artWide;
+    LinearLayout head, headText;
+    FrameLayout bigWrap;
 
     // --- Fichier reçu du Mac : la pilule s'ouvre « en mode fichier » (même carte, sans commandes) ---------
 
@@ -294,6 +299,8 @@ abstract class IslandBase {
     abstract void updateTimes(Now now);
     abstract Runnable tickRef();
     abstract void setExpanded(boolean value);
+    abstract void applyBigCover();
+    abstract void placeBigCover();
     abstract void loosen();
     abstract void settle();
     abstract void tighten();

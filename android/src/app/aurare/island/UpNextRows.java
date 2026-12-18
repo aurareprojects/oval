@@ -207,7 +207,7 @@ abstract class UpNextRows extends UpNextData {
 
         final boolean swipeable = result ? !album && !added.contains(s.key) : canMove;
         // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
-        final int buttons = canLaunch && !old ? 4 : 2;
+        final int buttons = canLaunch ? 4 : 2;
         final float reach = buttons * Tokens.ACTION + (buttons - 1) * Tokens.ACTION_GAP + 8;
         if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
@@ -223,7 +223,7 @@ abstract class UpNextRows extends UpNextData {
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
             second.leftMargin = dp(Tokens.ACTION_GAP);
             actions.addView(glyphButton(false, top, v -> { closeRow(); if (old) pick(s, "last"); else if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
-            if (canLaunch && !old) {
+            if (canLaunch) {
                 for (String kind : new String[]{"mix", "album"}) {
                     LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
                     more.leftMargin = dp(Tokens.ACTION_GAP);
@@ -448,7 +448,7 @@ abstract class UpNextRows extends UpNextData {
         bg.setColor(0x40FFFFFF);
         v.setBackground(bg);
         v.setContentDescription(Tr.t(kind.equals("album") ? "Lancer l’album" : "Lancer le mix"));
-        v.setOnClickListener(x -> launch(s, kind));
+        v.setOnClickListener(x -> { if (s.key.startsWith("history:")) { closeRow(); pick(s, kind); } else launch(s, kind); });      // un titre déjà écouté : on le retrouve d'abord
         return v;
     }
 

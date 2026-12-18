@@ -147,7 +147,7 @@ abstract class UpNextHistory extends UpNextBase {
 
     /** Un titre déjà écouté : le réécouter depuis son album (« play »), ou le remettre dans la file (« first », « last »). On le retrouve par la recherche. */
     void pick(Song s, String what) {
-        if (!what.equals("play")) expect(s, what.equals("last"));
+        if (what.equals("first") || what.equals("last")) expect(s, what.equals("last"));
         historyQuery = s.title + " " + s.artist;
         historyTitle = s.title;
         historyPick = what;
@@ -174,7 +174,7 @@ abstract class UpNextHistory extends UpNextBase {
         historyQuery = null;
         if (best == null) return;
         // Réécouter remplace ce qui jouait : glissé dans la file en cours, il restait suivi de l'album d'avant.
-        if (historyPick.equals("play")) { launch(best, "album"); return; }
+        if (!historyPick.equals("first") && !historyPick.equals("last")) { launch(best, historyPick.equals("mix") ? "mix" : "album"); return; }
         try {
             host.send("queue_add", new JSONObject().put("key", best.key).put("last", historyPick.equals("last")));
         } catch (Exception ignored) {

@@ -144,7 +144,7 @@ abstract class IslandViews extends IslandVolume {
         island.addView(queueBox, new FrameLayout.LayoutParams(openW(), ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
-        LinearLayout head = new LinearLayout(ctx);
+        head = new LinearLayout(ctx);
         head.setOrientation(LinearLayout.HORIZONTAL);
         art = new ImageView(ctx);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -158,7 +158,7 @@ abstract class IslandViews extends IslandVolume {
         tag.setPadding(0, dp(1), dp(8), dp(2));
         tag.setMaxWidth(dp(130));       // la puce « Reprendre ici » doit toujours rester visible à côté
         // Comme sur le Mac : la pochette et le titre ouvrent l'album (ou la playlist), le nom ouvre l'artiste.
-        art.setOnClickListener(v -> openPage(false));
+        art.setOnClickListener(v -> toggleBigCover());      // le titre, lui, ouvre l'album
         title.setOnClickListener(v -> openPage(false));
         artist.setOnClickListener(v -> openPage(true));
         LinearLayout names = new LinearLayout(ctx);
@@ -207,6 +207,7 @@ abstract class IslandViews extends IslandVolume {
         LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         textLp.leftMargin = dp(12);
         head.addView(text, textLp);
+        headText = text;
         // Comme sur le Mac : l'étoile et les barres sur la même ligne, en haut à droite, à hauteur du titre.
         LinearLayout side = new LinearLayout(ctx);
         side.setOrientation(LinearLayout.HORIZONTAL);
@@ -223,6 +224,10 @@ abstract class IslandViews extends IslandVolume {
         sl.leftMargin = dp(4);
         sl.topMargin = -dp(2);
         head.addView(side, sl);
+        bigWrap = new FrameLayout(ctx);             // la pochette agrandie, au-dessus du titre
+        bigWrap.setPadding(0, 0, 0, dp(12));
+        bigWrap.setVisibility(View.GONE);
+        box.addView(bigWrap);
         box.addView(head);
 
         LinearLayout time = new LinearLayout(ctx);
@@ -416,9 +421,42 @@ abstract class IslandViews extends IslandVolume {
     }
 
     void shapeArt(boolean wide) {
+        artWide = wide;
+        boolean big = art.getParent() == bigWrap;
         size(pillArt, wide ? 22 : 20, wide ? 13 : 20);
-        size(art, wide ? 96 : 64, wide ? 54 : 64);
-        round(art, wide ? 12 : 14);
+        size(art, big ? (wide ? (int) (OPEN_W - 2 * SIDE) : 200) : wide ? 96 : 64, big ? (wide ? (int) ((OPEN_W - 2 * SIDE) * 9 / 16) : 200) : wide ? 54 : 64);
+        round(art, big ? 22 : wide ? 12 : 14);
+    }
+
+    /** Un toucher sur la pochette : elle grandit au milieu du lecteur (la fenêtre aussi), un second la rend. */
+    void toggleBigCover() {
+        if (!expanded || page != 0) return;
+        bigCover = !bigCover;
+        applyBigCover();
+    }
+
+    void applyBigCover() {
+        placeBigCover();
+        if (expanded) queueResized();
+    }
+
+    /** Pose la pochette en haut (agrandie) ou à gauche du titre, sans toucher à la fenêtre. */
+    void placeBigCover() {
+        boolean on = bigCover;
+        if (on == (art.getParent() == bigWrap)) return;
+        ((ViewGroup) art.getParent()).removeView(art);
+        LinearLayout.LayoutParams text = (LinearLayout.LayoutParams) headText.getLayoutParams();
+        if (on) {
+            bigWrap.addView(art, new FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER_HORIZONTAL));
+            bigWrap.setVisibility(View.VISIBLE);
+            text.leftMargin = 0;
+        } else {
+            head.addView(art, 0, new LinearLayout.LayoutParams(dp(64), dp(64)));
+            bigWrap.setVisibility(View.GONE);
+            text.leftMargin = dp(12);
+        }
+        headText.setLayoutParams(text);
+        shapeArt(artWide);
     }
 
     void size(View view, int w, int h) {

@@ -93,6 +93,13 @@ final class IslandScreen: ObservableObject {
     /// Place de la ligne « Lecture depuis… », quand il y en a une.
     func fromHeight(_ model: IslandModel) -> CGFloat { model.track?.from == nil ? 0 : Theme.fromHeight }
 
+    /// La pochette agrandie : carrée, ou en 16:9 pour une miniature de vidéo ; la même largeur utile que le lecteur.
+    func bigCover(_ model: IslandModel) -> CGSize {
+        let width = Theme.expandedWidth - 2 * sidePad
+        let wide = model.shownTrack?.isWide ?? false
+        return wide ? CGSize(width: width, height: (width * 9 / 16).rounded()) : CGSize(width: Theme.bigCoverSide, height: Theme.bigCoverSide)
+    }
+
     /// L'îlot ouvert garde sa place et sa largeur : les pages (notifications, lecteur, agenda) glissent dedans.
     func shift(_ model: IslandModel) -> CGFloat { 0 }
 
@@ -104,6 +111,7 @@ final class IslandScreen: ObservableObject {
             let height = topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
                 + (model.paging && model.queueHeight == 0 ? Theme.pagedExtraHeight : 0)     // les pilules ne sont plus là quand la liste est ouverte
                 + model.queueHeight - (model.queueHeight > 0 ? Theme.queueTrim : 0)
+                + (model.coverBig ? bigCover(model).height + Theme.bigCoverGap : 0)      // la pochette agrandie pousse tout vers le bas
             return CGSize(width: Theme.expandedWidth, height: height)
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
@@ -310,6 +318,10 @@ final class IslandModel: ObservableObject {
     var sendToPhone: ((Phone) -> Void)?
     /// Le menu « sur quel appareil » du lecteur est ouvert.
     @Published var devicesOpen = false
+    /// Toucher la pochette l'agrandit au milieu du lecteur (titre et artiste dessous) ; la toucher encore la rend.
+    @Published var bigCover = false
+    /// Agrandie seulement sur le lecteur, et pas quand la liste « À suivre » prend la place (la fenêtre n'y tient pas).
+    var coverBig: Bool { bigCover && page == 0 && queueHeight == 0 && !notifsOnly }
     @Published var earbuds: Earbuds?          // les écouteurs branchés à ce Mac (voir Earbuds.swift)
     @Published var earbudsOpen = false
     private var handoffWaiting = false
