@@ -433,7 +433,7 @@ abstract class IslandViews extends IslandVolume {
 
     /** Un toucher sur la pochette : elle grandit au milieu du lecteur (la fenêtre aussi), un second la rend. */
     void toggleBigCover() {
-        if (!expanded || page != 0 || shown && card != null && card.active()) return;
+        if (!expanded || page != 0 || card != null && card.away()) return;      // pas sur une page de notifications, d'agenda ou d'activité
         // Morphing : on note où est chaque morceau, on pose la nouvelle mise en page, puis le ressort de l'îlot
         // ramène chacun de son ancienne place à la nouvelle (la pochette grandit depuis sa place, le reste glisse).
         final View[] all = morphViews();

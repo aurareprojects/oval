@@ -67,7 +67,7 @@ struct ExpandedContent: View {
                         }
                     }
                 }
-                .frame(minHeight: model.coverBig ? 44 : 60, alignment: .top)
+                .frame(minHeight: 60, alignment: .top)
                 .padding(.leading, model.coverBig ? 0 : track.isWide ? 108 : 72)   // place de la pochette (agrandie : elle est au-dessus)
                 .padding(.trailing, 30)     // place des barres
                 .padding(.top, model.coverBig ? screen.bigCover(model).height + 12 : 0)

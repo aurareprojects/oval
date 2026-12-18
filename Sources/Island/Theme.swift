@@ -12,7 +12,7 @@ enum Theme {
     static let expandedWidth: CGFloat = 372
     static let expandedExtraHeight: CGFloat = 158   // sous l'encoche
     static let bigCoverSide: CGFloat = 196          // pochette agrandie par un toucher (Andy, 18/12)
-    static let bigCoverGap: CGFloat = -4            // sa place en plus (sa hauteur moins les 16 points que le titre n'occupe plus à côté)
+    static let bigCoverGap: CGFloat = 12            // sa place en plus : la ligne du titre garde sa hauteur, la pochette ne passe plus à côté mais au-dessus
     static let fromHeight: CGFloat = 24             // « Lecture depuis… », au-dessus du titre
     static let calendarWidth: CGFloat = 270         // l'agenda, qui s'ajoute à droite du lecteur (l'îlot s'élargit)
     static let notifWidth: CGFloat = 280            // les notifications, qui s'ajoutent à gauche du lecteur
