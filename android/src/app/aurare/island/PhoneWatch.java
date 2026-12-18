@@ -169,6 +169,13 @@ public class PhoneWatch extends NotificationListenerService {
         return null;
     }
 
+    /** Un navigateur : ce qu'il joue ne se nomme pas (Instagram, une vidéo…), on ne le montre pas comme lecteur. */
+    static boolean isBrowser(String pkg) {
+        return pkg.equals("com.android.chrome") || pkg.equals("org.mozilla.firefox") || pkg.equals("com.sec.android.app.sbrowser")
+                || pkg.equals("com.brave.browser") || pkg.equals("com.microsoft.emmx") || pkg.equals("com.opera.browser")
+                || pkg.equals("com.kiwibrowser.browser") || pkg.equals("com.duckduckgo.mobile.android");
+    }
+
     /** La dernière app qu'on a vue jouer : en pause, c'est toujours elle « le lecteur du téléphone ». */
     static String lastApp = "";
 
@@ -191,6 +198,7 @@ public class PhoneWatch extends NotificationListenerService {
     static MediaController phoneController() {
         MediaController first = null, last = null, mineEmpty = null;
         for (MediaController c : sessions) {
+            if (isBrowser(c.getPackageName())) continue;      // un site dans un navigateur (Instagram…) n'est pas « le lecteur du téléphone »
             boolean mine = c.getPackageName().equals(lastApp);
             if (playing(c.getPlaybackState())) { if (mine) return c; if (last == null || !playing(last.getPlaybackState())) last = c; }
             else if (mine && c.getMetadata() != null && last == null) last = c;

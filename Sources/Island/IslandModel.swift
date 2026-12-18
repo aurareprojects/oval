@@ -431,6 +431,7 @@ final class IslandModel: ObservableObject {
     }
     @Published var queue: [NowQueue.Item] = []
     @Published var queueOpen = false
+    var historyCache: (count: Int, last: String?, source: String, items: [NowQueue.Item])?
     @Published var history: [NowQueue.Item] = Parts.on ? [] : IslandModel.savedHistory()
     /// Titres ajoutés à la file, montrés dès le geste en attendant que l'app de musique les ait.
     var queuePending: [QueuePending] = []

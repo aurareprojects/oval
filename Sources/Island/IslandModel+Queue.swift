@@ -224,7 +224,11 @@ extension IslandModel {
         if Parts.on { return history }
         guard let bundle = (showsPhone ? phoneTrack : track)?.bundleID else { return [] }
         let source = Self.sourceKey(bundle)
-        return history.filter { historySources[$0.key] == source }
+        // Appelé à chaque image et à chaque mouvement de souris (hauteur de l'îlot) : le tri est gardé tant que l'historique et la source ne changent pas.
+        if let cache = historyCache, cache.count == history.count, cache.last == history.last?.key, cache.source == source { return cache.items }
+        let items = history.filter { historySources[$0.key] == source }
+        historyCache = (history.count, history.last?.key, source, items)
+        return items
     }
 
     /// Note le titre qu'on quitte. Un titre zappé en moins de 15 s ne compte pas.

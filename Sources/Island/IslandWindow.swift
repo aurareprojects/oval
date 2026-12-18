@@ -264,7 +264,7 @@ final class IslandWindow {
             swipe.width += event.deltaX
             swipe.height += event.deltaY
             let pages = state.expanded && model.paging
-            if pages && !startedOnArtwork {
+            if pages {      // les pages (notifications ◂ lecteur ▸ agenda) répondent partout, pochette comprise : on ne change plus de titre en glissant
                 guard dragLive || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) else { return }
                 dragLive = true
                 model.drag(swipe.width)
@@ -323,7 +323,7 @@ final class IslandWindow {
         // Sur les notifications ou l'agenda, les doigts qui montent ou descendent font défiler leur liste, rien d'autre.
         if state.expanded, model.page != 0, !scrolling, abs(swipe.height) >= abs(swipe.width) { return }
         // Les pages suivent les doigts en direct ; au lâcher, elles s'aimantent.
-        if pages, !overArtwork(event.locationInWindow),
+        if pages,
            scrolling || (abs(swipe.width) > 6 && abs(swipe.width) > abs(swipe.height)) {
             scrolling = true
             model.drag(swipe.width)
@@ -339,8 +339,8 @@ final class IslandWindow {
             swiped = true
             setExpanded(swipe.height > 0)
         } else if abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height) {
-            // Avec des pages : de page ; sur la pochette, de morceau (changer de lecteur ne se fait plus en glissant).
-            if pages && !overArtwork(event.locationInWindow) {
+            // Avec des pages : de page, partout (changer de titre en glissant sur la pochette n'existe plus : les boutons le font).
+            if pages {
                 swiped = true
                 model.show(page: model.page + (swipe.width < 0 ? 1 : -1))
             } else if settings.swipeToSkip {

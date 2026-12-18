@@ -235,17 +235,23 @@ final class MediaPlayers {
         let cover = piloted ? deezer.cover : nil
         let previous = model.track?.player
         queue.async { [self] in
-            let track: NowPlaying?
+            var track: NowPlaying?
+            // Music ou Spotify, celui qui joue d'abord (ou, en pause, celui qu'on voyait).
+            let musicApps = { () -> NowPlaying? in
+                let found = Player.allCases.filter(\.isRunning).compactMap(read)
+                return found.first(where: \.isPlaying) ?? found.first { $0.player == previous } ?? found.first
+            }
             if let source = sourceID(info) {
                 if let player = Player(rawValue: source), player.isRunning {
                     track = read(player) ?? systemTrack(info, source)
                 } else {
                     track = systemTrack(info, source)
                 }
+                // Un site qu'on ne sait pas nommer dans un navigateur (Instagram…) : on ne le montre pas, la musique d'avant reste (Andy, 18/12).
+                if let t = track, IslandModel.isBrowser(t.bundleID), t.platform == nil { track = musicApps() }
             } else {
-                // Le système ne dit rien : Music ou Spotify, celui qui joue d'abord.
-                let found = Player.allCases.filter(\.isRunning).compactMap(read)
-                track = found.first(where: \.isPlaying) ?? found.first { $0.player == previous } ?? found.first
+                // Le système ne dit rien.
+                track = musicApps()
             }
             var complete = track
             if let extras {

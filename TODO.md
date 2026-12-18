@@ -113,6 +113,12 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [x] **Coins de la pochette agrandie (Android)** : le rayon suit le morphing (le zoom le déformait) et la pochette n'est plus rognée par sa ligne (`clipChildren`).
 - [ ] « Mac… » tronqué sur Android à côté de « Lossless » : place limitée par l'étoile et les barres.
 
+### 1.2.108 (18/12) : derniers retours avant /clear
+- [x] **« En premier » sur le titre juste à la suite** : permis tant qu'il n'a pas la pastille (ça la lui met) ; grisé seulement s'il est en tête ET épinglé (Mac `UpNextRow`, Android `UpNextRows`). Le balayage à fond suit la même règle.
+- [x] **Un site inconnu dans un navigateur ne prend plus le lecteur** : on garde la musique d'avant (peut-être en pause). Mac : navigateurs sauf YouTube reconnu (`MediaPlayers.refresh`) ; Android : Chrome, Firefox, Samsung Internet, Brave, Edge, Opera ignorés comme lecteur (`PhoneWatch.isBrowser`). Les apps nommées (Beeper, vocaux…) gardent leur logo. Les sons d'apps eux-mêmes restent au chantier B5.
+- [x] **Lenteur de la liste sur le Mac** : cause trouvée : `historyHere` (triée à chaque appel) était lue à chaque mouvement de souris et à chaque image par la hauteur de l'îlot (`queueHeight`), depuis que « Précédemment » agrandit la liste (1.2.101). Maintenant gardée en cache tant que l'historique et la source ne changent pas. À confirmer par Andy.
+- [x] **Plus de changement de titre en glissant sur la pochette (Mac)** : un glissé de côté change de page partout, pochette comprise. Reste le réglage « glisser pour passer » (Maj + molette) : à supprimer aussi si Andy veut.
+
 ### Lot C : réglages partout
 - [ ] C1. (inventaire fait : `docs/REGLAGES.md`, quatre questions à trancher avec Andy avant de coder) **Mêmes réglages sur le Mac et sur Android, synchronisés, modifiables des deux côtés** (Andy a dit « Windows » en dictant : compris comme Android). Faire l'inventaire des réglages, dire lesquels n'ont de sens que d'un côté. Premier cas : le volume « Décibel » (blanc, orange, rouge tout en haut) n'existe que sur le Mac et ne s'active pas depuis le téléphone. À voir avec : seuil différent quand des écouteurs sont branchés.
 - [ ] C2. (Android n'autorise pas de dessiner sur l'AOD Samsung : proposer un écran de veille `DreamService` pendant la charge, voir `docs/REGLAGES.md`) **Mode Always On Display**, en option, coupé par défaut.

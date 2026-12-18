@@ -216,7 +216,7 @@ abstract class UpNextRows extends UpNextData {
             actions.setAlpha(0);
             actions.setGravity(Gravity.CENTER_VERTICAL);
             // Déjà en premier : « En premier » s'efface, et c'est « En dernier » qui devient le bouton blanc.
-            final boolean top = !result && !queue.isEmpty() && queue.get(0) == s;
+            final boolean top = !result && !queue.isEmpty() && queue.get(0) == s && marked(s);      // en tête ET épinglé ; sans pastille, « En premier » la valide
             View firstB = glyphButton(true, !top, v -> { if (top) return; closeRow(); if (old) pick(s, "first"); else if (result) add(s, false); else glide(s, 0); });
             if (top) firstB.setAlpha(.4f);
             actions.addView(firstB, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
@@ -296,7 +296,7 @@ abstract class UpNextRows extends UpNextData {
                             if (x > open) {
                                 // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
                                 float over = (x - open) * dp(66) / need;
-                                boolean armable = result || (!queue.isEmpty() && !queue.get(0).key.equals(s.key));
+                                boolean armable = result || (!queue.isEmpty() && !(queue.get(0).key.equals(s.key) && marked(s)));
                                 // Elle bute vite : 50 dp de plus au maximum, « En premier » s'allume avant.
                                 x = open + (armable ? dp(50) * over / (over + dp(38)) : dp(19) * over / (over + dp(50)));
                             }

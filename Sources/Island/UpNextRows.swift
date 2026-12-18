@@ -32,7 +32,8 @@ struct UpNextRow: View {
             // Derrière la ligne : les deux choix, découverts par le balayage.
             HStack(spacing: Tokens.actionGap) {
                 // Déjà en premier : c'est « En dernier » qui devient le bouton blanc.
-                let first = model.queue.first?.key == item.key
+                // Déjà en tête ET épinglé (pastille) : plus haut est impossible. Juste à la suite sans pastille, « En premier » la valide.
+                let first = model.queue.first?.key == item.key && model.isMarked(item)
                 QueueAction(next: true, primary: !first, armed: !first && x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
                     .opacity(first ? 0.4 : 1).allowsHitTesting(!first)
                 QueueAction(next: false, primary: first, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
