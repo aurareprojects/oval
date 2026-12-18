@@ -125,7 +125,8 @@ abstract class IslandLink extends IslandBase {
                 RemoteService.sendMac("phone_state", new JSONObject().put("playing", now != null && now.playing)
                         .put("title", now == null ? "" : now.title).put("artist", now == null ? "" : now.artist)
                         .put("position", toldPosition / 1000.0).put("duration", now == null ? 0 : now.duration / 1000.0)
-                        .put("app", now == null ? "" : now.app).put("badge", now == null ? "" : now.badge));
+                        .put("app", now == null ? "" : now.app).put("badge", now == null ? "" : now.badge)
+                        .put("output", now == null ? "" : Output.name(ctx)));      // d'où sort le son du téléphone
             } catch (Exception ignored) { }
         }
         if (now == null || now.art == null || now.title.equals(artSent) || !RemoteService.linked()) return;

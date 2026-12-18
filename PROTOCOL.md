@@ -198,7 +198,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `command` | `id, action, value?` | agir sur la lecture (voir les actions) |
 | `artwork_get` | `artworkId` | demander une pochette |
 | `ping` |  | toutes les 15 s |
-| `phone_state` | `playing, title, artist, position, duration, app, badge` | ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre) |
+| `phone_state` | `playing, title, artist, position, duration, app, badge, output` | ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre) |
 | `handoff_to_mac` | `title, artist, position, app` | Reprendre sur le Mac : le titre du téléphone continue sur le Mac, à la même seconde |
 | `handoff_result` | `ok` | réponse à handoff_to_phone : le titre joue sur le téléphone, ou pas (le Mac reprend) |
 | `phone_art` | `title, data` | la pochette de ce que joue le téléphone (JPEG en base64), pour le lecteur du Mac |

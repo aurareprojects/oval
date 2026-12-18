@@ -34,6 +34,7 @@ final class Live {
         LiveRules.Kind kind;            // null : un message bref (charge, silencieux…)
         String icon, text = "";
         int color;
+        boolean slash;       // l'icône barrée (écouteurs déconnectés) : pas de mot, qui passait derrière la caméra
         long when;                      // compteur : l'heure de départ (ou de fin, s'il descend), en ms ; 0 : pas de compteur
         boolean down;
         PendingIntent open;             // ce qu'un toucher ouvre
@@ -402,7 +403,8 @@ final class Live {
             for (AudioDeviceInfo d : removed) {
                 int t = d.getType();
                 if (!d.isSink() || !(t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLE_HEADSET)) continue;
-                flash("sym_headphones", Tr.t("Déconnectés"), 0xFFFF453A, 3000);
+                flash("sym_headphones", "", 0xFFFF453A, 3000);
+                if (flash != null) flash.slash = true;
                 return;
             }
         }

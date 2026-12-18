@@ -47,7 +47,7 @@
     },
     {
       "type": "phone_state",
-      "fields": "playing, title, artist, position, duration, app, badge",
+      "fields": "playing, title, artist, position, duration, app, badge, output",
       "role": "ce que joue le téléphone, pour que le Mac l'affiche (et puisse le reprendre)",
       "android": "send"
     },

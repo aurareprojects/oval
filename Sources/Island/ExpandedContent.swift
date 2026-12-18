@@ -250,6 +250,13 @@ struct SourceRow: View {
                     }
                     .foregroundStyle(.white.opacity(0.6))
                 }
+                // D'où sort le son : le Mac (sa sortie) ou le téléphone (son haut-parleur, ses écouteurs). Discret, la qualité passe avant.
+                let out = model.showsPhone ? track.output : (model.outputName.isEmpty ? nil : model.outputName)
+                if let out, model.notice == nil {
+                    Text((track.badge == nil ? (model.showsPhone ? tr("Sur ce téléphone") : tr("Sur le Mac")) + " · " : "· ") + out)
+                        .font(.system(size: 10, weight: .medium)).lineLimit(1).truncationMode(.tail)
+                        .foregroundStyle(.white.opacity(0.4)).layoutPriority(-1)
+                }
                 Spacer(minLength: 4)
                 // Le sélecteur de sortie du son (OutputMenu) est gardé plus bas, caché : à remettre ici si besoin.
                 if showsOutputMenu { OutputMenu(model: model) }

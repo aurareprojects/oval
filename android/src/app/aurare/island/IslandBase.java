@@ -127,6 +127,7 @@ abstract class IslandBase {
     /** Toucher la pochette l'agrandit au milieu du lecteur (titre et artiste dessous) ; la toucher encore la rend. */
     boolean bigCover, artWide;
     LinearLayout head, headText;
+    TextView outTag;        // d'où sort le son, à droite de la qualité
     FrameLayout bigWrap;
     // Le morphing de la pochette : ce qui bouge (pochette, titre, barre, boutons), d'où ça part, et le ressort qui les ramène.
     View headSide, timeRow, controlsBar;

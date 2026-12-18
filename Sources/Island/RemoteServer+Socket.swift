@@ -177,6 +177,7 @@ extension RemoteServer {
                                isPlaying: playing, position: position)
             let badge = message["badge"] as? String ?? ""
             t.badge = ["lossless", "hires", "atmos", "hifi"].contains(badge) ? badge : nil
+            t.output = (message["output"] as? String).map { String($0.prefix(60)) }.flatMap { $0.isEmpty ? nil : $0 }
             if let art = phoneArt, art.title == title { t.artwork = art.image }
             else if let old = model.phoneTrack { t.artwork = old.artwork; t.coverOf = old.title == title ? old.coverOf : (old.coverOf ?? old.title) }
             t.tint = t.artwork?.tint      // sans ça, les barres du Mac restaient blanches pour un morceau du téléphone

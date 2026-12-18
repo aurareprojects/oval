@@ -86,6 +86,18 @@ final class LiveView extends View {
             if (w > 24 * d) { h *= 24 * d / w; w = 24 * d; }
             icon.setBounds(Math.round(10 * d), Math.round(cy - h / 2), Math.round(10 * d + w), Math.round(cy + h / 2));
             icon.draw(c);
+            if (item.slash) {          // une barre en biais : « débranché », sans un mot de plus
+                float x0 = 10 * d - 1 * d, x1 = 10 * d + w + 1 * d, y0 = cy - h / 2 - 1 * d, y1 = cy + h / 2 + 1 * d;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(3.4f * d);
+                paint.setColor(0xFF000000);
+                c.drawLine(x0, y0, x1, y1, paint);
+                paint.setStrokeWidth(1.8f * d);
+                paint.setColor(item.color);
+                c.drawLine(x0, y0, x1, y1, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
         }
         paint.setTextAlign(Paint.Align.RIGHT);
         paint.setTextSize(Math.min(12.5f * d, getHeight() * 0.45f));

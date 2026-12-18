@@ -42,6 +42,7 @@ struct NowPlaying {
     var quality: String?
     var sourceRate: Double?     // fréquence du fichier en cours (Hz), si l'app la donne
     var badge: String?          // « lossless » ou « hires »
+    var output: String?         // d'où sort le son, quand c'est le téléphone qui joue (son haut-parleur ou ses écouteurs)
     var artwork: NSImage?
     var tint: NSColor?
 

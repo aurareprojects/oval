@@ -101,6 +101,12 @@ abstract class IslandDraw extends IslandViews {
         String line = !grade.isEmpty() ? grade : where;      // comme sur le Mac : la qualité seule ; sinon, où ça sort
         tag.setText(line.isEmpty() && now.mac ? Tr.t("Sur le Mac") : line);
         handoffB.setVisibility(View.GONE);
+        // D'où sort le son : la sortie du Mac, ou celle de ce téléphone. La qualité garde sa place, la mention suit.
+        String out = now.file || now.remembered ? "" : now.mac ? now.output : Output.name(ctx);
+        outTag.setText(out.isEmpty() ? "" : (grade.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur ce téléphone") + " · " : "· ") + out);
+        outTag.setVisibility(out.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!out.isEmpty() && grade.isEmpty()) tag.setText("");
+        tag.setVisibility(tag.getText().length() == 0 ? View.GONE : View.VISIBLE);      // pas de trou entre l'icône et la mention
         // Le bouton « sur quel appareil » : quand il y a les deux, le Mac et ce téléphone.
         deviceB.setVisibility(!now.file && !now.remembered && RemoteService.linked() ? View.VISIBLE : View.GONE);
         earsB.setVisibility(!now.file && !now.remembered && Live.earsNow() != null ? View.VISIBLE : View.GONE);

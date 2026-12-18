@@ -285,6 +285,8 @@ public class PhoneWatch extends NotificationListenerService {
         }
     }
 
+    /** Les actions « mélange » et « répétition » déjà vues chez chaque app (`paquet#shuffle`). */
+    private static final java.util.Set<String> seenActions = new java.util.HashSet<>();
     private static final java.util.regex.Pattern SHUFFLE = java.util.regex.Pattern.compile("shuffle|m[eé]lang|al[eé]atoire", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern REPEAT = java.util.regex.Pattern.compile("repeat|r[eé]p[eé]t|boucle|loop", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final Map<String, Integer> guess = new HashMap<>();   // état supposé du mélange / de la répétition
@@ -514,8 +516,12 @@ public class PhoneWatch extends NotificationListenerService {
         android.media.Rating rating = m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);
         if (rating != null && rating.getRatingStyle() == android.media.Rating.RATING_HEART) now.favorite = rating.hasHeart();
         // Mélange et répétition : des boutons spéciaux de l'app, dont Android ne dit pas l'état (on le suit à la main).
-        if (customAction(state, SHUFFLE) != null) now.shuffle = guess.getOrDefault(c.getPackageName() + "#shuffle", 0) == 1;
-        if (customAction(state, REPEAT) != null) now.repeat = guess.getOrDefault(c.getPackageName() + "#repeat", 0);
+        // Deezer ne déclare ces actions qu'en lecture : une fois vues, on les garde affichées en pause (la commande, elle, attend la lecture).
+        String pkgName = c.getPackageName();
+        if (customAction(state, SHUFFLE) != null) seenActions.add(pkgName + "#shuffle");
+        if (customAction(state, REPEAT) != null) seenActions.add(pkgName + "#repeat");
+        if (seenActions.contains(pkgName + "#shuffle")) now.shuffle = guess.getOrDefault(pkgName + "#shuffle", 0) == 1;
+        if (seenActions.contains(pkgName + "#repeat")) now.repeat = guess.getOrDefault(pkgName + "#repeat", 0);
         now.badge = badge(c);
         android.graphics.Bitmap art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);

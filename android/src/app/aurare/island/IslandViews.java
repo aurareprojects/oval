@@ -186,6 +186,13 @@ abstract class IslandViews extends IslandVolume {
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         gl.gravity = Gravity.CENTER_VERTICAL;
         tagRow.addView(tag, gl);
+        outTag = label(10, Type.of(ctx, 500), 0x66FFFFFF);
+        outTag.setSingleLine(true);
+        outTag.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        outTag.setMaxWidth(dp(120));
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ol.gravity = Gravity.CENTER_VERTICAL;
+        tagRow.addView(outTag, ol);
         handoffB = label(11, Type.of(ctx, 600), 0xFF000000);
         handoffB.setPadding(dp(8), dp(1), dp(8), dp(2));
         GradientDrawable chip2 = new GradientDrawable();
