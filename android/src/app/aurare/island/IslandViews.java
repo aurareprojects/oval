@@ -145,6 +145,7 @@ abstract class IslandViews extends IslandVolume {
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         head = new LinearLayout(ctx);
+        head.setClipChildren(false);        // la pochette qui se rétrécit part de plus grand que sa ligne : sans ça, ses coins étaient rognés
         head.setOrientation(LinearLayout.HORIZONTAL);
         art = new ImageView(ctx);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -233,6 +234,7 @@ abstract class IslandViews extends IslandVolume {
         head.addView(side, sl);
         headSide = side;
         bigWrap = new FrameLayout(ctx);             // la pochette agrandie, au-dessus du titre
+        bigWrap.setClipChildren(false);
         bigWrap.setPadding(0, 0, 0, dp(12));
         bigWrap.setVisibility(View.GONE);
         box.addView(bigWrap);
@@ -435,7 +437,8 @@ abstract class IslandViews extends IslandVolume {
         boolean big = art.getParent() == bigWrap;
         size(pillArt, wide ? 22 : 20, wide ? 13 : 20);
         size(art, big ? (wide ? (int) (OPEN_W - 2 * SIDE) : 200) : wide ? 96 : 64, big ? (wide ? (int) ((OPEN_W - 2 * SIDE) * 9 / 16) : 200) : wide ? 54 : 64);
-        round(art, big ? 22 : wide ? 12 : 14);
+        artR = big ? 22 : wide ? 12 : 14;
+        round(art, artR);
     }
 
     /** Un toucher sur la pochette : elle grandit au milieu du lecteur (la fenêtre aussi), un second la rend. */
@@ -448,10 +451,12 @@ abstract class IslandViews extends IslandVolume {
         for (int i = 0; i < all.length; i++) all[i].getLocationOnScreen(from[i]);
         final float aw = Math.max(art.getWidth(), 1), ah = Math.max(art.getHeight(), 1);
         int oldH = boxHeight();
+        final float oldR = artR;
         bigSpring.stop();
         clearMorph();
         bigCover = !bigCover;
         placeBigCover();
+        morphFromR = oldR;
         morphDelta = oldH - boxHeight();        // la hauteur part de l'ancienne et rejoint la nouvelle
         morphT = 1;
         morphing = true;
@@ -489,8 +494,11 @@ abstract class IslandViews extends IslandVolume {
             all[i].setTranslationX(morphDx[i] * t);
             all[i].setTranslationY(morphDy[i] * t);
         }
-        art.setScaleX(1 + (artSx - 1) * t);
+        float scale = 1 + (artSx - 1) * t;
+        art.setScaleX(scale);
         art.setScaleY(1 + (artSy - 1) * t);
+        // Les coins : le rayon qu'on voit va de l'ancien au nouveau ; le zoom multiplie celui du dessin, on le divise donc.
+        round(art, (artR + (morphFromR - artR) * t) / Math.max(scale, .05f));
         if (shown) setOpen(open);
     }
 
@@ -502,6 +510,7 @@ abstract class IslandViews extends IslandVolume {
         art.resetPivot();
         art.setScaleX(1);
         art.setScaleY(1);
+        round(art, artR);
         if (shown && island != null) setOpen(open);
     }
 

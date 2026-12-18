@@ -322,6 +322,10 @@ final class IslandModel: ObservableObject {
     @Published var devicesOpen = false
     /// Le nom de ce Mac (« MacBook Pro d'Andy »), montré à côté de la qualité.
     static let deviceName: String? = Host.current().localizedName
+    /// Un navigateur : son logo ne dit rien de ce qui joue (Instagram dans Dia…), on ne l'affiche pas.
+    static func isBrowser(_ bundle: String) -> Bool {
+        PagePause.browsers.contains(bundle) || ["org.mozilla.firefox", "com.brave.Browser", "com.microsoft.edgemac", "company.thebrowser.Browser", "com.operasoftware.Opera"].contains(bundle)
+    }
     /// Toucher la pochette l'agrandit au milieu du lecteur (titre et artiste dessous) ; la toucher encore la rend.
     @Published var bigCover = false
     /// Agrandie seulement sur le lecteur, et pas quand la liste « À suivre » prend la place (la fenêtre n'y tient pas).

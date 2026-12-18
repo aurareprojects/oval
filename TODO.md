@@ -104,6 +104,15 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [x] Le **logo de l'app ou du site est toujours affiché sur le Mac** (avant, seulement avec une qualité) : YouTube si reconnu, sinon l'app (Dia…). Tous les logos au même gabarit (14, marge intérieure de 16 % comme une icône d'app).
 - [ ] **Barre de progression des vidéos web (YouTube, Instagram…)** : durée et temps viennent de ce que la page déclare à macOS ; beaucoup de sites ne les mettent pas à jour. Pas corrigé. Piste : ne pas montrer la barre quand la durée est inconnue, ou relire le temps réel par l'onglet. Musique (Music, Spotify, Deezer) : lue de l'app, à vérifier.
 
+### 1.2.107 (18/12) : retours d'Andy après essai de la 1.2.106
+- [x] **Un site inconnu dans un navigateur (Instagram dans Dia…) n'affiche aucun logo** (plus celui du navigateur) ; seul YouTube est reconnu. Mac (`IslandModel.isBrowser`) et Android (`PlatformLogo.isBrowser`). Avis donné à Andy : ne montrer que ce qu'on sait nommer.
+- [x] **Logos identiques partout** : Apple Music = fond blanc, note noire (l'icône du Mac, embarquée dans l'appli Android) ; YouTube = carré blanc, bouton rouge, triangle blanc, dessiné pareil des deux côtés.
+- [x] **Point entre la qualité et l'appareil sur Android** (il n'avait aucune taille) : vu sur le S25.
+- [x] **Relâcher un balayage à fond hors de l'îlot ne ferme plus la file ni l'îlot** : il attend que la souris y repasse (`releasedOutside`). Mac, pas essayé en vrai.
+- [x] **Lenteur de la file sur le Mac** : mesure faite (échantillon) : Mirror relisait tous les processus audio à chaque mouvement de coreaudiod, plusieurs fois par seconde avec une page chargée (Instagram) ; maintenant au plus une relecture toutes les 0,3 s (`AudioOutputs.listener`). Mesure à refaire en vrai.
+- [x] **Coins de la pochette agrandie (Android)** : le rayon suit le morphing (le zoom le déformait) et la pochette n'est plus rognée par sa ligne (`clipChildren`).
+- [ ] « Mac… » tronqué sur Android à côté de « Lossless » : place limitée par l'étoile et les barres.
+
 ### Lot C : réglages partout
 - [ ] C1. (inventaire fait : `docs/REGLAGES.md`, quatre questions à trancher avec Andy avant de coder) **Mêmes réglages sur le Mac et sur Android, synchronisés, modifiables des deux côtés** (Andy a dit « Windows » en dictant : compris comme Android). Faire l'inventaire des réglages, dire lesquels n'ont de sens que d'un côté. Premier cas : le volume « Décibel » (blanc, orange, rouge tout en haut) n'existe que sur le Mac et ne s'active pas depuis le téléphone. À voir avec : seuil différent quand des écouteurs sont branchés.
 - [ ] C2. (Android n'autorise pas de dessiner sur l'AOD Samsung : proposer un écran de veille `DreamService` pendant la charge, voir `docs/REGLAGES.md`) **Mode Always On Display**, en option, coupé par défaut.

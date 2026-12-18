@@ -9,11 +9,24 @@ final class AudioOutputs {
     var onAny: () -> Void = {}
     private var apps = Set<String>()
     private var watched = Set<AudioObjectID>()
+    private var pending = false, follow = false
     private lazy var listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-        guard let self else { return }
-        moved()
-        // macOS prévient parfois avant que le son ne soit déclaré : on relit juste après.
-        for delay in [0.5, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.moved() } }
+        // Un navigateur chargé (Instagram, YouTube…) fait parler coreaudiod plusieurs fois par seconde : chaque appel relisait
+        // tous les processus audio et saturait Mirror (18/12 : l'îlot et la file devenaient très lents). Au plus une relecture
+        // toutes les 0,3 s, et une seule relecture de rattrapage ensuite.
+        guard let self, !pending else { return }
+        pending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.pending = false
+            self?.moved()
+        }
+        // macOS prévient parfois avant que le son ne soit déclaré : on relit un peu après.
+        guard !follow else { return }
+        follow = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
+            self?.follow = false
+            self?.moved()
+        }
     }
 
     private func moved() {

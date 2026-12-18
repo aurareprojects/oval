@@ -18,6 +18,9 @@ final class IslandWindow {
     private var dragLive = false
     private var startedOnArtwork = false
     private var startedOnQueue = false
+    /// Un geste (balayer une ligne à fond, glisser, barre de temps) vient de finir avec la souris hors de l'îlot : il ne se referme
+    /// pas pour autant. Il attend que la souris y repasse, puis se comporte comme d'habitude (Andy, 18/12 : « on avait déjà dit que non »).
+    private var releasedOutside = false
     private var scrolling = false
     private var lastWheelStep = Date.distantPast
     private var settings: Settings { .shared }
@@ -137,6 +140,7 @@ final class IslandWindow {
            startedOnQueue || model.queueSwipe != nil || model.queueDrag != nil || model.scrubbing {
             panel.ignoresMouseEvents = false
             closeWork?.cancel()
+            releasedOutside = true
             return
         }
         panel.ignoresMouseEvents = !onIsland
@@ -145,6 +149,8 @@ final class IslandWindow {
         let rect = islandRect
         let inside = onIsland || (state.expanded && NSRect(x: rect.minX - Self.overshoot, y: rect.minY - Self.overshoot,
             width: rect.width + 2 * Self.overshoot, height: rect.height + Self.overshoot).contains(NSEvent.mouseLocation))
+        if onIsland { releasedOutside = false }
+        if releasedOutside, state.expanded { return updateQueue(inside: true) }      // relâché dehors : rien ne se referme
         updateQueue(inside: inside)
         guard inside != state.hovering else { return }
 

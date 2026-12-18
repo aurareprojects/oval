@@ -195,7 +195,11 @@ abstract class IslandCards extends IslandLink {
                 }
             }
         }
-        if (!now.platform.isEmpty()) icon = new PlatformLogo(now.platform);      // le logo du site, pas celui du navigateur
+        // Le logo du site (YouTube) plutôt que celui du navigateur ; un site inconnu dans un navigateur : aucun logo ; Apple Music : le même que sur le Mac.
+        boolean appleMusic = now.mac ? "com.apple.Music".equals(now.appBundle) : "com.apple.android.music".equals(now.app);
+        if (!now.platform.isEmpty()) icon = new PlatformLogo(ctx, now.platform);
+        else if (now.mac && PlatformLogo.isBrowser(now.appBundle)) icon = null;
+        else if (appleMusic) icon = new PlatformLogo(ctx, "applemusic");
         tagIcon.setVisibility(icon == null || now.file ? View.GONE : View.VISIBLE);
         if (icon != null) tagIcon.setImageDrawable(icon.getConstantState() == null ? icon : icon.getConstantState().newDrawable().mutate());
         tag.setCompoundDrawablesRelative(null, null, null, null);

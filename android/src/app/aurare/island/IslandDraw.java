@@ -110,7 +110,7 @@ abstract class IslandDraw extends IslandViews {
         dot.setShape(GradientDrawable.OVAL);
         dot.setColor(0x66FFFFFF);
         dot.setSize(dp(3), dp(3));
-        outTag.setCompoundDrawablesRelative(grade.isEmpty() ? null : dot, null, null, null);
+        outTag.setCompoundDrawablesRelativeWithIntrinsicBounds(grade.isEmpty() ? null : dot, null, null, null);      // sans « IntrinsicBounds », le point n'avait aucune taille et ne se voyait pas
         outTag.setCompoundDrawablePadding(dp(6));
         // L'étiquette de qualité garde sa marge à droite (8 dp, ou 4 pour le cadre « HiFi ») : on la retire de l'écart voulu.
         outTag.post(() -> {

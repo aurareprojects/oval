@@ -131,7 +131,7 @@ abstract class IslandBase {
     FrameLayout bigWrap;
     // Le morphing de la pochette : ce qui bouge (pochette, titre, barre, boutons), d'où ça part, et le ressort qui les ramène.
     View headSide, timeRow, controlsBar;
-    float morphT, morphDelta, artSx = 1, artSy = 1;
+    float morphT, morphDelta, artSx = 1, artSy = 1, artR = 14, morphFromR = 14;      // artR : le rayon des coins de la pochette, en dp
     boolean morphing;
     final float[] morphDx = new float[5], morphDy = new float[5];
     final Spring bigSpring = new Spring(t -> applyMorph(t));
