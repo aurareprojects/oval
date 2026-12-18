@@ -321,7 +321,7 @@ final class IslandModel: ObservableObject {
     /// Toucher la pochette l'agrandit au milieu du lecteur (titre et artiste dessous) ; la toucher encore la rend.
     @Published var bigCover = false
     /// Agrandie seulement sur le lecteur, et pas quand la liste « À suivre » prend la place (la fenêtre n'y tient pas).
-    var coverBig: Bool { bigCover && page == 0 && queueHeight == 0 && !notifsOnly }
+    var coverBig: Bool { bigCover && shownTrack?.artwork != nil && page == 0 && queueHeight == 0 && !notifsOnly }      // un logo d'app n'est pas une pochette : pas de zoom
     @Published var earbuds: Earbuds?          // les écouteurs branchés à ce Mac (voir Earbuds.swift)
     @Published var earbudsOpen = false
     private var handoffWaiting = false
