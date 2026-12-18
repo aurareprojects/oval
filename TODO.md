@@ -90,6 +90,15 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [ ] **Actions par app sur une notification** : quand la notif vient de Gmail (puis chaque app courante) : supprimer, archiver, marquer comme non lu, fermer, ouvrir le mail ; pour un code de connexion, montrer le code et le copier en un toucher (attention à la vie privée : ne rien lire au-delà de ce que la notification montre déjà). Pour les messages : répondre (existe déjà), marquer comme lu, etc. Source : les boutons (`actions`) que la notification expose, déclenchés depuis `NotifCard` ; voir ce que Gmail déclare. Plan à faire avec Andy avant de coder : dresser la liste des petites actions du quotidien que l'îlot d'un iPhone offre et qui manquent ici.
 - [ ] **Deux musiques en même temps** (Andy l'a vu en passant) : le lecteur a lancé deux sons à la fois, « bizarre » ; pas reproduit, à noter avec `OneAtATime` / `SoundWatch` si ça revient.
 
+### 1.2.105 (18/12, enchaîné) : à essayer par Andy
+- [x] **D'où sort le son** : mention discrète à côté de la qualité, Mac et Android (« Sur le Mac · sortie », « Sur ce téléphone · écouteurs » ; le téléphone envoie sa sortie au Mac dans `phone_state.output`).
+- [x] **« Déconnectés »** : icône d'écouteurs barrée, sans mot (il passait derrière la caméra). Android seulement : rien de tel sur le Mac.
+- [x] **Placeholder de recherche** (Android) aligné sur les vraies lignes.
+- [x] **Mélange / répétition Deezer** gardés affichés en pause une fois vus en lecture (Android). La commande, elle, n'agit qu'en lecture : Android n'offre pas d'autre moyen.
+- [x] **Apple Music lu par le système sur le Mac** : le badge Lossless suit aussi le réglage de Music (`systemTrack`). Pas reproduit : à voir en vrai (étoile et logo non traités).
+- [x] **Logo de la plateforme** : une vidéo reconnue sur YouTube dans un navigateur (Dia, Chrome, Safari) montre le logo YouTube (carré rouge dessiné, `PlatformLogo`) à la place de celui du navigateur, Mac et Android. **Seul YouTube est détecté** : Instagram & co demandent l'adresse de la page (non donnée par macOS) ; pistes : lecture de l'onglet par Accessibilité (`PagePause`) ou AppleScript de Chrome / Safari. Aucun zoom sur un logo (déjà en place).
+- [x] Le trou entre l'icône de l'app et le texte sur Android (étiquette vide) est supprimé.
+
 ### Lot C : réglages partout
 - [ ] C1. (inventaire fait : `docs/REGLAGES.md`, quatre questions à trancher avec Andy avant de coder) **Mêmes réglages sur le Mac et sur Android, synchronisés, modifiables des deux côtés** (Andy a dit « Windows » en dictant : compris comme Android). Faire l'inventaire des réglages, dire lesquels n'ont de sens que d'un côté. Premier cas : le volume « Décibel » (blanc, orange, rouge tout en haut) n'existe que sur le Mac et ne s'active pas depuis le téléphone. À voir avec : seuil différent quand des écouteurs sont branchés.
 - [ ] C2. (Android n'autorise pas de dessiner sur l'AOD Samsung : proposer un écran de veille `DreamService` pendant la charge, voir `docs/REGLAGES.md`) **Mode Always On Display**, en option, coupé par défaut.

@@ -155,7 +155,7 @@ struct IslandView: View {
             if let track = model.shownTrack, (open && player) || (!open && model.showsWings && notice == nil && banner == nil) {
                 Button {
                     // Ouvert : la pochette s'agrandit au milieu (ou se rend). Le titre ouvre le morceau dans son app.
-                    if open { if track.artwork != nil { withAnimation(Theme.open) { model.bigCover.toggle() } } } else { expand() }
+                    if open { if track.artwork != nil, !track.placeholder { withAnimation(Theme.open) { model.bigCover.toggle() } } } else { expand() }
                 } label: {
                     FlipArtwork(image: track.artwork, key: track.coverKey, playing: track.isPlaying || !open, radius: open ? (big ? 20 : 12) : 5)
                         .frame(width: art.width, height: art.height)

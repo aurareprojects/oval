@@ -195,6 +195,7 @@ abstract class IslandCards extends IslandLink {
                 }
             }
         }
+        if (!now.platform.isEmpty()) icon = new PlatformLogo(now.platform);      // le logo du site, pas celui du navigateur
         tagIcon.setVisibility(icon == null || now.file ? View.GONE : View.VISIBLE);
         if (icon != null) tagIcon.setImageDrawable(icon.getConstantState() == null ? icon : icon.getConstantState().newDrawable().mutate());
         tag.setCompoundDrawablesRelative(null, null, null, null);

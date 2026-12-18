@@ -545,7 +545,13 @@ final class MediaPlayers {
             ? DeezerCover.image(title: title, artist: track.artist) { [weak self] in self?.refresh() } : nil
         track.artwork = large ?? deezerArt ?? systemArtwork.image
         track.placeholder = large == nil && deezerArt == nil && data.isEmpty
+        // Un navigateur : si la vidéo est reconnue sur YouTube (sans rien de plus à télécharger), c'est le logo de YouTube qu'on montre.
+        if PagePause.browsers.contains(source), YouTubeCover.video(title: title, channel: track.artist) != nil { track.platform = "youtube" }
         track.tint = track.artwork?.tint
+        // Apple Music lu par le système (Music n'a pas répondu à temps) : le badge « Lossless » suit quand même le réglage de l'app.
+        if source == Player.music.rawValue, let prefs = UserDefaults(suiteName: "com.apple.Music"), prefs.bool(forKey: "losslessEnabled") {
+            track.badge = model.outputRate > 48_000 ? "hires" : "lossless"
+        }
         return track
     }
 

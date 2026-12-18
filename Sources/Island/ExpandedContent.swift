@@ -235,11 +235,14 @@ struct SourceRow: View {
                 Text(notice.detail).font(.system(size: 10, weight: .medium)).monospacedDigit()
                     .foregroundStyle(notice.tint)
             } else {
+                // Un site connu dans un navigateur (YouTube…) : son logo, en carré, à la place de celui du navigateur.
+                if track.badge == nil, let platform = track.platform { PlatformLogo(kind: platform).frame(width: 14, height: 14) }
                 // Qualité (le logo officiel d'Apple Music) à gauche, sortie du son à droite, qu'on change d'un clic.
                 if let badge = track.badge {
                     HStack(spacing: 4) {
                         // L'icône de l'app qui joue, toujours devant la qualité (comme sur le téléphone).
-                        if let icon = AppIcons.of(track.bundleID) {
+                        if let platform = track.platform { PlatformLogo(kind: platform).frame(width: 14, height: 14).padding(.trailing, 1) }
+                        else if let icon = AppIcons.of(track.bundleID) {
                             Image(nsImage: icon).resizable().frame(width: 14, height: 14).padding(.trailing, 1)
                         }
                         QualityBadge(kind: badge)

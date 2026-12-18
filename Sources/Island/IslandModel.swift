@@ -11,6 +11,7 @@ struct NowPlaying {
     /// La pochette n'est pas encore là : `artwork` est l'icône de l'app.
     var placeholder = false
     /// La pochette du nouveau titre n'est pas arrivée : `artwork` est encore celle de ce titre-là, et la bascule attend.
+    var platform: String?       // le site qui joue dans un navigateur (« youtube ») : son logo remplace celui du navigateur
     var coverOf: String?
     /// Ce qui déclenche la bascule de la pochette.
     var coverKey: String { bundleID + "|" + (coverOf ?? title) }
@@ -322,7 +323,7 @@ final class IslandModel: ObservableObject {
     /// Toucher la pochette l'agrandit au milieu du lecteur (titre et artiste dessous) ; la toucher encore la rend.
     @Published var bigCover = false
     /// Agrandie seulement sur le lecteur, et pas quand la liste « À suivre » prend la place (la fenêtre n'y tient pas).
-    var coverBig: Bool { bigCover && shownTrack?.artwork != nil && page == 0 && queueHeight == 0 && !notifsOnly }      // un logo d'app n'est pas une pochette : pas de zoom
+    var coverBig: Bool { bigCover && shownTrack?.artwork != nil && shownTrack?.placeholder != true && page == 0 && queueHeight == 0 && !notifsOnly }      // un logo d'app n'est pas une pochette : pas de zoom
     @Published var earbuds: Earbuds?          // les écouteurs branchés à ce Mac (voir Earbuds.swift)
     @Published var earbudsOpen = false
     private var handoffWaiting = false

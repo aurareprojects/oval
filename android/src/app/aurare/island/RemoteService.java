@@ -735,6 +735,7 @@ public class RemoteService extends Service {
         now.playing = media.optDouble("rate", 0) > 0;
         now.badge = media.isNull("badge") ? "" : media.optString("badge");
         now.coverOf = media.isNull("cover") ? "" : media.optString("cover");
+        now.platform = media.isNull("platform") ? "" : media.optString("platform");
         JSONObject origin = media.optJSONObject("from");
         if (origin != null) { now.fromKind = origin.optString("kind"); now.fromName = origin.optString("name"); now.fromPath = origin.optString("path"); }
         JSONObject pages = media.optJSONObject("pages");

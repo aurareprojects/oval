@@ -83,6 +83,7 @@ extension RemoteServer {
             ]
             media["quality"] = t.quality
             media["badge"] = t.badge
+            media["platform"] = t.platform
             media["cover"] = t.coverOf      // pochette encore celle du titre d'avant : le téléphone attend pour basculer
             // La couleur du morceau telle que le Mac la calcule : le téléphone la reprend (même teinte des deux côtés).
             if let c = t.tint?.usingColorSpace(.sRGB) {
