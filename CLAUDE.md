@@ -37,3 +37,8 @@ Sur `aurare.app/mirror`, l’île n’est pas dessinée en web : ce sont des ima
 
 ## Règle (Andy, 17/12)
 Toute fonction se fait sur **toutes les plateformes** : Mac et Android, Deezer et Apple Music (et les suivantes). Si une plateforme ne le permet pas, le dire avant de livrer.
+
+## Règle (Andy, 18/12) : tout sur les deux, animé en morphing, sans doublon
+- Toute fonction ou tout geste va sur Mac ET Android (sauf ce qui n'a aucun sens d'un côté, comme la navigation sur l'ordinateur : le dire), avec **la même animation en morphing** (ressorts `Theme.open` / `close`, fondu + flou) et la même DA : jamais deux états qui se remplacent d'un coup.
+- Réutiliser les composants existants, aucun doublon. **Audit à faire à la fin de ce chantier** (composants dupliqués entre écrans, animations, Mac contre Android) pour tout nettoyer.
+- Ne jamais laisser tourner l'émulateur Android ou un banc lourd après un test : il écrase le Mac d'Andy (18/12 : 545 % de CPU, tout le Mac laggait).

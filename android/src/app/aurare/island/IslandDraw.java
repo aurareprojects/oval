@@ -79,7 +79,7 @@ abstract class IslandDraw extends IslandViews {
             shapeArt(isWide(now));
         }
         float rest = now.playing || now.file ? 1f : .92f;      // en pause, la pochette se retire un peu (comme sur le Mac)
-        if (art.getScaleX() != rest) art.animate().scaleX(rest).scaleY(rest).setDuration(300).start();
+        if (!morphing && art.getScaleX() != rest) art.animate().scaleX(rest).scaleY(rest).setDuration(300).start();
         if (now.art == null) {
             pillArt.setBackgroundColor(0x1FFFFFFF);
             art.setBackgroundColor(0x1FFFFFFF);

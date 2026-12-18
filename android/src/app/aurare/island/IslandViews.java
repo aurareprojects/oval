@@ -224,6 +224,7 @@ abstract class IslandViews extends IslandVolume {
         sl.leftMargin = dp(4);
         sl.topMargin = -dp(2);
         head.addView(side, sl);
+        headSide = side;
         bigWrap = new FrameLayout(ctx);             // la pochette agrandie, au-dessus du titre
         bigWrap.setPadding(0, 0, 0, dp(12));
         bigWrap.setVisibility(View.GONE);
@@ -248,6 +249,7 @@ abstract class IslandViews extends IslandVolume {
         LinearLayout.LayoutParams tm = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tm.topMargin = dp(18);
         box.addView(time, tm);
+        timeRow = time;
 
         controls = new LinearLayout(ctx);
         controls.setGravity(Gravity.CENTER);
@@ -274,6 +276,7 @@ abstract class IslandViews extends IslandVolume {
         cm.topMargin = dp(10);
         box.setClipChildren(false);
         box.addView(controlsRow, cm);
+        controlsBar = controlsRow;
         box.setPadding(dp(SIDE), 0, dp(SIDE), dp(24));
 
         // Un toucher à côté referme ; un glissé vers le haut aussi.
@@ -430,9 +433,69 @@ abstract class IslandViews extends IslandVolume {
 
     /** Un toucher sur la pochette : elle grandit au milieu du lecteur (la fenêtre aussi), un second la rend. */
     void toggleBigCover() {
-        if (!expanded || page != 0) return;
+        if (!expanded || page != 0 || shown && card != null && card.active()) return;
+        // Morphing : on note où est chaque morceau, on pose la nouvelle mise en page, puis le ressort de l'îlot
+        // ramène chacun de son ancienne place à la nouvelle (la pochette grandit depuis sa place, le reste glisse).
+        final View[] all = morphViews();
+        final int[][] from = new int[all.length][2];
+        for (int i = 0; i < all.length; i++) all[i].getLocationOnScreen(from[i]);
+        final float aw = Math.max(art.getWidth(), 1), ah = Math.max(art.getHeight(), 1);
+        int oldH = boxHeight();
+        bigSpring.stop();
+        clearMorph();
         bigCover = !bigCover;
-        applyBigCover();
+        placeBigCover();
+        morphDelta = oldH - boxHeight();        // la hauteur part de l'ancienne et rejoint la nouvelle
+        morphT = 1;
+        morphing = true;
+        bigSpring.x = 1;
+        bigSpring.v = 0;
+        queueResized();
+        box.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                box.getViewTreeObserver().removeOnPreDrawListener(this);
+                int[] at = new int[2];
+                for (int i = 0; i < all.length; i++) {
+                    all[i].getLocationOnScreen(at);
+                    morphDx[i] = from[i][0] - at[0];
+                    morphDy[i] = from[i][1] - at[1];
+                }
+                artSx = aw / Math.max(art.getWidth(), 1);
+                artSy = ah / Math.max(art.getHeight(), 1);
+                art.setPivotX(0);
+                art.setPivotY(0);
+                applyMorph(1);
+                bigSpring.to(0, .42f, .76f, () -> { clearMorph(); if (last != null && shown) draw(last); });     // le même ressort que l'ouverture
+                return true;
+            }
+        });
+    }
+
+    View[] morphViews() { return new View[]{art, headText, headSide, timeRow, controlsBar}; }
+
+    /** Une image du morphing : `t` va de 1 (ancienne mise en page) à 0 (la nouvelle), un peu en dessous au rebond. */
+    void applyMorph(float t) {
+        morphT = t;
+        if (!morphing) return;
+        View[] all = morphViews();
+        for (int i = 0; i < all.length; i++) {
+            all[i].setTranslationX(morphDx[i] * t);
+            all[i].setTranslationY(morphDy[i] * t);
+        }
+        art.setScaleX(1 + (artSx - 1) * t);
+        art.setScaleY(1 + (artSy - 1) * t);
+        if (shown) setOpen(open);
+    }
+
+    void clearMorph() {
+        morphing = false;
+        morphT = 0;
+        morphDelta = 0;
+        for (View v : morphViews()) { v.setTranslationX(0); v.setTranslationY(0); }
+        art.resetPivot();
+        art.setScaleX(1);
+        art.setScaleY(1);
+        if (shown && island != null) setOpen(open);
     }
 
     void applyBigCover() {

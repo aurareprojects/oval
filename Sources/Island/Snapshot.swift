@@ -146,7 +146,7 @@ enum Snapshot {
         window.orderBack(nil)
         // Le temps que SwiftUI pose la mise en page et finisse ses animations.
         RunLoop.current.run(until: Date().addingTimeInterval(1.2))
-        if state == "anim" {
+        if state == "anim" || state == "bigcoveranim" {
             var n = 0
             func film(_ seconds: Double, _ label: String) {
                 let start = Date()
@@ -157,6 +157,12 @@ enum Snapshot {
                     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out + String(format: "/%02d-%@.png", n, label)))
                     n += 1
                 }
+            }
+            if state == "bigcoveranim" {      // la pochette grandit, puis se rend : images à 25 par seconde
+                film(0.1, "rest")
+                withAnimation(Theme.open) { model.bigCover = true }; film(0.8, "grow")
+                withAnimation(Theme.open) { model.bigCover = false }; film(0.8, "shrink")
+                exit(0)
             }
             film(0.1, "cal")
             model.show(page: 0); film(0.17, "player")

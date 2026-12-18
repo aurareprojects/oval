@@ -240,7 +240,7 @@ abstract class IslandMotion extends IslandDraw {
         box.setPadding(dp(SIDE), topPad(), dp(SIDE), card != null ? card.bottomPad() : dp(SIDE));
         box.measure(View.MeasureSpec.makeMeasureSpec(openW(), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int own = box.getMeasuredHeight();
+        int own = box.getMeasuredHeight() + (morphing ? Math.round(morphDelta * morphT) : 0);      // la hauteur du morphing de la pochette
         // Un aperçu ouvert : la bulle a la hauteur de la page, ou entre deux pages pendant qu'on glisse.
         return card != null && card.active() ? card.height(own) : own;
     }

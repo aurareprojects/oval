@@ -128,6 +128,12 @@ abstract class IslandBase {
     boolean bigCover, artWide;
     LinearLayout head, headText;
     FrameLayout bigWrap;
+    // Le morphing de la pochette : ce qui bouge (pochette, titre, barre, boutons), d'où ça part, et le ressort qui les ramène.
+    View headSide, timeRow, controlsBar;
+    float morphT, morphDelta, artSx = 1, artSy = 1;
+    boolean morphing;
+    final float[] morphDx = new float[5], morphDy = new float[5];
+    final Spring bigSpring = new Spring(t -> applyMorph(t));
 
     // --- Fichier reçu du Mac : la pilule s'ouvre « en mode fichier » (même carte, sans commandes) ---------
 
@@ -301,6 +307,7 @@ abstract class IslandBase {
     abstract void setExpanded(boolean value);
     abstract void applyBigCover();
     abstract void placeBigCover();
+    abstract void applyMorph(float t);
     abstract void loosen();
     abstract void settle();
     abstract void tighten();
