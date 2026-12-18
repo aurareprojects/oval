@@ -35,7 +35,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Notifications synchronisées avec le Mac, agenda du jour, fichiers reçus du Mac.
 - Pause quand le micro du téléphone s'ouvre ou quand une vidéo joue avec le son.
 - Ce qui se passe sur le téléphone s'affiche dans la pilule, comme sur un iPhone : appel et sa durée, minuteur, chrono, enregistrement, distance du GPS, partage de connexion, lampe torche ; un toucher ouvre l'îlot sur un aperçu avec les boutons (pause ou annuler un minuteur, éteindre et rallumer la torche, et son intensité par crans si le téléphone la règle) ; micro ou caméra utilisés (simple témoin orange ou vert, sans page) ; et quelques secondes : charge, silencieux ou vibreur, écouteurs branchés (avec leur batterie si Android la connaît). En test.
-- Écouteurs Bluetooth branchés : une icône AirPods à gauche des commandes du lecteur (Mac et Android), qui ouvre une carte avec leur nom et leur batterie quand l'appareil la donne (gauche, droite, boîtier sur Mac). Grisée quand le son vu joue sur l'autre appareil. En test.
+- Écouteurs Bluetooth : à la déconnexion, la pilule Android le dit un instant (« Déconnectés », en test, à raccourcir). Branchés : une icône AirPods à gauche des commandes du lecteur (Mac et Android), qui ouvre une carte avec leur nom et leur batterie quand l'appareil la donne (gauche, droite, boîtier sur Mac). Grisée quand le son vu joue sur l'autre appareil. En test.
 - Passer la lecture du Mac au téléphone ou l'inverse montre la même lumière d'attente qu'un mix qui se prépare. En test.
 - Samsung : « Remplacer l'affichage d'Android », un interrupteur qui enlève les pastilles de One UI en double avec l'îlot (torche, minuteur, chrono, Maps, lecteur) et remet tout comme avant quand on le désactive. En test.
 - Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.
@@ -48,3 +48,8 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 
 ## Site
 - aurare.app/mirror : présentation et téléchargement, avec une démo faite du vrai code de l'îlot (régénérée à chaque release par `web-demo.sh`).
+
+- La durée totale du morceau est à droite de la barre de progression (plus le temps restant en négatif), sur Mac et Android. En test.
+- Une liste « À suivre » courte grandit quand il y a un « Précédemment » à voir au-dessus. Sur Mac, la barre de recherche monte presque à la place des pilules des pages. En test.
+- Un single trouvé dans les résultats d'albums de Deezer lance le mix de son titre (plus d'album d'un seul titre sans suite). En test.
+- Mac : un morceau qui joue sur le téléphone colore les barres avec sa pochette et montre le logo de l'app (si elle est installée sur le Mac). En test.

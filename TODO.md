@@ -4,6 +4,8 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 
 ## Où on en est : reprendre ici
 
+**Mise à jour du 18/12 au soir : 1.2.102 en ligne.** Ce soir : lot B presque entier (torche + intensité, micro et caméra en témoin, batterie et carte des écouteurs sur Mac et Android, enregistreur d'écran, Maps flèche, singles Deezer → mix, liste « Précédemment », marges du Mac). **Reprendre par « Lot B bis » et « Retours d'Andy du 18/12 au soir » ci-dessous** : page Notifications synchronisée (grosse), quel appareil sort le son, B5 (sons d'apps, vocaux) et D3 (importants), transitions homogènes (sortie, Mac, composant partagé), placeholder de recherche, « Déconnectés » derrière la caméra, Apple Music sans badge sur le Mac, Instagram, shuffle / repeat sur Deezer. Rien du lot C / D n'est codé (voir `docs/REGLAGES.md`). Le téléphone d'Andy reste en débogage USB.
+
 État au 17/12 au soir, 1.2.89 en ligne (bandeau notifications ◂ lecteur ▸ agenda ▸ activités), **lots A et A bis faits**, suite = lots B, C, D à la suite (une version par lot, D1 en dernier et coupé par défaut). Une partie de B1 est déjà là (aperçus, `LiveCard`) : reste l'appel et l'enregistrement à essayer en vrai, l'intensité de la torche, et B2 avec Maps en vrai. Les quatre chantiers d'avant sont faits (Ableton 1.2.82, parité Apple Music / Deezer 1.2.83, rangement 1.2.84, téléphone dans l'îlot 1.2.85). Andy a essayé la torche : elle apparaît.
 
 **Suite : la liste d'Andy du 17/12 au soir, ci-dessous, à valider AVANT Spotify / Tidal / YouTube Music.** Sa raison : « si l'utilisation au quotidien bloque les gens sur leur interface Android, ça peut bloquer tout le reste ». Une version par lot, testée sur l'émulateur, publiée et poussée sans redemander. Il a un Samsung (One UI) : ce qui dépend de One UI ne se valide pas sur l'émulateur Pixel, le dire et lui donner le test à faire.
@@ -61,13 +63,18 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [x] Durée totale du morceau à droite de la barre au lieu du temps restant en négatif (Mac et Android).
 - [x] Un titre long se raccourcit avant de pousser l'étoile / le cœur (Mac, `layoutPriority`). Android : à vérifier.
 - [x] Volume avec l'îlot ouvert sur le lecteur du téléphone en pause : la barre d'Android reprenait la main (`RemoteService.volumeKey`) ; maintenant la jauge reste à nous.
-- [ ] **Volume Android, suite** : pas de pourcentage dans la jauge ouverte, et pas fluide comme sur le Mac (animation de l'icône). Après une pression, la barre One UI revient : à reprendre sur le téléphone avec de la musique qui joue.
+- [ ] **Volume Android, suite** : (pas de pourcentage : voulu) pas fluide comme sur le Mac (animation de l'icône). Après une pression, la barre One UI revient : à reprendre sur le téléphone avec de la musique qui joue.
 - [ ] **Apple Music sur le Mac** : un morceau lossless n'a ni logo Apple Music ni badge « Lossless », ni étoile de favori (Andy, 18/12) ; sur le téléphone, pas de badge lossless non plus. Piste : le morceau vient d'une source sans `favorite` ni `bundleID` d'Apple Music (lecture par le système plutôt que par Music) ; à reproduire avec le morceau en cours (`MediaPlayers+Read`, `badge`).
 - [ ] **Vidéo Instagram** : l'îlot garde un vieux morceau en pause (« 10 h ») au lieu du logo d'Instagram qui joue ; à voir avec B5 (sons d'apps : n'importe quelle app qui fait du son).
 
 - [ ] **Shuffle et repeat absents sur le téléphone** (Andy, 18/12, Deezer en pause) : Android ne les montre que si l'app déclare une action « shuffle » / « repeat » dans sa session média (`PhoneWatch`, ligne 516) ; Deezer ne la déclare pas toujours (seulement en lecture ?). À regarder avec Deezer en lecture puis en pause ; sinon, les montrer quand même et passer par les touches média ou l'intent de l'app.
 
 - [~] Écouteurs déconnectés : la pilule Android réapparaît avec « Déconnectés » en rouge (1.2.102, fondu + flou) ; pas essayé en vrai, et rien de tel sur le Mac. Andy voulait « quelque chose de stylé » : l'animation reste à soigner (icône qui se barre, par exemple).
+
+- [ ] **Recherche : le placeholder (squelette de chargement) déborde à gauche** de la barre de recherche et des pochettes : mêmes marges que le vrai contenu (`SearchSkeleton` Android, équivalent Mac). Andy : « sinon la recherche marche ».
+- [ ] **« Déconnectés » passe derrière la caméra** : trouver un mot plus court, ou l'icône seule barrée (1.2.102). Les écouteurs se connectent bien et la batterie s'affiche (essayé par Andy sur ses HUAWEI).
+- [x] Volume : pas de pourcentage sur mobile, décision d'Andy (18/12) : c'est une info en trop. La ligne « pourcentage » plus haut est donc retirée ; reste seulement la fluidité (animation de l'icône) et la barre One UI qui peut revenir.
+- [ ] « Précédemment » (liste qui grandit) : Andy n'a pas encore pu l'essayer.
 
 ### Lot C : réglages partout
 - [ ] C1. (inventaire fait : `docs/REGLAGES.md`, quatre questions à trancher avec Andy avant de coder) **Mêmes réglages sur le Mac et sur Android, synchronisés, modifiables des deux côtés** (Andy a dit « Windows » en dictant : compris comme Android). Faire l'inventaire des réglages, dire lesquels n'ont de sens que d'un côté. Premier cas : le volume « Décibel » (blanc, orange, rouge tout en haut) n'existe que sur le Mac et ne s'active pas depuis le téléphone. À voir avec : seuil différent quand des écouteurs sont branchés.
