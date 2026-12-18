@@ -8,6 +8,12 @@ import android.media.AudioManager;
 final class Output {
     private Output() {}
 
+    /** Le nom de ce téléphone (« Galaxy S25 d'Andy »), tel que l'a donné la personne dans les réglages. */
+    static String device(Context ctx) {
+        String name = android.provider.Settings.Global.getString(ctx.getContentResolver(), "device_name");
+        return name == null || name.trim().isEmpty() ? android.os.Build.MODEL : name.trim();
+    }
+
     /** Le nom à montrer (« AirPods de Andy », « Haut-parleur »…). */
     static String name(Context ctx) {
         AudioManager audio = ctx.getSystemService(AudioManager.class);

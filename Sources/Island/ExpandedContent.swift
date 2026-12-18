@@ -235,16 +235,12 @@ struct SourceRow: View {
                 Text(notice.detail).font(.system(size: 10, weight: .medium)).monospacedDigit()
                     .foregroundStyle(notice.tint)
             } else {
-                // Un site connu dans un navigateur (YouTube…) : son logo, en carré, à la place de celui du navigateur.
-                if track.badge == nil, let platform = track.platform { PlatformLogo(kind: platform).frame(width: 14, height: 14) }
+                // Le logo de ce qui joue, toujours au même gabarit : le site connu (YouTube…), sinon l'app.
+                if let platform = track.platform { PlatformLogo(kind: platform).frame(width: 14, height: 14) }
+                else if let icon = AppIcons.of(track.bundleID) { Image(nsImage: icon).resizable().frame(width: 14, height: 14) }
                 // Qualité (le logo officiel d'Apple Music) à gauche, sortie du son à droite, qu'on change d'un clic.
                 if let badge = track.badge {
                     HStack(spacing: 4) {
-                        // L'icône de l'app qui joue, toujours devant la qualité (comme sur le téléphone).
-                        if let platform = track.platform { PlatformLogo(kind: platform).frame(width: 14, height: 14).padding(.trailing, 1) }
-                        else if let icon = AppIcons.of(track.bundleID) {
-                            Image(nsImage: icon).resizable().frame(width: 14, height: 14).padding(.trailing, 1)
-                        }
                         QualityBadge(kind: badge)
                         if badge != "hifi" && !badge.hasPrefix("kbps:") {      // Deezer : le cadre « HiFi » suffit
                         Text(badge == "hires" ? "Hi-Res Lossless" : badge == "atmos" ? "Dolby Atmos" : "Lossless")
@@ -254,10 +250,11 @@ struct SourceRow: View {
                     .foregroundStyle(.white.opacity(0.6))
                 }
                 // D'où sort le son : le Mac (sa sortie) ou le téléphone (son haut-parleur, ses écouteurs). Discret, la qualité passe avant.
-                let out = model.showsPhone ? track.output : (model.outputName.isEmpty ? nil : model.outputName)
+                // Le nom de l'appareil d'où ça joue (« MacBook Pro d'Andy », « Galaxy S25 »), pas la sortie audio : même écart de chaque côté du point.
+                let out = model.showsPhone ? track.output : IslandModel.deviceName
                 if let out, model.notice == nil {
-                    Text((track.badge == nil ? (model.showsPhone ? tr("Sur ce téléphone") : tr("Sur le Mac")) + " · " : "· ") + out)
-                        .font(.system(size: 10, weight: .medium)).lineLimit(1).truncationMode(.tail)
+                    if track.badge != nil { Circle().fill(.white.opacity(0.4)).frame(width: 2.5, height: 2.5) }
+                    Text(out).font(.system(size: 10, weight: .medium)).lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(.white.opacity(0.4)).layoutPriority(-1)
                 }
                 Spacer(minLength: 4)

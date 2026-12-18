@@ -99,6 +99,11 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 - [x] **Logo de la plateforme** : une vidéo reconnue sur YouTube dans un navigateur (Dia, Chrome, Safari) montre le logo YouTube (carré rouge dessiné, `PlatformLogo`) à la place de celui du navigateur, Mac et Android. **Seul YouTube est détecté** : Instagram & co demandent l'adresse de la page (non donnée par macOS) ; pistes : lecture de l'onglet par Accessibilité (`PagePause`) ou AppleScript de Chrome / Safari. Aucun zoom sur un logo (déjà en place).
 - [x] Le trou entre l'icône de l'app et le texte sur Android (étiquette vide) est supprimé.
 
+### 1.2.106 (18/12) : retours d'Andy sur la ligne source
+- [x] Le **nom de l'appareil** (« MacBook Pro d'Andy », « Galaxy S25 ») à côté de la qualité, au lieu de la sortie audio ; un point (2,5 pt) avec le même écart des deux côtés ; tronqué par « … ». Mac et Android.
+- [x] Le **logo de l'app ou du site est toujours affiché sur le Mac** (avant, seulement avec une qualité) : YouTube si reconnu, sinon l'app (Dia…). Tous les logos au même gabarit (14, marge intérieure de 16 % comme une icône d'app).
+- [ ] **Barre de progression des vidéos web (YouTube, Instagram…)** : durée et temps viennent de ce que la page déclare à macOS ; beaucoup de sites ne les mettent pas à jour. Pas corrigé. Piste : ne pas montrer la barre quand la durée est inconnue, ou relire le temps réel par l'onglet. Musique (Music, Spotify, Deezer) : lue de l'app, à vérifier.
+
 ### Lot C : réglages partout
 - [ ] C1. (inventaire fait : `docs/REGLAGES.md`, quatre questions à trancher avec Andy avant de coder) **Mêmes réglages sur le Mac et sur Android, synchronisés, modifiables des deux côtés** (Andy a dit « Windows » en dictant : compris comme Android). Faire l'inventaire des réglages, dire lesquels n'ont de sens que d'un côté. Premier cas : le volume « Décibel » (blanc, orange, rouge tout en haut) n'existe que sur le Mac et ne s'active pas depuis le téléphone. À voir avec : seuil différent quand des écouteurs sont branchés.
 - [ ] C2. (Android n'autorise pas de dessiner sur l'AOD Samsung : proposer un écran de veille `DreamService` pendant la charge, voir `docs/REGLAGES.md`) **Mode Always On Display**, en option, coupé par défaut.

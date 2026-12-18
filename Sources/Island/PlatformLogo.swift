@@ -6,7 +6,7 @@ struct PlatformLogo: View {
 
     var body: some View {
         GeometryReader { box in
-            let s = min(box.size.width, box.size.height)
+            let s = min(box.size.width, box.size.height) * 0.84      // la marge d'une icône d'app : tous les logos paraissent de la même taille
             ZStack {
                 RoundedRectangle(cornerRadius: s * 0.28, style: .continuous).fill(Color(red: 1, green: 0, blue: 0.2))
                 Path { p in      // le triangle de lecture

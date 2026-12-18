@@ -102,9 +102,22 @@ abstract class IslandDraw extends IslandViews {
         tag.setText(line.isEmpty() && now.mac ? Tr.t("Sur le Mac") : line);
         handoffB.setVisibility(View.GONE);
         // D'où sort le son : la sortie du Mac, ou celle de ce téléphone. La qualité garde sa place, la mention suit.
-        String out = now.file || now.remembered ? "" : now.mac ? now.output : Output.name(ctx);
-        outTag.setText(out.isEmpty() ? "" : (grade.isEmpty() ? Tr.t(now.mac ? "Sur le Mac" : "Sur ce téléphone") + " · " : "· ") + out);
+        String out = now.file || now.remembered ? "" : now.mac ? now.output : Output.device(ctx);      // le nom de l'appareil, pas la sortie audio
+        outTag.setText(out);
         outTag.setVisibility(out.isEmpty() ? View.GONE : View.VISIBLE);
+        // Le même écart de chaque côté du point (6 dp), seulement quand une qualité le précède.
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(0x66FFFFFF);
+        dot.setSize(dp(3), dp(3));
+        outTag.setCompoundDrawablesRelative(grade.isEmpty() ? null : dot, null, null, null);
+        outTag.setCompoundDrawablePadding(dp(6));
+        // L'étiquette de qualité garde sa marge à droite (8 dp, ou 4 pour le cadre « HiFi ») : on la retire de l'écart voulu.
+        outTag.post(() -> {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) outTag.getLayoutParams();
+            int want = grade.isEmpty() ? 0 : dp(6) - tag.getPaddingRight();
+            if (lp.leftMargin != want) { lp.leftMargin = want; outTag.setLayoutParams(lp); }
+        });
         if (!out.isEmpty() && grade.isEmpty()) tag.setText("");
         tag.setVisibility(tag.getText().length() == 0 ? View.GONE : View.VISIBLE);      // pas de trou entre l'icône et la mention
         // Le bouton « sur quel appareil » : quand il y a les deux, le Mac et ce téléphone.

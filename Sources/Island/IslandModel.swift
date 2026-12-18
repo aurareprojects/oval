@@ -320,6 +320,8 @@ final class IslandModel: ObservableObject {
     var sendToPhone: ((Phone) -> Void)?
     /// Le menu « sur quel appareil » du lecteur est ouvert.
     @Published var devicesOpen = false
+    /// Le nom de ce Mac (« MacBook Pro d'Andy »), montré à côté de la qualité.
+    static let deviceName: String? = Host.current().localizedName
     /// Toucher la pochette l'agrandit au milieu du lecteur (titre et artiste dessous) ; la toucher encore la rend.
     @Published var bigCover = false
     /// Agrandie seulement sur le lecteur, et pas quand la liste « À suivre » prend la place (la fenêtre n'y tient pas).

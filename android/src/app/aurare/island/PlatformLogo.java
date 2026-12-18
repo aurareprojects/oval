@@ -15,9 +15,10 @@ final class PlatformLogo extends Drawable {
     PlatformLogo(String kind) { }     // un seul site pour l'instant : « youtube »
 
     @Override public void draw(Canvas c) {
-        float s = Math.min(getBounds().width(), getBounds().height());
-        if (s <= 0) return;
-        float x = getBounds().left, y = getBounds().top;
+        float full = Math.min(getBounds().width(), getBounds().height());
+        if (full <= 0) return;
+        float s = full * 0.84f;      // la marge d'une icône d'app : tous les logos paraissent de la même taille
+        float x = getBounds().left + (full - s) / 2, y = getBounds().top + (full - s) / 2;
         paint.setColor(0xFFFF0033);
         c.drawRoundRect(new RectF(x, y, x + s, y + s), s * 0.28f, s * 0.28f, paint);
         Path p = new Path();

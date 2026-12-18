@@ -92,7 +92,7 @@ extension RemoteServer {
             if let from = t.from { media["from"] = ["kind": from.kind, "name": from.name, "path": from.path] }
             // Les pages Deezer du titre : le téléphone ouvre les mêmes, dans son Deezer.
             if !t.albumPath.isEmpty || !t.artistPath.isEmpty { media["pages"] = ["album": t.albumPath, "artist": t.artistPath] }
-            media["output"] = model.outputName
+            media["output"] = IslandModel.deviceName ?? model.outputName      // le nom de ce Mac, montré sur le téléphone
             media["shuffle"] = t.shuffle
             media["repeat"] = t.repeatMode?.rawValue
             media["favorite"] = t.favorite
