@@ -68,7 +68,7 @@ final class NotifCard {
 
     /** Ce qu'une notification dit, d'où qu'elle vienne : l'app, la conversation, ses derniers messages. */
     static final class Content {
-        String app = "", conv = "";
+        String app = "", conv = "", acct = "";      // `acct` : le compte qui reçoit (Instagram écrit son nom en titre)
         final List<String[]> lines = new ArrayList<>();      // {personne, message}
         String group() { return (app + "|" + conv).toLowerCase(); }
         String last() { return lines.isEmpty() ? "" : lines.get(lines.size() - 1)[1]; }
@@ -128,6 +128,15 @@ final class NotifCard {
             }
         }
         if (c.lines.isEmpty() && !TextUtils.isEmpty(text)) c.lines.add(new String[]{"", str(text)});
+        // Instagram met MON compte en titre et « personne: message » en texte : la personne devient la conversation, comme sur iPhone.
+        if (sbn.getPackageName().equals("com.instagram.android") && c.lines.size() == 1 && c.lines.get(0)[0].isEmpty()) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([^:\\s]{1,40}): (.+)$").matcher(c.lines.get(0)[1]);
+            if (m.matches()) {
+                c.acct = c.conv;
+                c.conv = m.group(1);
+                c.lines.set(0, new String[]{"", m.group(2)});
+            }
+        }
         return c;
     }
 
@@ -143,6 +152,7 @@ final class NotifCard {
     }
 
     static void posted(NotificationListenerService service, StatusBarNotification sbn, NotificationListenerService.RankingMap map) {
+        if (cameBack(sbn.getKey())) return;
         if (!enabled(service) || !worth(service, sbn, map)) return;
         Bundle x = sbn.getNotification().extras;
         CharSequence title = x.getCharSequence(Notification.EXTRA_TITLE), text = x.getCharSequence(Notification.EXTRA_TEXT);
@@ -217,7 +227,7 @@ final class NotifCard {
     // --- La liste des notifications récentes (page « Notifications » de l'îlot) ---------------------------
 
     static final class Kept {
-        String group, app, conv, text, pkg = "";
+        String group, app, conv, text, pkg = "", acct = "";
         android.graphics.drawable.Icon photo;                     // la photo de la personne, quand la notification en a une
         List<String[]> lines = new ArrayList<>();                 // {personne, message}, les derniers
         PendingIntent open;
@@ -237,6 +247,7 @@ final class NotifCard {
         entry.app = c.app;
         entry.conv = c.conv;
         entry.text = c.last();
+        entry.acct = c.acct;
         entry.lines = new ArrayList<>(c.lines.subList(Math.max(0, c.lines.size() - 3), c.lines.size()));
         if (sbn != null) {
             entry.keys.add(sbn.getKey());
@@ -374,8 +385,7 @@ final class NotifCard {
         sbn = next.sbn != null ? next.sbn : sbn;
         fill(next.content);
         if (next.sbn != null && !next.quiet) {
-            taken = true;
-            try { listener().cancelNotification(sbn.getKey()); } catch (RuntimeException e) { taken = false; }
+            taken = takeFromPanel(sbn);
         }
         if (inside != null) inside.notifResized();
         if (!typing) { main.removeCallbacks(timeout); main.postDelayed(timeout, SHOWN_MS); }
@@ -405,6 +415,33 @@ final class NotifCard {
         // ni en « Ne pas déranger ».
         return rank.getImportance() >= android.app.NotificationManager.IMPORTANCE_DEFAULT && !rank.isAmbient()
                 && rank.matchesInterruptionFilter();
+    }
+
+    /**
+     * Sa bannière d'Android part, mais elle reste dans le volet : mise de côté un instant, elle revient seule, sans bannière
+     * ni son (Android ne ré-alerte pas une notification qui revient). `again` : ces retours-là, on les laisse passer sans
+     * les remontrer dans l'îlot.
+     */
+    private static final Map<String, Long> again = new HashMap<>();
+    private static final long BACK_MS = 1500;
+
+    private boolean takeFromPanel(StatusBarNotification n) {
+        try {
+            listener().snoozeNotification(n.getKey(), BACK_MS);
+            synchronized (again) { again.put(n.getKey(), SystemClock.elapsedRealtime() + BACK_MS + 3000); }
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean cameBack(String key) {
+        synchronized (again) {
+            Long until = again.get(key);
+            if (until == null) return false;
+            if (SystemClock.elapsedRealtime() > until) { again.remove(key); return false; }
+            return true;
+        }
     }
 
     /** Android ne lui fait pas de bannière : on la montre sans la retirer du volet (il n'y a rien à éviter). */
@@ -706,12 +743,7 @@ final class NotifCard {
 
     private void show() {
         // Retirée d'Android d'abord : c'est ce qui fait partir sa bannière.
-        taken = sbn != null && !quiet;
-        if (taken) try {
-            listener().cancelNotification(sbn.getKey());
-        } catch (RuntimeException e) {
-            taken = false;
-        }
+        taken = sbn != null && !quiet && takeFromPanel(sbn);
         Island island = RemoteService.islandNow();
         if (island != null) {
             host.removeView(card);

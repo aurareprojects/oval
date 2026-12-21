@@ -167,7 +167,7 @@ final class NotifsView {
             col.setOrientation(LinearLayout.VERTICAL);
             boolean same = entry.app.isEmpty() || entry.app.equalsIgnoreCase(entry.conv);
             col.addView(text(entry.conv, 13, Color.WHITE, true));
-            if (!same) col.addView(text(entry.app, 11, 0x80FFFFFF, true));
+            if (!same) col.addView(text(entry.acct.isEmpty() ? entry.app : entry.app + "  ·  " + entry.acct, 11, 0x80FFFFFF, true));
             java.util.List<String[]> shown = entry.lines.isEmpty() ? java.util.Collections.singletonList(new String[]{"", entry.text}) : entry.lines;
             for (String[] line : shown) {
                 TextView t = text((line[0].isEmpty() ? "" : line[0] + "  ") + line[1], 12, 0x99FFFFFF, false);
