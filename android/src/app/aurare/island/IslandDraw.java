@@ -112,10 +112,10 @@ abstract class IslandDraw extends IslandViews {
         dot.setSize(dp(3), dp(3));
         outTag.setCompoundDrawablesRelativeWithIntrinsicBounds(grade.isEmpty() ? null : dot, null, null, null);      // sans « IntrinsicBounds », le point n'avait aucune taille et ne se voyait pas
         outTag.setCompoundDrawablePadding(dp(6));
-        // L'étiquette de qualité garde sa marge à droite (8 dp, ou 4 pour le cadre « HiFi ») : on la retire de l'écart voulu.
+        // L'étiquette de qualité garde sa marge à droite (8 dp, invisible ; celle du cadre « HiFi » est dedans) : on la retire de l'écart voulu.
         outTag.post(() -> {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) outTag.getLayoutParams();
-            int want = grade.isEmpty() ? 0 : dp(6) - tag.getPaddingRight();
+            int want = grade.isEmpty() ? 0 : dp(6) - (now.badge.equals("hifi") ? 0 : tag.getPaddingRight());      // le cadre « HiFi » enferme sa marge : l'écart se compte depuis son trait
             if (lp.leftMargin != want) { lp.leftMargin = want; outTag.setLayoutParams(lp); }
         });
         if (!out.isEmpty() && grade.isEmpty()) tag.setText("");
