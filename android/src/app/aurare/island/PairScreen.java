@@ -31,15 +31,15 @@ final class PairScreen {
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(dp(28), dp(92), dp(28), dp(28));
+        box.setPadding(dp(28), sized(92), dp(28), dp(28));
 
         View pill = new View(activity);
         pill.setBackground(rounded(0xFF050507, 32));
-        add(box, pill, dp(168), dp(64), 0);
+        add(box, pill, sized(168), sized(64), 0);
         ImageView name = new ImageView(activity);
         name.setImageResource(R.drawable.wordmark);
         name.setContentDescription("Mirror");
-        add(box, name, dp(177), dp(58), 34);
+        add(box, name, sized(177), sized(58), 34);
         add(box, label(Tr.t("La télécommande de ton Mac"), 16, 0xFFB4B1C2), -1, -2, 14);
 
         Button scan = new Button(activity);
@@ -93,10 +93,31 @@ final class PairScreen {
         scroll.addView(box);
         frame.addView(scroll);
         activity.setContentView(frame);
+        // Sous les barres du téléphone : le fond monte jusqu'en haut et descend jusqu'en bas, le contenu reste entre les barres.
+        android.view.Window window = activity.getWindow();
+        window.setDecorFitsSystemWindows(false);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        window.setNavigationBarContrastEnforced(false);
+        final int basePad = box.getPaddingTop(), baseBottom = box.getPaddingBottom();
+        frame.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+            box.setPadding(dp(28) + bars.left, basePad + bars.top, dp(28) + bars.right, baseBottom + Math.max(bars.bottom, keyboard));
+            return WindowInsets.CONSUMED;
+        });
+        frame.requestApplyInsets();
     }
 
     private int dp(int value) {
         return Math.round(value * activity.getResources().getDisplayMetrics().density);
+    }
+
+    /** Taille du décor (pilule, logo) : pensée pour un écran de 411 dp de large, réduite sur les plus étroits. */
+    private int sized(int value) {
+        android.util.DisplayMetrics m = activity.getResources().getDisplayMetrics();
+        float widthDp = Math.min(m.widthPixels, m.heightPixels) / m.density;
+        return dp(Math.round(value * Math.min(1f, widthDp / 411f)));
     }
 
     private void add(LinearLayout box, View view, int width, int height, int above) {
