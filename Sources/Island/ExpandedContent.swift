@@ -237,6 +237,7 @@ struct SourceRow: View {
             } else {
                 // Le logo de ce qui joue, toujours au même gabarit : le site connu (YouTube…), sinon l'app.
                 if let platform = track.platform { PlatformLogo(kind: platform).frame(width: 14, height: 14) }
+                else if track.bundleID == "com.deezer.deezer-desktop" || track.bundleID == "phone:deezer.android.app" { PlatformLogo(kind: "deezer").frame(width: 14, height: 14) }
                 else if !IslandModel.isBrowser(track.bundleID), let icon = AppIcons.of(track.bundleID) { Image(nsImage: icon).resizable().frame(width: 14, height: 14) }      // un site inconnu dans un navigateur : pas de logo du navigateur
                 // Qualité (le logo officiel d'Apple Music) à gauche, sortie du son à droite, qu'on change d'un clic.
                 if let badge = track.badge {

@@ -343,7 +343,7 @@ abstract class IslandViews extends IslandVolume {
                 return true;
             }
         });
-        card = new LiveCard(ctx, island, box, notifs.view, agenda.view, notifs::refresh, () -> last != null && !last.live && !last.file && !last.title.isEmpty(), () -> setExpanded(false), () -> { if (shown) setOpen(open); });
+        card = new LiveCard(ctx, island, box, notifs.view, notifs, agenda.view, notifs::refresh, () -> last != null && !last.live && !last.file && !last.title.isEmpty(), () -> setExpanded(false), () -> { if (shown) setOpen(open); });
         if (lastQueue != null) upNext.queue(lastQueue);
         setOpen(0);
     }

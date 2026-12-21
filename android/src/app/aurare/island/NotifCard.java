@@ -217,7 +217,7 @@ final class NotifCard {
     // --- La liste des notifications récentes (page « Notifications » de l'îlot) ---------------------------
 
     static final class Kept {
-        String group, app, conv, text;
+        String group, app, conv, text, pkg = "";
         PendingIntent open;
         final java.util.Set<String> keys = new java.util.HashSet<>();
     }
@@ -238,6 +238,7 @@ final class NotifCard {
         if (sbn != null) {
             entry.keys.add(sbn.getKey());
             entry.open = sbn.getNotification().contentIntent;
+            entry.pkg = sbn.getPackageName();
         }
         recent.add(0, entry);
         while (recent.size() > 40) recent.remove(recent.size() - 1);

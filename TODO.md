@@ -2,6 +2,13 @@
 
 Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
+
+## 1.2.109 (21/12)
+- Fait : logo Deezer dessiné, le même sur le Mac et le téléphone (plus l'icône verte du bêta) ; page des notifications plus haute (3-4 lignes, Mac et Android) ; logos des apps sur les notifications Android.
+- À essayer sur le S25 : la page des notifications (hauteur, logos, toucher une ligne).
+- **Pas réglé, il faut le téléphone branché** : badge HiFi de Deezer (lu seulement quand Deezer est devant, `IslandService.readQuality`, peut-être un texte changé dans le bêta) et Lossless d'Apple Music sur le téléphone (codec lu dans les extras de la session) : lire ce que publient les sessions sur le S25 (`adb shell dumpsys media_session`).
+- Îlot pas toujours cliquable : pas reproduit.
+
 ## Où on en est : reprendre ici
 
 **Mise à jour du 18/12 au soir : 1.2.102 en ligne.** Ce soir : lot B presque entier (torche + intensité, micro et caméra en témoin, batterie et carte des écouteurs sur Mac et Android, enregistreur d'écran, Maps flèche, singles Deezer → mix, liste « Précédemment », marges du Mac). **Reprendre par « Lot B bis » et « Retours d'Andy du 18/12 au soir » ci-dessous** : page Notifications synchronisée (grosse), quel appareil sort le son, B5 (sons d'apps, vocaux) et D3 (importants), transitions homogènes (sortie, Mac, composant partagé), placeholder de recherche, « Déconnectés » derrière la caméra, Apple Music sans badge sur le Mac, Instagram, shuffle / repeat sur Deezer. Rien du lot C / D n'est codé (voir `docs/REGLAGES.md`). Le téléphone d'Andy reste en débogage USB.

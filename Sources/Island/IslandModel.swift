@@ -114,7 +114,10 @@ final class IslandScreen: ObservableObject {
                 + (model.paging && model.queueHeight == 0 ? Theme.pagedExtraHeight : 0)     // les pilules ne sont plus là quand la liste est ouverte
                 + model.queueHeight - (model.queueHeight > 0 ? Theme.queueTrim : 0)
                 + (model.coverBig ? bigCover(model).height + Theme.bigCoverGap : 0)      // la pochette agrandie pousse tout vers le bas
-            return CGSize(width: Theme.expandedWidth, height: height)
+            // La page des notifications montre 3 ou 4 lignes (Android : pareil), pas une et demie : l'îlot s'agrandit pour elle.
+            let rows = CGFloat(min(model.notifs.count, 4))
+            let tall = model.notifsOpen && rows > 0 ? topInset + 30 + 28 + rows * 72 : 0
+            return CGSize(width: Theme.expandedWidth, height: max(height, tall))
         }
         // Sans musique, pas d'« ailes » : la pochette et les barres se rangent.
         let wing = model.showsWings ? Theme.wing : 0

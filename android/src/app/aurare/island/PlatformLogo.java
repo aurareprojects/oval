@@ -37,6 +37,17 @@ final class PlatformLogo extends Drawable {
         }
         paint.setColor(0xFFFFFFFF);
         c.drawRoundRect(new RectF(x, y, x + s, y + s), s * 0.22f, s * 0.22f, paint);
+        if (kind.equals("deezer")) {      // cinq barres en escalier, les couleurs de Deezer
+            int[] colors = {0xFF40AB5D, 0xFFEEC200, 0xFFEE7A1D, 0xFFE52C5A, 0xFF8B4DB0};
+            float[] tops = {0.62f, 0.52f, 0.40f, 0.28f, 0.18f};
+            float bw = s * 0.12f, gap = s * 0.025f, left = x + (s - (5 * bw + 4 * gap)) / 2, bottom = y + s * 0.80f;
+            for (int i = 0; i < 5; i++) {
+                paint.setColor(colors[i]);
+                float l = left + i * (bw + gap);
+                c.drawRoundRect(new RectF(l, y + s * tops[i], l + bw, bottom), bw * 0.2f, bw * 0.2f, paint);
+            }
+            return;
+        }
         paint.setColor(0xFFFF0000);
         c.drawRoundRect(new RectF(x + s * 0.13f, y + s * 0.24f, x + s * 0.87f, y + s * 0.76f), s * 0.14f, s * 0.14f, paint);
         Path p = new Path();

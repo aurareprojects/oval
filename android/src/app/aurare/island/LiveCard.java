@@ -120,7 +120,9 @@ final class LiveCard {
     private final List<Object> dying = new ArrayList<>();   // pages d'activités finies, qui s'effacent pendant qu'on revient au lecteur
     private float growH = -1;               // pendant qu'une page change de hauteur toute seule (le bouton change, un texte passe à deux lignes)
 
-    LiveCard(Context ctx, FrameLayout island, LinearLayout music, View notifs, View agenda, Runnable refreshNotifs,
+    private final NotifsView notifsView;
+
+    LiveCard(Context ctx, FrameLayout island, LinearLayout music, View notifs, NotifsView notifsList, View agenda, Runnable refreshNotifs,
              java.util.function.BooleanSupplier hasMusic, Runnable close, Runnable moved) {
         this.ctx = ctx;
         this.refreshNotifs = refreshNotifs;
@@ -130,7 +132,9 @@ final class LiveCard {
         this.close = close;
         this.moved = moved;
         d = ctx.getResources().getDisplayMetrics().density;
+        topPadNow = dp(44);
         left = side(notifs, Tokens.FIELD_GAP + 16);
+        notifsView = notifsList;
         right = side(agenda, 0);
         dots = new Dots(ctx);
         dots.setVisibility(View.INVISIBLE);
@@ -344,7 +348,16 @@ final class LiveCard {
         return Math.round(heightOf(a, m) * (1 - t) + heightOf(b, m) * t);
     }
 
+    private int topPadNow;          // le haut des pages au dernier tracé
+
+    /** Les notifications : plus hautes que le lecteur, pour montrer 3 ou 4 lignes (Mac : pareil). */
+    private int notifsHeight(int m) {
+        int want = notifsView == null ? 0 : notifsView.wantedPx(Math.max(width, dp(200)) - 2 * ((Integer) left.getTag()));
+        return want == 0 ? m : Math.max(m, topPadNow - dp(4) + want + bottomPad());
+    }
+
     private int heightOf(int i, int m) {
+        if (i >= 0 && i < pages.size() && pages.get(i) == NOTIFS) return notifsHeight(m);
         LiveRules.Kind k = kindAt(i);
         if (k == null) return m;
         Page p = page(k);
@@ -360,11 +373,13 @@ final class LiveCard {
     /** Les pages, à leur place et à leur taille ; `h` : la hauteur de la boîte en ce moment (pour les pilules). */
     void layout(int w, int h, int topPad, float alpha, float scale) {
         width = Math.max(w, 1);
+        topPadNow = topPad;
         for (FrameLayout page : new FrameLayout[]{left, right}) {
             int side = (Integer) page.getTag();
             page.setPadding(side, topPad - dp(4), side, bottomPad());
             android.view.ViewGroup.LayoutParams lp = page.getLayoutParams();
-            if (lp.width != w || lp.height != own) { lp.width = w; lp.height = own; page.setLayoutParams(lp); }
+            int tall = page == left ? notifsHeight(own) : own;
+            if (lp.width != w || lp.height != tall) { lp.width = w; lp.height = tall; page.setLayoutParams(lp); }
             page.setAlpha(alpha);
             page.setPivotY(0);
             stretch(page, 1);

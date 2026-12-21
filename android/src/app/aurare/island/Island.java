@@ -179,7 +179,7 @@ final class Island extends IslandMotion {
         row.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(44)));
         return row;
     }
-    void notifsChanged() { if (notifs != null) notifs.refresh(); }
+    void notifsChanged() { if (notifs != null) { notifs.refresh(); if (card != null) card.sync(); } }
     void agendaMessage(JSONObject m) {
         lastAgenda = m.optJSONArray("events");
         if (agenda != null) main.post(() -> agenda.set(lastAgenda));

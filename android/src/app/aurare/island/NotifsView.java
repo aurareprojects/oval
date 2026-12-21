@@ -3,6 +3,7 @@ package app.aurare.island;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -78,6 +79,32 @@ final class NotifsView {
         return false;
     }
 
+    /** L'icône de l'app d'une notification : celle du téléphone, ou (venue du Mac) l'app du même nom si elle est installée. */
+    private Drawable iconOf(NotifCard.Kept entry) {
+        android.content.pm.PackageManager apps = ctx.getPackageManager();
+        try {
+            if (!entry.pkg.isEmpty()) return apps.getApplicationIcon(entry.pkg);
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+        }
+        String name = entry.app.isEmpty() ? entry.conv : entry.app;
+        android.content.Intent all = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        for (android.content.pm.ResolveInfo app : apps.queryIntentActivities(all, 0))
+            if (String.valueOf(app.loadLabel(apps)).equalsIgnoreCase(name)) return app.loadIcon(apps);
+        return null;
+    }
+
+    /** La hauteur voulue pour montrer le titre et les 4 premières notifications (0 : rien à montrer, la page garde celle du lecteur). */
+    int wantedPx(int width) {
+        if (list.getChildCount() < 2) return 0;
+        int h = list.getPaddingBottom();
+        for (int i = 0; i < Math.min(list.getChildCount(), 5); i++) {
+            View c = list.getChildAt(i);
+            c.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            h += c.getMeasuredHeight() + (c.getLayoutParams() instanceof LinearLayout.LayoutParams ? ((LinearLayout.LayoutParams) c.getLayoutParams()).topMargin : 0);
+        }
+        return h;
+    }
+
     void refresh() {
         list.removeAllViews();
         list.setPadding(0, 0, 0, dp(10));
@@ -108,6 +135,14 @@ final class NotifsView {
             back.setColor(0x12FFFFFF);
             back.setCornerRadius(dp(14));
             row.setBackground(back);
+            Drawable logo = iconOf(entry);      // le logo de l'app, comme sur le Mac
+            if (logo != null) {
+                android.widget.ImageView img = new android.widget.ImageView(ctx);
+                img.setImageDrawable(logo);
+                LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(28), dp(28));
+                il.rightMargin = dp(10);
+                row.addView(img, il);
+            }
             LinearLayout col = new LinearLayout(ctx);
             col.setOrientation(LinearLayout.VERTICAL);
             boolean same = entry.app.isEmpty() || entry.app.equalsIgnoreCase(entry.conv);

@@ -197,7 +197,9 @@ abstract class IslandCards extends IslandLink {
         }
         // Le logo du site (YouTube) plutôt que celui du navigateur ; un site inconnu dans un navigateur : aucun logo ; Apple Music : le même que sur le Mac.
         boolean appleMusic = now.mac ? "com.apple.Music".equals(now.appBundle) : "com.apple.android.music".equals(now.app);
+        boolean deezer = now.mac ? "com.deezer.deezer-desktop".equals(now.appBundle) : PhoneQueue.DEEZER.equals(now.app);
         if (!now.platform.isEmpty()) icon = new PlatformLogo(ctx, now.platform);
+        else if (deezer) icon = new PlatformLogo(ctx, "deezer");
         else if (now.mac && PlatformLogo.isBrowser(now.appBundle)) icon = null;
         else if (appleMusic) icon = new PlatformLogo(ctx, "applemusic");
         tagIcon.setVisibility(icon == null || now.file ? View.GONE : View.VISIBLE);
