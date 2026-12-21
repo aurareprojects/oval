@@ -64,7 +64,12 @@ final class BarsView extends FrameLayout {
         }
     }
 
+    private long drawn;
+
     private void frame() {
+        long tick = android.os.SystemClock.uptimeMillis();
+        if (tick - drawn < 30) return;      // 30 images par seconde suffisent pour cinq barres : moitié moins de travail pour l'écran
+        drawn = tick;
         float p = Math.min(1f, (android.os.SystemClock.uptimeMillis() - since) / (Tokens.BARS_FADE * 1000));
         float mix = smooth(p);
         long clock = System.currentTimeMillis();      // calée sur l'heure : les deux appareils dansent ensemble

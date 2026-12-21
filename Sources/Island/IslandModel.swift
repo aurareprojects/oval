@@ -235,6 +235,7 @@ final class IslandModel: ObservableObject {
         }
         read()
         outputTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in read() }
+        outputTimer?.tolerance = 2
     }
 
     var battery: BatteryWatch?

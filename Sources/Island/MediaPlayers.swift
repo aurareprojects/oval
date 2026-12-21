@@ -100,6 +100,7 @@ final class MediaPlayers {
         }
         // macOS prévient parfois avec plusieurs secondes de retard qu'un micro s'ouvre : on regarde aussi (toutes les 5 s : les écouteurs du système préviennent déjà).
         micTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.micChanged() }
+        micTimer?.tolerance = 2
         outputs.onAny = { [weak self] in
             self?.watched.update()
             self?.micSoon()

@@ -171,7 +171,7 @@ final class IslandController {
         let check = { [weak self] in self?.updateCover() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in check() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { _ in check() }
-        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in check() }
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in check() }.tolerance = 0.8      // le système regroupe ce réveil avec d'autres
     }
 
     private func updateCover() {

@@ -16,3 +16,8 @@
 ## Pas encore mesuré (il faut le téléphone débranché)
 Le S25 est sur USB : Android ne compte pas la batterie utilisée par appli pendant la charge. Protocole : débrancher le S25 (batterie ≥ 80 %), l'utiliser normalement 3 à 4 h avec Mirror relié au Mac, rebrancher, puis `adb shell dumpsys batterystats --charged app.aurare.island` (les statistiques ont été remises à zéro le 21/12 à 18:2x).
 Aussi à mesurer : image par image de la pilule pendant la lecture (`dumpsys gfxinfo app.aurare.island`).
+
+## Corrigé le 21/12 (soir)
+- Mac : les cinq minuteurs permanents ont maintenant de la tolérance (le système regroupe leurs réveils). Mesure à refaire.
+- Android : les barres de la pilule tournent à 30 images/s au lieu de 60.
+- **Pas touché, volontairement : le branchement audio permanent du Mac.** Le code le garde exprès sous 100 % : « sinon un son qui démarre passerait à plein volume ». Le lâcher au repos risquerait un fort à-coup de volume à la reprise de la lecture. À ne rouvrir que si on trouve un moyen sûr (par exemple le reprendre avant la première image de son).

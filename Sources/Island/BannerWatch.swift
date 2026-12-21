@@ -17,6 +17,7 @@ final class BannerWatch {
         // NotificationCenter redémarre parfois, et l'Accessibilité peut arriver plus tard.
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.attach() }
         timer?.tolerance = 10
+        timer?.tolerance = 10
     }
 
     private func attach() {

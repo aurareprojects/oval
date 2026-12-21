@@ -176,6 +176,7 @@ final class RemoteServer: ObservableObject {
             guard let self, !clients.isEmpty else { return }
             readVolume()
         }
+        timer?.tolerance = 10
         // Le volume changé sur le Mac part tout de suite vers les téléphones (le minuteur ne sert que de filet).
         model.audio?.onChange = { [weak self] in
             guard let self, !clients.isEmpty else { return }
