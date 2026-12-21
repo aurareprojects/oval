@@ -6,3 +6,5 @@ Island.app/
 android/build/
 android/island.apk
 .tools/
+android/build-play/
+android/island-play.apk

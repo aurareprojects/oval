@@ -1,7 +1,0 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp"
-    android:viewportWidth="48" android:viewportHeight="48">
-    <!-- Une feuille au coin corné : l'icône du fichier reçu ou envoyé. -->
-    <path android:fillColor="#E6FFFFFF" android:pathData="M12,6h16l10,10v24a3,3 0,0 1,-3 3H12a3,3 0,0 1,-3 -3V9a3,3 0,0 1,3 -3z"/>
-    <path android:fillColor="#66000000" android:pathData="M28,6l10,10h-7a3,3 0,0 1,-3 -3z"/>
-    <path android:fillColor="#66000000" android:pathData="M15,26h18v2.5H15zM15,32h18v2.5H15zM15,20h9v2.5h-9z"/>
-</vector>
