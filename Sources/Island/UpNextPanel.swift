@@ -26,8 +26,8 @@ struct UpNextPanel: View {
         let waiting = searching ? model.searchLoading : model.queueLaunching
         let past = searching || waiting ? [] : model.historyHere
         let base = waiting || !albums.isEmpty ? Self.visibleRows : searching ? max(3, min(hits.count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
-        let shown = !searching && !waiting ? max(base, model.queueExtraRows) : base
-        let viewport = Tokens.sectionHeight + Self.row * CGFloat(shown)
+        let body = !searching && !waiting ? max(Self.row * CGFloat(base), model.queueExtra) : Self.row * CGFloat(base)
+        let viewport = Tokens.sectionHeight + body
         // Ce qu'il y a au-dessus de « À suivre » : les titres déjà écoutés, qu'on découvre en remontant.
         let home = past.isEmpty ? 0 : Tokens.sectionHeight + Self.row * CGFloat(past.count)
         let cards = albums.isEmpty ? 0 : AlbumCards.height

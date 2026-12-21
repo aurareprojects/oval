@@ -81,17 +81,17 @@ abstract class UpNextHistory extends UpNextBase {
         toTop.setAlpha(top);
     }
 
-    /** En remontant vers « Précédemment », la fenêtre grandit avec le défilement (5 titres au plus) et redescend avec lui. Jamais à l'ouverture. */
-    int extraRows;
+    /** En remontant vers « Précédemment », la fenêtre grandit avec le doigt, au pixel (5 lignes au plus), et redescend avec lui. Jamais à l'ouverture. */
+    float extraDp;
     boolean settled;
 
     private void lookBack() {
-        int y = scroll.getScrollY(), home = home(), rows = 0;
+        int y = scroll.getScrollY(), home = home();
         if (home > 0 && y >= home - dp(1)) settled = true;
-        int away = home - y - dp(Tokens.SECTION_HEIGHT);
-        if (settled && home > 0 && away > 0 && y < home - dp(8)) rows = Math.min(Math.min(pastHere().size(), 5), (int) Math.ceil(away / (double) dp(ROW)));
-        if (rows == extraRows) return;
-        extraRows = rows;
+        float want = 0;
+        if (settled && home > 0) want = Math.min(Math.max((home - y - dp(Tokens.SECTION_HEIGHT)) / density, 0), Math.min(pastHere().size(), 5) * ROW);
+        if (Math.abs(want - extraDp) < 0.5f && !(want == 0 && extraDp != 0)) return;
+        extraDp = want;
         main.post(() -> { int h = heightPx(); if (h != lastHeight) { lastHeight = h; host.resized(); } });
     }
 

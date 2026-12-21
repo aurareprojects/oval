@@ -8,13 +8,12 @@ extension IslandModel {
     // MARK: - « À suivre » sous l'îlot (souris en bas de l'îlot ouvert)
 
 
-    /// Lignes de « Précédemment » découvertes en remontant : la fenêtre grandit avec le défilement (5 au plus) et redescend avec lui.
-    var queueExtraRows: Int {
+    /// Hauteur de « Précédemment » découverte en remontant : la fenêtre grandit avec le doigt, au pixel (5 lignes au plus), et redescend avec lui.
+    var queueExtra: CGFloat {
         let past = historyHere.count
         guard queueSettled, past > 0 else { return 0 }
-        let away = Tokens.sectionHeight + UpNextPanel.row * CGFloat(past) - queueScroll
-        guard away > 8 else { return 0 }
-        return min(past, 5, Int(ceil((away - Tokens.sectionHeight) / UpNextPanel.row)))
+        let away = Tokens.sectionHeight + UpNextPanel.row * CGFloat(past) - queueScroll - Tokens.sectionHeight
+        return min(max(away, 0), UpNextPanel.row * CGFloat(min(past, 5)))
     }
 
     /// Hauteur ajoutée à l'îlot ouvert par la liste (0 fermée) : titre, barre de recherche, lignes.
@@ -23,10 +22,10 @@ extension IslandModel {
         let waiting = searching ? searchLoading : queueLaunching
         let albums = searching && searchHits.contains { Search.isAlbum($0.key) }
         // La fenêtre épouse la file : 3 titres, 3 lignes (« Précédemment » agrandit la fenêtre au moment où on remonte).
-        var rows = waiting || albums ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
+        let rows = waiting || albums ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
         // En remontant vers « Précédemment », la fenêtre s'agrandit pour montrer jusqu'à 5 de ces titres.
-        if !searching, !waiting { rows = max(rows, queueExtraRows) }
-        return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + CGFloat(rows) * UpNextPanel.row + 10
+        let body = !searching && !waiting ? max(CGFloat(rows) * UpNextPanel.row, queueExtra) : CGFloat(rows) * UpNextPanel.row      // « Précédemment » : au pixel, pendant le défilement
+        return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + body + 10
     }
 
     // MARK: - Recherche (comme sur le téléphone : on tape, on ajoute en premier ou en dernier)
