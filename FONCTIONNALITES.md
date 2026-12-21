@@ -67,3 +67,5 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - « Précédemment » : en remontant la liste, la fenêtre grandit au fil du défilement (5 titres au plus) et redescend en revenant sur « À suivre » ; une file courte garde sa taille. Mac et Android. En test.
 - Mac : l'îlot s'efface quand une vidéo ou une app couvre tout l'écran ; téléphone : il s'efface à l'horizontale. En test.
 - Volume du téléphone (touches, télécommande) : de 10 % en 10 %, comme sur le Mac. En test.
+- Téléphone : lecture et pause en fondu, comme sur le Mac ; un titre, un album ou un mix lancé depuis la liste démarre en fondu sur les deux (plus de saut de volume). En test.
+- Appairage à la main : le téléphone montre l'empreinte du Mac, à comparer avec celle de la fenêtre « Téléphone » du Mac. En test.

@@ -10,6 +10,8 @@ final class PhoneVolume {
 
     /** L'app mise en pause parce que le volume est tombé à zéro (vide : une app sans lecteur déclaré). Elle repart en remontant. */
     static String zeroApp;
+    /** Le contexte de l'appli (posé par le service) : les lancements de la liste n'en reçoivent pas. */
+    static Context app;
 
     /** On lance la lecture de ce téléphone avec sa musique à zéro : elle jouerait sans qu'on entende rien. Elle remonte à 10 %. */
     static void makeAudible(Context context) {
@@ -82,6 +84,7 @@ final class PhoneVolume {
      * à la lecture il part de zéro, `act` lance, et il remonte en 0,35 s une fois le son là. Le volume de la personne ne change pas.
      */
     static void fade(Context context, boolean playing, Runnable act) {
+        if (context == null) { act.run(); return; }
         android.media.AudioManager audio = context.getSystemService(android.media.AudioManager.class);
         int stream = android.media.AudioManager.STREAM_MUSIC;
         final int mine = ++token;

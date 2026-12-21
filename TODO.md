@@ -409,3 +409,10 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 
 ## Gros fichiers (21/12 après-midi) : découpe faite, sans changer le comportement
 Mac : MediaPlayers (602 → 483, micro et source du système en extensions), IslandModel (554 → 415, NowPlaying et IslandScreen dans leurs fichiers), IslandModel+Queue (482 → 384, « Précédemment » dans IslandModel+History), ExpandedContent (471 → 288, les pièces dans ExpandedControls). Android : RemoteService 836 → 775 (volume du téléphone dans PhoneVolume), PhoneQueue 801 → 639 (recherche dans PhoneSearch), NotifCard 781 → 699 (lien avec le Mac dans NotifMac). Restent > 500 : web/remote.js (1350, traductions et pages ; sert aussi à la démo, non touché), RemoteService, PhoneQueue, NotifCard, LiveCard, MainActivity, IslandViews, PhoneWatch. Compilation, tests Mac et Android, protocole : OK.
+
+## Après-midi du 21/12, suite : fait (à vérifier)
+- Sécurité point 1 : empreinte du Mac à comparer quand l'adresse est tapée à la main (voir docs/SECURITE.md). À essayer : « Oublier le Mac » sur le téléphone, taper l'adresse à la main, comparer.
+- Téléphone : lecture / pause en fondu (volume du média qui descend en 0,3 s puis rendu ; part de zéro et remonte en 0,35 s à la lecture), aussi quand on lance un titre, un album ou un mix depuis la liste. Jamais essayé en vrai (rien ne jouait sur le téléphone).
+- Mac : un titre / album / mix lancé depuis la liste ou la recherche part de zéro et monte en 0,4 s (bug « le son monte fort d'un coup »). À vérifier en lançant depuis « À suivre » et la recherche, avec Mirror dans le chemin du son.
+- Batterie : minuteries de la page du téléphone (aiguille de progression, pilule, ping) arrêtées quand la page est cachée ; accéléromètre (secouer) seulement îlot ouvert (déjà) ; aucun wakelock ni alarme dans le code. Mesure sur une journée : toujours à faire par toi (`adb shell dumpsys batterystats --reset` le matin, `dumpsys batterystats app.aurare.island` le soir). Mac : 1 à 2 % de processeur en lecture, ~0 fermé.
+- Gros fichiers : MainActivity 566 → 442 (PairScreen), LiveCard 679 → 640 (TorchBar).

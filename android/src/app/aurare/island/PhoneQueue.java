@@ -175,7 +175,7 @@ final class PhoneQueue {
         boolean isApple = APPLE.equals(pkg);
         try {
             switch (type) {
-                case "queue_play": play(c, key); break;
+                case "queue_play": PhoneVolume.fade(PhoneVolume.app, false, () -> play(c, key)); break;
                 case "queue_move": move(c, key, m.optString("after")); break;
                 case "queue_remove": remove(c, key); break;
                 case "queue_clear":
@@ -196,8 +196,11 @@ final class PhoneQueue {
                     else if (DEEZER.equals(pkg)) deezerAdd(c, key, m.optBoolean("last"));
                     break;
                 case "queue_launch":
-                    if (isApple) launch(c, key, m.optString("kind"));
-                    else if (DEEZER.equals(pkg)) deezerLaunch(c, key, m.optString("kind"));
+                    // Départ en fondu : le volume ne saute pas quand le nouveau flux démarre.
+                    PhoneVolume.fade(PhoneVolume.app, false, () -> {
+                        if (isApple) launch(c, key, m.optString("kind"));
+                        else if (DEEZER.equals(pkg)) deezerLaunch(c, key, m.optString("kind"));
+                    });
                     break;
                 default: break;
             }

@@ -144,8 +144,15 @@ extension IslandModel {
         return tracks == hold.tracks || tracks.sorted() != hold.tracks.sorted()
     }
 
+    /// Un nouveau titre, mix ou album démarre : le son part de zéro et monte en 0,4 s, une fois le premier son là. Sans ça, le volume
+    /// montait fort d'un coup (le branchement de Mirror n'avait pas encore suivi l'app qui change de flux).
+    func softStart() {
+        guard !showsPhone, let bundle = track?.bundleID else { return }
+        AppVolume.shared.fadeIn(bundle, over: 0.4)
+    }
+
     func beginLaunch() {
-        if !showsPhone { makeAudible() }
+        if !showsPhone { makeAudible(); softStart() }
         queueBeforeLaunch = queue.map(\.track)
         queueHold = nil
         queuePending = []
@@ -294,6 +301,7 @@ extension IslandModel {
         guard !item.key.hasPrefix("pending:") else { return }
         if showsPhone { phoneQueue?("queue_play", ["key": item.key]); return }
         makeAudible()
+        softStart()
         if piloted {
             players.deezer.play(item.key)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.loadQueue() }

@@ -292,6 +292,7 @@ public class RemoteService extends Service {
     };
 
     @Override public void onCreate() {
+        PhoneVolume.app = getApplicationContext();
         super.onCreate();
         instance = this;
         main.postDelayed(updates, 20_000);
