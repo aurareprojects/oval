@@ -204,11 +204,13 @@ abstract class IslandMotion extends IslandDraw {
         return dp(PILL_H + Math.max(-10, Math.min(14, nudgeH)));   // 30 dp, plus le réglage, centrée sur la caméra
     }
 
-    /** Décalage horizontal de la pilule repliée vers la caméra, sans sortir de l'écran. */
+    /**
+     * Décalage horizontal de la pilule repliée : jamais vers la caméra. Elle est toujours centrée sur l'écran, comme sur le Mac et sur
+     * un téléphone à caméra centrée, même quand la caméra est ailleurs (Oppo : en haut à gauche). Seul le réglage manuel la décale.
+     */
     int pillShift() {
-        int screen = screenW();
-        int room = Math.max((screen - pillW()) / 2, 0);
-        return Math.max(-room, Math.min(room, Math.round(holeDx + dp(nudgeX))));
+        int room = Math.max((screenW() - pillW()) / 2, 0);
+        return Math.max(-room, Math.min(room, dp(nudgeX)));
     }
 
     /** Où commence la pilule (et l'îlot ouvert) : centrée sur la caméra, plus le réglage. */
