@@ -56,7 +56,7 @@ final class MediaPlayers {
     private var flips: [Date] = []
     private var lastPlaying: [String: Bool] = [:]
     private var holdUntil = Date.distantPast
-    private var holding: Bool { Date() < holdUntil }
+    var holding: Bool { Date() < holdUntil }
     private func noteFlip(_ bundle: String, playing: Bool) {
         defer { lastPlaying[bundle] = playing }
         // Une autre app s'est mise à jouer pendant la dictée : c'est elle qu'on écoute maintenant, à la fin du micro on ne relance rien.
@@ -73,67 +73,16 @@ final class MediaPlayers {
             OneAtATime.log("rebonds lecture/pause détectés (\(flips.count) en 5 s) : automatismes suspendus 15 s")
         }
     }
-    private var micCut: String?                        // mise en pause parce que le micro s'est ouvert
-    private var micBack: DispatchWorkItem?
-    private var micTimer: Timer?
+    var micCut: String?                        // mise en pause parce que le micro s'est ouvert
+    var micBack: DispatchWorkItem?
+    var micTimer: Timer?
+    var micPending = false                             // les événements du son arrivent en rafale : une lecture des entrées par seconde
     /// Un téléphone relié se sert de son micro (message vocal, dictée, appel) : pareil que le micro du Mac.
     var phoneMic = false { didSet { if phoneMic != oldValue { micChanged() } } }
 
-    /// Les événements du son arrivent en rafale : une seule lecture des entrées, une seconde plus tard.
-    private var micPending = false
-    private func micSoon() {
-        guard !micPending else { return }
-        micPending = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            self?.micPending = false
-            self?.micChanged()
-        }
-    }
-
-    /// Dictée, message vocal, appel : la musique se met en pause, puis repart.
-    private func micChanged() {
-        // Rien à surveiller : réglage éteint, pas de téléphone, micro déjà vu fermé. (Lire chaque processus audio coûtait des % de processeur.)
-        if !Settings.shared.pauseOnMic, !phoneMic, !oneAtATime.micOpen { return }
-        // Ableton ou DaVinci ouvrent l'entrée de la carte son en permanence : ce n'est ni un appel ni une dictée.
-        var users = AudioOutputs.recordingApps().filter { !SoundWatch.studio($0) }
-        if phoneMic { users.insert("le téléphone") }
-        let open = !users.isEmpty && Settings.shared.pauseOnMic
-        guard !holding || !open else { return }          // pendant des rebonds, on ne coupe pas pour le micro
-        guard open != oneAtATime.micOpen else { return }
-        micBack?.cancel()
-        OneAtATime.log(open ? "micro ouvert par \(users.sorted().joined(separator: ", "))" : "micro fermé")
-        oneAtATime.micOpen = open
-        if open {
-            let shown = model.track.map { "\($0.bundleID) \($0.isPlaying ? "en lecture" : "en pause")" } ?? "rien"
-            OneAtATime.log("à l'ouverture du micro : affiché \(shown), son : \(AudioOutputs.playingApps().sorted().joined(separator: ", "))")
-        }
-        if open {
-            // Jamais l'app qui se sert du micro : c'est peut-être l'appel lui-même.
-            guard micCut == nil, let track = model.track, track.isPlaying, !users.contains(track.bundleID) else { return }
-            // Si un autre lecteur fait du bruit que celui affiché (YouTube pendant qu'Apple Music reste « affiché »),
-            // ce n'est pas lui qu'on a coupé : on ne le relancera pas à la fin du micro.
-            let sounding = AudioOutputs.playingApps()
-            if !sounding.isEmpty, !sounding.contains(track.bundleID) {
-                OneAtATime.log("micro : \(track.bundleID) affiché mais c'est \(sounding.sorted().joined(separator: ", ")) qui joue : rien à reprendre")
-                return
-            }
-            micCut = track.bundleID
-            model.togglePlay(fadeOut: 0.6)               // plus doux : personne n'a appuyé
-        } else {
-            // Un instant de répit : la dictée coupe parfois le micro entre deux phrases.
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, let cut = micCut else { return }
-                micCut = nil
-                guard model.track?.isPlaying != true else { return }      // tu as lancé autre chose
-                if model.track?.bundleID == cut { model.togglePlay(byYou: false) } else { play(cut) }
-            }
-            micBack = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
-        }
-    }
-    private var lastShown = ""
-    private var retried = ""                                // une relecture par titre
-    private var systemArtwork: (key: String, image: NSImage?) = ("", nil)
+    var lastShown = ""
+    var retried = ""                                // une relecture par titre
+    var systemArtwork: (key: String, image: NSImage?) = ("", nil)
 
     init(model: IslandModel) {
         self.model = model
@@ -531,72 +480,4 @@ final class MediaPlayers {
         }
     }
 
-    // MARK: - Source du système
-
-    /// Cette app est-elle celle que les commandes de macOS visent, et en train de jouer ?
-    func isFront(_ bundle: String) -> Bool {
-        sourceID(system.info) == bundle && system.info["playing"] as? Bool == true
-    }
-
-    private func sourceID(_ info: [String: Any]) -> String? {
-        // Safari joue via un processus annexe : l'app « parente » est la bonne.
-        info["parentApplicationBundleIdentifier"] as? String ?? info["bundleIdentifier"] as? String
-    }
-
-    private func systemTrack(_ info: [String: Any], _ source: String) -> NowPlaying? {
-        guard let title = info["title"] as? String, !title.isEmpty else { return nil }
-        func number(_ key: String) -> Double { (info[key] as? NSNumber)?.doubleValue ?? 0 }
-        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source)
-        let name = app.map { FileManager.default.displayName(atPath: $0.path) } ?? source
-
-        var track = NowPlaying(sourceName: name.replacingOccurrences(of: ".app", with: ""), bundleID: source, title: title,
-                               artist: info["artist"] as? String ?? "", album: info["album"] as? String ?? "")
-        track.duration = number("durationMicros") / 1_000_000
-        track.position = number("elapsedTimeMicros") / 1_000_000
-        let stamp = number("timestampEpochMicros") / 1_000_000
-        track.updatedAt = stamp > 0 ? Date(timeIntervalSince1970: stamp) : Date()
-        track.isPlaying = info["playing"] as? Bool ?? false
-
-        // La miniature peut arriver un peu après le titre.
-        let data = info["artworkData"] as? String ?? ""
-        let key = "\(source)|\(title)|\(data.count)"
-        if key != systemArtwork.key {
-            var image = Data(base64Encoded: data, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:))
-            // Pas d'image : l'icône de l'app.
-            if image == nil, let app { image = NSWorkspace.shared.icon(forFile: app.path) }
-            systemArtwork = (key, image)
-        }
-        let large = YouTubeCover.image(title: title, channel: track.artist, duration: track.duration, small: systemArtwork.image) { [weak self] in self?.refresh() }
-        let deezerArt = source == DeezerPilot.bundle && !deezer.connected
-            ? DeezerCover.image(title: title, artist: track.artist) { [weak self] in self?.refresh() } : nil
-        track.artwork = large ?? deezerArt ?? systemArtwork.image
-        track.placeholder = large == nil && deezerArt == nil && data.isEmpty
-        // Un navigateur : si la vidéo est reconnue sur YouTube (sans rien de plus à télécharger), c'est le logo de YouTube qu'on montre.
-        if PagePause.browsers.contains(source), YouTubeCover.video(title: title, channel: track.artist) != nil { track.platform = "youtube" }
-        track.tint = track.artwork?.tint
-        // Apple Music lu par le système (Music n'a pas répondu à temps) : le badge « Lossless » suit quand même le réglage de l'app.
-        if source == Player.music.rawValue, let prefs = UserDefaults(suiteName: "com.apple.Music"), prefs.bool(forKey: "losslessEnabled") {
-            track.badge = model.outputRate > 48_000 ? "hires" : "lossless"
-        }
-        return track
-    }
-
-}
-
-extension NSImage {
-    /// Couleur moyenne de l'image, éclaircie pour rester lisible sur le noir.
-    var tint: NSColor {
-        var pixel = [UInt8](repeating: 0, count: 4)
-        guard let image = cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                                      space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return .white }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        let average = NSColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
-                              blue: CGFloat(pixel[2]) / 255, alpha: 1)
-        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        average.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-        return NSColor(hue: h, saturation: min(s, 0.55), brightness: max(b, 0.8), alpha: 1)
-    }
 }

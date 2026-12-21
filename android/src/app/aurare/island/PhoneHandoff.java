@@ -226,8 +226,8 @@ final class PhoneHandoff {
     /** L'adresse de l'album ou de l'artiste de ce morceau, cherchée au catalogue. `null` : pas trouvée. */
     private static String pageOf(String title, String artist, boolean deezer, boolean artistPage) {
         String term = Uri.encode(title + " " + artist);
-        JSONArray rows = deezer ? PhoneQueue.fetch("https://api.deezer.com/search?limit=25&q=" + term, "data")
-                : PhoneQueue.results("search?entity=song&limit=25&term=" + term);
+        JSONArray rows = deezer ? PhoneSearch.fetch("https://api.deezer.com/search?limit=25&q=" + term, "data")
+                : PhoneSearch.results("search?entity=song&limit=25&term=" + term);
         for (int i = 0; rows != null && i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i), by = row.optJSONObject("artist");
             String name = deezer ? row.optString("title") : row.optString("trackName");
@@ -258,8 +258,8 @@ final class PhoneHandoff {
     /** Le numéro du morceau au catalogue : même titre et même artiste, ou rien du tout. */
     static String handoffTrack(String title, String artist, boolean deezer) {
         String term = Uri.encode(title + " " + artist);
-        JSONArray rows = deezer ? PhoneQueue.fetch("https://api.deezer.com/search?limit=25&q=" + term, "data")
-                : PhoneQueue.results("search?entity=song&limit=25&term=" + term);
+        JSONArray rows = deezer ? PhoneSearch.fetch("https://api.deezer.com/search?limit=25&q=" + term, "data")
+                : PhoneSearch.results("search?entity=song&limit=25&term=" + term);
         for (int i = 0; rows != null && i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i), by = row.optJSONObject("artist");
             String name = deezer ? row.optString("title") : row.optString("trackName");

@@ -165,7 +165,7 @@ final class NotifCard {
         lastSeen = seen;
         lastSeenAt = at;
         Content content = read(service, sbn);
-        tellMac(service, sbn, content);                  // même écran éteint : le Mac, lui, est peut-être devant toi
+        NotifMac.tellMac(service, sbn, content);                  // même écran éteint : le Mac, lui, est peut-être devant toi
         if (!canShow(service)) return;
         if (test) { history.remove(content.group()); historyAt.remove(content.group()); }   // l'essai se relance autant qu'on veut
         if (!stack(content)) return;
@@ -198,88 +198,6 @@ final class NotifCard {
         present(new NotifCard(ctx, null, c, icon));
     }
 
-    private static void tellMac(Context ctx, StatusBarNotification sbn, Content c) {
-        if (!RemoteService.linked()) return;
-        try {
-            JSONArray lines = new JSONArray();
-            for (String[] line : c.lines) lines.put(new JSONObject().put("from", line[0]).put("text", line[1]));
-            String icon = "";
-            Drawable d = picture(ctx, sbn);
-            if (d != null) {
-                Bitmap b = Bitmap.createBitmap(72, 72, Bitmap.Config.ARGB_8888);
-                android.graphics.Rect old = d.copyBounds();
-                d.setBounds(0, 0, 72, 72);
-                d.draw(new android.graphics.Canvas(b));
-                d.setBounds(old);
-                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                b.compress(Bitmap.CompressFormat.PNG, 100, out);
-                if (out.size() < 30_000) icon = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
-            }
-            // Une photo de personne devant : le logo de l'app en petit dans son coin, comme sur Samsung et iPhone.
-            String badge = "";
-            if (sbn.getNotification().getLargeIcon() != null) {
-                try {
-                    Drawable app = ctx.getPackageManager().getApplicationIcon(sbn.getPackageName());
-                    Bitmap b = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
-                    app.setBounds(0, 0, 48, 48);
-                    app.draw(new android.graphics.Canvas(b));
-                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                    b.compress(Bitmap.CompressFormat.PNG, 100, out);
-                    if (out.size() < 20_000) badge = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
-                } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
-                }
-            }
-            remember(sbn);
-            RemoteService.sendMac("phone_notif", new JSONObject().put("app", c.app).put("conv", c.conv).put("lines", lines).put("icon", icon).put("badge", badge)
-                    .put("key", sbn.getKey()).put("reply", replyAction(sbn) != null));
-        } catch (org.json.JSONException ignored) {
-        }
-    }
-
-    private static void tellGone(JSONArray keys) {
-        if (keys.length() == 0 || !RemoteService.linked()) return;
-        try {
-            RemoteService.sendMac("notif_remove", new JSONObject().put("keys", keys));
-        } catch (org.json.JSONException ignored) {
-        }
-    }
-
-    // --- Le Mac garde une liste des notifications : répondre et effacer depuis là-bas, et l'inverse ---------
-
-    /** Celles qu'on a passées au Mac, par leur repère (les 80 dernières). */
-    private static final Map<String, StatusBarNotification> known = new java.util.LinkedHashMap<String, StatusBarNotification>() {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, StatusBarNotification> e) { return size() > 80; }
-    };
-
-    private static synchronized void remember(StatusBarNotification sbn) { known.put(sbn.getKey(), sbn); }
-    private static synchronized StatusBarNotification recall(String key) { return known.get(key); }
-    private static synchronized boolean forget(String key) { return known.remove(key) != null; }
-
-    /** Effacées sur le Mac : elles partent d'ici aussi (l'originale, ou sa copie dans le volet). */
-    static void removeFromMac(Context ctx, JSONArray keys) {
-        for (int i = 0; keys != null && i < keys.length(); i++) {
-            String key = keys.optString(i);
-            if (!forget(key)) continue;
-            ctx.getSystemService(android.app.NotificationManager.class).cancel(key, 1);
-            PhoneWatch.cancel(key);
-        }
-    }
-
-    /** Une réponse tapée sur le Mac : elle part par le bouton « Répondre » de la notification. */
-    static void replyFromMac(Context ctx, String key, String message) {
-        StatusBarNotification sbn = recall(key);
-        Notification.Action action = sbn == null ? null : replyAction(sbn);
-        if (action == null || message.isEmpty()) return;
-        Intent fill = new Intent();
-        Bundle results = new Bundle();
-        for (RemoteInput in : action.getRemoteInputs()) results.putCharSequence(in.getResultKey(), message);
-        RemoteInput.addResultsToIntent(action.getRemoteInputs(), fill, results);
-        try {
-            action.actionIntent.send(ctx, 0, fill);
-        } catch (PendingIntent.CanceledException ignored) {
-        }
-    }
-
     /** Une notification a quitté le volet : si c'est la personne ou l'app qui l'a effacée, le Mac l'efface aussi. */
     static void gone(Context ctx, StatusBarNotification sbn, int reason) {
         boolean copy = sbn.getPackageName().equals(ctx.getPackageName()) && sbn.getTag() != null && sbn.getId() == 1;
@@ -287,9 +205,9 @@ final class NotifCard {
         boolean byPerson = reason == NotificationListenerService.REASON_CLICK || reason == NotificationListenerService.REASON_CANCEL
                 || reason == NotificationListenerService.REASON_CANCEL_ALL;
         boolean byApp = !copy && (reason == NotificationListenerService.REASON_APP_CANCEL || reason == NotificationListenerService.REASON_APP_CANCEL_ALL);
-        if (!(byPerson || byApp) || recall(key) == null) return;
-        forget(key);
-        tellGone(new JSONArray().put(key));
+        if (!(byPerson || byApp) || NotifMac.recall(key) == null) return;
+        NotifMac.forget(key);
+        NotifMac.tellGone(new JSONArray().put(key));
     }
 
     /** Arrivée pendant qu'on se sert de l'îlot (lecteur ou file ouverts) : montrée une fois qu'il est refermé. */
@@ -530,7 +448,7 @@ final class NotifCard {
         }
     }
 
-    private static Drawable picture(Context ctx, StatusBarNotification sbn) {
+    static Drawable picture(Context ctx, StatusBarNotification sbn) {
         Icon large = sbn.getNotification().getLargeIcon();
         if (large != null) {
             Drawable d = large.loadDrawable(ctx);
@@ -545,7 +463,7 @@ final class NotifCard {
 
     private Notification.Action replyAction() { return sbn == null ? null : replyAction(sbn); }
 
-    private static Notification.Action replyAction(StatusBarNotification sbn) {
+    static Notification.Action replyAction(StatusBarNotification sbn) {
         Notification.Action[] actions = sbn.getNotification().actions;
         if (actions == null) return null;
         for (Notification.Action a : actions) {
@@ -672,8 +590,8 @@ final class NotifCard {
     private void clear() {
         taken = false;
         if (sbn == null) return;
-        forget(sbn.getKey());
-        tellGone(new JSONArray().put(sbn.getKey()));
+        NotifMac.forget(sbn.getKey());
+        NotifMac.tellGone(new JSONArray().put(sbn.getKey()));
         try {
             listener().cancelNotification(sbn.getKey());
         } catch (RuntimeException ignored) {

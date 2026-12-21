@@ -155,8 +155,8 @@ public class RemoteService extends Service {
     /** Ce que le Mac demande pour une notification du téléphone (effacer, répondre). */
     private void notifMessage(String type, JSONObject m) {
         main.post(() -> {
-            if (type.equals("notif_remove")) NotifCard.removeFromMac(this, m.optJSONArray("keys"));
-            else NotifCard.replyFromMac(this, m.optString("key"), m.optString("text"));
+            if (type.equals("notif_remove")) NotifMac.removeFromMac(this, m.optJSONArray("keys"));
+            else NotifMac.replyFromMac(this, m.optString("key"), m.optString("text"));
         });
     }
 
@@ -320,7 +320,7 @@ public class RemoteService extends Service {
             @Override public void onAdjustVolume(int direction) {
                 if (island != null) main.post(() -> island.aside(2500));   // le panneau de volume s'affiche : l'îlot lui laisse la place
                 android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
-                if (direction != 0 && phoneSounding(audio)) { audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, Integer.signum(direction), android.media.AudioManager.FLAG_SHOW_UI); return; }
+                if (direction != 0 && PhoneVolume.sounding(audio)) { audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, Integer.signum(direction), android.media.AudioManager.FLAG_SHOW_UI); return; }
                 if (direction != 0) setVolume(getCurrentVolume() + Integer.signum(direction));
             }
         };
@@ -474,7 +474,6 @@ public class RemoteService extends Service {
     }
 
     /** L'app du téléphone mise en pause parce que son volume est arrivé à zéro : remonter la relance. */
-    private static String zeroApp;
 
     /**
      * Un bouton de volume, pris par le service d'accessibilité : on règle ce qu'Android aurait réglé (la musique du
@@ -495,84 +494,24 @@ public class RemoteService extends Service {
         // Le lecteur du téléphone est celui qu'on voit, même en pause : le volume reste à nous (sinon la barre d'Android reprenait la main).
         boolean here = shown != null && !shown.mac && !shown.remembered;
         if (!here && macIdle) {
-            if (!audio.isMusicActive() && zeroApp == null) return false;
+            if (!audio.isMusicActive() && PhoneVolume.zeroApp == null) return false;
             here = true;
         }
         if (here) {
-            phoneStep(audio, island, way);
+            PhoneVolume.step(audio, island, way);
             return true;
         }
         if (macIdle) return false;
         // Le Mac joue, mais une app du téléphone fait du son en ce moment (Insta, un jeu) : les boutons sont pour elle,
         // et rien n'est mis en pause, ni ici ni sur le Mac.
-        if (phoneSounding(audio)) {
+        if (PhoneVolume.sounding(audio)) {
             int music2 = android.media.AudioManager.STREAM_MUSIC;
-            island.gauge(tenthStep(audio, music2, way) / 10f, false);
+            island.gauge(PhoneVolume.tenthStep(audio, music2, way) / 10f, false);
             return true;
         }
         service.setVolume(service.volume.getCurrentVolume() + way);
         island.gauge(service.volumeWanted / (float) STEPS, service.title != null && !service.title.isEmpty());
         return true;
-    }
-
-    /** On lance la lecture de ce téléphone avec sa musique à zéro : elle jouerait sans qu'on entende rien. Elle remonte à 10 %. */
-    static void makeAudible(Context context) {
-        android.media.AudioManager audio = context.getSystemService(android.media.AudioManager.class);
-        int music = android.media.AudioManager.STREAM_MUSIC;
-        if (audio.getStreamVolume(music) > 0) return;
-        zeroApp = null;
-        audio.adjustStreamVolume(music, android.media.AudioManager.ADJUST_UNMUTE, 0);
-        audio.setStreamVolume(music, Math.max(1, Math.round(audio.getStreamMaxVolume(music) * .1f)), 0);
-    }
-
-    /** Une app fait du son sur ce téléphone, là, maintenant (avec ou sans lecteur déclaré). Une app en pause n'y est plus. */
-    private static boolean phoneSounding(android.media.AudioManager audio) {
-        for (android.media.AudioPlaybackConfiguration playing : audio.getActivePlaybackConfigurations()) {
-            int usage = playing.getAudioAttributes().getUsage();
-            if (usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME) return true;
-        }
-        return false;
-    }
-
-    /** Une touche de volume du Mac pendant que c'est ce téléphone qu'on écoute. */
-    static void volumeFromMac(Context context, int way) {
-        Island island = islandNow();
-        if (island != null && way != 0) phoneStep(context.getSystemService(android.media.AudioManager.class), island, way);
-    }
-
-    /** Un cran du volume de la musique du téléphone : en pause à zéro, ça repart en remontant. */
-    private static void phoneStep(android.media.AudioManager audio, Island island, int way) {
-            int music = android.media.AudioManager.STREAM_MUSIC;
-            android.media.session.MediaController c = zeroApp == null ? PhoneWatch.phoneController() : zeroApp.isEmpty() ? null : PhoneWatch.controllerFor(zeroApp);
-            int tenth = tenthStep(audio, music, way);
-            int now = audio.getStreamVolume(music);
-            boolean playing = c != null && c.getPlaybackState() != null && c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
-            if (now == 0 && playing) { zeroApp = c.getPackageName(); c.getTransportControls().pause(); }
-            else if (now == 0 && zeroApp == null && audio.isMusicActive()) { zeroApp = ""; mediaKey(audio, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE); }   // une app sans lecteur déclaré : comme un casque
-            else if (now > 0 && zeroApp != null) {
-                if (zeroApp.isEmpty()) mediaKey(audio, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
-                else if (c != null && !playing) c.getTransportControls().play();
-                zeroApp = null;
-            }
-            if (island.canGauge()) island.gauge(tenth / 10f, zeroApp != null);
-    }
-
-    /** Le volume du téléphone va de 10 % en 10 %, comme sur le Mac (Android n'a que 15 crans : 6,7 % chacun). Rend le nouveau dixième (0 à 10). */
-    private static int tenthStep(android.media.AudioManager audio, int stream, int way) {
-        int max = audio.getStreamMaxVolume(stream);
-        double now = audio.getStreamVolume(stream) * 10.0 / max;
-        int tenth = way > 0 ? (int) Math.floor(now + 0.01) + 1 : (int) Math.ceil(now - 0.01) - 1;
-        tenth = Math.max(0, Math.min(10, tenth));
-        int before = audio.getStreamVolume(stream);
-        int target = (int) (way > 0 ? Math.ceil(tenth * max / 10.0) : Math.floor(tenth * max / 10.0));
-        if (target == before && tenth > 0 && tenth < 10) target += way > 0 ? 1 : -1;      // jamais deux pressions pour un cran
-        audio.setStreamVolume(stream, Math.max(0, Math.min(max, target)), 0);
-        return tenth;
-    }
-
-    private static void mediaKey(android.media.AudioManager audio, int code) {
-        audio.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code));
-        audio.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code));
     }
 
     private void setVolume(int value) {

@@ -37,10 +37,10 @@ final class PhoneQueue {
     static final int AFTER_CURRENT = 3, END_OF_ADDED = 10;   // où Apple insère
     private static final int BEFORE_TARGET = 0, AFTER_TARGET = 1;    // où Apple déplace
 
-    private static final Handler main = new Handler(Looper.getMainLooper());
+    static final Handler main = new Handler(Looper.getMainLooper());
     static final java.util.concurrent.ExecutorService net = java.util.concurrent.Executors.newSingleThreadExecutor();
     /** La recherche a son fil : elle n'attend pas derrière un morceau qu'on est en train de retrouver pour le lancer. */
-    private static final java.util.concurrent.ExecutorService searches = java.util.concurrent.Executors.newSingleThreadExecutor();
+    static final java.util.concurrent.ExecutorService searches = java.util.concurrent.Executors.newSingleThreadExecutor();
 
     // --- Se faire connaître d'Apple Music ----------------------------------------------------------
     // Apple Music ignore toute commande d'une app qu'Android lui cache. Se brancher une fois à son
@@ -187,8 +187,8 @@ final class PhoneQueue {
                     mine.clear();
                     break;
                 case "search":
-                    if (isApple) search(m.optString("q"), found);
-                    else if (DEEZER.equals(pkg)) deezerSearch(m.optString("q"), found);
+                    if (isApple) PhoneSearch.search(m.optString("q"), found);
+                    else if (DEEZER.equals(pkg)) PhoneSearch.deezerSearch(m.optString("q"), found);
                     break;
                 case "queue_add":
                     if (key.startsWith("album:")) break;
@@ -304,7 +304,7 @@ final class PhoneQueue {
         if (key.startsWith("album:a")) {
             // Un artiste : sa station, ses titres les plus connus dans le désordre (Apple ne laisse pas lancer la sienne).
             net.execute(() -> {
-                JSONArray more = results("lookup?entity=song&limit=60&id=" + key.substring(7));
+                JSONArray more = PhoneSearch.results("lookup?entity=song&limit=60&id=" + key.substring(7));
                 List<String> ids = new ArrayList<>();
                 for (int i = 0; more != null && i < more.length(); i++) {
                     JSONObject o = more.optJSONObject(i);
@@ -322,7 +322,7 @@ final class PhoneQueue {
         }
         if (key.startsWith("album:")) {
             net.execute(() -> {
-                JSONArray more = results("lookup?entity=song&limit=100&id=" + key.substring(6));
+                JSONArray more = PhoneSearch.results("lookup?entity=song&limit=100&id=" + key.substring(6));
                 List<JSONObject> songs = new ArrayList<>();
                 for (int i = 0; more != null && i < more.length(); i++) {
                     JSONObject o = more.optJSONObject(i);
@@ -335,7 +335,7 @@ final class PhoneQueue {
                 // Un single : rien ne suivrait, « suivant » ne ferait rien. D'autres titres de l'artiste derrière, comme pour un titre seul.
                 if (ids.size() == 1) {
                     JSONObject only = songs.get(0);
-                    JSONArray byArtist = results("lookup?entity=song&limit=30&id=" + only.optLong("artistId"));
+                    JSONArray byArtist = PhoneSearch.results("lookup?entity=song&limit=30&id=" + only.optLong("artistId"));
                     List<String> extra = new ArrayList<>();
                     for (int i = 0; byArtist != null && i < byArtist.length(); i++) {
                         JSONObject o = byArtist.optJSONObject(i);
@@ -364,19 +364,19 @@ final class PhoneQueue {
         net.execute(() -> {
             List<String> ids = new ArrayList<>();
             String found = given;
-            JSONArray me = found == null ? null : results("lookup?id=" + found);
+            JSONArray me = found == null ? null : PhoneSearch.results("lookup?id=" + found);
             JSONObject song = me == null ? null : me.optJSONObject(0);
             // Un titre de la bibliothèque n'a pas toujours son numéro du catalogue : on le retrouve par son nom.
             if (song == null && name != null) {
                 found = PhoneHandoff.handoffTrack(name, by, false);
-                me = found == null ? null : results("lookup?id=" + found);
+                me = found == null ? null : PhoneSearch.results("lookup?id=" + found);
                 song = me == null ? null : me.optJSONObject(0);
             }
             final String id = found;
             if (id == null) return;
             boolean album = kind.equals("album");
             if (song != null) {
-                JSONArray more = results("lookup?entity=song&limit=" + (album ? 100 : 30) + "&id=" + song.optLong(album ? "collectionId" : "artistId"));
+                JSONArray more = PhoneSearch.results("lookup?entity=song&limit=" + (album ? 100 : 30) + "&id=" + song.optLong(album ? "collectionId" : "artistId"));
                 List<JSONObject> songs = new ArrayList<>();
                 for (int i = 0; more != null && i < more.length(); i++) {
                     JSONObject o = more.optJSONObject(i);
@@ -390,7 +390,7 @@ final class PhoneQueue {
             else {
                 List<String> from = AlbumStart.from(ids, id);
                 // Un single, ou le dernier titre de l'album : rien ne suivrait. D'autres titres de l'artiste derrière, comme sur le Mac.
-                JSONArray more = from.size() == 1 && song != null ? results("lookup?entity=song&limit=30&id=" + song.optLong("artistId")) : null;
+                JSONArray more = from.size() == 1 && song != null ? PhoneSearch.results("lookup?entity=song&limit=30&id=" + song.optLong("artistId")) : null;
                 List<String> extra = new ArrayList<>();
                 for (int i = 0; more != null && i < more.length(); i++) {
                     JSONObject o = more.optJSONObject(i);
@@ -408,55 +408,6 @@ final class PhoneQueue {
                 c.getTransportControls().play();
             }));
         });
-    }
-
-    // --- Recherche (catalogue Apple) -------------------------------------------------------------------
-
-    private static void search(String q, Consumer<JSONObject> found) {
-        java.util.concurrent.CompletableFuture<JSONArray> albums = java.util.concurrent.CompletableFuture.supplyAsync(
-                () -> results("search?entity=album&limit=25&term=" + Uri.encode(q)));
-        java.util.concurrent.CompletableFuture<JSONArray> people = java.util.concurrent.CompletableFuture.supplyAsync(() -> artists(q, false));
-        searches.execute(() -> {
-            JSONArray rows = results("search?entity=song&limit=25&term=" + Uri.encode(q));
-            JSONArray items = new JSONArray();
-            try {
-                for (int i = 0; rows != null && i < rows.length(); i++) {
-                    JSONObject o = rows.getJSONObject(i);
-                    items.put(new JSONObject().put("key", o.optString("trackId")).put("title", o.optString("trackName"))
-                            .put("artist", o.optString("artistName")).put("art", o.optString("artworkUrl100")));
-                }
-                items = withAlbums(items, albums.join(), people.join(), false);
-                JSONObject out = new JSONObject().put("q", q).put("items", items);
-                main.post(() -> found.accept(out));
-            } catch (Exception ignored) {
-            }
-        });
-    }
-
-    /** Une question au catalogue public d'Apple, dans le pays du téléphone. `null` : pas de réponse. */
-    static JSONArray results(String query) {
-        String country = Locale.getDefault().getCountry();
-        return fetch("https://itunes.apple.com/" + query + "&country=" + (country.length() == 2 ? country : "US"), "results");
-    }
-
-    /** Lit une liste dans la réponse d'un catalogue public. `null` : pas de réponse. */
-    static JSONArray fetch(String url, String list) {
-        java.net.HttpURLConnection web = null;
-        try {
-            web = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-            web.setConnectTimeout(6000);
-            web.setReadTimeout(6000);
-            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-            try (java.io.InputStream in = web.getInputStream()) {
-                byte[] buffer = new byte[16384];
-                for (int n; (n = in.read(buffer)) > 0; ) bytes.write(buffer, 0, n);
-            }
-            return new JSONObject(bytes.toString("UTF-8")).optJSONArray(list);
-        } catch (Exception e) {
-            return null;
-        } finally {
-            if (web != null) web.disconnect();
-        }
     }
 
     // --- Deezer : l'ordre tenu par Mirror ---------------------------------------------------------------
@@ -512,7 +463,7 @@ final class PhoneQueue {
         loading = r.track == null ? "?" : r.track;
         loadingSince = System.currentTimeMillis();
         net.execute(() -> {
-            String track = r.track != null ? r.track : deezerTrack(r.title, r.artist, "id");
+            String track = r.track != null ? r.track : PhoneSearch.deezerTrack(r.title, r.artist, "id");
             main.post(() -> {
                 if (track == null) { loading = null; return; }
                 loading = track;
@@ -591,7 +542,7 @@ final class PhoneQueue {
         Row r = new Row();
         r.key = "x:" + (++added);
         r.track = track;
-        String[] info = deezerFound.get(track);
+        String[] info = PhoneSearch.deezerFound.get(track);
         r.title = info == null ? "" : info[0];
         r.artist = info == null ? "" : info[1];
         r.iconUri = info == null || info[2].isEmpty() ? null : Uri.parse(info[2]);
@@ -609,7 +560,7 @@ final class PhoneQueue {
             release();
             final String artistId = key.substring(7);
             net.execute(() -> {
-                JSONArray top = fetch("https://api.deezer.com/artist/" + artistId + "/top?limit=1", "data");
+                JSONArray top = PhoneSearch.fetch("https://api.deezer.com/artist/" + artistId + "/top?limit=1", "data");
                 String track = top == null || top.length() == 0 ? null : String.valueOf(top.optJSONObject(0).optLong("id"));
                 if (track == null) return;
                 Uri uri = Uri.parse("https://www.deezer.com/track/" + track);
@@ -641,14 +592,14 @@ final class PhoneQueue {
         net.execute(() -> {
             String id;
             if (from == null) {
-                String[] info = deezerFound.get(key);
+                String[] info = PhoneSearch.deezerFound.get(key);
                 id = album ? (info == null ? null : info[3]) : key;
-            } else if (album) id = deezerTrack(from.title, from.artist, "album");
-            else id = from.track != null ? from.track : deezerTrack(from.title, from.artist, "id");
+            } else if (album) id = PhoneSearch.deezerTrack(from.title, from.artist, "album");
+            else id = from.track != null ? from.track : PhoneSearch.deezerTrack(from.title, from.artist, "id");
             if (id == null || id.isEmpty()) return;
             String only = album ? deezerSingle(id) : null;       // un single : son mix, pas un album d'un titre
             Uri uri = Uri.parse(album && only == null ? "https://www.deezer.com/album/" + id + "?autoplay=true" : "https://www.deezer.com/track/" + (only != null ? only : id));
-            String[] info = deezerFound.get(key);
+            String[] info = PhoneSearch.deezerFound.get(key);
             String wanted = !album || only != null ? null : from != null ? from.title : info == null ? null : info[0];
             main.post(() -> {
                 List<Long> before = idsOf(c);
@@ -663,7 +614,7 @@ final class PhoneQueue {
 
     /** Le numéro du titre d'un album qui n'en a qu'un (un single), ou `null`. */
     private static String deezerSingle(String albumId) {
-        JSONArray list = fetch("https://api.deezer.com/album/" + albumId + "/tracks?limit=2", "data");
+        JSONArray list = PhoneSearch.fetch("https://api.deezer.com/album/" + albumId + "/tracks?limit=2", "data");
         return list != null && list.length() == 1 ? list.optJSONObject(0).optString("id", null) : null;
     }
 
@@ -683,119 +634,6 @@ final class PhoneQueue {
             }
             if (tries < 20) startAt(c, mine, before, title, tries + 1);
         }, 500);
-    }
-
-    /** Ce qu'on sait des résultats de recherche : numéro du morceau → titre, artiste, pochette, numéro de l'album. */
-    private static final Map<String, String[]> deezerFound = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** Les résultats, les albums en tête (comme `Search.withAlbums` sur le Mac). */
-    private static JSONArray withAlbums(JSONArray songs, JSONArray albums, JSONArray people, boolean deezer) throws org.json.JSONException {
-        JSONArray out = new JSONArray();
-        int kept = 0;
-        for (int i = 0; albums != null && i < albums.length() && kept < 8; i++) {
-            JSONObject o = albums.getJSONObject(i), artist = o.optJSONObject("artist");
-            // Un single n'est pas un album : Apple les range parmi les albums (« Titre - Single »), Deezer les marque `single`.
-            if (deezer ? "single".equals(o.optString("record_type")) || o.optInt("nb_tracks", 2) == 1
-                    : o.optString("collectionName").endsWith(" - Single") || o.optInt("trackCount", 2) == 1) continue;
-            kept++;
-            out.put(new JSONObject().put("key", "album:" + o.optLong(deezer ? "id" : "collectionId"))
-                    .put("title", o.optString(deezer ? "title" : "collectionName"))
-                    .put("artist", "Album · " + (deezer ? (artist == null ? "" : artist.optString("name")) : o.optString("artistName")))
-                    .put("art", o.optString(deezer ? "cover_medium" : "artworkUrl100")));
-        }
-        for (int i = 0; people != null && i < people.length(); i++) out.put(people.get(i));      // les artistes : en ronds, à la suite des albums
-        for (int i = 0; i < songs.length(); i++) out.put(songs.get(i));
-        return out;
-    }
-
-    /**
-     * Les artistes qui portent ce nom (2 chez Deezer, 1 chez Apple : le catalogue range des homonymes obscurs derrière le premier),
-     * « album:a<numéro> » comme repère. Deezer donne la photo ; Apple non : on prend la pochette de son premier album.
-     */
-    private static JSONArray artists(String q, boolean deezer) {
-        JSONArray out = new JSONArray();
-        try {
-            JSONArray rows = deezer ? fetch("https://api.deezer.com/search/artist?limit=5&q=" + Uri.encode(q), "data")
-                    : results("search?entity=musicArtist&limit=5&term=" + Uri.encode(q));
-            String wanted = PhoneHandoff.plain(q);
-            int max = deezer ? 2 : 1;
-            for (int i = 0; rows != null && i < rows.length() && out.length() < max; i++) {
-                JSONObject o = rows.getJSONObject(i);
-                String name = o.optString(deezer ? "name" : "artistName"), n = PhoneHandoff.plain(name);
-                if (wanted.isEmpty() || !(n.contains(wanted) || wanted.contains(n))) continue;
-                long id = o.optLong(deezer ? "id" : "artistId");
-                String art = deezer ? o.optString("picture_medium") : "";
-                if (!deezer) {
-                    JSONArray albums = results("lookup?entity=album&limit=2&id=" + id);
-                    for (int k = 0; albums != null && k < albums.length(); k++) {
-                        String a = albums.getJSONObject(k).optString("artworkUrl100");
-                        if (!a.isEmpty()) { art = a.replace("100x100", "240x240"); break; }
-                    }
-                }
-                out.put(new JSONObject().put("key", "album:a" + id).put("title", name).put("artist", "Artiste").put("art", art));
-            }
-        } catch (Exception ignored) {
-        }
-        return out;
-    }
-
-    /** Les playlists publiques de Deezer devant les titres (et derrière les albums), en cartes comme eux. */
-    private static JSONArray withPlaylists(JSONArray songs, JSONArray lists) throws org.json.JSONException {
-        JSONArray out = new JSONArray();
-        for (int i = 0; lists != null && i < lists.length(); i++) {
-            JSONObject o = lists.getJSONObject(i);
-            out.put(new JSONObject().put("key", "album:p" + o.optLong("id")).put("title", o.optString("title"))
-                    .put("artist", "Playlist").put("art", o.optString("picture_medium")));
-        }
-        for (int i = 0; i < songs.length(); i++) out.put(songs.get(i));
-        return out;
-    }
-
-    private static void deezerSearch(String q, Consumer<JSONObject> found) {
-        java.util.concurrent.CompletableFuture<JSONArray> albums = java.util.concurrent.CompletableFuture.supplyAsync(
-                () -> fetch("https://api.deezer.com/search/album?limit=20&q=" + Uri.encode(q), "data"));
-        java.util.concurrent.CompletableFuture<JSONArray> lists = java.util.concurrent.CompletableFuture.supplyAsync(
-                () -> fetch("https://api.deezer.com/search/playlist?limit=5&q=" + Uri.encode(q), "data"));
-        java.util.concurrent.CompletableFuture<JSONArray> people = java.util.concurrent.CompletableFuture.supplyAsync(() -> artists(q, true));
-        searches.execute(() -> {
-            JSONArray rows = fetch("https://api.deezer.com/search?limit=25&q=" + Uri.encode(q), "data");
-            JSONArray items = new JSONArray();
-            try {
-                for (int i = 0; rows != null && i < rows.length(); i++) {
-                    JSONObject o = rows.getJSONObject(i), artist = o.optJSONObject("artist"), album = o.optJSONObject("album");
-                    String id = o.optString("id"), by = artist == null ? "" : artist.optString("name");
-                    String art = album == null ? "" : album.optString("cover_medium");
-                    deezerFound.put(id, new String[]{o.optString("title"), by, art, album == null ? "" : album.optString("id")});
-                    items.put(new JSONObject().put("key", id).put("title", o.optString("title")).put("artist", by).put("art", art));
-                }
-                JSONArray cards = albums.join(), found2 = lists.join();
-                items = withAlbums(withPlaylists(items, found2), cards, people.join(), true);
-                JSONObject out = new JSONObject().put("q", q).put("items", items);
-                main.post(() -> found.accept(out));
-            } catch (Exception ignored) {
-            }
-        });
-    }
-
-    /**
-     * Retrouve un titre de la file chez Deezer : le numéro du morceau (`"id"`) ou de son album (`"album"`).
-     * Le titre exact d'abord, puis le même titre sans ses parenthèses ; toujours du même artiste.
-     * Rien de tel : `null`. Mieux vaut ne rien lancer qu'une autre chanson (« Aerodynamic » ramène « Aerodynamite »).
-     */
-    private static String deezerTrack(String title, String artist, String what) {
-        JSONArray rows = fetch("https://api.deezer.com/search?limit=15&q=" + Uri.encode(title + " " + artist), "data");
-        JSONObject exact = null, close = null;
-        for (int i = 0; rows != null && i < rows.length() && exact == null; i++) {
-            JSONObject row = rows.optJSONObject(i), by = row.optJSONObject("artist");
-            String who = PhoneHandoff.plain(by == null ? "" : by.optString("name")), wanted = PhoneHandoff.plain(artist);
-            if (who.isEmpty() || !(wanted.isEmpty() || wanted.contains(who) || who.contains(wanted))) continue;
-            if (row.optString("title").equalsIgnoreCase(title)) exact = row;
-            else if (close == null && PhoneHandoff.sameTitle(row.optString("title"), title)) close = row;
-        }
-        JSONObject o = exact != null ? exact : close;
-        if (o != null && what.equals("album")) o = o.optJSONObject("album");
-        String id = o == null ? "" : o.optString("id");
-        return id.isEmpty() ? null : id;
     }
 
 }

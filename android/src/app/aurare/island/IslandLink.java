@@ -189,13 +189,13 @@ abstract class IslandLink extends IslandBase {
     /** Un bouton du lecteur, pressé sur le Mac alors que c'est le téléphone qui joue. */
     void macAsks(String action, double value) {
         if (action.equals("volume")) {
-            RemoteService.volumeFromMac(ctx, (int) Math.signum(value));
+            PhoneVolume.fromMac(ctx, (int) Math.signum(value));
         } else if (action.equals("seek")) {
             android.media.session.MediaController c = PhoneWatch.phoneController();
             if (c != null && (appToMac.isEmpty() || appToMac.equals(c.getPackageName()))) c.getTransportControls().seekTo((long) (value * 1000));
         } else if (action.equals("toggle") || action.equals("next") || action.equals("previous")) {
             Now now = PhoneWatch.phoneNow();
-            if (action.equals("toggle") && (now == null || !now.playing)) RemoteService.makeAudible(ctx);
+            if (action.equals("toggle") && (now == null || !now.playing)) PhoneVolume.makeAudible(ctx);
             PhoneWatch.control(ctx, appToMac, action, now != null && now.playing && now.app.equals(appToMac.isEmpty() ? now.app : appToMac));
         }
     }

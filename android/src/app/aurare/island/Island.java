@@ -193,7 +193,7 @@ final class Island extends IslandMotion {
     void command(String action) {
         Now now = last;
         if (now == null) return;
-        if (!now.mac && action.equals("toggle") && !now.playing) RemoteService.makeAudible(ctx);
+        if (!now.mac && action.equals("toggle") && !now.playing) PhoneVolume.makeAudible(ctx);
         if (now.remembered) {
             if (action.equals("toggle") || action.equals("next") || action.equals("previous")) LastPlayed.play(ctx, now);
             return;
