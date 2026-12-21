@@ -48,6 +48,15 @@ public class IslandService extends AccessibilityService {
         } catch (RuntimeException ignored) {
         }
         RemoteService.islandContextChanged();
+        // L'utilisateur vient d'allumer Mirror depuis « Dernière étape » : Android le laisse dans ses réglages, on le ramène dans l'appli.
+        android.content.SharedPreferences prefs = getSharedPreferences("island", MODE_PRIVATE);
+        if (prefs.getBoolean("setup.pending", false)) {
+            prefs.edit().putBoolean("setup.pending", false).apply();
+            try {
+                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            } catch (RuntimeException ignored) {
+            }
+        }
     }
 
     /** Lance le guidage : entoure la première ligne dont le titre contient un de ces mots. */

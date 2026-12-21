@@ -65,7 +65,7 @@ final class Tr {
         add("Affiche l'îlot au-dessus des autres applis", "Shows the island above other apps");
         add("Appuie sur « Autoriser » dans la fenêtre qui s'ouvre.", "Tap “Allow” in the window that opens.");
         add("Appuie sur « Autoriser » (ou choisis « Sans restriction » pour Mirror).", "Tap “Allow” (or choose “Unrestricted” for Mirror).");
-        add("Touche Mirror dans la liste, puis l'interrupteur en haut.", "Tap Mirror in the list, then the switch at the top."); add("Plus tard", "Later");
+        add("Touche Mirror dans la liste, puis l'interrupteur en haut.", "Tap Mirror in the list, then the switch at the top."); add("Plus tard", "Later"); add("Applications installées", "Installed apps"); add("Applications téléchargées", "Downloaded apps"); add("Utiliser Mirror", "Use Mirror");
         add("Touche « Applications installées », puis Mirror, puis l'interrupteur.", "Tap “Installed apps”, then Mirror, then the switch.");
         add("Touche « Applications téléchargées », puis Mirror, puis l'interrupteur.", "Tap “Downloaded apps”, then Mirror, then the switch.");
         add("Touche Mirror dans la liste (ou « Applications téléchargées »), puis l'interrupteur.", "Tap Mirror in the list (or “Downloaded apps”), then the switch."); add("Saisir l'adresse à la main", "Enter the address by hand"); add("Préférences", "Preferences"); add("Téléphone", "Phone"); add("Scanne le QR code de ton Mac", "Scan your Mac's QR code"); add("La caméra ne sert qu'à lire ce code", "The camera only reads this code");

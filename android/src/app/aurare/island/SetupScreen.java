@@ -29,8 +29,6 @@ final class SetupScreen {
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Step launched;          // l'étape qu'on vient d'ouvrir : si elle est faite au retour, on enchaîne
     private LinearLayout box;
-    private boolean helperAsked;
-    private boolean helper;          // on vient d'ouvrir la page « par-dessus les autres applis » (aide au guidage de l'accessibilité)
 
     SetupScreen(Activity activity, Runnable done) {
         this.activity = activity;
@@ -54,14 +52,10 @@ final class SetupScreen {
 
     /** À montrer au retour d'une page d'Android (et à l'ouverture) : met l'écran à jour, enchaîne ou se termine. */
     void refresh() {
-        TipBar.hide();
         List<Step> left = missing();
         if (left.isEmpty()) { handler.removeCallbacksAndMessages(null); done.run(); return; }
         draw(left);
-        if (helper && Settings.canDrawOverlays(activity)) {          // l'aide est en place : on ouvre l'accessibilité tout de suite
-            helper = false;
-            handler.postDelayed(() -> run(Step.ACCESS), 450);
-        } else if (launched != null && !left.contains(launched)) {      // l'étape qu'on vient de faire est passée : la suivante s'ouvre toute seule
+        if (launched != null && !left.contains(launched)) {      // l'étape qu'on vient de faire est passée : la suivante s'ouvre toute seule
             launched = null;
             handler.postDelayed(() -> run(left.get(0)), 650);
         }
@@ -100,6 +94,43 @@ final class SetupScreen {
         if (maker.contains("samsung")) return Tr.t("Touche « Applications installées », puis Mirror, puis l'interrupteur.");
         if (maker.contains("oppo") || maker.contains("oneplus") || maker.contains("realme")) return Tr.t("Touche « Applications téléchargées », puis Mirror, puis l'interrupteur.");
         return Tr.t("Touche Mirror dans la liste (ou « Applications téléchargées »), puis l'interrupteur.");
+    }
+
+    /** Ce qu'on va voir dans les réglages d'Android, surligné : trois lignes à toucher dans l'ordre (Android ne laisse rien surligner par-dessus). */
+    private View accessPreview(float d) {
+        LinearLayout list = new LinearLayout(activity);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setBackground(Look.rounded(activity, 0x14FFFFFF, 18));
+        list.setPadding(Math.round(12 * d), Math.round(8 * d), Math.round(12 * d), Math.round(8 * d));
+        String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+        String apps = maker.contains("samsung") ? Tr.t("Applications installées") : Tr.t("Applications téléchargées");
+        String[] rows = { apps, "Mirror", Tr.t("Utiliser Mirror") };
+        for (int i = 0; i < rows.length; i++) {
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Math.round(10 * d), Math.round(9 * d), Math.round(10 * d), Math.round(9 * d));
+            row.setBackground(Look.rounded(activity, 0x338B5CF6, 12));
+            TextView n = Look.label(activity, String.valueOf(i + 1), 13, 0xFFFFFFFF);
+            n.setBackground(Look.rounded(activity, 0xFF8B5CF6, 11));
+            row.addView(n, new LinearLayout.LayoutParams(Math.round(22 * d), Math.round(22 * d)));
+            TextView t = Look.label(activity, rows[i], 15, 0xFFFFFFFF);
+            t.setGravity(Gravity.START);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1);
+            tp.leftMargin = Math.round(12 * d);
+            row.addView(t, tp);
+            ImageView mark = new ImageView(activity);
+            mark.setImageResource(i == 2 ? R.drawable.ic_check : R.drawable.ic_chevron_right);
+            mark.setColorFilter(0xFFC4B5FD);
+            row.addView(mark, new LinearLayout.LayoutParams(Math.round(18 * d), Math.round(18 * d)));
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.topMargin = Math.round(i == 0 ? 0 : 6 * d);
+            list.addView(row, rp);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Math.round(18 * d);
+        list.setLayoutParams(lp);
+        return list;
     }
 
     private void draw(List<Step> left) {
@@ -157,6 +188,7 @@ final class SetupScreen {
         View spacer = new View(activity);
         box.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1));
         Step next = left.get(0);
+        if (next == Step.ACCESS) box.addView(accessPreview(d));
         TextView how = Look.label(activity, instruction(next), 13.5f, 0xFFC4B5FD);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.topMargin = Math.round(20 * d);
@@ -195,16 +227,9 @@ final class SetupScreen {
                     else activity.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
                     break;
                 default:
-                    // D'abord l'autorisation « par-dessus les autres applis » (une page, un interrupteur) : elle permet de garder une bulle
-                    // d'aide visible sur les réglages d'accessibilité, où Mirror ne peut pas encore surligner.
-                    if (!Settings.canDrawOverlays(activity) && !helperAsked) {
-                        helperAsked = true;
-                        helper = true;
-                        launched = null;
-                        activity.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.getPackageName())));
-                        break;
-                    }
-                    TipBar.show(activity, accessPath());
+                    // Android garde l'utilisateur dans ses réglages après l'interrupteur : le service, une fois allumé, nous ramène ici (IslandService).
+                    activity.getSharedPreferences("island", Activity.MODE_PRIVATE).edit().putBoolean("setup.pending", true).apply();
+                    android.widget.Toast.makeText(activity, accessPath(), android.widget.Toast.LENGTH_LONG).show();
                     openAccess();
             }
         } catch (RuntimeException e) {
