@@ -4,10 +4,14 @@ import AppKit
 extension MediaPlayers {
     /// Les événements du son arrivent en rafale : une seule lecture des entrées, une seconde plus tard.
     func micSoon() {
+        // Le premier événement part tout de suite (le micro qui s'ouvre doit couper la musique sans attendre) ; les suivants d'une rafale
+        // sont regroupés : au plus une lecture des entrées toutes les 0,5 s.
+        if Date().timeIntervalSince(micLast) > 0.5 { micLast = Date(); return micChanged() }
         guard !micPending else { return }
         micPending = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             self?.micPending = false
+            self?.micLast = Date()
             self?.micChanged()
         }
     }

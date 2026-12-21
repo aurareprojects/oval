@@ -250,6 +250,37 @@ final class IslandWindow {
         return NSRect(x: left, y: top - 60, width: 96, height: 60).insetBy(dx: -8, dy: -8).contains(point)
     }
 
+    /// L'écran de cette fenêtre (pour savoir laquelle ouvrir quand la souris est quelque part).
+    var islandScreenFrame: NSRect { panel.screen?.frame ?? panel.frame }
+
+    /// Le raccourci de la recherche : l'îlot s'ouvre sur « À suivre », le curseur est déjà dans la barre de recherche.
+    func openSearch() {
+        closeWork?.cancel()
+        if !state.expanded { model.expand(state) }
+        model.show(page: 0)
+        model.setQueue(open: true)
+        guard model.queueOpen else { return }      // rien de Music ni de Deezer à chercher : l'îlot reste simplement ouvert
+        // Le temps que la liste apparaisse et que la fenêtre accepte le clavier.
+        for delay in [0.12, 0.3] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, model.queueOpen else { return }
+                panel.allowKey = true
+                panel.makeKey()
+                if let field = Self.textField(in: panel.contentView), panel.firstResponder !== field.currentEditor() {
+                    panel.makeFirstResponder(field)
+                    model.searchActive = true
+                }
+            }
+        }
+    }
+
+    private static func textField(in view: NSView?) -> NSTextField? {
+        guard let view else { return nil }
+        if let field = view as? NSTextField, field.isEditable { return field }
+        for sub in view.subviews { if let found = textField(in: sub) { return found } }
+        return nil
+    }
+
     func setExpanded(_ value: Bool) {
         guard state.expanded != value else { return }
         if value { return model.expand(state) }

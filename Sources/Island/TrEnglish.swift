@@ -31,7 +31,7 @@ extension Tr {
         "Reprendre la musique après une vidéo": "Resume music after a video", "Pause quand le micro s'ouvre": "Pause when the mic opens",
         "Activité au repos": "Idle activity", "Aucune": "None", "Aucun": "None", "Lecture": "Playback", "Duo": "Duo",
         "Comportement": "Behavior", "Contour contrasté": "High-contrast outline", "Flou progressif": "Progressive blur",
-        "Retour haptique": "Haptic feedback", "Déplier au survol": "Expand on hover", "Gestes": "Gestures",
+        "Retour haptique": "Haptic feedback", "Déplier au survol": "Expand on hover", "Gestes": "Gestures", "Raccourcis": "Shortcuts", "Ouvrir la recherche": "Open search", "Tape le raccourci…": "Type the shortcut…",
         "Mouvement naturel": "Natural movement", "Balayer pour ouvrir et fermer": "Swipe to open and close",
         "Balayer pour changer d'activité": "Swipe to switch activity", "Balayer pour écarter une activité": "Swipe to dismiss an activity",
         "Balayer pour changer de morceau": "Swipe to change track", "Réglage fin": "Fine tuning",

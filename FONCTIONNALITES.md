@@ -69,3 +69,4 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Volume du téléphone (touches, télécommande) : de 10 % en 10 %, comme sur le Mac. En test.
 - Téléphone : lecture et pause en fondu, comme sur le Mac ; un titre, un album ou un mix lancé depuis la liste démarre en fondu sur les deux (plus de saut de volume). En test.
 - Appairage à la main : le téléphone montre l'empreinte du Mac, à comparer avec celle de la fenêtre « Téléphone » du Mac. En test.
+- Mac : un raccourci clavier (Réglages › Général › Raccourcis, vide au départ) ouvre l'îlot sur la recherche de « À suivre », curseur dedans, depuis n'importe quelle app, sur l'écran où est la souris. Aucun droit à demander. Mac seulement (pas de clavier sur le téléphone). En test.

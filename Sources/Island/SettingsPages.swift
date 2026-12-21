@@ -39,6 +39,9 @@ struct GeneralPage: View {
             SwitchRow("Retour haptique", isOn: $settings.haptics)
             SwitchRow("Déplier au survol", isOn: $settings.expandOnHover)
         }
+        Card(title: "Raccourcis") {
+            ShortcutRow(title: "Ouvrir la recherche", value: $settings.searchShortcut, first: true)
+        }
         Card(title: "Gestes") {
             SwitchRow("Mouvement naturel", isOn: $settings.naturalMovement, first: true)
             SwitchRow("Balayer pour ouvrir et fermer", isOn: $settings.swipeToOpen)

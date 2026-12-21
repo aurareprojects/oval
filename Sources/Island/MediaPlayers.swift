@@ -76,6 +76,7 @@ final class MediaPlayers {
     var micCut: String?                        // mise en pause parce que le micro s'est ouvert
     var micBack: DispatchWorkItem?
     var micTimer: Timer?
+    var micLast = Date.distantPast
     var micPending = false                             // les événements du son arrivent en rafale : une lecture des entrées par seconde
     /// Un téléphone relié se sert de son micro (message vocal, dictée, appel) : pareil que le micro du Mac.
     var phoneMic = false { didSet { if phoneMic != oldValue { micChanged() } } }

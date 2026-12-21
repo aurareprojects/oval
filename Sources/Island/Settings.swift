@@ -103,6 +103,8 @@ final class Settings: ObservableObject {
     @Published var replaceHud = bool("replaceHud", false) { didSet { save(replaceHud, "replaceHud") } }
 
     // Calendrier
+    /// Le raccourci qui ouvre l'îlot sur la recherche (« touche:modificateurs », vide : aucun). Marche partout sur le Mac.
+    @Published var searchShortcut = text("searchShortcut", "") { didSet { save(searchShortcut, "searchShortcut"); GlobalShortcut.shared.set(KeyCombo(searchShortcut)) } }
     @Published var hourlyChime = bool("hourlyChime", false) { didSet { save(hourlyChime, "hourlyChime") } }
     @Published var calendarColor = bool("calendarColor", false) { didSet { save(calendarColor, "calendarColor") } }
     @Published var calendar = bool("calendar", false) { didSet { save(calendar, "calendar") } }

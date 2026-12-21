@@ -416,3 +416,7 @@ Mac : MediaPlayers (602 → 483, micro et source du système en extensions), Isl
 - Mac : un titre / album / mix lancé depuis la liste ou la recherche part de zéro et monte en 0,4 s (bug « le son monte fort d'un coup »). À vérifier en lançant depuis « À suivre » et la recherche, avec Mirror dans le chemin du son.
 - Batterie : minuteries de la page du téléphone (aiguille de progression, pilule, ping) arrêtées quand la page est cachée ; accéléromètre (secouer) seulement îlot ouvert (déjà) ; aucun wakelock ni alarme dans le code. Mesure sur une journée : toujours à faire par toi (`adb shell dumpsys batterystats --reset` le matin, `dumpsys batterystats app.aurare.island` le soir). Mac : 1 à 2 % de processeur en lecture, ~0 fermé.
 - Gros fichiers : MainActivity 566 → 442 (PairScreen), LiveCard 679 → 640 (TorchBar).
+
+- Micro : la pause revenait 2-3 s trop tard à cause de mon regroupement des événements (1 s + 0,3 s) ; le premier événement d'une rafale est maintenant traité tout de suite (puis au plus une lecture toutes les 0,5 s). À vérifier : ouvrir le micro, la musique doit baisser presque aussitôt.
+- Raccourci de recherche (Réglages › Général › Raccourcis) : fait, `Sources/Island/Shortcut.swift`. Essayé : l'îlot s'ouvre sur « À suivre » (`--args --search`) ; le raccourci lui-même (touche pressée) n'a pas pu être simulé ici, et le curseur dans le champ n'est pas vérifié à l'œil. À essayer : choisir un raccourci, taper, chercher.
+- Audit complet : demandé à 16 h, en cours (docs/AUDIT-21-12.md).

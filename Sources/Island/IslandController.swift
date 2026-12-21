@@ -121,8 +121,21 @@ final class IslandController {
             model.show(page: 1)
         }
 
+        // Le raccourci de la recherche (réglage « Raccourcis ») : l'îlot de l'écran où est la souris s'ouvre, curseur dans la recherche.
+        GlobalShortcut.shared.action = { [weak self] in self?.openSearch() }
+        GlobalShortcut.shared.set(KeyCombo(settings.searchShortcut))
+
+        // « --args --search » : comme le raccourci de la recherche (pour l'essayer sans toucher au clavier).
+        if CommandLine.arguments.contains("--search") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.openSearch() } }
+
         // « open Island.app --args --expanded » : démarre déplié (pratique pour le design).
         if CommandLine.arguments.contains("--expanded") { windows.values.forEach { $0.setExpanded(true) } }
+    }
+
+    func openSearch() {
+        let mouse = NSEvent.mouseLocation
+        let window = windows.values.first { $0.islandScreenFrame.contains(mouse) } ?? windows.values.first
+        window?.openSearch()
     }
 
     /// Les écrans choisis dans les préférences.
