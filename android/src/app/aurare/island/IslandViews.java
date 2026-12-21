@@ -356,7 +356,7 @@ abstract class IslandViews extends IslandVolume {
 
     void openPage(boolean artistPage) {
         if (!expanded || last == null || last.file || last.title.isEmpty()) return;
-        if (PhoneQueue.openPage(ctx, last, artistPage)) setExpanded(false);
+        if (PhoneHandoff.openPage(ctx, last, artistPage)) setExpanded(false);
     }
 
     GradientDrawable black(float radiusDp) {

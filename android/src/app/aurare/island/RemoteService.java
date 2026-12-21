@@ -629,7 +629,7 @@ public class RemoteService extends Service {
                     if (!opened) android.widget.Toast.makeText(this, Tr.t("Le titre n'a pas pu être lancé ici"), android.widget.Toast.LENGTH_SHORT).show();
                     break;
                 }
-                PhoneQueue.takeOver(this, message.optString("title"), message.optString("artist"),
+                PhoneHandoff.takeOver(this, message.optString("title"), message.optString("artist"),
                         (long) (message.optDouble("position", 0) * 1000), message.optBoolean("playing", true), message.optString("app"), message.optString("id"), ok -> {
                             try {
                                 send("handoff_result", new JSONObject().put("ok", (boolean) ok));
