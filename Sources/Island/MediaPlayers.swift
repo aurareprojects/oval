@@ -81,6 +81,8 @@ final class MediaPlayers {
 
     /// Dictée, message vocal, appel : la musique se met en pause, puis repart.
     private func micChanged() {
+        // Rien à surveiller : réglage éteint, pas de téléphone, micro déjà vu fermé. (Lire chaque processus audio coûtait des % de processeur.)
+        if !Settings.shared.pauseOnMic, !phoneMic, !oneAtATime.micOpen { return }
         // Ableton ou DaVinci ouvrent l'entrée de la carte son en permanence : ce n'est ni un appel ni une dictée.
         var users = AudioOutputs.recordingApps().filter { !SoundWatch.studio($0) }
         if phoneMic { users.insert("le téléphone") }
@@ -135,8 +137,8 @@ final class MediaPlayers {
             self?.refresh()
             self?.oneAtATime.outputsChanged()
         }
-        // macOS prévient parfois avec plusieurs secondes de retard qu'un micro s'ouvre : on regarde aussi.
-        micTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in self?.micChanged() }
+        // macOS prévient parfois avec plusieurs secondes de retard qu'un micro s'ouvre : on regarde aussi (toutes les 1,5 s : les écouteurs du système préviennent déjà).
+        micTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.micChanged() }
         outputs.onAny = { [weak self] in
             self?.watched.update()
             self?.micChanged()

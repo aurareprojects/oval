@@ -292,7 +292,7 @@ struct ProgressRow: View {
     let track: NowPlaying
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.25)) { context in
+        TimelineView(.periodic(from: .now, by: track.isPlaying ? 0.5 : 3600)) { context in
             let now = track.position(at: context.date)
             let total = track.duration
             HStack(spacing: 8) {

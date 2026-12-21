@@ -384,3 +384,8 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 
 ## Idée notée (Andy, 17/12), ne pas commencer sans son go
 - [ ] **Mirror hors du même Wi-Fi** (téléphone en 4G, Mac en Wi-Fi) : en Wi-Fi rien ne change ; sinon les deux apps passent par un petit relais Cloudflare (Workers + Durable Objects), chiffré de bout en bout avec la clé de l'appairage actuel, sans compte Google. Photos et fichiers en Wi-Fi seulement au début. **Condition d'Andy : aucun coût sans qu'il le sache** : plan gratuit sans carte bancaire (la limite coupe, elle ne facture pas), passage au payant seulement sur sa décision.
+
+
+## CPU (21/12 nuit) : FAIT
+- Mac : le sondage du micro tournait toutes les 0,3 s même sans réglage qui s'en serve (≈6-9 % au repos) ; maintenant arrêt immédiat si rien ne l'utilise et 1,5 s : ≈2 % au repos. La barre de progression se redessine 2 fois par seconde (au lieu de 4) et plus du tout en pause.
+- À vérifier par Andy : Activity Monitor, îlot ouvert pendant une lecture ; si > 8 %, relancer `sample` (le reste est le coût de SwiftUI).
