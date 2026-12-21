@@ -50,13 +50,12 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #gear svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 /* Les réglages : le même dessin que sur le Mac (noir, lumière violette en haut, cartes fines). */
 #settings { position: fixed; z-index: 2; inset: 0; overflow-y: auto; overscroll-behavior: contain;
-  background: radial-gradient(75% 300px at 62% 0%, #6d36e86b, transparent 100%),
-    radial-gradient(55% 230px at 36% 0%, #cbb2ff33, transparent 100%), #050506;
+  background: #050506;
   padding: 0 16px calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 24px); }
 #settings [hidden] { display: none !important; }
 /* Tout le haut (retour, logo, pilule, onglets) reste figé ; les pages défilent dessous, avec un dégradé au bord une fois décalées. */
-#settingsTop { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 8px) 16px 4px;
-  background: radial-gradient(75% 300px at 62% 0%, #6d36e86b, transparent 100%),
+#settingsTop { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 8px) 16px 14px;
+  background: linear-gradient(#05050600 62%, #050506 100%), radial-gradient(75% 300px at 62% 0%, #6d36e86b, transparent 100%),
     radial-gradient(55% 230px at 36% 0%, #cbb2ff33, transparent 100%), #050506; }
 #settingsTop::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 22px; pointer-events: none;
   background: linear-gradient(#050506, #05050600); opacity: 0; transition: opacity .15s; }
@@ -256,5 +255,3 @@ body.app #closeSettings { display: none; }
 #settings .nudge button { width: 38px; height: 34px; border: 0; border-radius: 999px; background: #ffffff1f; color: #fff; font-size: 20px; line-height: 1; }
 #appNote { white-space: pre-wrap; word-break: break-word; }
 
-/* Dans l'appli, la vraie pilule est derrière la caméra : on ne la redessine pas dans la page. */
-body.app #liveSlot { display: none; }
