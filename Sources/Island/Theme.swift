@@ -10,13 +10,13 @@ enum Theme {
 
     // Étendu.
     static let expandedWidth: CGFloat = 372
-    static let expandedExtraHeight: CGFloat = 158   // sous l'encoche
+    static let expandedExtraHeight: CGFloat = 148   // sous l'encoche (sans les pilules des pages : la marge du bas est celle de 1.2.90)
     static let bigCoverSide: CGFloat = 196          // pochette agrandie par un toucher (Andy, 18/12)
     static let bigCoverGap: CGFloat = 12            // sa place en plus : la ligne du titre garde sa hauteur, la pochette ne passe plus à côté mais au-dessus
     static let fromHeight: CGFloat = 24             // « Lecture depuis… », au-dessus du titre
     static let calendarWidth: CGFloat = 270         // l'agenda, qui s'ajoute à droite du lecteur (l'îlot s'élargit)
     static let notifWidth: CGFloat = 280            // les notifications, qui s'ajoutent à gauche du lecteur
-    static let pagedExtraHeight: CGFloat = 10       // de la place en plus sous les commandes quand les pilules des pages sont là (Andy, 17/12)
+    static let pagedExtraHeight: CGFloat = 20       // de la place en plus sous les commandes quand les pilules des pages sont là (Andy, 17/12)
     static let queueTrim: CGFloat = 11              // la barre de recherche monte presque à la place des pilules (Andy, 18/12)
     static let dotsHeight: CGFloat = 10             // les points des pages, en bas
 

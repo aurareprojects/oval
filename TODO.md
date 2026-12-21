@@ -14,6 +14,11 @@ Dernière version : **1.2.110** (21/12). Ce que fait l'app : `FONCTIONNALITES.md
 ### Découpage « de base / expérimental » (21/12 après-midi, Android 189) : voir `docs/DECOUPAGE.md`, section « Fait »
 Édition Play minimale + édition complète avec onglet Expérimental, tout éteint par défaut sur Android et Mac, pilule d'Andy en réglage par défaut. **À tester par Andy** : installer `android/island-play.apk` sur l'autre téléphone (installation neuve, appairage, onboarding), activer une fonction expérimentale avec `island.apk`, relancer le Mac avec la nouvelle version. Pas de release faite.
 
+### À faire ensuite (demandes d'Andy, 21/12 après-midi)
+- **Réglages identiques Mac / téléphone** : mêmes pages, mêmes réglages, mêmes endroits, même allure ; épurer les deux (même la page Notifications : vérifier ce qui est encore d'actualité). Audit à faire, une page à la fois.
+- **Volume** : « remplacer volume et luminosité » est expérimental (droit d'Accessibilité) ; Andy l'a rallumé pour lui. Décider avec lui si le volume doit revenir « de base » (jauge dans l'îlot via les touches).
+- **Changement de morceau par glissé** : ressenti plus lent (seuil abaissé de 60 à 40, non mesuré) ; si le bouton « suivant » est aussi lent, la cause est la commande au lecteur (AppleScript), pas le geste.
+
 ### Avancé plus tôt le 21/12 (rien publié)
 - Point 1 : permissions triées (14 → 10, `docs/PERMISSIONS.md` avec le guide d'installation d'un testeur). **Reste** : page d'accueil qui explique chaque droit avant de le demander (à faire avec le téléphone), décider des deux permissions d'installation, sauvegarder la clé de signature, Google Play / vérification des développeurs (dates à confirmer).
 - Point 2 : avertissement « Android a coupé l'îlot » + bouton « Réactiver » en haut du lecteur du téléphone (`accessLost`, `muteAccessWarn`). À essayer sur le S25 en coupant le service.

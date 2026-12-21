@@ -111,7 +111,7 @@ final class IslandScreen: ObservableObject {
             // Même taille sur toutes les pages : les points ne bougent pas.
             // Les notifications ne changent pas la hauteur : l'îlot ne s'ouvre que sur le côté, la liste défile.
             let height = topInset + fromHeight(model) + Theme.expandedExtraHeight + (model.track?.from == nil ? 0 : 2)
-                + (model.paging && model.queueHeight == 0 ? Theme.pagedExtraHeight : 0)     // les pilules ne sont plus là quand la liste est ouverte
+                + (model.queueHeight > 0 ? Theme.pagedExtraHeight - 10 : model.paging ? Theme.pagedExtraHeight : 0)     // les pilules ne sont plus là quand la liste est ouverte
                 + model.queueHeight - (model.queueHeight > 0 ? Theme.queueTrim : 0)
                 + (model.coverBig ? bigCover(model).height + Theme.bigCoverGap : 0)      // la pochette agrandie pousse tout vers le bas
             // La page des notifications montre 3 ou 4 lignes (Android : pareil), pas une et demie : l'îlot s'agrandit pour elle.

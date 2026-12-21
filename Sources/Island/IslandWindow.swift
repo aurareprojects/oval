@@ -270,7 +270,7 @@ final class IslandWindow {
                 model.drag(swipe.width)
                 return
             }
-            guard abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height), state.expanded, settings.swipeToSkip else { return }
+            guard abs(swipe.width) > 40, abs(swipe.width) > abs(swipe.height), state.expanded, settings.swipeToSkip else { return }
             swiped = true; dragSwiped = true
             if swipe.width < 0 { model.playerNext() } else { model.playerPrevious() }
         default: break
@@ -338,7 +338,7 @@ final class IslandWindow {
         if abs(swipe.height) > 40, abs(swipe.height) > abs(swipe.width), settings.swipeToOpen {
             swiped = true
             setExpanded(swipe.height > 0)
-        } else if abs(swipe.width) > 60, abs(swipe.width) > abs(swipe.height) {
+        } else if abs(swipe.width) > 40, abs(swipe.width) > abs(swipe.height) {
             // Avec des pages : de page, partout (changer de titre en glissant sur la pochette n'existe plus : les boutons le font).
             if pages {
                 swiped = true
