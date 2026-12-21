@@ -228,11 +228,15 @@ final class OneAtATime {
     private func silenceOthers(than app: String) {
         outputs.read()
         guard Settings.shared.oneAtATime, active.contains(app), outputs.sounds(app) else { return }
+        // Hors des plateformes gérées (Apple Music, Deezer, Spotify et les autres lecteurs de musique), on ne regarde rien et on ne coupe rien
+        // (YouTube, un navigateur, Ableton…) : sauf si « Vidéos et sites » (Expérimental) est allumé.
+        let beyond = Settings.shared.otherSources
+        guard beyond || IslandModel.isMusicApp(app) else { return }
         NowQueue.sources { [weak self] found in
             guard let self else { return }
             Self.log("\(app) démarre ; en face : \(found.map { "\($0.bundle) \($0.rate)" }.joined(separator: ", ")) \(studios.sorted().joined(separator: ", "))")
-            stopStudios(for: app)
-            for source in found where source.bundle != app && source.bundle != mutedApp && source.rate > 0 && outputs.sounds(source.bundle) {
+            if beyond { stopStudios(for: app) }
+            for source in found where (beyond || IslandModel.isMusicApp(source.bundle)) && source.bundle != app && source.bundle != mutedApp && source.rate > 0 && outputs.sounds(source.bundle) {
                 // Déjà en train de s'effacer (tu viens de changer de source).
                 if Date().timeIntervalSince(paused[source.bundle] ?? .distantPast) < 1 { continue }
                 leave(source.bundle, for: app)

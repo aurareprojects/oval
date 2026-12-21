@@ -13,7 +13,7 @@ struct ExperimentalPage: View {
         Card(title: "Autres sources") {
             SwitchRow("Vidéos et sites (YouTube, navigateurs…)", isOn: $settings.otherSources, first: true)
         }
-        Note(text: "De base, l’îlot ne montre que les apps de musique (Music, Spotify, Deezer…). Allumé, il montre aussi ce qui joue dans un navigateur.")
+        Note(text: "De base, l’îlot ne montre et ne coupe que les apps de musique (Music, Spotify, Deezer…) : ta vidéo YouTube n’est jamais mise en pause. Allumé, il suit aussi ce qui joue dans un navigateur.")
         Card(title: "Fichiers") {
             SwitchRow("Envoyer et recevoir des fichiers", isOn: $settings.files, symbol: "doc.on.doc", first: true)
         }

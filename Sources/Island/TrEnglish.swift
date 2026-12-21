@@ -28,7 +28,7 @@ extension Tr {
         "Envoyer et recevoir des fichiers": "Send and receive files",
         "Ces fonctions sont en test. Elles sont éteintes tant que tu ne les allumes pas, et macOS ne te demande son autorisation qu’ici, au moment de les allumer.": "These features are in testing. They stay off until you turn them on, and macOS only asks for their permission here, when you do.",
         "Vidéos et sites (YouTube, navigateurs…)": "Videos and sites (YouTube, browsers…)",
-        "De base, l’îlot ne montre que les apps de musique (Music, Spotify, Deezer…). Allumé, il montre aussi ce qui joue dans un navigateur.": "By default the island only shows music apps (Music, Spotify, Deezer…). Turned on, it also shows what plays in a browser.",
+        "De base, l’îlot ne montre et ne coupe que les apps de musique (Music, Spotify, Deezer…) : ta vidéo YouTube n’est jamais mise en pause. Allumé, il suit aussi ce qui joue dans un navigateur.": "By default the island only shows and pauses music apps (Music, Spotify, Deezer…): your YouTube video is never paused. Turned on, it also follows what plays in a browser.",
         "Le calendrier est éteint : allume-le dans Expérimental.": "The calendar is off: turn it on in Experimental.", "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.": "Experimental, off by default: macOS only asks for its permission when you turn it on.", "Une seule musique à la fois": "One music source at a time",
         "Reprendre la musique après une vidéo": "Resume music after a video", "Pause quand le micro s'ouvre": "Pause when the mic opens",
         "Activité au repos": "Idle activity", "Aucune": "None", "Aucun": "None", "Lecture": "Playback", "Duo": "Duo",

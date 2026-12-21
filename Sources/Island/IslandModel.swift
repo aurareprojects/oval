@@ -28,15 +28,7 @@ final class IslandModel: ObservableObject {
             for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
         }
         if track?.isPlaying == true, old?.isPlaying != true, phoneTrack != nil { phoneTrack = nil }
-        if old?.isPlaying != track?.isPlaying {
-            idleWork?.cancel()
-            idle = false
-            if track?.isPlaying == false {
-                let work = DispatchWorkItem { [weak self] in withAnimation(Theme.close) { self?.idle = true } }
-                idleWork = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + settings.idleDuration, execute: work)
-            }
-        }
+        if old?.isPlaying != track?.isPlaying { playbackChanged(to: track?.isPlaying) }
         if let old, let track, old.title != track.title, settings.quickPeek, settings.nowPlaying {
             peekWork?.cancel()
             DispatchQueue.main.async { withAnimation(Theme.open) { self.peeking = true } }
@@ -50,8 +42,7 @@ final class IslandModel: ObservableObject {
     var showsWings: Bool {
         let settings = Settings.shared
         guard settings.nowPlaying, let track = shownTrack else { return false }
-        if showsPhone { return track.isPlaying }
-        if settings.hideWhenSourceActive && sourceIsFront { return false }
+        if !showsPhone, settings.hideWhenSourceActive && sourceIsFront { return false }
         return track.isPlaying || settings.idleActivity == "playing" || !idle
     }
 
@@ -125,6 +116,17 @@ final class IslandModel: ObservableObject {
     }
 
     /// Les autres sources en pause, à reprendre d'un clic (voir Sources.swift).
+    /// Play ou pause (du Mac ou du téléphone) : la pause garde l'îlot visible un moment, puis il s'efface (réglage « activité au repos »).
+    func playbackChanged(to playing: Bool?) {
+        idleWork?.cancel()
+        idle = false
+        if playing == false {
+            let work = DispatchWorkItem { [weak self] in withAnimation(Theme.close) { self?.idle = true } }
+            idleWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + Settings.shared.idleDuration, execute: work)
+        }
+    }
+
     @Published var others: [OtherSource] = []
     /// Ce que joue un téléphone branché (envoyé par lui) ; `nil` s'il ne joue rien.
     struct PhoneNow: Equatable { var phone: String; var title: String; var artist: String; var position: Double }
@@ -134,6 +136,8 @@ final class IslandModel: ObservableObject {
         didSet {
             if oldValue?.isPlaying != nil, phoneTrack == nil, track?.isPlaying != true { phoneLostAt = Date() }
             if !Parts.on, let phoneTrack { noteHeard(phoneTrack) }
+            // Le téléphone se met en pause : même comportement que sur le Mac (l'îlot reste, puis s'efface), plus un pavé noir.
+            if let phoneTrack, oldValue?.isPlaying != phoneTrack.isPlaying { playbackChanged(to: phoneTrack.isPlaying) }
             // On change d'appareil : la liste n'est plus la même. Même appareil, autre titre : elle se relit.
             if (oldValue == nil) != (phoneTrack == nil) {
                 queue = []
