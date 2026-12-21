@@ -47,7 +47,7 @@ extension IslandModel {
         audio.holding.remove(bundle)
         expected = (bundle, play, Date().addingTimeInterval(1.5))
         if play {
-            audio.fadeIn(bundle, over: 0.45)
+            audio.fadeIn(bundle, over: 0.32)
             command("play", code: 0) { $0.isPlaying = true }
             return
         }

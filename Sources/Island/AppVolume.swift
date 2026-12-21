@@ -45,7 +45,7 @@ final class AppVolume {
         let ticket = UUID()
         waitingIn[bundle] = ticket
         // Après une courte avance : juste après une pause, l'app a encore l'air de jouer.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
             self?.when({ self?.hears(bundle) ?? true }) {
                 guard let self, self.waitingIn[bundle] == ticket else { return }
                 self.fade(bundle, to: 1, over: seconds) { [weak self] in self?.holding.remove(bundle) }
@@ -60,9 +60,9 @@ final class AppVolume {
     }
 
     /// Fait `then` dès que la condition est vraie, et au bout de 2 s dans tous les cas.
-    func when(_ condition: @escaping () -> Bool, tries: Int = 40, then: @escaping () -> Void) {
-        guard tries > 0, !condition() else { return then() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+    func when(_ condition: @escaping () -> Bool, tries: Int = 70, then: @escaping () -> Void) {
+        guard tries > 0, !condition() else { return then() }      // 0,03 s par essai, 70 essais : toujours 2 s au plus
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
             self?.when(condition, tries: tries - 1, then: then)
         }
     }
