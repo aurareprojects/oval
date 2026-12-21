@@ -254,7 +254,10 @@ final class PairScreen {
             final Pin pinned = trust;
             try (Link link = new Link(address, pinned)) {
                 link.send(new JSONObject().put("type", "pair").put("pin", code).put("name", RemoteService.deviceName(activity)));
+                // La première réponse n'est pas forcément « welcome » (le Mac peut annoncer d'abord la liste des téléphones) : on lit jusqu'à la bonne.
                 JSONObject answer = link.read();
+                for (int i = 0; i < 8 && !"welcome".equals(answer.optString("type")) && !"error".equals(answer.optString("type")); i++) answer = link.read();
+                android.util.Log.i("MirrorPair", "réponse du Mac : " + answer.optString("type") + " " + answer.optString("code"));
                 if ("welcome".equals(answer.optString("type"))) {
                     prefs.edit().putString("host", address).putString("token", answer.getString("token"))
                             .putString("usedPin", code).putString("key", pinned.seen).apply();

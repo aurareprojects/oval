@@ -82,9 +82,16 @@ extension RemoteServer {
             var newToken: String?
             var owner = ""
             if type == "pair" {
-                guard let pin, Date() < pinExpires, pinAttempts < 5 else { return refuse("bad_pin") }
+                guard let pin, Date() < pinExpires, pinAttempts < 5 else {
+                    OneAtATime.log("appairage refusé : \(self.pin == nil ? "aucun code ouvert" : Date() >= pinExpires ? "code expiré" : "trop d'essais")")
+                    return refuse("bad_pin")
+                }
                 pinAttempts += 1
-                guard message["pin"] as? String == pin else { return refuse("bad_pin") }
+                guard message["pin"] as? String == pin else {
+                    OneAtATime.log("appairage refusé : code reçu « \(message["pin"] as? String ?? "?") », attendu « \(pin) » (essai \(pinAttempts))")
+                    return refuse("bad_pin")
+                }
+                OneAtATime.log("appairage accepté : \(message["name"] as? String ?? "?")")
                 // SystemRandomNumberGenerator : aléa de qualité cryptographique sur macOS.
                 if let name = message["name"] as? String, !name.isEmpty { dropPhones(named: String(name.prefix(40))) }
                 newToken = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
@@ -105,12 +112,12 @@ extension RemoteServer {
                 phoneNames[owner] = String(name.prefix(40))
             }
             connected = clients.count
-            phonesChanged()
             NotificationCenter.default.post(name: .phonesListChanged, object: nil)
             var welcome: [String: Any] = ["type": "welcome", "version": Updates.current,
                                           "host": ["name": Host.current().localizedName ?? "Mac", "os": "macOS"]]
             welcome["token"] = newToken
             send(welcome, to: connection)
+            phonesChanged()        // après « welcome » : le téléphone qui s'appaire attend cette réponse-là en premier
             send(["type": "mode", "mode": model.mode.rawValue], to: connection)
             // Le volume d'abord : sans téléphone branché on ne le suivait pas, et celui d'il y a une heure partait avec
             // l'état (le premier « baisser » du téléphone faisait monter le Mac à 90).
