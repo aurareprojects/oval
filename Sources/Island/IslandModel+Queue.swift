@@ -13,9 +13,8 @@ extension IslandModel {
         guard queueOpen, page == 0 else { return 0 }
         let waiting = searching ? searchLoading : queueLaunching
         let albums = searching && searchHits.contains { Search.isAlbum($0.key) }
-        // « Précédemment » au-dessus : avec une file courte, la fenêtre grandit pour qu'on y voie quelque chose en remontant.
-        let past = !searching && !queueLaunching && !historyHere.isEmpty ? min(queue.count + historyHere.count + 1, 5) : 0
-        let rows = waiting || albums ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5), past)
+        // La fenêtre épouse la file : 3 titres, 3 lignes (« Précédemment » se découvre en remontant, sans agrandir la fenêtre).
+        let rows = waiting || albums ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
         return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + CGFloat(rows) * UpNextPanel.row + 10
     }
 

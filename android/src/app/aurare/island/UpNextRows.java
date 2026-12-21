@@ -49,9 +49,7 @@ abstract class UpNextRows extends UpNextData {
         int shown = list.isEmpty() ? 0 : Math.min(list.size(), MAX_ROWS);
         int body = (int) ROW * Math.max(shown, 1);
         if (searching() && shown < 3) body = Math.max(body, 3 * (int) ROW);
-        // « Précédemment » au-dessus : avec une file courte, la fenêtre grandit pour qu'on y voie quelque chose en remontant.
-        if (!searching() && !launching && canAdd && !pastHere().isEmpty())
-            body = Math.max(body, Math.min(Math.max(shown, 0) + pastHere().size() + 1, MAX_ROWS) * (int) ROW);
+        // La fenêtre épouse la file (comme sur le Mac) : « Précédemment » se découvre en remontant, sans l'agrandir.
         if (searching() ? loading : launching) body = 5 * (int) ROW;
         if (searching() && !loading && !found.isEmpty() && found.get(0).key.startsWith("album:")) body = 5 * (int) ROW;
         return dp(Tokens.SECTION_HEIGHT + (canAdd ? FIELD + Tokens.FIELD_GAP : 0) + body);
