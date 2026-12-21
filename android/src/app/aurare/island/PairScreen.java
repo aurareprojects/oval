@@ -31,31 +31,57 @@ final class PairScreen {
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(dp(28), sized(92), dp(28), dp(28));
+        box.setPadding(dp(28), sized(56), dp(28), dp(24));
 
-        View pill = new View(activity);
-        pill.setBackground(rounded(0xFF050507, 32));
-        add(box, pill, sized(168), sized(64), 0);
+        // Une vraie mini-pilule Mirror : montre tout de suite ce que l'appli est.
+        LinearLayout pill = new LinearLayout(activity);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(6), 0, dp(14), 0);
+        pill.setBackground(rounded(0xFF050507, 22));
+        View art = new View(activity);
+        GradientDrawable cover = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] { 0xFFA78BFA, 0xFF4C1D95 });
+        cover.setCornerRadius(dp(10));
+        art.setBackground(cover);
+        pill.addView(art, new LinearLayout.LayoutParams(dp(32), dp(32)));
+        LinearLayout titles = new LinearLayout(activity);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        TextView song = label("Nightcall", 11, Color.WHITE);
+        song.setTypeface(null, android.graphics.Typeface.BOLD);
+        song.setGravity(Gravity.START);
+        titles.addView(song);
+        TextView artist = label("Kavinsky", 10, 0x80FFFFFF);
+        artist.setGravity(Gravity.START);
+        titles.addView(artist);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1);
+        tp.leftMargin = dp(9);
+        pill.addView(titles, tp);
+        int[] heights = { 8, 15, 10 };
+        for (int h : heights) {
+            View bar = new View(activity);
+            bar.setBackground(rounded(Color.WHITE, 2));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(3), dp(h));
+            bp.leftMargin = dp(3);
+            pill.addView(bar, bp);
+        }
+        add(box, pill, sized(190), sized(44), 0);
         ImageView name = new ImageView(activity);
         name.setImageResource(R.drawable.wordmark);
         name.setContentDescription("Mirror");
-        add(box, name, sized(177), sized(58), 34);
-        add(box, label(Tr.t("La télécommande de ton Mac"), 16, 0xFFB4B1C2), -1, -2, 14);
+        add(box, name, sized(177), sized(58), 30);
+        add(box, label(Tr.t("La télécommande de ton Mac"), 15, 0xFFB4B1C2), -1, -2, 6);
 
-        Button scan = new Button(activity);
-        scan.setText(Tr.t("Connecter mon Mac"));
-        scan.setAllCaps(false);
-        scan.setTextSize(17);
-        scan.setTextColor(Color.WHITE);
-        scan.setStateListAnimator(null);
-        scan.setBackground(rounded(0xFF8B5CF6, 18));
-        scan.setOnClickListener(v -> activity.startActivity(new Intent(activity, ScanActivity.class)));
-        add(box, scan, -1, dp(56), 56);
+        add(box, feature(R.drawable.sym_music_note, Tr.t("Ta musique, à portée de pouce"), Tr.t("Lecture, volume, file d'attente")), -1, -2, 30);
+        add(box, feature(R.drawable.sym_bell_fill, Tr.t("Tes notifications Mac"), Tr.t("Sur ton téléphone, en un coup d'œil")), -1, -2, 14);
+        add(box, feature(R.drawable.sym_doc_on_doc, Tr.t("Fichiers dans les deux sens"), Tr.t("Partager vers le Mac en un geste")), -1, -2, 14);
+        View spacer = new View(activity);
+        box.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1));
+
         // Le chemin normal : scanner le QR code (connexion directe). Adresse et code ne s'affichent que pour un lien reçu.
         LinearLayout hand = new LinearLayout(activity);
         hand.setOrientation(LinearLayout.VERTICAL);
         hand.setVisibility(linkHost != null ? View.VISIBLE : View.GONE);
-        add(box, hand, -1, -2, 0);
+        add(box, hand, -1, -2, 20);
 
         host = field(Tr.t("Adresse du Mac (192.168....)"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         host.setText(linkHost != null ? linkHost : prefs.getString("host", ""));
@@ -74,7 +100,18 @@ final class PairScreen {
         add(hand, connect, -1, dp(56), 14);
         // Venu d'un QR code scanné (adresse + code frais) : on se connecte tout de suite.
         if (linkHost != null && linkPin != null && !linkPin.equals(prefs.getString("usedPin", null))) connect.post(() -> connect.performClick());
-        add(box, label(Tr.t("Sur le Mac : Préférences → Téléphone"), 14, 0xFF8A8793), -1, -2, 24);
+
+        add(box, label(Tr.t("Sur le Mac : Préférences → Téléphone"), 13, 0xFF8A8793), -1, -2, 18);
+        Button scan = new Button(activity);
+        scan.setText(Tr.t("Connecter mon Mac"));
+        scan.setAllCaps(false);
+        scan.setTextSize(17);
+        scan.setTextColor(Color.WHITE);
+        scan.setStateListAnimator(null);
+        scan.setBackground(rounded(0xFF8B5CF6, 18));
+        scan.setOnClickListener(v -> activity.startActivity(new Intent(activity, ScanActivity.class)));
+        add(box, scan, -1, dp(56), 12);
+        add(box, label("\uD83D\uDD12  " + Tr.t("Connexion chiffrée, uniquement sur ton Wi-Fi"), 12, 0xFF8A8793), -1, -2, 14);
 
         // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
         FrameLayout frame = new FrameLayout(activity);
@@ -85,6 +122,7 @@ final class PairScreen {
         halo.setScaleType(ImageView.ScaleType.FIT_XY);
         frame.addView(halo, new FrameLayout.LayoutParams(-1, Math.round(activity.getResources().getDisplayMetrics().widthPixels * 1920f / 780f), Gravity.TOP));
         ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(true);
         scroll.addView(box);
         frame.addView(scroll);
         activity.setContentView(frame);
@@ -102,6 +140,32 @@ final class PairScreen {
             return WindowInsets.CONSUMED;
         });
         frame.requestApplyInsets();
+    }
+
+    /** Une ligne « icône + titre + précision » de l'accueil. */
+    private View feature(int icon, String title, String detail) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView glyph = new ImageView(activity);
+        glyph.setImageResource(icon);
+        glyph.setColorFilter(0xFFE8E6F0);
+        glyph.setPadding(dp(9), dp(9), dp(9), dp(9));
+        glyph.setBackground(rounded(0x17FFFFFF, 12));
+        row.addView(glyph, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView head = label(title, 15, Color.WHITE);
+        head.setTypeface(null, android.graphics.Typeface.BOLD);
+        head.setGravity(Gravity.START);
+        words.addView(head);
+        TextView small = label(detail, 13, 0xFF8A8793);
+        small.setGravity(Gravity.START);
+        words.addView(small);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1);
+        wp.leftMargin = dp(14);
+        row.addView(words, wp);
+        return row;
     }
 
     private int dp(int value) {
