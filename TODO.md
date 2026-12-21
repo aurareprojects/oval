@@ -22,6 +22,10 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 4. **Gros nettoyage du code**, une fois 2 et 3 faits : découpage (fichiers > 400 lignes : `PhoneWatch`, `NotifCard`, `MainActivity`, `PhoneQueue`…), doublons Mac / Android, code mort (`NotifsView`, `LiveCard.NOTIFS`, `Island.allowed`…), **sécurité** (les huit points de `docs/SECURITE.md` ; relire `Certificate.swift` et la mise à jour du Mac, non lus), **batterie** (mesurer une journée sur batterie, `dumpsys batterystats`, réveils inutiles : `Live.start` / `MicWatch` tournent même éteints), **permissions** (`docs/PERMISSIONS.md`), **RAM**, légèreté. Preuves : `parity/run.sh` (émulateur), tests, mesures chiffrées avant / après.
 5. **Ensuite** : autres plateformes (Spotify en entier, Tidal, YouTube Music), préparation Google Play (compte, déclarations, vérification des développeurs : dates à confirmer), post Reddit.
 
+### Fait le 21/12 en fin d'après-midi (Android 198, Mac installé en local, tout poussé, rien publié)
+- Réglages identiques Mac / téléphone (pages Son, Alertes, Lecture, Expérimental en cartes ; 24 réglages du Mac pilotables), page Alertes renommée, haut figé. Allègement : −260 Ko d'APK, code mort retiré. **Batterie** : les écouteurs système des activités (lampe, caméra, écouteurs, charge) ne tournent plus si les activités sont éteintes (`Live.sync`). Barres violettes sans pochette. Sécurité : envoi de fichier unique, extras de dév limités à l'émulateur.
+- **Reste** : `design/settings.json` (une seule description des réglages) pas fait ; découpage des fichiers > 400 lignes pas fait (risque de régression sans appareil) ; mesure batterie sur une journée ; sécurité 1 et 2 (empreinte à vérifier, confirmation du lien d'appairage) ; pochette vide dans l'îlot du téléphone, glissé « laggy » du Mac, volume « de base » : non traités ; permissions / Google Play.
+
 ### Idée d'Andy (21/12, à faire après le ménage)
 - **Recherche d'artistes** (Deezer, Apple Music) : en plus des morceaux et albums, une rangée d'**artistes en ronds** (comme Apple Music), façon liste d'albums ; un toucher lance **une station liée à l'artiste**. Mac et Android, même animation.
 
