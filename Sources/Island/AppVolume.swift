@@ -215,8 +215,10 @@ final class AppVolume {
         // Un branchement neuf met un instant à lire son app. Retirer l'app du « reste du Mac »
         // avant cela la laissait sortir à PLEIN volume un instant (très fort sous 100 %).
         // Tant qu'il n'est pas prêt, elle reste dans le reste et lui se tait.
+        var landed = Set<String>()      // branchements qui prennent la suite à l'instant
         for (bundle, since) in joining where (taps[bundle] as? Tap)?.ready != false || Date().timeIntervalSince(since) > 1 {
             joining[bundle] = nil
+            landed.insert(bundle)
         }
         for bundle in Set(taps.keys).union(faded.keys) {
             if faded[bundle] == nil && !AudioOutputs.playing(bundle) {
@@ -235,7 +237,10 @@ final class AppVolume {
             let processes = AudioOutputs.processes(of: bundle)
             let gain = Self.gain(general * (faded[bundle] ?? 1))
             if let tap = taps[bundle] as? Tap, tap.output == output, !processes.isEmpty, tap.update(processes) {
-                tap.gain = joining[bundle] == nil ? gain : 0
+                // Qui prend la suite n'est remonté qu'APRÈS avoir écarté l'app du « reste » : sinon elle passait un instant
+                // par les deux branchements à la fois (le son montait de moitié, pour rien, à la pause).
+                if landed.contains(bundle) { tap.gain = 0; fresh.append((tap, gain)) }
+                else { tap.gain = joining[bundle] == nil ? gain : 0 }
             } else {
                 taps[bundle] = nil                  // l'ancien d'abord
                 // Muet au départ : sinon on s'entendrait deux fois, le temps d'écarter l'app du reste.
