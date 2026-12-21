@@ -507,10 +507,13 @@ public class PhoneWatch extends NotificationListenerService {
             extras = c.getExtras() != null ? c.getExtras() : extras;
         if (extras == null) { traceBadge("aucune info publiée"); return lastBadge; }
         String key = "com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_PLAYBACK_FORMAT_";
-        traceBadge("clés : " + extras.keySet() + " ; codec : " + extras.getString(key + "CODEC_MIME_TYPE") + " / " + extras.getString(key + "CODECS") + " ; échantillonnage : " + extras.getInt(key + "SAMPLE_RATE"));
+        traceBadge("format : profondeur " + extras.getInt(key + "BIT_DEPTH") + " ; débit " + extras.getInt(key + "BIT_RATE") + " ; variante " + extras.get("com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_AUDIO_VARIANT") + " ; codec : " + extras.getString(key + "CODEC_MIME_TYPE") + " / " + extras.getString(key + "CODECS") + " ; échantillonnage : " + extras.getInt(key + "SAMPLE_RATE"));
         try {
             String codec = (extras.getString(key + "CODEC_MIME_TYPE", "") + " " + extras.getString(key + "CODECS", "")).toLowerCase();
             if (codec.trim().isEmpty()) return lastBadge;
+            // Apple Music annonce « mp4a-latm » (le conteneur) même pour de l'ALAC : le débit tranche (AAC ≤ 320 kb/s, Lossless ≥ 700 kb/s).
+            int rate = extras.getInt(key + "SAMPLE_RATE"), bits = extras.getInt(key + "BIT_RATE"), depth = extras.getInt(key + "BIT_DEPTH");
+            if (bits >= 700000) return lastBadge = rate > 48000 || depth > 16 ? "hires" : "lossless";
             if (codec.contains("alac")) return lastBadge = extras.getInt(key + "SAMPLE_RATE") > 48000 ? "hires" : "lossless";
             if (codec.contains("eac3") || codec.contains("ec-3") || codec.contains("ec+3")) return lastBadge = "atmos";
         } catch (RuntimeException ignored) {
