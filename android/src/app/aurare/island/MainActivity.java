@@ -28,15 +28,15 @@ public class MainActivity extends Activity {
         CrashLog.install(this);
         prefs = getSharedPreferences("island", MODE_PRIVATE);
         Updater.watchCrashes(this);
-        // Développement : un faux titre pour voir l'îlot sans Mac (voir RemoteService.demo).
-        if (getIntent() != null && getIntent().hasExtra("demo")) {
+        // Développement (émulateur seulement) : un faux titre pour voir l'îlot sans Mac (voir RemoteService.demo).
+        if (emulator() && getIntent() != null && getIntent().hasExtra("demo")) {
             startForegroundService(new Intent(this, RemoteService.class).setAction("demo")
                     .putExtra("demo", getIntent().getStringExtra("demo"))
                     .putExtra("filedemo", getIntent().getStringExtra("filedemo"))
                     .putExtra("playing", getIntent().getBooleanExtra("playing", true)));
         }
         // Développement : lance le guidage sur un mot (--es guide "wi-fi") puis ouvre les Réglages.
-        if (getIntent() != null && getIntent().hasExtra("guide")) {
+        if (emulator() && getIntent() != null && getIntent().hasExtra("guide")) {
             final String w = getIntent().getStringExtra("guide").toLowerCase();
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 IslandService.startGuide(w); // après onResume, qui arrête tout guidage
@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
             }, 1500);
         }
         // Développement : règle le calibrage comme le font les boutons des réglages (--ef nudgeY 10).
-        if (getIntent() != null && getIntent().hasExtra("nudgeY")) {
+        if (emulator() && getIntent() != null && getIntent().hasExtra("nudgeY")) {
             prefs.edit().putFloat("nudge.y", getIntent().getFloatExtra("nudgeY", 0)).apply();
             new android.os.Handler(getMainLooper()).postDelayed(RemoteService::recalibrate, 2500);
         }
@@ -221,11 +221,13 @@ public class MainActivity extends Activity {
      * Page de test donnée en extra « url » (développement). Cette activité est ouverte à toute appli du téléphone, et la
      * page chargée reçoit le pont OvalApp : on ne l'accepte que sur l'émulateur, et seulement vers la machine de développement.
      */
+    /** Les extras de développement (demo, guide, nudgeY, url) ne marchent que sur l'émulateur : l'activité est ouverte à toute appli. */
+    private static boolean emulator() { return Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish"); }
+
     private String devPage() {
         if (getIntent() == null) return null;
         String url = getIntent().getStringExtra("url");
-        boolean emulator = Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish");
-        if (url == null || !emulator) return null;
+        if (url == null || !emulator()) return null;
         String host = Uri.parse(url).getHost();
         return "10.0.2.2".equals(host) || "127.0.0.1".equals(host) ? url : null;
     }
