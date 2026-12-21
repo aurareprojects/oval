@@ -8,6 +8,15 @@ extension IslandModel {
     // MARK: - « À suivre » sous l'îlot (souris en bas de l'îlot ouvert)
 
 
+    /// Lignes de « Précédemment » découvertes en remontant : la fenêtre grandit avec le défilement (5 au plus) et redescend avec lui.
+    var queueExtraRows: Int {
+        let past = historyHere.count
+        guard queueSettled, past > 0 else { return 0 }
+        let away = Tokens.sectionHeight + UpNextPanel.row * CGFloat(past) - queueScroll
+        guard away > 8 else { return 0 }
+        return min(past, 5, Int(ceil((away - Tokens.sectionHeight) / UpNextPanel.row)))
+    }
+
     /// Hauteur ajoutée à l'îlot ouvert par la liste (0 fermée) : titre, barre de recherche, lignes.
     var queueHeight: CGFloat {
         guard queueOpen, page == 0 else { return 0 }
@@ -16,7 +25,7 @@ extension IslandModel {
         // La fenêtre épouse la file : 3 titres, 3 lignes (« Précédemment » agrandit la fenêtre au moment où on remonte).
         var rows = waiting || albums ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
         // En remontant vers « Précédemment », la fenêtre s'agrandit pour montrer jusqu'à 5 de ces titres.
-        if queueLooksBack, !searching, !waiting { rows = max(rows, min(historyHere.count, 5)) }
+        if !searching, !waiting { rows = max(rows, queueExtraRows) }
         return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + CGFloat(rows) * UpNextPanel.row + 10
     }
 

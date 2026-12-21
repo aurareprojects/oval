@@ -81,16 +81,18 @@ abstract class UpNextHistory extends UpNextBase {
         toTop.setAlpha(top);
     }
 
-    /** En remontant vers « Précédemment », la fenêtre s'agrandit (jusqu'à 5 titres), comme sur le Mac. Jamais à l'ouverture. */
-    boolean looksBack, settled;
+    /** En remontant vers « Précédemment », la fenêtre grandit avec le défilement (5 titres au plus) et redescend avec lui. Jamais à l'ouverture. */
+    int extraRows;
+    boolean settled;
 
     private void lookBack() {
-        if (home() <= 0) { looksBack = false; return; }
-        int y = scroll.getScrollY();
-        boolean was = looksBack;
-        if (y >= home() - dp(1)) { settled = true; if (y >= home() + dp(1)) looksBack = false; }
-        else if (settled && y < home() - dp(8)) looksBack = true;
-        if (was != looksBack) { lastHeight = -1; main.post(() -> { int h = heightPx(); if (h != lastHeight) { lastHeight = h; host.resized(); } }); }
+        int y = scroll.getScrollY(), home = home(), rows = 0;
+        if (home > 0 && y >= home - dp(1)) settled = true;
+        int away = home - y - dp(Tokens.SECTION_HEIGHT);
+        if (settled && home > 0 && away > 0 && y < home - dp(8)) rows = Math.min(Math.min(pastHere().size(), 5), (int) Math.ceil(away / (double) dp(ROW)));
+        if (rows == extraRows) return;
+        extraRows = rows;
+        main.post(() -> { int h = heightPx(); if (h != lastHeight) { lastHeight = h; host.resized(); } });
     }
 
     void look(int[] c) { colors = c; }

@@ -521,7 +521,7 @@ final class IslandModel: ObservableObject {
     /// Où la liste « À suivre » a défilé (pour les dégradés des bords).
     @Published var queueScroll: CGFloat = 0
     /// La liste s'agrandit quand on remonte vers « Précédemment » (jamais à l'ouverture : seulement après être passé par « À suivre »).
-    @Published var queueLooksBack = false
+    /// Vrai une fois la liste posée sur « À suivre » (jamais d'agrandissement à l'ouverture).
     var queueSettled = false
     /// Un tour de plus = « revenir en haut » demandé.
     @Published var queueScrollTop = 0

@@ -52,7 +52,7 @@ abstract class UpNextRows extends UpNextData {
         // La fenêtre épouse la file (comme sur le Mac) : « Précédemment » l'agrandit au moment où on remonte (looksBack).
         if (searching() ? loading : launching) body = 5 * (int) ROW;
         if (searching() && !loading && !found.isEmpty() && found.get(0).key.startsWith("album:")) body = 5 * (int) ROW;
-        if (looksBack && !searching() && !launching) body = Math.max(body, Math.min(pastHere().size(), 5) * (int) ROW);
+        if (!searching() && !launching) body = Math.max(body, extraRows * (int) ROW);
         return dp(Tokens.SECTION_HEIGHT + (canAdd ? FIELD + Tokens.FIELD_GAP : 0) + body);
     }
 

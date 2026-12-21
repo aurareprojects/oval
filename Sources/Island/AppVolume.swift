@@ -98,6 +98,7 @@ final class AppVolume {
     /// Fondu d'une app vers `target` (0 : coupée, 1 : normal).
     func fade(_ bundle: String, to target: Double, over seconds: Double, then: @escaping () -> Void = {}) {
         guard !audiophile else { return then() }      // pas de fondu : l'action suit tout de suite
+        OneAtATime.log("fondu \(bundle) -> \(target) : branchement \(taps[bundle] != nil), processus \(AudioOutputs.processes(of: bundle).count)")
         ramps[bundle]?.invalidate()
         waitingIn[bundle] = nil
         let start = faded[bundle] ?? 1
@@ -238,6 +239,7 @@ final class AppVolume {
             } else {
                 taps[bundle] = nil                  // l'ancien d'abord
                 // Muet au départ : sinon on s'entendrait deux fois, le temps d'écarter l'app du reste.
+                if processes.isEmpty { OneAtATime.log("branchement \(bundle) : aucun processus audio") }
                 if !processes.isEmpty, let tap = Tap(processes: processes, output: output, gain: 0) {
                     taps[bundle] = tap
                     if everyone == nil { fresh.append((tap, gain)) }
