@@ -247,6 +247,7 @@ final class AppVolume {
                 if processes.isEmpty { OneAtATime.log("branchement \(bundle) : aucun processus audio") }
                 if !processes.isEmpty, let tap = Tap(processes: processes, output: output, gain: 0) {
                     taps[bundle] = tap
+                    OneAtATime.log("branchement \(bundle) créé : \(processes.count) processus, volume \(gain), \(everyone == nil ? "direct" : "pris au reste")")
                     if everyone == nil { fresh.append((tap, gain)) }
                     else { joining[bundle] = Date() }
                 }
@@ -285,6 +286,7 @@ final class AppVolume {
         } else {
             everyone = nil
             everyone = Tap(processes: apart, output: output, gain: Self.gain(general), others: true)
+            OneAtATime.log("branchement général refait : \(apart.count) processus écartés, volume \(Self.gain(general))")
         }
     }
 
