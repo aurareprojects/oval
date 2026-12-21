@@ -1,7 +1,29 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version : **1.2.110** (21/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
+
+
+
+## 📍 Où on en est (21/12 midi), reprendre ici : 1.2.110 en ligne
+
+**Le produit** : une télécommande pour Apple Music et Deezer (les apps sans Spotify Connect), sur Mac et Android. Le reste (notifications, agenda, activités) est venu parce qu'un îlot « gère tout », mais il ne doit jamais gêner la télécommande. Andy s'est demandé s'il s'éparpillait : la décision à prendre au retour, voir « Cadre » ci-dessous.
+
+**Fait aujourd'hui** (1.2.103 → 1.2.110) : pochette agrandie en morphing (Mac + Android), historique avec premier / dernier / mix / album, logos des plateformes (YouTube, Apple Music, Deezer dessinés, pareils partout), nom de l'appareil, sites inconnus des navigateurs ignorés, notifications : plus hautes sur Mac (3-4 lignes), **plus de page « Notifications » sur le téléphone** (le volet d'Android garde l'historique, comme sur iPhone), photo de la personne + logo de l'app dans son coin (Mac), Instagram : la personne en titre. Cause trouvée de « HiFi absent » et « îlot pas cliquable » : Samsung coupe le service d'accessibilité.
+
+### À faire d'abord, dans cet ordre (Andy : « quand je reviens, on lance tout le reste »)
+1. **Autorisations et distribution de la bêta (bloquant)** : sur l'Oppo Reno 6 l'APK ne s'installe pas (Play Protect, 24 h passées) ; sur le S25, avertissement « beaucoup de droits ». Un testeur ne peut pas l'installer = pas de bêta. À faire : (a) lister chaque permission du manifeste (`android/AndroidManifest.xml`) et ce qui casse si on la retire : `QUERY_ALL_PACKAGES`, `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, `SYSTEM_ALERT_WINDOW`, `ACCESS_LOCAL_NETWORK`, `NEARBY_WIFI_DEVICES`, service d'accessibilité, accès aux notifications ; ne garder que le strict nécessaire ; (b) une page d'accueil qui explique chaque droit avant de le demander ; (c) le guide d'installation d'un testeur (Play Protect : « Installer quand même », réglages ColorOS de l'Oppo) ; (d) étudier Google Play (compte développeur, déclaration de l'accessibilité, risque de refus) et la vérification des développeurs annoncée par Google (dates à vérifier) ; (e) une clé de signature stable.
+2. **Service d'accessibilité coupé par Samsung** : détecter qu'il est coupé et le dire dans l'îlot / l'app avec un bouton « Réactiver » (cause du HiFi Deezer absent et de l'îlot pas cliquable le 21/12).
+3. **Batterie** : jamais mesurée. Mesurer sur une journée sur batterie (`dumpsys batterystats`, `--reset` au débranchement), Mirror seul ; chercher les réveils inutiles (écoute des sessions média, accessibilité, socket Mac) ; viser « invisible dans les réglages de batterie ».
+4. **Sécurité** : pas d'audit fait. Existe : PIN à 6 chiffres 10 min avec limite d'essais, jetons hachés (SHA-256), certificat à installer. À vérifier : chiffrement du lien Mac ↔ téléphone, ce que reçoit un appareil appairé (fichiers, notifications, agenda), le serveur local du Mac (qui peut s'y connecter sur le Wi-Fi), le stockage des jetons, les `exported` du manifeste, les entrées JSON non fiables, l'installation de mises à jour par l'app. Rapport + corrections.
+5. **Notifications (suite)** : recensement app par app sur le S25 (Instagram, Beeper, Messages, Revolut : bannière d'Android masquée ? notification gardée dans le volet ? doublons ?) ; la bannière d'Android peut apparaître un instant avant la mise de côté (`takeFromPanel`, 1,5 s) ; geste unique pour ouvrir les notifications sur le Mac ; « Tout effacer » efface aussi le volet d'Android ; page de réglages « Notifications » synchronisée (quelles apps Mirror remplace) ; mode « Remplacer l'affichage d'Android » : tout remis comme avant à la coupure (et à la désinstallation : ce qui est masqué doit retomber seul) ; même présentation Mac et Android (photo + logo, nom, message dessous).
+6. **Badges** : Lossless d'Apple Music sur le téléphone pas testé (Spotify jouait en même temps) ; Deezer HiFi OK quand le service tourne.
+7. **Bugs connus** : barre de progression des vidéos web fausse (dépend du site) ; « Mac… » tronqué à côté de Lossless sur Android ; liste lente sur Mac avant la 1.2.108 (à reconfirmer) ; bannière d'Android visible un instant.
+8. **Audit de fin de chantier** (demande d'Andy) : doublons de composants, animations, parité Mac / Android, code mort (par exemple `NotifsView` et `LiveCard.NOTIFS` ne servent plus sur le téléphone : à retirer ou à réutiliser).
+9. Ensuite : Spotify / Tidal / YouTube Music ; post Reddit.
+
+### Cadre (à trancher avec Andy)
+Proposition : **le cœur = télécommande (lecteur, file, volume, appareil) + notifications du téléphone sur le Mac** ; le reste (activités, agenda, torche, micro, enregistrement d'écran…) est « en plus », coupable par défaut dans les réglages, et ne passe jamais avant le cœur dans la file des tâches. Rien n'est retiré sans son accord.
 
 
 ## 1.2.110 (21/12)

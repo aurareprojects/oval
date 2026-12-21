@@ -9,6 +9,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Clic sur le titre : l'album ou la playlist dans l'app qui joue. Clic sur l'artiste : sa page. Clic sur la pochette : elle grandit au milieu du lecteur (titre et artiste dessous, tout le reste suit) ; un second clic la rend.
 - « À suivre » : voir la file, jouer un titre, réordonner, chercher et ajouter, swipe pour supprimer, swipe jusqu'au bout pour remonter en haut, vider la file (d'abord les titres ajoutés à la main, puis toute la suite).
 - Pages de côté, au trackpad à deux doigts (ou en glissant à la souris) : notifications à gauche, lecteur, calendrier du jour à droite (clic sur un évènement : Calendrier) ; l'îlot garde sa taille, des pilules en bas disent où on est (une cloche pour les notifications), et au bout ça rebondit en s'étirant. Plus de geste au bord de l'îlot. Même chose sur Android. En test.
+- Page des notifications du Mac (à gauche du lecteur) : 3 à 4 lignes visibles, la photo de la personne avec le logo de l'app dans son coin (sinon l'icône de l'app), le nom, l'app, le message dessous. — En test
 - Notifications de messages dans l'îlot : empilées (premier message, « n autres », dernier), réponse depuis l'îlot.
 - Glisser un fichier sur l'îlot : il part sur le téléphone, en Wi-Fi, sans cloud.
 - Alertes : batterie, AirPods, volume, luminosité. Volume général pour les cartes son à molette.
@@ -32,6 +33,8 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Toucher le titre : l'album ou la playlist dans Deezer / Apple Music. Toucher l'artiste : sa page. Toucher la pochette : elle grandit au milieu du lecteur, un second toucher la rend.
 - Passer la musique du Mac au téléphone et inversement, au même endroit du morceau ; choix de l'appareil.
 - Boutons de volume pour le son du Mac ; quand c'est le téléphone qui joue, les touches de volume du Mac règlent le téléphone (avec les alertes de volume de Mirror activées). La barre de volume Android passe au-dessus de l'îlot.
+- Notifications : la notification qui arrive s'affiche dans l'îlot, Android la garde dans son volet (comme sur iPhone : pas de page « Notifications » à gauche sur le téléphone) ; Instagram : la personne en titre, « Instagram · ton compte » dessous. — En test
+- Logos des plateformes dessinés et identiques sur le Mac et le téléphone (YouTube, Apple Music, Deezer) ; badge HiFi de Deezer (lu à l'écran, demande le service d'accessibilité actif). — En test
 - Notifications synchronisées avec le Mac, agenda du jour, fichiers reçus du Mac.
 - Pause quand le micro du téléphone s'ouvre ou quand une vidéo joue avec le son.
 - Ce qui se passe sur le téléphone s'affiche dans la pilule, comme sur un iPhone : appel et sa durée, minuteur, chrono, enregistrement, distance du GPS, partage de connexion, lampe torche ; un toucher ouvre l'îlot sur un aperçu avec les boutons (pause ou annuler un minuteur, éteindre et rallumer la torche, et son intensité par crans si le téléphone la règle) ; micro ou caméra utilisés (simple témoin orange ou vert, sans page) ; et quelques secondes : charge, silencieux ou vibreur, écouteurs branchés (avec leur batterie si Android la connaît). En test.
