@@ -84,8 +84,16 @@ final class SetupScreen {
         switch (s) {
             case NOTIFICATIONS: return Tr.t("Appuie sur « Autoriser » dans la fenêtre qui s'ouvre.");
             case BATTERY: return Tr.t("Appuie sur « Autoriser » (ou choisis « Sans restriction » pour Mirror).");
-            default: return Tr.t("Touche Mirror dans la liste, puis l'interrupteur en haut.");
+            default: return accessPath();
         }
+    }
+
+    /** Où toucher dans l'accessibilité d'Android : la liste des apps s'appelle autrement selon la marque. */
+    private String accessPath() {
+        String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+        if (maker.contains("samsung")) return Tr.t("Touche « Applications installées », puis Mirror, puis l'interrupteur.");
+        if (maker.contains("oppo") || maker.contains("oneplus") || maker.contains("realme")) return Tr.t("Touche « Applications téléchargées », puis Mirror, puis l'interrupteur.");
+        return Tr.t("Touche Mirror dans la liste (ou « Applications téléchargées »), puis l'interrupteur.");
     }
 
     private void draw(List<Step> left) {
@@ -181,6 +189,9 @@ final class SetupScreen {
                     else activity.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
                     break;
                 default:
+                    // Le rappel reste visible par-dessus la page d'Android, le temps de trouver Mirror.
+                    android.widget.Toast.makeText(activity, accessPath(), android.widget.Toast.LENGTH_LONG).show();
+                    handler.postDelayed(() -> android.widget.Toast.makeText(activity, accessPath(), android.widget.Toast.LENGTH_LONG).show(), 3500);
                     openAccess();
             }
         } catch (RuntimeException e) {
