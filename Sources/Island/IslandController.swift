@@ -79,8 +79,13 @@ final class IslandController {
     func stop() {
         // Le volume d'Oval disparaît avec lui : ce qui joue sortirait à plein volume.
         if !AppVolume.macHasVolume && AppVolume.shared.master < 0.95 && model.players.system.info["playing"] as? Bool == true {
-            model.players.system.send(1)                 // pause
-            Thread.sleep(forTimeInterval: 0.5)           // le temps qu'elle arrive
+            // Un lecteur de musique : on le met en pause. Tout autre son (YouTube, un navigateur…) n'est JAMAIS coupé :
+            // son volume remonte en douceur à la place, au lieu d'un coup de volume plein.
+            if let track = model.track, track.isPlaying, IslandModel.isMusicApp(track.bundleID) {
+                model.players.system.send(1)             // pause
+                Thread.sleep(forTimeInterval: 0.5)       // le temps qu'elle arrive
+            }
+            AppVolume.shared.swellToFull(over: 0.7)
         }
         model.players.system.stop()
     }

@@ -87,6 +87,20 @@ final class AppVolume {
         DispatchQueue.main.async { self.apply() }
     }
 
+    /// À la fermeture de Mirror : son volume disparaît avec lui. Les sons qui restent (hors musique) remontent doucement au plein volume,
+    /// plutôt que d'y sauter d'un coup (ou d'être mis en pause).
+    func swellToFull(over seconds: Double) {
+        guard #available(macOS 14.2, *) else { return }
+        let all = (Array(taps.values) + [everyone as Any]).compactMap { $0 as? Tap }
+        guard !all.isEmpty else { return }
+        let start = all.map(\.gain), steps = max(Int(seconds / 0.03), 1)
+        for step in 1...steps {
+            let k = Float(step) / Float(steps)
+            for (tap, from) in zip(all, start) { tap.gain = from + (1 - from) * k }
+            Thread.sleep(forTimeInterval: 0.03)
+        }
+    }
+
     /// La sortie actuelle a-t-elle son propre volume (casque, haut-parleurs du Mac) ?
     static var macHasVolume: Bool {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
