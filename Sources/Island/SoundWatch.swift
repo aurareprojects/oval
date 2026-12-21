@@ -16,7 +16,9 @@ final class SoundWatch {
 
     /// Les navigateurs s'annoncent pour les vidéos, pas pour un message vocal (Instagram, Slack…) :
     /// on écoute aussi leur son.
-    static func listens(_ bundle: String) -> Bool { watches(bundle) || PagePause.browsers.contains(bundle) }
+    /// Hors des plateformes gérées (Apple Music, Deezer, Spotify…), on n'écoute rien (Ableton, DaVinci, navigateurs, RAW…)
+    /// tant que « Vidéos et sites » (Expérimental) est éteint.
+    static func listens(_ bundle: String) -> Bool { Settings.shared.otherSources && (watches(bundle) || PagePause.browsers.contains(bundle)) }
 
     var onChange: (_ bundle: String, _ playing: Bool) -> Void = { _, _ in }
     private var taps: [String: Any] = [:]           // app -> Tap, tant qu'elle ouvre une sortie

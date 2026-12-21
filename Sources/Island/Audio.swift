@@ -120,7 +120,7 @@ final class AudioWatch {
 
     /// Le nom du logiciel devant toi, s'il sort du son sans passer par le volume qu'on règle.
     private var unaffected: String? {
-        guard !AppVolume.macHasVolume, let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier,
+        guard Settings.shared.otherSources, !AppVolume.macHasVolume, let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier,
               SoundWatch.studio(bundle),
               AudioOutputs.playingApps().contains(where: { $0.caseInsensitiveCompare(bundle) == .orderedSame }) else { return nil }
         if bundle.lowercased().hasPrefix("com.ableton.") { return "Ableton" }
