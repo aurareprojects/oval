@@ -26,6 +26,10 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 - Réglages identiques Mac / téléphone (pages Son, Alertes, Lecture, Expérimental en cartes ; 24 réglages du Mac pilotables), page Alertes renommée, haut figé. Allègement : −260 Ko d'APK, code mort retiré. **Batterie** : les écouteurs système des activités (lampe, caméra, écouteurs, charge) ne tournent plus si les activités sont éteintes (`Live.sync`). Barres violettes sans pochette. Sécurité : envoi de fichier unique, extras de dév limités à l'émulateur.
 - **Reste** : `design/settings.json` (une seule description des réglages) pas fait ; découpage des fichiers > 400 lignes pas fait (risque de régression sans appareil) ; mesure batterie sur une journée ; sécurité 1 et 2 (empreinte à vérifier, confirmation du lien d'appairage) ; pochette vide dans l'îlot du téléphone, glissé « laggy » du Mac, volume « de base » : non traités ; permissions / Google Play.
 
+### Suite du soir (Android 199, Mac installé en local)
+- Fait : l'îlot du Mac s'efface sur un écran couvert par une vidéo / app en plein écran (`watchCover`, **à essayer** : YouTube plein écran sur l'écran externe et sur le MacBook) ; pochette vide de l'îlot du téléphone (cause probable : la pochette déjà reçue n'était pas réappliquée à un nouvel objet `Now`, **à confirmer en usage**) ; sécurité : points 2 et 5 traités.
+- Toujours ouvert : glissé « laggy » (la commande « suivant » part en AppleScript, non mesuré), volume « de base » à décider, `design/settings.json`, découpage > 400 lignes, mesure batterie d'une journée, sécurité 1, permissions / Google Play, vidéo plein écran sur le téléphone.
+
 ### Idée d'Andy (21/12, à faire après le ménage)
 - **Recherche d'artistes** (Deezer, Apple Music) : en plus des morceaux et albums, une rangée d'**artistes en ronds** (comme Apple Music), façon liste d'albums ; un toucher lance **une station liée à l'artiste**. Mac et Android, même animation.
 
