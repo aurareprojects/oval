@@ -52,8 +52,15 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #settings { position: fixed; z-index: 2; inset: 0; overflow-y: auto; overscroll-behavior: contain;
   background: radial-gradient(75% 300px at 62% 0%, #6d36e86b, transparent 100%),
     radial-gradient(55% 230px at 36% 0%, #cbb2ff33, transparent 100%), #050506;
-  padding: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 8px) 16px calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 24px); }
+  padding: 0 16px calc(var(--bar-bottom, env(safe-area-inset-bottom, 0px)) + 24px); }
 #settings [hidden] { display: none !important; }
+/* Tout le haut (retour, logo, pilule, onglets) reste figé ; les pages défilent dessous, avec un dégradé au bord une fois décalées. */
+#settingsTop { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 8px) 16px 4px;
+  background: radial-gradient(75% 300px at 62% 0%, #6d36e86b, transparent 100%),
+    radial-gradient(55% 230px at 36% 0%, #cbb2ff33, transparent 100%), #050506; }
+#settingsTop::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 22px; pointer-events: none;
+  background: linear-gradient(#050506, #05050600); opacity: 0; transition: opacity .15s; }
+#settingsTop.edge::after { opacity: 1; }
 #settings header { display: flex; align-items: center; }
 #closeSettings { width: 40px; height: 40px; font-size: 34px; line-height: 1; margin-left: -8px; }
 body.app #settings header { display: none; }
@@ -61,7 +68,7 @@ body.app #settings header { display: none; }
 #settings .logo img { width: 128px; }
 /* La pilule fermée de l'îlot, avec ses mesures (cover 20 ou 22 × 13, barres de 2,5 sur 14), agrandie 1,3 fois. */
 #live { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 185px; height: 32px;
-  zoom: 1.3; margin: 7px auto 20px; padding: 0 10px; border-radius: 999px; background: #000; box-shadow: 0 0 36px 5px #8b5cf652; }
+  zoom: 1.3; margin: 7px auto 12px; padding: 0 10px; border-radius: 999px; background: #000; box-shadow: 0 0 36px 5px #8b5cf652; }
 #liveArt { flex: none; width: 20px; height: 20px; border-radius: 5px; object-fit: cover;
   background: #ffffff1f; }
 #live.wide #liveArt { width: 22px; height: 13px; }
@@ -248,3 +255,6 @@ body.app #closeSettings { display: none; }
 #settings .nudge em { min-width: 34px; text-align: center; font-style: normal; font-weight: 600; color: #ffffff99; }
 #settings .nudge button { width: 38px; height: 34px; border: 0; border-radius: 999px; background: #ffffff1f; color: #fff; font-size: 20px; line-height: 1; }
 #appNote { white-space: pre-wrap; word-break: break-word; }
+
+/* Dans l'appli, la vraie pilule est derrière la caméra : on ne la redessine pas dans la page. */
+body.app #liveSlot { display: none; }

@@ -889,58 +889,11 @@ function drawLive() {
 }
 setInterval(drawLive, 1000);
 
-// Dans l'appli Android : la pilule descend de la caméra se poser sous le logo. Il n'y en a jamais qu'une à l'écran : la vraie
-// s'efface à l'instant où celle-ci part de sa place, et revient quand celle-ci y est remontée.
-// On regarde si SA PLACE (#liveSlot, immobile) est à l'écran, jamais la pilule : en partant vers la caméra elle en sort,
-// et la page annulait puis relançait l'animation 60 fois par seconde.
-let docked = false, slotSeen = false, away = false, calibratingUntil = 0;
-function pillPath() {
-  let spot = null;
-  try { spot = JSON.parse(OvalApp.pillSpot()); } catch {}
-  if (!spot) return null;
-  const r = $("liveSlot").getBoundingClientRect(), w = $("live").offsetWidth, h = $("live").offsetHeight;
-  return { dx: spot.x - (r.left + r.width / 2), dy: spot.y - (r.top + h / 2), sx: spot.w / w, sy: spot.h / h };
-}
-function dockPill() {
-  if (!window.OvalApp?.dock) return;
-  const on = slotSeen && !away && !$("settings").hidden && !document.hidden && Date.now() > calibratingUntil;
-  if (on === docked) return;
-  docked = on;
-  if (on) drawLive();                                   // la bonne pochette avant de descendre, pas celle d'avant
-  const pill = $("live"), path = pillPath();
-  pill.getAnimations().forEach(a => a.cancel());
-  const up = path && `translate(${path.dx}px, ${path.dy}px) scale(${path.sx}, ${path.sy})`;
-  if (on) {
-    pill.style.opacity = "";
-    if (path) pill.animate([
-      { transform: up, easing: "cubic-bezier(.5,0,.75,.4)" },
-      { transform: `translate(${path.dx * .3}px, ${path.dy * .42}px) scale(${path.sx * .88}, ${path.sy * 1.28})`, offset: .38, easing: "cubic-bezier(.2,.7,.3,1)" },
-      { transform: "translate(0, 7px) scale(1.08, .9)", offset: .68, easing: "ease-in-out" },
-      { transform: "translate(0, -2.5px) scale(.975, 1.04)", offset: .86, easing: "ease-in-out" },
-      { transform: "none" },
-    ], { duration: 900 });
-    OvalApp.dock(true);
-    return;
-  }
-  // La vraie revient d'abord, celle-ci s'efface juste après, au même endroit : sans ça il y avait un trou entre les deux.
-  const done = () => {
-    if (docked) return;
-    OvalApp.dock(false);
-    setTimeout(() => { if (docked) return; pill.style.opacity = "0"; pill.getAnimations().forEach(a => a.cancel()); }, 90);
-  };
-  if (!path || document.hidden) return done();
-  const back = pill.animate([{ transform: "none" }, { transform: up }], { duration: 320, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
-  back.onfinish = done;
-}
-// Appelées par l'appli quand on la quitte et quand on y revient.
-function mirrorLeft() { away = true; dockPill(); }
-function mirrorBack() { away = false; dockPill(); }
-if (window.OvalApp?.dock) {
-  $("live").style.opacity = "0";
-  new IntersectionObserver(seen => { slotSeen = seen[0].intersectionRatio > .9; dockPill(); }, { threshold: [0, .5, .9, 1] }).observe($("liveSlot"));
-  document.addEventListener("visibilitychange", () => setTimeout(dockPill, 60));
-  setInterval(dockPill, 500);
-}
+// Appelées par l'appli quand on la quitte et quand on y revient (la pilule n'est plus redessinée dans la page).
+function mirrorLeft() {}
+function mirrorBack() {}
+// Le haut des réglages est figé : un dégradé apparaît à son bord dès que les pages ont défilé.
+$("settings").addEventListener("scroll", () => $("settingsTop").classList.toggle("edge", $("settings").scrollTop > 2), { passive: true });
 
 function openSettings() {
   openSheet(false);
@@ -966,7 +919,7 @@ $("appRow").onclick = () => { const app = appInfo(); if (app && latestApp > app.
 // Un appui = un cran (1 dp) ; en maintenant, ça répète de plus en plus vite.
 for (const button of document.querySelectorAll("[data-nudge]")) {
   let timer = 0;
-  const step = () => { calibratingUntil = Date.now() + 6000; dockPill(); window.OvalApp?.nudge(button.dataset.nudge, Number(button.dataset.delta)); drawSettings(); };
+  const step = () => { window.OvalApp?.nudge(button.dataset.nudge, Number(button.dataset.delta)); drawSettings(); };
   const stop = () => { clearTimeout(timer); timer = 0; };
   button.onpointerdown = e => {
     e.preventDefault();
