@@ -485,6 +485,15 @@ public class PhoneWatch extends NotificationListenerService {
     /** La dernière qualité lue : montrée tant que l'app n'a pas encore dit celle du nouveau titre. */
     private static String lastBadge = "";
 
+    private static String lastTrace = "";
+
+    /** Pour comprendre un badge de qualité absent : ce que l'app publie, écrit dans le journal (une fois par changement). */
+    private static void traceBadge(String what) {
+        if (what.equals(lastTrace)) return;
+        lastTrace = what;
+        android.util.Log.i("MirrorBadge", what);
+    }
+
     private static String badge(MediaController c) {
         if (PhoneQueue.DEEZER.equals(c.getPackageName())) {
             IslandService screen = IslandService.instance;     // lu sur l'écran de Deezer, voir IslandService
@@ -496,8 +505,9 @@ public class PhoneWatch extends NotificationListenerService {
         android.os.Bundle extras = state == null ? null : state.getExtras();
         if (extras == null || !extras.containsKey("com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_PLAYBACK_FORMAT_CODEC_MIME_TYPE"))
             extras = c.getExtras() != null ? c.getExtras() : extras;
-        if (extras == null) return lastBadge;
+        if (extras == null) { traceBadge("aucune info publiée"); return lastBadge; }
         String key = "com.apple.android.music.playback.playbackstate.PLAYBACK_STATE_EXTRA_PLAYBACK_FORMAT_";
+        traceBadge("clés : " + extras.keySet() + " ; codec : " + extras.getString(key + "CODEC_MIME_TYPE") + " / " + extras.getString(key + "CODECS") + " ; échantillonnage : " + extras.getInt(key + "SAMPLE_RATE"));
         try {
             String codec = (extras.getString(key + "CODEC_MIME_TYPE", "") + " " + extras.getString(key + "CODECS", "")).toLowerCase();
             if (codec.trim().isEmpty()) return lastBadge;
