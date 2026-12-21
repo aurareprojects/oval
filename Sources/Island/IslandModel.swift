@@ -385,7 +385,8 @@ final class IslandModel: ObservableObject {
     @Published var queueSwipe: (key: String, x: CGFloat)?
     @Published var queueRevealed: String?
     /// Où la liste « À suivre » a défilé (pour les dégradés des bords).
-    @Published var queueScroll: CGFloat = 0
+    let scrollState = QueueScrollState()
+    var queueScroll: CGFloat { scrollState.value }
     /// La liste s'agrandit quand on remonte vers « Précédemment » (jamais à l'ouverture : seulement après être passé par « À suivre »).
     /// Vrai une fois la liste posée sur « À suivre » (jamais d'agrandissement à l'ouverture).
     var queueSettled = false

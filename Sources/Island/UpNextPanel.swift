@@ -35,10 +35,6 @@ struct UpNextPanel: View {
         let cards = CGFloat(strips) * AlbumCards.height
         let list = waiting ? Self.row * CGFloat(Self.visibleRows) : searching ? cards + Self.row * CGFloat(max(hits.count, strips == 0 ? 1 : 0)) : Self.row * CGFloat(max(rows.count, 1))
         let block = max(Tokens.sectionHeight + list, viewport)
-        let scroll = model.queueScroll
-        let atTop = scroll < 2
-        let atHome = abs(scroll - home) < 6
-        let atBottom = scroll > home + block - viewport - 2
         VStack(alignment: .leading, spacing: 0) {
             QueueSearchField(model: model)
                 .frame(height: Self.field)
@@ -76,7 +72,7 @@ struct UpNextPanel: View {
                 .frame(height: block - Tokens.sectionHeight, alignment: .topLeading)
             }
             .background(ScrollSpy(detent: home) { value in
-                model.queueScroll = value
+                model.scrolled(to: value)
                 if value >= home - 1 { model.queueSettled = true }
             })
                         }
@@ -87,45 +83,51 @@ struct UpNextPanel: View {
             .onChange(of: model.queueOpen) { open in model.queueSettled = false; if open { DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } } }
             .frame(height: viewport)
             // Dégradés noirs sur les bords : ils apparaissent et disparaissent en fondu selon le défilement.
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Tokens.fadeTop).allowsHitTesting(false)
-                    .opacity(atTop || (scroll > home - 2 && scroll < home + 3) ? 0 : 1)
-                    // « À suivre » qui monte vers son titre collé passe devant le dégradé : celui-ci s'arrête à lui.
-                    .mask(alignment: .top) { Rectangle().frame(height: scroll < home ? min(max(home - scroll - Tokens.sectionHeight, 0), Tokens.fadeTop) : Tokens.fadeTop) }
-                    .padding(.top, Tokens.sectionHeight)      // sous le titre de section, qui reste collé
-            }
-            .overlay(alignment: .bottom) {
-                LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Tokens.fadeBottom).allowsHitTesting(false)
-                    .opacity(atBottom ? 0 : 1)
-            }
-            // Les titres de section collés en haut sont posés PAR-DESSUS la liste. Déplacés dans la liste au fil du
-            // défilement, ils avaient une image de retard : au rebond du bas, « À suivre » partait puis revenait d'un coup.
-            .overlay(alignment: .top) {
-                ZStack(alignment: .top) {
-                    if !past.isEmpty, scroll < home {
-                        header(tr("Précédemment"))
-                            .frame(maxWidth: .infinity, alignment: .leading).background(Color.black)
-                            .offset(y: min(0, home - Tokens.sectionHeight - scroll))
-                            .allowsHitTesting(false)
-                    } else if scroll > home + 0.5 {
-                        queueHeader(searching: searching, rows: rows)
+            // Le défilement n'est lu qu'ici (ScrollReader) : à chaque image, seuls ces bords se redessinent, pas tout l'îlot.
+            .overlay {
+                ScrollReader(state: model.scrollState) { scroll in
+                    let atTop = scroll < 2
+                    let atHome = abs(scroll - home) < 6
+                    let atBottom = scroll > home + block - viewport - 2
+                    ZStack {
+                        LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: Tokens.fadeTop).allowsHitTesting(false)
+                            .opacity(atTop || (scroll > home - 2 && scroll < home + 3) ? 0 : 1)
+                            // « À suivre » qui monte vers son titre collé passe devant le dégradé : celui-ci s'arrête à lui.
+                            .mask(alignment: .top) { Rectangle().frame(height: scroll < home ? min(max(home - scroll - Tokens.sectionHeight, 0), Tokens.fadeTop) : Tokens.fadeTop) }
+                            .padding(.top, Tokens.sectionHeight)      // sous le titre de section, qui reste collé
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            .animation(.easeInOut(duration: 0.2), value: atTop)
+                        LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: Tokens.fadeBottom).allowsHitTesting(false)
+                            .opacity(atBottom ? 0 : 1)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .animation(.easeInOut(duration: 0.2), value: atBottom)
+                        // Les titres de section collés en haut sont posés PAR-DESSUS la liste. Déplacés dans la liste au fil du
+                        // défilement, ils avaient une image de retard : au rebond du bas, « À suivre » partait puis revenait d'un coup.
+                        ZStack(alignment: .top) {
+                            if !past.isEmpty, scroll < home {
+                                header(tr("Précédemment"))
+                                    .frame(maxWidth: .infinity, alignment: .leading).background(Color.black)
+                                    .offset(y: min(0, home - Tokens.sectionHeight - scroll))
+                                    .allowsHitTesting(false)
+                            } else if scroll > home + 0.5 {
+                                queueHeader(searching: searching, rows: rows)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: Tokens.sectionHeight, alignment: .top)
+                        .clipped()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        if !atHome {
+                            RoundChevron(symbol: scroll < home ? "chevron.down" : "chevron.up") { model.queueScrollTop += 1 }
+                                .padding(.trailing, 4 + Self.rowPad).padding(.bottom, Tokens.fieldGap).help(tr("À suivre"))
+                                .transition(.opacity)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, maxHeight: Tokens.sectionHeight, alignment: .top)
-                .clipped()
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if !atHome {
-                    RoundChevron(symbol: scroll < home ? "chevron.down" : "chevron.up") { model.queueScrollTop += 1 }
-                    .padding(.trailing, 4 + Self.rowPad).padding(.bottom, Tokens.fieldGap).help(tr("À suivre"))
-                    .transition(.opacity)
+                    .animation(.easeInOut(duration: 0.2), value: atHome)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: atTop)
-            .animation(.easeInOut(duration: 0.2), value: atHome)
-            .animation(.easeInOut(duration: 0.2), value: atBottom)
             .padding(.horizontal, -Self.rowPad)
             }
         }
@@ -249,4 +251,16 @@ struct ScrollSpy: NSViewRepresentable {
             if let observer { NotificationCenter.default.removeObserver(observer) }
         }
     }
+}
+
+/// Où la liste « À suivre » a défilé. Tout seul (et non dans IslandModel) : un `@Published` du modèle redessinait TOUT l'îlot à chaque image du défilement.
+final class QueueScrollState: ObservableObject {
+    @Published var value: CGFloat = 0
+}
+
+/// Lit le défilement et ne redessine que son contenu.
+struct ScrollReader<Content: View>: View {
+    @ObservedObject var state: QueueScrollState
+    @ViewBuilder var content: (CGFloat) -> Content
+    var body: some View { content(state.value) }
 }

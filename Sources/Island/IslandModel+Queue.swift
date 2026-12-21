@@ -8,6 +8,13 @@ extension IslandModel {
     // MARK: - « À suivre » sous l'îlot (souris en bas de l'îlot ouvert)
 
 
+    /// Le défilement de la liste a bougé : seuls les bords le lisent ; l'îlot entier ne se redessine que si la fenêtre doit changer de taille.
+    func scrolled(to value: CGFloat) {
+        let before = queueExtra
+        scrollState.value = value
+        if queueExtra != before { objectWillChange.send() }
+    }
+
     /// Hauteur de « Précédemment » découverte en remontant : la fenêtre grandit avec le doigt, au pixel (5 lignes au plus), et redescend avec lui.
     var queueExtra: CGFloat {
         let past = historyHere.count
