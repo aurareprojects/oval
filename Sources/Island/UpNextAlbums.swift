@@ -51,19 +51,19 @@ struct AlbumCards: View {
         VStack(alignment: .leading, spacing: 1) {
             Artwork(image: QueueArt.image(NowQueue.Item(key: album.key, title: album.title, artist: album.artist, art: nil, manual: false, artURL: album.art)))
                 .frame(width: Self.side, height: Self.side)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(Search.isArtist(album.key) ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 12, style: .continuous)))
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "play.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 26, height: 26).background(.black.opacity(0.6), in: Circle()).padding(5)
                 }
                 .padding(.bottom, 4)
             Text(album.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-            Text(album.artist.replacingOccurrences(of: "Album · ", with: "")).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+            Text(tr(album.artist.replacingOccurrences(of: "Album · ", with: ""))).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
         }
         .frame(width: Self.side, alignment: .leading)
         .contentShape(Rectangle())
-        .onTapGesture { model.searchLaunch(album, kind: "album") }
-        .help(tr("Lancer l’album"))
+        .onTapGesture { model.searchLaunch(album, kind: Search.isArtist(album.key) ? "mix" : "album") }
+        .help(tr(Search.isArtist(album.key) ? "Lancer la station" : "Lancer l’album"))
     }
 }
 

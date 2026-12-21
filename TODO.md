@@ -30,12 +30,15 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 - Fait : l'îlot du Mac s'efface sur un écran couvert par une vidéo / app en plein écran (`watchCover`, **à essayer** : YouTube plein écran sur l'écran externe et sur le MacBook) ; pochette vide de l'îlot du téléphone (cause probable : la pochette déjà reçue n'était pas réappliquée à un nouvel objet `Now`, **à confirmer en usage**) ; sécurité : points 2 et 5 traités.
 - Toujours ouvert : glissé « laggy » (la commande « suivant » part en AppleScript, non mesuré), volume « de base » à décider, `design/settings.json`, découpage > 400 lignes, mesure batterie d'une journée, sécurité 1, permissions / Google Play, vidéo plein écran sur le téléphone.
 
+### Albums de la recherche : singles retirés (21/12 soir)
+- Les « albums » de la recherche contenaient des singles (Apple : « Titre - Single », 1 piste ; Deezer : `record_type` single) : filtrés sur Mac et Android, on demande plus de résultats (20-25) pour garder 8 vrais albums. Vérifié à l'API : Apple et Deezer étaient touchés. Les EP restent.
+
 ### Dernier lot du 21/12 (Android 202, Mac installé)
 - Fait : `design/settings.json` (une seule liste des réglages pilotés par le téléphone → `PhonePrefs.swift`, page du téléphone, traductions ; `python3 design/gen.py`) ; liste « À suivre » : la fenêtre épouse la file (bug vu par Andy : 3 titres, 5 lignes de place), Mac + Android ; découpage : `PhoneHandoff` (sorti de `PhoneQueue`, 973 → 730), `Dots`, liste des notifications récentes retirée (`NotifCard` 856 → 781).
 - Restent > 400 lignes : `PhoneQueue` 730, `NotifCard` 781, `RemoteService` ~820, `LiveCard` 679, `MediaPlayers.swift` 584, etc. (découpe sans risque seulement par blocs autonomes ; à refaire avec l'émulateur pour la preuve).
 
-### Idée d'Andy (21/12, à faire après le ménage)
-- **Recherche d'artistes** (Deezer, Apple Music) : en plus des morceaux et albums, une rangée d'**artistes en ronds** (comme Apple Music), façon liste d'albums ; un toucher lance **une station liée à l'artiste**. Mac et Android, même animation.
+### Idée d'Andy (21/12) : FAIT le soir, à essayer
+- ✅ **Recherche d'artistes** (Mac + Android, Deezer + Apple Music ; repère `album:a<numéro>`, `Search.isArtist`, `PhoneQueue.artists`) : 1 à 2 artistes en ronds à la suite des albums, un toucher lance leur station (Deezer : mix de leur titre le plus écouté ; Apple : 30 de leurs titres dans le désordre). **À vérifier** : la photo des artistes Apple (pochette de leur premier album), les homonymes. Demande d'origine : **Recherche d'artistes** (Deezer, Apple Music) : en plus des morceaux et albums, une rangée d'**artistes en ronds** (comme Apple Music), façon liste d'albums ; un toucher lance **une station liée à l'artiste**. Mac et Android, même animation.
 
 ### Fait le 21/12 après-midi (Android 195, tout poussé, rien publié)
 - En-tête des réglages du téléphone figé (logo, pilule, onglets), dégradé depuis le noir. Mac : lignes « bientôt » et pages Concentration / Écran verrouillé retirées, page Général en cartes (Application, Affichage, Cacher l'îlot, Activité, Comportement, Gestes). Android : page Notifications de l'îlot (`NotifsView`, `LiveCard.NOTIFS`) supprimée. Sécurité : extras de développement limités à l'émulateur.

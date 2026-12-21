@@ -259,7 +259,8 @@ abstract class UpNextHistory extends UpNextBase {
             LinearLayout card = new LinearLayout(ctx);
             card.setOrientation(LinearLayout.VERTICAL);
             FrameLayout art = new FrameLayout(ctx);
-            ImageView cover = cover(dp(12));
+            boolean person = s.key.startsWith("album:a");      // un artiste : en rond, sa station se lance au toucher
+            ImageView cover = cover(person ? dp(CARD) : dp(12));
             art.addView(cover, new FrameLayout.LayoutParams(-1, -1));
             picture(s, cover);
             TextView play = text(11, Color.WHITE, "\u25B6\uFE0E");
@@ -273,9 +274,9 @@ abstract class UpNextHistory extends UpNextBase {
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
             tl.topMargin = dp(5);
             card.addView(name, tl);
-            card.addView(text(11, 0x8CFFFFFF, s.artist.replace("Album · ", "")), new LinearLayout.LayoutParams(-1, -2));
-            card.setContentDescription(Tr.t("Lancer l’album"));
-            card.setOnClickListener(v -> launch(s, "album"));
+            card.addView(text(11, 0x8CFFFFFF, Tr.t(s.artist.replace("Album · ", ""))), new LinearLayout.LayoutParams(-1, -2));
+            card.setContentDescription(Tr.t(person ? "Lancer la station" : "Lancer l’album"));
+            card.setOnClickListener(v -> launch(s, person ? "mix" : "album"));
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(CARD), -2);
             cl.rightMargin = dp(10);
             line.addView(card, cl);

@@ -301,6 +301,25 @@ final class PhoneQueue {
 
     /** « Lancer l'album » : ses titres ; « Lancer le mix » : le titre puis d'autres de l'artiste. Ils passent devant, et on saute dessus. */
     private static void launch(MediaController c, String key, String kind) {
+        if (key.startsWith("album:a")) {
+            // Un artiste : sa station, ses titres les plus connus dans le désordre (Apple ne laisse pas lancer la sienne).
+            net.execute(() -> {
+                JSONArray more = results("lookup?entity=song&limit=60&id=" + key.substring(7));
+                List<String> ids = new ArrayList<>();
+                for (int i = 0; more != null && i < more.length(); i++) {
+                    JSONObject o = more.optJSONObject(i);
+                    if ("track".equals(o.optString("wrapperType")) && "song".equals(o.optString("kind"))) ids.add(o.optString("trackId"));
+                }
+                if (ids.isEmpty()) return;
+                Collections.shuffle(ids);
+                List<String> pick = ids.subList(0, Math.min(30, ids.size()));
+                main.post(() -> add(c, pick.toArray(new String[0]), AFTER_CURRENT, () -> {
+                    c.getTransportControls().skipToNext();
+                    c.getTransportControls().play();
+                }));
+            });
+            return;
+        }
         if (key.startsWith("album:")) {
             net.execute(() -> {
                 JSONArray more = results("lookup?entity=song&limit=100&id=" + key.substring(6));
@@ -395,7 +414,8 @@ final class PhoneQueue {
 
     private static void search(String q, Consumer<JSONObject> found) {
         java.util.concurrent.CompletableFuture<JSONArray> albums = java.util.concurrent.CompletableFuture.supplyAsync(
-                () -> results("search?entity=album&limit=8&term=" + Uri.encode(q)));
+                () -> results("search?entity=album&limit=25&term=" + Uri.encode(q)));
+        java.util.concurrent.CompletableFuture<JSONArray> people = java.util.concurrent.CompletableFuture.supplyAsync(() -> artists(q, false));
         searches.execute(() -> {
             JSONArray rows = results("search?entity=song&limit=25&term=" + Uri.encode(q));
             JSONArray items = new JSONArray();
@@ -405,7 +425,7 @@ final class PhoneQueue {
                     items.put(new JSONObject().put("key", o.optString("trackId")).put("title", o.optString("trackName"))
                             .put("artist", o.optString("artistName")).put("art", o.optString("artworkUrl100")));
                 }
-                items = withAlbums(items, albums.join(), false);
+                items = withAlbums(items, albums.join(), people.join(), false);
                 JSONObject out = new JSONObject().put("q", q).put("items", items);
                 main.post(() -> found.accept(out));
             } catch (Exception ignored) {
@@ -584,6 +604,19 @@ final class PhoneQueue {
 
     /** « Lancer l'album » ouvre l'album ; « Lancer le mix » lance le morceau, et Deezer compose la suite. */
     private static void deezerLaunch(MediaController c, String key, String kind) {
+        if (key.startsWith("album:a")) {
+            // Un artiste : sa station = le mix de son titre le plus écouté (Deezer compose la suite).
+            release();
+            final String artistId = key.substring(7);
+            net.execute(() -> {
+                JSONArray top = fetch("https://api.deezer.com/artist/" + artistId + "/top?limit=1", "data");
+                String track = top == null || top.length() == 0 ? null : String.valueOf(top.optJSONObject(0).optLong("id"));
+                if (track == null) return;
+                Uri uri = Uri.parse("https://www.deezer.com/track/" + track);
+                main.post(() -> c.getTransportControls().playFromUri(uri, null));
+            });
+            return;
+        }
         if (key.startsWith("album:")) {
             release();
             boolean list = key.startsWith("album:p");
@@ -656,16 +689,53 @@ final class PhoneQueue {
     private static final Map<String, String[]> deezerFound = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Les résultats, les albums en tête (comme `Search.withAlbums` sur le Mac). */
-    private static JSONArray withAlbums(JSONArray songs, JSONArray albums, boolean deezer) throws org.json.JSONException {
+    private static JSONArray withAlbums(JSONArray songs, JSONArray albums, JSONArray people, boolean deezer) throws org.json.JSONException {
         JSONArray out = new JSONArray();
-        for (int i = 0; albums != null && i < albums.length(); i++) {
+        int kept = 0;
+        for (int i = 0; albums != null && i < albums.length() && kept < 8; i++) {
             JSONObject o = albums.getJSONObject(i), artist = o.optJSONObject("artist");
+            // Un single n'est pas un album : Apple les range parmi les albums (« Titre - Single »), Deezer les marque `single`.
+            if (deezer ? "single".equals(o.optString("record_type")) || o.optInt("nb_tracks", 2) == 1
+                    : o.optString("collectionName").endsWith(" - Single") || o.optInt("trackCount", 2) == 1) continue;
+            kept++;
             out.put(new JSONObject().put("key", "album:" + o.optLong(deezer ? "id" : "collectionId"))
                     .put("title", o.optString(deezer ? "title" : "collectionName"))
                     .put("artist", "Album · " + (deezer ? (artist == null ? "" : artist.optString("name")) : o.optString("artistName")))
                     .put("art", o.optString(deezer ? "cover_medium" : "artworkUrl100")));
         }
+        for (int i = 0; people != null && i < people.length(); i++) out.put(people.get(i));      // les artistes : en ronds, à la suite des albums
         for (int i = 0; i < songs.length(); i++) out.put(songs.get(i));
+        return out;
+    }
+
+    /**
+     * Les artistes qui portent ce nom (2 chez Deezer, 1 chez Apple : le catalogue range des homonymes obscurs derrière le premier),
+     * « album:a<numéro> » comme repère. Deezer donne la photo ; Apple non : on prend la pochette de son premier album.
+     */
+    private static JSONArray artists(String q, boolean deezer) {
+        JSONArray out = new JSONArray();
+        try {
+            JSONArray rows = deezer ? fetch("https://api.deezer.com/search/artist?limit=5&q=" + Uri.encode(q), "data")
+                    : results("search?entity=musicArtist&limit=5&term=" + Uri.encode(q));
+            String wanted = PhoneHandoff.plain(q);
+            int max = deezer ? 2 : 1;
+            for (int i = 0; rows != null && i < rows.length() && out.length() < max; i++) {
+                JSONObject o = rows.getJSONObject(i);
+                String name = o.optString(deezer ? "name" : "artistName"), n = PhoneHandoff.plain(name);
+                if (wanted.isEmpty() || !(n.contains(wanted) || wanted.contains(n))) continue;
+                long id = o.optLong(deezer ? "id" : "artistId");
+                String art = deezer ? o.optString("picture_medium") : "";
+                if (!deezer) {
+                    JSONArray albums = results("lookup?entity=album&limit=2&id=" + id);
+                    for (int k = 0; albums != null && k < albums.length(); k++) {
+                        String a = albums.getJSONObject(k).optString("artworkUrl100");
+                        if (!a.isEmpty()) { art = a.replace("100x100", "240x240"); break; }
+                    }
+                }
+                out.put(new JSONObject().put("key", "album:a" + id).put("title", name).put("artist", "Artiste").put("art", art));
+            }
+        } catch (Exception ignored) {
+        }
         return out;
     }
 
@@ -683,9 +753,10 @@ final class PhoneQueue {
 
     private static void deezerSearch(String q, Consumer<JSONObject> found) {
         java.util.concurrent.CompletableFuture<JSONArray> albums = java.util.concurrent.CompletableFuture.supplyAsync(
-                () -> fetch("https://api.deezer.com/search/album?limit=8&q=" + Uri.encode(q), "data"));
+                () -> fetch("https://api.deezer.com/search/album?limit=20&q=" + Uri.encode(q), "data"));
         java.util.concurrent.CompletableFuture<JSONArray> lists = java.util.concurrent.CompletableFuture.supplyAsync(
                 () -> fetch("https://api.deezer.com/search/playlist?limit=5&q=" + Uri.encode(q), "data"));
+        java.util.concurrent.CompletableFuture<JSONArray> people = java.util.concurrent.CompletableFuture.supplyAsync(() -> artists(q, true));
         searches.execute(() -> {
             JSONArray rows = fetch("https://api.deezer.com/search?limit=25&q=" + Uri.encode(q), "data");
             JSONArray items = new JSONArray();
@@ -698,7 +769,7 @@ final class PhoneQueue {
                     items.put(new JSONObject().put("key", id).put("title", o.optString("title")).put("artist", by).put("art", art));
                 }
                 JSONArray cards = albums.join(), found2 = lists.join();
-                items = withAlbums(withPlaylists(items, found2), cards, true);
+                items = withAlbums(withPlaylists(items, found2), cards, people.join(), true);
                 JSONObject out = new JSONObject().put("q", q).put("items", items);
                 main.post(() -> found.accept(out));
             } catch (Exception ignored) {

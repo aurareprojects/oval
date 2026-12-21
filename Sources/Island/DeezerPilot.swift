@@ -306,6 +306,12 @@ final class DeezerPilot {
         if id.hasPrefix("album:p"), let number = Int(id.dropFirst(7)) {
             return call("launch", ["\(number)", "playlist"]) { then($0 as? Bool ?? false) }
         }
+        // « album:a123 » : un artiste, sa station = le mix de son titre le plus écouté.
+        if Search.isArtist(id) {
+            return Search.topDeezerTrack(ofArtist: id) { [weak self] track in
+                if let self, let track { self.launch(track, kind: "mix", then: then) } else { then(false) }
+            }
+        }
         if Search.isAlbum(id) {
             return Search.firstDeezerTrack(ofAlbum: id) { [weak self] track, single in
                 if let self, let track { self.launch(track, kind: single ? "mix" : "album", then: then) } else { then(false) }

@@ -34,6 +34,8 @@ final class Tr {
         add("Confirmer", "Confirm");
         add("Lancer le mix", "Start the mix");
         add("Lancer l’album", "Play the album");
+        add("Lancer la station", "Start the station");
+        add("Artiste", "Artist");
         add("En pause", "Paused");
         add("Active d'abord « Îlot au-dessus de la barre d'état » et « Lire ce que joue le téléphone »", "First turn on “Island above the status bar” and “Read what the phone plays”");
         add("Je n'ai pas pu finir. Réessaie, sans toucher l'écran le temps que ça se fasse.", "I couldn't finish. Try again, without touching the screen while it works.");

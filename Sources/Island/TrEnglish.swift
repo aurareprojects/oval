@@ -15,7 +15,7 @@ extension Tr {
         "Audio": "Audio", "Bientôt": "Soon", "Langue": "Language", "Automatique": "Automatic", "Français": "Français",
         // Général
         "Ouvrir au démarrage": "Open at login", "Afficher dans le Dock": "Show in Dock",
-        "Application": "App", "Alertes": "Alerts", "Affichage": "Display", "Cacher l'îlot": "Hide the island", "En plein écran": "In full screen",
+        "Application": "App", "Artiste": "Artist", "Lancer la station": "Start the station", "Alertes": "Alerts", "Affichage": "Display", "Cacher l'îlot": "Hide the island", "En plein écran": "In full screen",
         "Dans Mission Control": "In Mission Control", "Des captures d'écran": "From screenshots",
         "Afficher sur": "Show on", "Tous les écrans": "All displays", "L'écran à encoche": "The notched display",
         "L'écran principal": "The main display", "Sans encoche": "Without a notch", "Pilule": "Pill",

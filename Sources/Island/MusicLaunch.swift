@@ -5,6 +5,14 @@ import Foundation
 /// Le mix : la station d'Apple ne se lance pas de l'extérieur, alors c'est le titre puis d'autres titres de l'artiste.
 enum MusicLaunch {
     static func run(_ hit: Search.Hit, kind: String, then: @escaping (Bool) -> Void) {
+        if Search.isArtist(hit.storeID) {
+            // Un artiste : sa station, faute de pouvoir lancer celle d'Apple. Ses titres les plus connus, dans le désordre.
+            return songs(["id": String(hit.storeID.dropFirst(7)), "entity": "song", "limit": "60"]) { all in
+                let ids = all.compactMap { $0["trackId"] as? Int }.map(String.init).shuffled().prefix(30)
+                guard let first = ids.first else { return then(false) }
+                play(Array(ids), from: first, then: then)
+            }
+        }
         if Search.isAlbum(hit.storeID) {
             // Un album trouvé par la recherche : ses titres dans l'ordre, depuis le premier.
             return songs(["id": String(hit.storeID.dropFirst(6)), "entity": "song", "limit": "200"]) { all in
