@@ -20,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     func forgetPhones() { server?.forgetPhones() }
+    func pairedPhones() -> [(id: String, name: String, online: Bool)] { server?.pairedPhones() ?? [] }
+    func forgetPhone(_ id: String) { server?.forgetPhone(id) }
 
     private let preferences = SettingsWindow()
     @objc private func showPreferences() { preferences.show() }

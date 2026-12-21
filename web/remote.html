@@ -88,12 +88,11 @@
     <button data-tab="playing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Lecture</span></button>
     <button data-tab="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.500-3.500H4zM16 9a4.500 4.500 0 0 1 0 6"/></svg><span>Son</span></button>
     <button data-tab="notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6H6zM10.500 20h3"/></svg><span>Notifications</span></button>
-    <button data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><span>Calendrier</span></button>
     <button data-tab="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M10.500 17.500h3"/></svg><span>Appareils</span></button>
     <button data-tab="experimental"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.500L5 19a1.500 1.500 0 0 0 1.300 2.200h11.400A1.500 1.500 0 0 0 19 19l-5-9.500V3"/></svg><span>Expérimental</span></button>
     <button data-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.800v.2"/></svg><span>À propos</span></button>
   </nav>
-  <!-- Les mêmes sept pages, dans le même ordre, que sur le Mac (SettingsWindow.swift). -->
+  <!-- Les mêmes pages, dans le même ordre, que sur le Mac (SettingsWindow.swift). -->
   <div data-page="general">
     <h3>Langue</h3>
     <div class="group">
@@ -118,15 +117,6 @@
   <div data-page="notifications" hidden>
     <p class="hint">Les notifications dans l'îlot (sur l'ordinateur et sur le téléphone) s'allument dans Expérimental.</p>
   </div>
-  <div data-page="calendar" hidden>
-    <h3>Calendrier de l'ordinateur</h3>
-    <div class="group">
-    <button class="line pref" data-pref="calendarSound"><span>Son avant un évènement</span><i class="sw"><u></u></i></button>
-    <button class="line pref" data-pref="hourlyChime"><span>Sonner à chaque heure</span><i class="sw"><u></u></i></button>
-    <button class="line pref" data-pref="calendarColor"><span>Couleur de l'agenda dans l'alerte</span><i class="sw"><u></u></i></button>
-    </div>
-    <p class="hint">Ce sont les réglages de ton ordinateur : ils changent là-bas aussi.</p>
-  </div>
   <div data-page="phone" hidden>
     <h3>Connecté à</h3>
     <div class="group">
@@ -146,6 +136,9 @@
     <button class="line pref" data-pref="notifications"><span>Notifications dans l'îlot</span><i class="sw"><u></u></i></button>
     <button class="line pref" data-pref="closeBanners"><span>Fermer la bannière de macOS</span><i class="sw"><u></u></i></button>
     <button class="line pref" data-pref="calendar"><span>Calendrier</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="calendarSound"><span>Son avant un évènement</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="hourlyChime"><span>Sonner à chaque heure</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="calendarColor"><span>Couleur de l'agenda dans l'alerte</span><i class="sw"><u></u></i></button>
     <button class="line pref" data-pref="oneAtATime"><span>Une seule musique à la fois</span><i class="sw"><u></u></i></button>
     <button class="line pref" data-pref="pauseOnMic"><span>Pause quand le micro s'ouvre</span><i class="sw"><u></u></i></button>
     <button class="line pref" data-pref="replaceHud"><span>Remplacer volume et luminosité du Mac</span><i class="sw"><u></u></i></button>

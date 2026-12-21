@@ -24,10 +24,7 @@ struct ExperimentalPage: View {
                 if $0 { agenda?.enable() } else { agenda?.schedule() }
             }), symbol: "calendar.badge.clock", first: true)
         }
-        Card(title: "Musique") {
-            SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime, first: true)
-            SwitchRow("Pause quand le micro s'ouvre", isOn: $settings.pauseOnMic)
-        }
+        if settings.calendar { CalendarPage(settings: settings) }      // ses réglages, seulement quand il est allumé
         HudAccess(settings: settings)
     }
 }

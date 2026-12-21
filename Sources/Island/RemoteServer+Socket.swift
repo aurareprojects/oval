@@ -99,7 +99,10 @@ extension RemoteServer {
             clients[id] = connection
             owners[id] = owner
             // Seule la connexion qui donne un nom est un téléphone à qui envoyer (la page de réglages, dans l'appli, se branche aussi, sans nom).
-            if let name = message["name"] as? String, !name.isEmpty { names[id] = String(name.prefix(40)) }
+            if let name = message["name"] as? String, !name.isEmpty {
+                names[id] = String(name.prefix(40))
+                phoneNames[owner] = String(name.prefix(40))
+            }
             connected = clients.count
             phonesChanged()
             var welcome: [String: Any] = ["type": "welcome", "version": Updates.current,
@@ -153,8 +156,7 @@ extension RemoteServer {
         case "forget":
             // Ce téléphone, et lui seul : sa page et son service ont le même jeton.
             guard let owner = owners[id] else { return }
-            tokens = tokens.filter { $0 != owner }
-            for (other, client) in clients where owners[other] == owner { client.cancel() }
+            forgetPhone(owner)
         case "source_play":
             guard let bundle = message["bundle"] as? String, model.others.contains(where: { $0.bundle == bundle }) else { return }
             model.players.play(bundle)

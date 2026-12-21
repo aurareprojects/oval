@@ -8,7 +8,7 @@ final class Settings: ObservableObject {
 
     /// Les fonctions « expérimentales » (docs/DECOUPAGE.md) : éteintes par défaut, et remises à zéro une fois
     /// pour tout le monde au passage au socle « lecteur + télécommande ». Rien ne demande de droit tant qu'elles sont éteintes.
-    static let experimental = ["otherSources", "notifications", "closeBanners", "calendar", "replaceHud", "oneAtATime", "pauseOnMic"]
+    static let experimental = ["otherSources", "notifications", "closeBanners", "calendar", "replaceHud"]
     private static func migrate() {
         let defaults = UserDefaults.standard
         guard defaults.integer(forKey: "edition.reset") < 1 else { return }
@@ -38,8 +38,8 @@ final class Settings: ObservableObject {
     func applyDock() { NSApp.setActivationPolicy(showInDock ? .regular : .accessory) }
     @Published var autoResume = bool("autoResume", true) { didSet { save(autoResume, "autoResume") } }
     @Published var otherSources = bool("otherSources", false) { didSet { save(otherSources, "otherSources") } }
-    @Published var oneAtATime = bool("oneAtATime", false) { didSet { save(oneAtATime, "oneAtATime") } }
-    @Published var pauseOnMic = bool("pauseOnMic", false) { didSet { save(pauseOnMic, "pauseOnMic") } }
+    @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
+    @Published var pauseOnMic = bool("pauseOnMic", true) { didSet { save(pauseOnMic, "pauseOnMic") } }
     @Published var deezerLink = bool("deezerLink", true) { didSet { save(deezerLink, "deezerLink") } }
     @Published var display = text("display", "main") { didSet { save(display, "display") } }
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.

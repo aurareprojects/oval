@@ -882,7 +882,7 @@ function drawLive() {
   if (changed) bars.forEach((bar, i) => bar.animate([{ transform: seen[i], offset: 0 }], { duration: 280, easing: "ease-in-out" }));
   $("live").classList.toggle("wide", !!now?.wide);
   $("live").classList.toggle("still", now?.wave === false);
-  const colors = now?.colors?.length ? now.colors : ["#f27380"];
+  const colors = now?.colors?.length ? now.colors : ["#8b5cf6"];
   const mix = (a, b, f) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - f) + parseInt(b.substr(i, 2), 16) * f).toString(16).padStart(2, "0")).join("");
   [...$("liveBars").children].forEach((bar, i) => bar.style.background = mix(colors[0], colors[colors.length - 1], i / 4));
   if (now?.art) $("liveArt").src = now.art; else $("liveArt").removeAttribute("src");
@@ -937,7 +937,7 @@ function mirrorLeft() { away = true; dockPill(); }
 function mirrorBack() { away = false; dockPill(); }
 if (window.OvalApp?.dock) {
   $("live").style.opacity = "0";
-  new IntersectionObserver(seen => { slotSeen = seen[0].intersectionRatio > .5; dockPill(); }, { threshold: [0, .5, 1] }).observe($("liveSlot"));
+  new IntersectionObserver(seen => { slotSeen = seen[0].intersectionRatio > .9; dockPill(); }, { threshold: [0, .5, .9, 1] }).observe($("liveSlot"));
   document.addEventListener("visibilitychange", () => setTimeout(dockPill, 60));
   setInterval(dockPill, 500);
 }

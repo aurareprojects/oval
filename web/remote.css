@@ -57,7 +57,6 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #settings header { display: flex; align-items: center; }
 #closeSettings { width: 40px; height: 40px; font-size: 34px; line-height: 1; margin-left: -8px; }
 body.app #settings header { display: none; }
-#liveSlot { position: sticky; top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 4px); z-index: 4; }
 #settings .logo { display: flex; justify-content: center; margin: 18px 0 2px; }
 #settings .logo img { width: 128px; }
 /* La pilule fermée de l'îlot, avec ses mesures (cover 20 ou 22 × 13, barres de 2,5 sur 14), agrandie 1,3 fois. */
@@ -68,8 +67,10 @@ body.app #settings header { display: none; }
 #live.wide #liveArt { width: 22px; height: 13px; }
 #liveArt:not([src]) { color: transparent; }
 #liveBars { display: flex; align-items: center; justify-content: center; gap: 2px; width: 22px; height: 14px; }
+/* Rien n'a encore joué : une pochette violette, comme les barres (ensuite on garde la dernière jouée). */
+#liveArt:not([src]) { background: linear-gradient(135deg, #8b5cf6, #4c2a9a); }
 #live.still #liveBars { visibility: hidden; }
-#liveBars s { width: 2.5px; height: 14px; border-radius: 2px; background: #f27380; transform: scaleY(.2); }
+#liveBars s { width: 2.5px; height: 14px; border-radius: 2px; background: #8b5cf6; transform: scaleY(.2); }
 #live.idle #liveBars s:nth-child(1) { transform: scaleY(.5); } #live.idle #liveBars s:nth-child(2) { transform: scaleY(.86); }
 #live.idle #liveBars s:nth-child(3) { transform: scaleY(.64); } #live.idle #liveBars s:nth-child(4) { transform: scaleY(1); }
 #live.idle #liveBars s:nth-child(5) { transform: scaleY(.43); }

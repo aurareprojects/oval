@@ -55,3 +55,11 @@ Décision d'Andy (21/12) : **de base, Mirror n'est qu'un lecteur et une téléco
 - **Téléphone : la page Expérimental montre aussi ces réglages du Mac** (liés : `prefs_set`, `otherSources`, `calendar`, `replaceHud` ajoutés à la liste), dans les deux éditions ; les groupes propres à Android (notifications, activités, îlot) n'apparaissent que dans l'édition complète.
 - **Îlot collant** : en défilant les réglages du téléphone, l'emplacement de la pilule reste collé en haut (`#liveSlot` sticky). À voir en vrai.
 - **Un seul APK à donner pour les essais : `dist/Mirror.apk`** (l'édition complète : rien de sensible n'est demandé à l'installation, tout est éteint tant qu'on n'allume pas). `dist/Mirror-Play.apk` ne sert que pour Google Play, plus tard.
+
+## Corrections du 21/12 soir (Android 191)
+- **Pause au micro et « une seule musique à la fois » reviennent dans le socle** (allumées par défaut, page Son, Mac et téléphone) : elles marchent sans droit pour Music / Spotify / Deezer ; seule la pause d'une page web demande l'Accessibilité et s'en passe sans. Mon classement était faux.
+- **Calendrier : seulement dans Expérimental** (Mac et téléphone) ; la page « Calendrier » n'existe plus, ses réglages s'affichent sous l'interrupteur quand il est allumé.
+- **Appareils (Mac)** : liste des téléphones appairés (nom gardé avec le jeton, `phoneNames`), « Oublier » un par un, « Oublier tous » seulement s'il y en a plusieurs.
+- **Îlot du téléphone dans les réglages** : retourne derrière la caméra dès qu'on défile (plus de collage dans la page).
+- **Placeholder** : barres et pochette violettes quand rien n'a encore joué (page de réglages du téléphone). Reste : la pilule native Android et le Mac, à passer en violet aussi.
+- **Cause de « l'îlot a disparu du téléphone »** : l'installation de l'édition Play (sans service d'accessibilité) a fait désactiver le service par Android ; réactivé par `adb settings` le 21/12. Ne jamais tester l'édition Play sur le S25 sans prévenir : la remettre coûte ce réglage.

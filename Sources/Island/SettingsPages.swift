@@ -272,7 +272,6 @@ struct CalendarPage: View {
     private var agenda: Agenda? { (NSApp.delegate as? AppDelegate)?.model?.agenda }
 
     var body: some View {
-        if !settings.calendar { Note(text: "Le calendrier est éteint : allume-le dans Expérimental.") }
         Card {
             Note(text: "Dans l’îlot ouvert, glisse à deux doigts vers la gauche pour l’agenda (et vers la droite pour les notifications) ; au bout, ça rebondit.")
             SliderRow(title: "Prévenir avant l'évènement", value: Binding(get: { settings.calendarLead }, set: {
@@ -338,26 +337,53 @@ struct PhonePage: View {
     private var app: AppDelegate? { NSApp.delegate as? AppDelegate }
 
     var body: some View {
-        let count = UserDefaults.standard.stringArray(forKey: "phones")?.count ?? 0
-        Card {
-            HStack {
-                Text(tr("Téléphones connectés"))
-                Spacer()
-                Text("\(count)").foregroundStyle(.white.opacity(0.55))
+        let phones = app?.pairedPhones() ?? []
+        Card(title: "Téléphones") {
+            if phones.isEmpty {
+                Text(tr("Aucun téléphone connecté")).foregroundStyle(.white.opacity(0.55))
+                    .frame(minHeight: 50).padding(.horizontal, 16)
             }
-            .frame(minHeight: 50).padding(.horizontal, 16)
-            Separator()
+            ForEach(Array(phones.enumerated()), id: \.element.id) { index, phone in
+                if index > 0 { Separator() }
+                HStack(spacing: 10) {
+                    Image(systemName: "iphone").foregroundStyle(.white.opacity(0.6)).frame(width: 18)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(phone.name)
+                        Text(tr(phone.online ? "En ligne" : "Hors ligne")).font(.system(size: 11))
+                            .foregroundStyle(phone.online ? Color.green : .white.opacity(0.45))
+                    }
+                    Spacer()
+                    Text(tr("Oublier")).foregroundStyle(Color(red: 0.95, green: 0.42, blue: 0.42))
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            let alert = NSAlert()
+                            alert.messageText = String(format: tr("Oublier « %@ » ?"), phone.name)
+                            alert.informativeText = tr("Il faudra le connecter de nouveau avec un code.")
+                            alert.addButton(withTitle: tr("Oublier"))
+                            alert.addButton(withTitle: tr("Annuler"))
+                            if alert.runModal() == .alertFirstButtonReturn {
+                                app?.forgetPhone(phone.id)
+                                settings.objectWillChange.send()
+                            }
+                        }
+                }
+                .frame(minHeight: 50).padding(.horizontal, 16)
+            }
+        }
+        Card {
             action("Connecter un téléphone…", "plus.circle.fill", Look.accent) { app?.connectPhone() }
-            Separator()
-            action("Oublier les téléphones", "trash.fill", Color(red: 0.95, green: 0.42, blue: 0.42)) {
-                let alert = NSAlert()
-                alert.messageText = "Oublier tous les téléphones ?"
-                alert.informativeText = "Il faudra les connecter de nouveau avec un code."
-                alert.addButton(withTitle: "Oublier")
-                alert.addButton(withTitle: "Annuler")
-                if alert.runModal() == .alertFirstButtonReturn {
-                    app?.forgetPhones()
-                    settings.objectWillChange.send()
+            if phones.count > 1 {
+                Separator()
+                action("Oublier tous les téléphones", "trash.fill", Color(red: 0.95, green: 0.42, blue: 0.42)) {
+                    let alert = NSAlert()
+                    alert.messageText = tr("Oublier tous les téléphones ?")
+                    alert.informativeText = tr("Il faudra les connecter de nouveau avec un code.")
+                    alert.addButton(withTitle: tr("Oublier"))
+                    alert.addButton(withTitle: tr("Annuler"))
+                    if alert.runModal() == .alertFirstButtonReturn {
+                        app?.forgetPhones()
+                        settings.objectWillChange.send()
+                    }
                 }
             }
         }

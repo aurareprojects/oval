@@ -19,9 +19,33 @@ extension RemoteServer {
 
     func forgetPhones() {
         tokens = []
+        phoneNames = [:]
         clients.values.forEach { $0.cancel() }
         clients = [:]
         connected = 0
+    }
+
+    /// Le nom de chaque téléphone appairé, gardé avec son jeton (haché) pour pouvoir les lister et les oublier un par un.
+    var phoneNames: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: "phoneNames") as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "phoneNames") }
+    }
+
+    /// Les téléphones appairés : (empreinte du jeton, nom, branché maintenant).
+    func pairedPhones() -> [(id: String, name: String, online: Bool)] {
+        let online = Set(owners.values)
+        return tokens.enumerated().map { index, id in
+            (id, phoneNames[id] ?? tr("Téléphone") + " \(index + 1)", online.contains(id))
+        }
+    }
+
+    /// Oublier ce téléphone-là, et lui seul.
+    func forgetPhone(_ id: String) {
+        tokens = tokens.filter { $0 != id }
+        phoneNames[id] = nil
+        for (other, client) in clients where owners[other] == id { client.cancel() }
+        connected = clients.count
+        objectWillChange.send()
     }
 
     func digest(_ token: String) -> String {
