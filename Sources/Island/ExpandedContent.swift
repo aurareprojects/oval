@@ -287,27 +287,6 @@ enum AppIcons {
     }
 }
 
-struct SourceButton: View {
-    let bundle: String
-    let playing: Bool
-    let name: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            if let icon = AppIcons.of(bundle) {
-                Image(nsImage: icon)
-                    .resizable().frame(width: 17, height: 17)
-                    .grayscale(playing ? 0 : 1)
-                    .opacity(playing ? 1 : 0.45)
-                    .contentShape(Rectangle())
-            }
-        }
-        .buttonStyle(PressStyle())
-        .help(playing ? name : "Reprendre \(name)")
-    }
-}
-
 struct ProgressRow: View {
     let model: IslandModel
     let track: NowPlaying
