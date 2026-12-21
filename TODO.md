@@ -25,6 +25,10 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 ### Idée d'Andy (21/12, à faire après le ménage)
 - **Recherche d'artistes** (Deezer, Apple Music) : en plus des morceaux et albums, une rangée d'**artistes en ronds** (comme Apple Music), façon liste d'albums ; un toucher lance **une station liée à l'artiste**. Mac et Android, même animation.
 
+### Fait le 21/12 après-midi (Android 195, tout poussé, rien publié)
+- En-tête des réglages du téléphone figé (logo, pilule, onglets), dégradé depuis le noir. Mac : lignes « bientôt » et pages Concentration / Écran verrouillé retirées, page Général en cartes (Application, Affichage, Cacher l'îlot, Activité, Comportement, Gestes). Android : page Notifications de l'îlot (`NotifsView`, `LiveCard.NOTIFS`) supprimée. Sécurité : extras de développement limités à l'émulateur.
+- **Pas fait / pas vérifié** : le Mac n'a pas été relancé avec la nouvelle page Général (build et tests seulement) ; rangement des autres pages Mac (Lecture, Son, Alertes) ; réglages du téléphone = même appli que le Mac (`design/settings.json` pas commencé) ; découpage des fichiers > 400 lignes ; batterie (mesure d'une journée) ; sécurité points 1, 2, 3, 5.
+
 ### Restes et bugs notés le 21/12 (à reprendre avec le chantier ci-dessus)
 - **Placeholder violet** : quand rien n'a encore joué (première ouverture seulement ; ensuite on garde le dernier morceau joué), barres et pochette **violettes** (pas orange). Fait dans la page de réglages du téléphone (`#8b5cf6`) ; **reste** : pilule native Android (`BarsView`, `IslandBase`) et îlot du Mac (`Parts`, `ExpandedContent`).
 - **Pochette vide** dans l'îlot du téléphone alors qu'une musique joue : cause non cherchée.
