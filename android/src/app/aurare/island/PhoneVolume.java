@@ -70,4 +70,51 @@ final class PhoneVolume {
         audio.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code));
         audio.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code));
     }
+
+    // --- Fondu de lecture / pause (comme sur le Mac) ---------------------------------------------------------
+
+    private static final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static int token;          // un nouveau fondu annule le précédent
+    private static int full = -1;      // le volume de la musique avant le fondu (rendu à la fin)
+
+    /**
+     * Lecture ou pause en fondu : à la pause le volume du média descend en 0,3 s, puis `act` met en pause et le volume est rendu ;
+     * à la lecture il part de zéro, `act` lance, et il remonte en 0,35 s une fois le son là. Le volume de la personne ne change pas.
+     */
+    static void fade(Context context, boolean playing, Runnable act) {
+        android.media.AudioManager audio = context.getSystemService(android.media.AudioManager.class);
+        int stream = android.media.AudioManager.STREAM_MUSIC;
+        final int mine = ++token;
+        int now = audio.getStreamVolume(stream);
+        if (full < 0) full = now;      // en plein fondu, on garde le volume d'origine
+        final int target = full;
+        if (target <= 0 || zeroApp != null) { full = -1; act.run(); return; }
+        if (playing) {
+            ramp(audio, stream, now, 0, 300, mine, () -> {
+                act.run();
+                main.postDelayed(() -> { if (mine == token) { audio.setStreamVolume(stream, target, 0); full = -1; } }, 350);
+            });
+        } else {
+            audio.setStreamVolume(stream, 0, 0);
+            act.run();
+            main.postDelayed(() -> { if (mine == token) ramp(audio, stream, 0, target, 350, mine, () -> full = -1); }, 160);
+        }
+    }
+
+    /** Descend ou monte le volume par crans, sur `ms` millisecondes. */
+    private static void ramp(android.media.AudioManager audio, int stream, int from, int to, long ms, int mine, Runnable done) {
+        int steps = Math.abs(to - from);
+        if (steps == 0) { done.run(); return; }
+        long each = Math.max(ms / steps, 12);
+        final int[] i = {0};
+        Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (mine != token) return;
+                i[0]++;
+                audio.setStreamVolume(stream, from + (to > from ? i[0] : -i[0]), 0);
+                if (i[0] >= steps) done.run(); else main.postDelayed(this, each);
+            }
+        };
+        main.postDelayed(tick, each);
+    }
 }

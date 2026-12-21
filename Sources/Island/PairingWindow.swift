@@ -44,6 +44,14 @@ struct PairingView: View {
                 Text(address).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
                 Text(pin).font(.system(size: 30, weight: .semibold, design: .monospaced))
                 Text(tr("Valable 10 minutes, une seule fois.")).font(.caption).foregroundStyle(.secondary)
+                // Adresse tapée à la main sur le téléphone : il demande de comparer cette empreinte avec celle qu'il montre.
+                if let print = server.fingerprint, print.count >= 16 {
+                    VStack(spacing: 2) {
+                        Text(tr("Empreinte de ce Mac")).font(.caption).foregroundStyle(.secondary)
+                        Text(stride(from: 0, to: 16, by: 4).map { i in String(print.dropFirst(i).prefix(4)).uppercased() }.joined(separator: " "))
+                            .font(.system(size: 13, design: .monospaced))
+                    }.padding(.top, 4)
+                }
             } else if RemoteServer.address == nil {
                 Text(tr("Le Mac n'est connecté à aucun réseau."))
             } else {

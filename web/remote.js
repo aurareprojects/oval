@@ -887,7 +887,7 @@ function drawLive() {
   [...$("liveBars").children].forEach((bar, i) => bar.style.background = mix(colors[0], colors[colors.length - 1], i / 4));
   if (now?.art) $("liveArt").src = now.art; else $("liveArt").removeAttribute("src");
 }
-setInterval(drawLive, 1000);
+setInterval(() => { if (!document.hidden) drawLive(); }, 1000);      // page cachée : rien à dessiner (batterie)
 
 // Dans l'appli Android : la pilule descend de la caméra se poser sous le logo. Il n'y en a jamais qu'une à l'écran : la vraie
 // s'efface à l'instant où celle-ci part de sa place, et revient quand celle-ci y est remontée.
@@ -937,7 +937,7 @@ function mirrorBack() { away = false; dockPill(); }
 if (window.OvalApp?.dock) {
   $("live").style.opacity = "0";
   document.addEventListener("visibilitychange", () => setTimeout(dockPill, 60));
-  setInterval(dockPill, 500);
+  setInterval(() => { if (!document.hidden) dockPill(); }, 500);
 }
 
 // Le haut des réglages est figé : un dégradé apparaît à son bord dès que les pages ont défilé.
@@ -1132,7 +1132,7 @@ function tick() {
   $("left").textContent = total ? "-" + clock(total - now) : media ? "direct" : "0:00";
   paint($("seek"), total ? Math.round(1000 * now / total) : 0);
 }
-setInterval(tick, 500);
+setInterval(() => { if (!document.hidden) tick(); }, 500);
 // Le Mac ne surveille rien de lui-même : on demande tant que l'écran est allumé.
 setInterval(() => { if (!document.hidden) send({ type: "volume_get" }); }, 4000);
 
@@ -1178,6 +1178,7 @@ for (const end of ["pointerup", "pointercancel"]) $("volume").addEventListener(e
 
 // --- Reconnexion : au retour sur la page, et si plus rien n'arrive. ---------
 setInterval(() => {
+  if (document.hidden) return;      // page cachée : le service du téléphone garde son propre lien, la page se reconnecte au retour
   send({ type: "ping" });
   if (ws?.readyState === 1 && Date.now() - lastSeen > 30000) connect();
 }, 15000);
@@ -1185,6 +1186,7 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) send({ type: "queue_get" });
   if (!document.hidden && (ws?.readyState !== 1 || Date.now() - lastSeen > 8000)) { delay = 1000; connect(); }
 });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); drawLive(); } });      // les minuteries dorment page cachée : on rattrape
 // Appli Android : l'interface s'affiche tout de suite, avec ou sans le Mac ; la connexion se fait derrière.
 if (window.OvalApp && token) { document.body.classList.add("app"); $("player").hidden = true; $("pair").hidden = true; openSettings(); }
 connect();

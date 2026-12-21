@@ -81,6 +81,7 @@ extension Tr {
         
         
         "Valable 10 minutes, une seule fois.": "Valid for 10 minutes, one use.",
+        "Empreinte de ce Mac": "This Mac's fingerprint",
         "Le téléphone doit être sur le même réseau que le Mac.": "The phone must be on the same network as the Mac.",
         "Le Mac n'est connecté à aucun réseau.": "The Mac isn't connected to any network.",
         "Rechercher une mise à jour": "Check for updates",

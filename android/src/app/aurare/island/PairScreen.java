@@ -1,0 +1,184 @@
+package app.aurare.island;
+
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
+import org.json.JSONObject;
+
+/** L'écran du premier lancement : adresse du Mac et code, avec la comparaison d'empreinte quand l'adresse est tapée à la main. */
+final class PairScreen {
+    private final android.app.Activity activity;
+    private final SharedPreferences prefs;
+    private final Runnable paired;
+    private EditText host, pin;
+    private final String linkKey;      // empreinte du Mac, donnée par le QR code
+
+    PairScreen(android.app.Activity activity, SharedPreferences prefs, Runnable paired) {
+        this.activity = activity;
+        this.prefs = prefs;
+        this.paired = paired;
+        Uri link = activity.getIntent().getData();
+        this.linkKey = link == null ? null : link.getQueryParameter("key");
+    }
+
+    /** Écran de connexion : même dessin que la page d'installation (voir design/). */
+    void form(String linkHost, String linkPin) {
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(dp(28), dp(92), dp(28), dp(28));
+
+        View pill = new View(activity);
+        pill.setBackground(rounded(0xFF050507, 32));
+        add(box, pill, dp(168), dp(64), 0);
+        ImageView name = new ImageView(activity);
+        name.setImageResource(R.drawable.wordmark);
+        name.setContentDescription("Mirror");
+        add(box, name, dp(177), dp(58), 34);
+        add(box, label(Tr.t("La télécommande de ton Mac"), 16, 0xFFB4B1C2), -1, -2, 14);
+
+        host = field(Tr.t("Adresse du Mac (192.168....)"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        host.setText(linkHost != null ? linkHost : prefs.getString("host", ""));
+        add(box, host, -1, dp(56), 72);
+        pin = field(Tr.t("Code à 6 chiffres"), InputType.TYPE_CLASS_NUMBER);
+        if (linkPin != null) pin.setText(linkPin);
+        add(box, pin, -1, dp(56), 14);
+        Button connect = new Button(activity);
+        connect.setText(Tr.t("Connecter"));
+        connect.setAllCaps(false);
+        connect.setTextSize(17);
+        connect.setTextColor(Color.WHITE);
+        connect.setStateListAnimator(null);
+        connect.setBackground(rounded(0xFF8B5CF6, 18));
+        connect.setOnClickListener(v -> pair(connect));
+        add(box, connect, -1, dp(56), 14);
+        add(box, label(Tr.t("Sur le Mac : Préférences → Téléphone"), 14, 0xFF8A8793), -1, -2, 24);
+
+        // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
+        FrameLayout frame = new FrameLayout(activity);
+        frame.setBackgroundColor(0xFF08080A);
+        ImageView halo = new ImageView(activity);
+        halo.setImageResource(R.drawable.halo);
+        halo.setScaleType(ImageView.ScaleType.FIT_START);
+        halo.setAdjustViewBounds(true);
+        frame.addView(halo, -1, -2);
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(box);
+        frame.addView(scroll);
+        activity.setContentView(frame);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * activity.getResources().getDisplayMetrics().density);
+    }
+
+    private void add(LinearLayout box, View view, int width, int height, int above) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, height);
+        params.topMargin = dp(above);
+        box.addView(view, params);
+    }
+
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+
+    private TextView label(String words, int size, int color) {
+        TextView text = new TextView(activity);
+        text.setText(words);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        text.setGravity(Gravity.CENTER);
+        return text;
+    }
+
+    private EditText field(String hint, int type) {
+        EditText field = new EditText(activity);
+        field.setHint(hint);
+        field.setInputType(type);
+        field.setTextColor(Color.WHITE);
+        field.setHintTextColor(0xFF8A8793);
+        field.setGravity(Gravity.CENTER);
+        field.setBackground(rounded(0x17FFFFFF, 18));
+        return field;
+    }
+
+    private void pair(Button button) {
+        String address = host.getText().toString().trim(), code = pin.getText().toString().trim();
+        button.setEnabled(false);
+        // Empreinte du QR code, pour l'adresse qu'il donne ; tapée à la main : retenue à la connexion.
+        Uri link_ = activity.getIntent().getData();
+        boolean scanned = link_ != null && address.equals(link_.getQueryParameter("host"));
+        new Thread(() -> {
+            String failure = null;
+            Pin trust = new Pin(scanned ? linkKey : null);
+            try {
+                // Adresse tapée à la main : rien ne prouve que c'est le bon Mac. On le joint d'abord sans rien dire, on montre son
+                // empreinte à comparer avec celle de sa fenêtre, et seulement après on se représente avec le code (le Mac coupe au bout de 10 s).
+                if (!scanned) {
+                    Pin probe = new Pin(null);
+                    new Link(address, probe).close();
+                    if (!confirmMac(probe.seen)) {
+                        activity.runOnUiThread(() -> button.setEnabled(true));
+                        return;
+                    }
+                    trust = new Pin(probe.seen);
+                }
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> { button.setEnabled(true); Toast.makeText(activity, Tr.t("Mac injoignable : vérifie l'adresse et le Wi-Fi."), Toast.LENGTH_LONG).show(); });
+                return;
+            }
+            final Pin pinned = trust;
+            try (Link link = new Link(address, pinned)) {
+                link.send(new JSONObject().put("type", "pair").put("pin", code).put("name", RemoteService.deviceName(activity)));
+                JSONObject answer = link.read();
+                if ("welcome".equals(answer.optString("type"))) {
+                    prefs.edit().putString("host", address).putString("token", answer.getString("token"))
+                            .putString("usedPin", code).putString("key", pinned.seen).apply();
+                } else {
+                    failure = Tr.t("Code refusé : rouvre la fenêtre sur le Mac.");
+                }
+            } catch (javax.net.ssl.SSLException e) {
+                failure = Tr.t("Ce n'est pas le Mac du QR code : scanne-le à nouveau.");
+            } catch (Exception e) {
+                failure = Tr.t("Mac injoignable : vérifie l'adresse et le Wi-Fi.");
+            }
+            String message = failure;
+            activity.runOnUiThread(() -> {
+                button.setEnabled(true);
+                if (message != null) {
+                    Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
+                } else {
+                    activity.setIntent(new Intent());
+                    paired.run();
+                }
+            });
+        }).start();
+    }
+
+    /** Montre l'empreinte du Mac atteint et attend le oui ou le non (sur un autre fil que l'écran). Vrai : c'est le bon Mac. */
+    private boolean confirmMac(String fingerprint) throws InterruptedException {
+        if (fingerprint == null || fingerprint.length() < 16) return false;
+        StringBuilder groups = new StringBuilder();
+        for (int i = 0; i < 16; i += 4) groups.append(i == 0 ? "" : " ").append(fingerprint, i, i + 4);
+        final String shown = groups.toString().toUpperCase(java.util.Locale.ROOT);
+        final java.util.concurrent.CountDownLatch answered = new java.util.concurrent.CountDownLatch(1);
+        final boolean[] yes = {false};
+        activity.runOnUiThread(() -> new android.app.AlertDialog.Builder(activity)
+                .setTitle(Tr.t("C'est bien ton Mac ?"))
+                .setMessage(Tr.t("La fenêtre « Téléphone » du Mac affiche la même empreinte :") + "\n\n" + shown)
+                .setPositiveButton(Tr.t("Oui, c'est la même"), (d, w) -> { yes[0] = true; answered.countDown(); })
+                .setNegativeButton(Tr.t("Non"), (d, w) -> answered.countDown())
+                .setOnCancelListener(d -> answered.countDown())
+                .show());
+        answered.await();
+        return yes[0];
+    }
+}

@@ -20,7 +20,6 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private WebView web;
-    private EditText host, pin;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -80,141 +79,18 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    private String linkKey;                       // empreinte du Mac, donnée par le QR code
 
     private void show() {
         Uri link = getIntent().getData();
         String linkHost = link == null ? null : link.getQueryParameter("host");
         String linkPin = link == null ? null : link.getQueryParameter("pin");
-        linkKey = link == null ? null : link.getQueryParameter("key");
         String token = prefs.getString("token", null);
         // Android peut représenter un ancien lien (après une mise à jour) : un code
         // déjà utilisé ne doit pas redemander l'appairage.
         boolean newPin = linkPin != null && !linkPin.equals(prefs.getString("usedPin", null));
         if (devPage() != null && token == null) token = "dev";   // développement : page de test
-        if (token == null || newPin) form(linkHost, linkPin);
+        if (token == null || newPin) { web = null; new PairScreen(this, prefs, this::show).form(linkHost, linkPin); }
         else remote(token);
-    }
-
-    /** Écran de connexion : même dessin que la page d'installation (voir design/). */
-    private void form(String linkHost, String linkPin) {
-        web = null;
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(dp(28), dp(92), dp(28), dp(28));
-
-        View pill = new View(this);
-        pill.setBackground(rounded(0xFF050507, 32));
-        add(box, pill, dp(168), dp(64), 0);
-        ImageView name = new ImageView(this);
-        name.setImageResource(R.drawable.wordmark);
-        name.setContentDescription("Mirror");
-        add(box, name, dp(177), dp(58), 34);
-        add(box, label(Tr.t("La télécommande de ton Mac"), 16, 0xFFB4B1C2), -1, -2, 14);
-
-        host = field(Tr.t("Adresse du Mac (192.168....)"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        host.setText(linkHost != null ? linkHost : prefs.getString("host", ""));
-        add(box, host, -1, dp(56), 72);
-        pin = field(Tr.t("Code à 6 chiffres"), InputType.TYPE_CLASS_NUMBER);
-        if (linkPin != null) pin.setText(linkPin);
-        add(box, pin, -1, dp(56), 14);
-        Button connect = new Button(this);
-        connect.setText(Tr.t("Connecter"));
-        connect.setAllCaps(false);
-        connect.setTextSize(17);
-        connect.setTextColor(Color.WHITE);
-        connect.setStateListAnimator(null);
-        connect.setBackground(rounded(0xFF8B5CF6, 18));
-        connect.setOnClickListener(v -> pair(connect));
-        add(box, connect, -1, dp(56), 14);
-        add(box, label(Tr.t("Sur le Mac : Préférences → Téléphone"), 14, 0xFF8A8793), -1, -2, 24);
-
-        // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(0xFF08080A);
-        ImageView halo = new ImageView(this);
-        halo.setImageResource(R.drawable.halo);
-        halo.setScaleType(ImageView.ScaleType.FIT_START);
-        halo.setAdjustViewBounds(true);
-        frame.addView(halo, -1, -2);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(box);
-        frame.addView(scroll);
-        setContentView(frame);
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private void add(LinearLayout box, View view, int width, int height, int above) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, height);
-        params.topMargin = dp(above);
-        box.addView(view, params);
-    }
-
-    private GradientDrawable rounded(int color, int radius) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
-        shape.setCornerRadius(dp(radius));
-        return shape;
-    }
-
-    private TextView label(String words, int size, int color) {
-        TextView text = new TextView(this);
-        text.setText(words);
-        text.setTextSize(size);
-        text.setTextColor(color);
-        text.setGravity(Gravity.CENTER);
-        return text;
-    }
-
-    private EditText field(String hint, int type) {
-        EditText field = new EditText(this);
-        field.setHint(hint);
-        field.setInputType(type);
-        field.setTextColor(Color.WHITE);
-        field.setHintTextColor(0xFF8A8793);
-        field.setGravity(Gravity.CENTER);
-        field.setBackground(rounded(0x17FFFFFF, 18));
-        return field;
-    }
-
-    private void pair(Button button) {
-        String address = host.getText().toString().trim(), code = pin.getText().toString().trim();
-        button.setEnabled(false);
-        // Empreinte du QR code, pour l'adresse qu'il donne ; tapée à la main : retenue à la connexion.
-        Uri link_ = getIntent().getData();
-        boolean scanned = link_ != null && address.equals(link_.getQueryParameter("host"));
-        Pin trust = new Pin(scanned ? linkKey : null);
-        new Thread(() -> {
-            String failure = null;
-            try (Link link = new Link(address, trust)) {
-                link.send(new JSONObject().put("type", "pair").put("pin", code).put("name", RemoteService.deviceName(this)));
-                JSONObject answer = link.read();
-                if ("welcome".equals(answer.optString("type"))) {
-                    prefs.edit().putString("host", address).putString("token", answer.getString("token"))
-                            .putString("usedPin", code).putString("key", trust.seen).apply();
-                } else {
-                    failure = Tr.t("Code refusé : rouvre la fenêtre sur le Mac.");
-                }
-            } catch (javax.net.ssl.SSLException e) {
-                failure = Tr.t("Ce n'est pas le Mac du QR code : scanne-le à nouveau.");
-            } catch (Exception e) {
-                failure = Tr.t("Mac injoignable : vérifie l'adresse et le Wi-Fi.");
-            }
-            String message = failure;
-            runOnUiThread(() -> {
-                button.setEnabled(true);
-                if (message != null) {
-                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-                } else {
-                    setIntent(new Intent());
-                    show();
-                }
-            });
-        }).start();
     }
 
     /**

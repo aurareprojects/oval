@@ -64,6 +64,10 @@ final class Tr {
                 "To talk to your Mac, Android will ask for two permissions: local network (your home Wi-Fi) and notifications (the one that keeps the link open).\n\nMirror does not read your messages, photos or screen. Features that need more are in Settings › Experimental, off until you turn them on.");
         add("Sur le Mac : Préférences → Téléphone", "On the Mac: Preferences → Phone");
         add("Code refusé : rouvre la fenêtre sur le Mac.", "Code refused: reopen the window on the Mac.");
+        add("C'est bien ton Mac ?", "Is this your Mac?");
+        add("La fenêtre « Téléphone » du Mac affiche la même empreinte :", "The Mac's “Phone” window shows the same fingerprint:");
+        add("Oui, c'est la même", "Yes, it matches");
+        add("Non", "No");
         add("Ce n'est pas le Mac du QR code : scanne-le à nouveau.", "This isn't the Mac from the QR code: scan it again.");
         add("Mac injoignable : vérifie l'adresse et le Wi-Fi.", "Mac unreachable: check the address and Wi-Fi.");
         add("Impossible d'ouvrir le relais : redémarre l'appli.", "Couldn't open the relay: restart the app.");

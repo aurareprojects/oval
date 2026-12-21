@@ -211,7 +211,11 @@ final class Island extends IslandMotion {
             return;
         }
         if (action.equals("favorite") && now.favorite != null) { now.favorite = !now.favorite; draw(now); }
-        PhoneWatch.control(ctx, now.app, action, wasPlaying);
+        if (action.equals("toggle")) {
+            // Comme sur le Mac : lecture et pause en fondu (le volume de la personne est rendu ensuite).
+            final String app = now.app;
+            PhoneVolume.fade(ctx, wasPlaying, () -> PhoneWatch.control(ctx, app, action, wasPlaying));
+        } else PhoneWatch.control(ctx, now.app, action, wasPlaying);
         if (action.equals("shuffle") || action.equals("repeat")) phoneChanged();   // l'état supposé a changé
         // Le shuffle refait l'ordre de « À suivre » : on relit la liste du téléphone un instant après.
         if (action.equals("shuffle")) for (int d : new int[]{1000, 2500}) main.postDelayed(() -> { if (shown && last != null && !last.mac) feedPhoneQueue(true); }, d);
