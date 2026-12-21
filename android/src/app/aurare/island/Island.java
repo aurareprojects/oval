@@ -180,6 +180,7 @@ final class Island extends IslandMotion {
         return row;
     }
     void agendaMessage(JSONObject m) {
+        calendarOn = m.optBoolean("on", false);
         lastAgenda = m.optJSONArray("events");
         if (agenda != null) main.post(() -> agenda.set(lastAgenda));
     }

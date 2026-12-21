@@ -44,7 +44,7 @@ extension MediaPlayers {
                 return
             }
             micCut = track.bundleID
-            model.togglePlay(fadeOut: 0.6)               // plus doux : personne n'a appuyé
+            model.togglePlay(fadeOut: 0.25)              // un fondu court : la voix part tout de suite
         } else {
             // Un instant de répit : la dictée coupe parfois le micro entre deux phrases.
             let work = DispatchWorkItem { [weak self] in

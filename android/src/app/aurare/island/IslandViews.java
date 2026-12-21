@@ -335,6 +335,12 @@ abstract class IslandViews extends IslandVolume {
                     return true;
                 }
                 if (action == MotionEvent.ACTION_UP) {
+                    // Pas de pages (rien d'activé) : glisser de côté sur le lecteur change de titre, comme sur le Mac.
+                    if (!card.paging() && page == 0 && notif == null && !drop.on() && last != null && !last.file && !onProgress()
+                            && Math.abs(dx) > dp(60) && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                        command(dx < 0 ? "next" : "previous");
+                        return true;
+                    }
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
                     if (vertical && dy > dp(36) && pagesOn() && page == 0 && !card.away() && !drop.on()) setPage(1);   // vers le bas : « À suivre »
                     else if (vertical && -dy > dp(36)) { if (page == 1) setPage(0); else setExpanded(false); }

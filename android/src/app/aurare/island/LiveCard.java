@@ -192,7 +192,7 @@ final class LiveCard {
         pages.clear();
         // (les notifications se lisent dans le volet d'Android, comme sur iPhone : pas de page à gauche sur le téléphone)
         if (what == null || hasMusic.getAsBoolean()) pages.add(MUSIC);
-        pages.add(AGENDA);
+        if (IslandBase.calendarOn) pages.add(AGENDA);      // rien d'activé : le lecteur seul
         for (LiveRules.Kind k : Live.kinds()) pages.add(k);
         if (what != null && !pages.contains(what.kind)) pages.add(what.kind);
         at = Math.max(pages.indexOf(what == null ? MUSIC : what.kind), 0);

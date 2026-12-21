@@ -66,6 +66,8 @@ abstract class IslandBase {
     float nudgeX, nudgeY, nudgeW, nudgeH;    // dp : calibrage réglé par Andy dans les réglages
     /** Réglages ouverts : l'îlot se montre avec un faux titre, pour qu'on puisse le caler sur la caméra. */
     static boolean calibrating;
+    /** Le calendrier du Mac est allumé : la page « Agenda » n'existe que dans ce cas (réglage Expérimental). */
+    static boolean calendarOn;
     // Page 2 (« À suivre », Mac seulement).
     UpNext upNext;
     LinearLayout queueBox;

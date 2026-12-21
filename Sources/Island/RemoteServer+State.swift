@@ -68,7 +68,7 @@ extension RemoteServer {
             return String(format: "#%02X%02X%02X", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
         }
         let events = model.events.prefix(30).map { ["title": $0.title, "time": $0.time, "color": hex($0.color), "past": $0.past] as [String: Any] }
-        return ["type": "agenda", "events": Array(events)]
+        return ["type": "agenda", "on": Settings.shared.calendar, "events": Settings.shared.calendar ? Array(events) : []]
     }
 
     func state() -> [String: Any] {
