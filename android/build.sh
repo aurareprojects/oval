@@ -5,7 +5,9 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 TOOLS="$SDK/build-tools/36.1.0"
 JAR="$SDK/platforms/android-36/android.jar"
-OUT=build
+# « sh build.sh » : édition complète (island.apk) ; « sh build.sh play » : édition Play (island-play.apk), voir ../docs/DECOUPAGE.md.
+EDITION="${1:-full}"
+if [ "$EDITION" = play ]; then MANIFEST=AndroidManifest.play.xml; APK=island-play.apk; OUT=build-play; else MANIFEST=AndroidManifest.xml; APK=island.apk; OUT=build; fi
 KEYS="$HOME/Library/Application Support/Island"
 rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$KEYS"
 # Aucun certificat dans l'appli : la même sert à tout le monde.
@@ -15,7 +17,7 @@ mkdir -p "$OUT/assets"
 cp fonts/inter.ttf "$OUT/assets/inter.ttf"
 for f in remote.html remote.css remote.js wordmark.png halo.png icon-192.png manifest.webmanifest; do cp "../web/$f" "$OUT/assets/$f"; done
 "$TOOLS/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
-"$TOOLS/aapt2" link -o "$OUT/base.apk" -I "$JAR" -A "$OUT/assets" --manifest AndroidManifest.xml "$OUT/res.zip" \
+"$TOOLS/aapt2" link -o "$OUT/base.apk" -I "$JAR" -A "$OUT/assets" --manifest "$MANIFEST" "$OUT/res.zip" \
   --java "$OUT/gen" --version-code "$(cat VERSION)" --version-name "0.$(cat VERSION)" --replace-version --min-sdk-version 30 --target-sdk-version 36
 javac -nowarn -source 11 -target 11 -classpath "$JAR" -d "$OUT/classes" \
   src/app/aurare/island/*.java src/com/apple/android/music/playback/queue/*.java "$OUT/gen/app/aurare/island/R.java"
@@ -29,6 +31,6 @@ if [ ! -f "$KEYS/android.keystore" ]; then
   keytool -genkeypair -keystore "$KEYS/android.keystore" -storepass:file "$KEYS/android.pass" \
     -keypass:file "$KEYS/android.pass" -alias island -keyalg RSA -keysize 2048 -validity 9000 -dname "CN=Island"
 fi
-"$TOOLS/apksigner" sign --ks "$KEYS/android.keystore" --ks-pass "file:$KEYS/android.pass" --out island.apk "$OUT/aligned.apk"
-rm -f island.apk.idsig
-echo "android/island.apk prêt"
+"$TOOLS/apksigner" sign --ks "$KEYS/android.keystore" --ks-pass "file:$KEYS/android.pass" --out "$APK" "$OUT/aligned.apk"
+rm -f "$APK.idsig"
+echo "android/$APK prêt"

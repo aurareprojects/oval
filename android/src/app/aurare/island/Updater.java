@@ -29,6 +29,7 @@ final class Updater {
     }
 
     static void check(Context activity, String host, String key) {
+        if (!Edition.full(activity)) return;      // édition Play : c'est Google Play qui met à jour
         if (busy || host.isEmpty()) return;
         // Une installation attend la réponse de la personne : relancer une vérification refermerait sa fenêtre
         // (on abandonne les sessions en cours) et en rouvrirait une autre, d'où le clignotement. On attend 3 minutes.

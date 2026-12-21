@@ -32,7 +32,12 @@ Décision d'Andy (21/12) : **de base, Mirror n'est qu'un lecteur et une téléco
 - **Complète** : tout, mais **chaque fonction est éteinte tant que la personne ne l'a pas activée** dans « Fonctions expérimentales », et c'est là que le droit est demandé.
 - Le code partagé doit tolérer l'absence de ces services (`IslandService.instance == null`, `PhoneWatch` absent) : à vérifier classe par classe.
 
-## Points à trancher avant de coder
-1. Sans l'accès aux notifications, le téléphone ne dit plus ce qui joue sur lui : en version Play, la télécommande ne pilote que le Mac (la « sortie » du son vers le téléphone disparaît). Accepté ?
-2. Le service au premier plan de type `mediaPlayback` : Google Play demande de justifier ce type ; le type `connectedDevice` convient mieux à « lien avec le Mac » (à tester sur le S25).
-3. Mac : éteindre par défaut notifications, agenda, volume/luminosité, une seule musique à la fois, pause au micro. Pour ceux qui sont déjà installés, garder leur réglage actuel (on ne touche qu'aux nouvelles installations).
+## Décisions d'Andy (21/12)
+1. **Le pont Mac ↔ téléphone (« comme Connect ») reste dans l'édition Play.** Android ne dit ce qui joue sur le téléphone qu'à une appli qui a l'accès aux notifications : `PhoneWatch` reste donc déclaré en Play, mais **ne lit que les lecteurs de musique**, et le droit n'est demandé qu'au moment où la personne active « Pont avec le téléphone » (jamais à l'installation). Les notifications elles-mêmes restent expérimentales. Risque Google Play : cet accès est examiné ; justification : sans lui, aucun appareil de ce type ne sait ce qui joue (à relire dans la règle Play en vigueur avant d'envoyer).
+2. Type du service au premier plan : à moi de choisir (`connectedDevice` visé, testé sur le S25).
+3. **Tout repart de zéro** (nouvelle installation et mises à jour : les réglages expérimentaux repartent éteints), sauf le calage de la pilule, qui devient un réglage par défaut livré avec l'appli (valeurs d'Andy) pour le retrouver.
+
+## Fait (étape 2, 21/12)
+- `sh android/build.sh play` fabrique `android/island-play.apk` (manifeste `AndroidManifest.play.xml`, dérivé du complet) : 6 droits (internet, état du réseau, réseau local, service au premier plan, notifications de Mirror), plus le service d'accès aux notifications. Pas d'accessibilité, pas de fenêtre par-dessus les apps, pas d'installation de mises à jour, pas de Bluetooth.
+- `Edition.full(ctx)` reconnaît l'édition au manifeste ; la vérification de mise à jour et la demande Bluetooth ne se font qu'en édition complète.
+- Reste de l'étape 2 : que tout le code tolère l'absence de `IslandService` (jamais testé), type du service au premier plan, `PhoneWatch` limité aux lecteurs tant que « Notifications » est éteint.

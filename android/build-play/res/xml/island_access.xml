@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Le service pose l'îlot au-dessus de la barre d'état. Au repos il ne reçoit que « une fenêtre a changé »
+  (pour cacher l'îlot quand le volet des notifications est ouvert) : aucun contenu. Pendant le « guidage »
+  (bouton « Îlot du système » des réglages de Mirror) il lit en plus l'écran des Réglages du téléphone,
+  pour entourer une ligne par son titre. Des touches, il ne regarde que les deux boutons de volume : îlot fermé, il les prend pour montrer le volume
+  dans l'îlot ; sinon il les laisse à Android et fait place à sa barre. Rien n'est enregistré ni envoyé.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents"
+    android:canRequestFilterKeyEvents="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/island_access_description"
+    android:notificationTimeout="100" />
