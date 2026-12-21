@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.aurare.island">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Pour montrer l'icône de l'app qui joue sur le téléphone (Apple Music…). -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Savoir si le partage de connexion est allumé, pour le montrer dans l'îlot. -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -16,10 +11,18 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Android 17 : accès au réseau local. -->
-    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Le niveau de batterie des écouteurs Bluetooth, montré quand ils se connectent. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Voir les apps qu'on peut ouvrir (icône de l'app qui joue, ouvrir l'app d'une notification) :
+         remplace QUERY_ALL_PACKAGES, que Google Play refuse presque toujours et que Play Protect regarde de travers. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application android:label="Mirror" android:icon="@drawable/icon" android:allowBackup="false"
         android:enableOnBackInvokedCallback="false"

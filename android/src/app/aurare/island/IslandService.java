@@ -38,6 +38,8 @@ public class IslandService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         instance = this;
+        // Se souvenir que le service a tourné : s'il disparaît ensuite sans qu'on l'ait coupé, Samsung l'a arrêté (voir MainActivity.Bridge.info).
+        getSharedPreferences("island", MODE_PRIVATE).edit().putBoolean("access.was", true).putBoolean("access.mute", false).apply();
         // Au démarrage du téléphone : relancer la liaison avec le Mac, si le téléphone est appairé.
         try {
             if (getSharedPreferences("island", MODE_PRIVATE).getString("token", null) != null)

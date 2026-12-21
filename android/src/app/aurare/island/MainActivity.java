@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         // Android peut représenter un ancien lien (après une mise à jour) : un code
         // déjà utilisé ne doit pas redemander l'appairage.
         boolean newPin = linkPin != null && !linkPin.equals(prefs.getString("usedPin", null));
-        if (getIntent().hasExtra("url") && token == null) token = "dev";   // développement : page de test
+        if (devPage() != null && token == null) token = "dev";   // développement : page de test
         if (token == null || newPin) form(linkHost, linkPin);
         else remote(token);
     }
@@ -204,9 +204,22 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    /**
+     * Page de test donnée en extra « url » (développement). Cette activité est ouverte à toute appli du téléphone, et la
+     * page chargée reçoit le pont OvalApp : on ne l'accepte que sur l'émulateur, et seulement vers la machine de développement.
+     */
+    private String devPage() {
+        if (getIntent() == null) return null;
+        String url = getIntent().getStringExtra("url");
+        boolean emulator = Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish");
+        if (url == null || !emulator) return null;
+        String host = Uri.parse(url).getHost();
+        return "10.0.2.2".equals(host) || "127.0.0.1".equals(host) ? url : null;
+    }
+
     private void remote(String token) {
         String address = prefs.getString("host", "");
-        if (!getIntent().hasExtra("url")) startForegroundService(new Intent(this, RemoteService.class));
+        if (devPage() == null) startForegroundService(new Intent(this, RemoteService.class));
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true);
@@ -271,7 +284,7 @@ public class MainActivity extends Activity {
             return WindowInsets.CONSUMED;
         });
         // La page arrive par le relais local ; le jeton passe après « # », jamais envoyé.
-        if (getIntent() != null && getIntent().hasExtra("url")) { web.loadUrl(getIntent().getStringExtra("url")); return; }
+        if (getIntent() != null && devPage() != null) { web.loadUrl(devPage()); return; }
         try {
             Tunnel.start(address, prefs.getString("key", ""));
         } catch (java.io.IOException e) {
@@ -279,7 +292,7 @@ public class MainActivity extends Activity {
             return;
         }
         // Développement : une page de test à la place du Mac (--es url http://10.0.2.2:8799/test2.html).
-        if (getIntent() != null && getIntent().hasExtra("url")) { web.loadUrl(getIntent().getStringExtra("url")); return; }
+        if (getIntent() != null && devPage() != null) { web.loadUrl(devPage()); return; }
         web.loadUrl("http://127.0.0.1:" + Link.PAGE_PORT + "/#token=" + Uri.encode(token));
     }
 
@@ -294,6 +307,8 @@ public class MainActivity extends Activity {
                         .put("notifications", getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())
                         .put("overlay", IslandService.instance != null || android.provider.Settings.canDrawOverlays(MainActivity.this))
                         .put("access", IslandService.instance != null)
+                        // Le service a déjà tourné et ne tourne plus (Samsung le coupe tout seul) : la page propose de le réactiver.
+                        .put("accessLost", IslandService.instance == null && prefs.getBoolean("access.was", false) && !prefs.getBoolean("access.mute", false))
                         .put("notifIsland", NotifCard.enabled(MainActivity.this))
                         .put("replace", OneUi.on(MainActivity.this))
                         .put("nudgeX", prefs.getFloat("nudge.x", 0)).put("nudgeY", prefs.getFloat("nudge.y", 0))
@@ -406,6 +421,9 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** « Plus me le dire » : jusqu'à la prochaine réactivation du service. */
+        @JavascriptInterface public void muteAccessWarn() { prefs.edit().putBoolean("access.mute", true).apply(); }
 
         /** Le service d'accessibilité qui pose l'îlot au-dessus de la barre d'état. */
         @JavascriptInterface public void openAccessSettings() {

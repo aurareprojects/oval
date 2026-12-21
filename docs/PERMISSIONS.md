@@ -1,0 +1,30 @@
+# Permissions d'Android et installation d'un testeur (21/12)
+
+## Ce que demande l'appli, et pourquoi
+Faits en lisant le code (`android/AndroidManifest.xml`). Retirées le 21/12 : `QUERY_ALL_PACKAGES` (remplacée par `<queries>` des apps à icône de lanceur : mêmes icônes et mêmes « ouvrir l'app », sans la permission que Play Protect et Google Play regardent de travers), `VIBRATE`, `ACCESS_WIFI_STATE`, `NEARBY_WIFI_DEVICES` (le code ne s'en servait pas).
+
+| Permission / service | À quoi ça sert | Si on la retire |
+|---|---|---|
+| `INTERNET`, `ACCESS_NETWORK_STATE` | lien avec le Mac, détecter le Wi-Fi | plus rien ne marche |
+| `ACCESS_LOCAL_NETWORK` (Android 17) | parler au Mac sur le réseau local | pas de lien avec le Mac |
+| `FOREGROUND_SERVICE`, `…_MEDIA_PLAYBACK` | garder le lien ouvert écran éteint | le lien se coupe |
+| `POST_NOTIFICATIONS` | la notification du service de fond | pas de service stable |
+| `SYSTEM_ALERT_WINDOW` | l'îlot et la jauge de volume par-dessus les apps (repli quand l'accessibilité est coupée) | îlot seulement via l'accessibilité |
+| `BLUETOOTH_CONNECT` | batterie des écouteurs | plus de batterie des écouteurs |
+| `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | mise à jour de Mirror depuis le Mac (hors Play) | mises à jour à la main |
+| Service d'accessibilité | poser l'îlot au-dessus de la barre d'état, prendre les touches de volume ; au repos ne reçoit que « une fenêtre a changé » | l'îlot n'est plus cliquable |
+| Accès aux notifications | lecteurs ouverts du téléphone, notifications sur le Mac, activités | plus de téléphone dans l'îlot |
+
+Reste à décider avec Andy : `REQUEST_INSTALL_PACKAGES` et `UPDATE_PACKAGES_WITHOUT_USER_ACTION` sont ce qui fait le plus « logiciel qui s'installe tout seul » ; sur Google Play on les retirerait (la mise à jour passe par le Play Store).
+
+## Guide d'installation d'un testeur (à publier sur la page d'installation du Mac)
+1. Scanner le QR code du Mac (Préférences → Téléphone) : le téléphone télécharge l'appli.
+2. Android dit « Installer des applis inconnues » : autoriser pour le navigateur utilisé, une fois.
+3. **Play Protect** peut dire « Appli non reconnue » : toucher « Plus de détails » puis « Installer quand même » (jamais « Envoyer pour analyse » si on veut éviter l'attente). Si le bouton n'existe pas : Play Store → profil → Play Protect → réglages → couper « Analyser les applis avec Play Protect » le temps de l'installation, puis le remettre.
+4. À l'ouverture, Mirror explique chaque droit avant de le demander : notifications, appareils à proximité, réseau local. Les trois réglages Android (service d'accessibilité, accès aux notifications, affichage par-dessus les autres applis) s'ouvrent depuis ses Réglages, un par un.
+5. ColorOS (Oppo, Realme, OnePlus) : Réglages → Applis → Mirror → Utilisation de la batterie → « Autoriser l'activité en arrière-plan », et épingler l'appli dans les récentes (cadenas), sinon le système tue le service.
+6. Samsung (One UI) : Réglages → Batterie → Limites d'utilisation en arrière-plan → retirer Mirror des « applis en veille » ; si l'îlot n'est plus cliquable, Mirror affiche « Android a coupé l'îlot » avec un bouton « Réactiver ».
+
+## Distribution
+- **Signature** : une seule clé, `~/Library/Application Support/Island/android.keystore` + `android.pass` (créée par `android/build.sh`, valable ~25 ans). **Perdue = plus aucune mise à jour possible pour personne** : en faire une copie hors du Mac (à faire par Andy, je n'y touche pas).
+- **Google Play** (à étudier avant de s'y engager) : compte développeur payant ; un service d'accessibilité demande une déclaration d'usage et une vidéo de démonstration, et Google refuse souvent ceux qui ne servent pas à des personnes en situation de handicap : **risque de refus réel pour l'îlot**. Les accès aux notifications et `SYSTEM_ALERT_WINDOW` sont aussi examinés. Google annonce une vérification des développeurs pour l'installation hors Play : **dates et conditions à vérifier** sur la page officielle avant de promettre quoi que ce soit aux testeurs (je n'ai pas pu les vérifier ici).

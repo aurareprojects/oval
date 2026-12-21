@@ -986,6 +986,13 @@ $("nudgeReset").onclick = () => {
 $("diagBtn").onclick = () => { $("diag").textContent = [window.OvalApp?.phoneDiag() || "", appInfo()?.crashNote ? "\n— Dernier incident —\n" + appInfo().crashNote : ""].join(""); };
 $("sysNotif").onclick = () => window.OvalApp?.openSystemIsland("notifications");
 $("sysLock").onclick = () => window.OvalApp?.openSystemIsland("lock");
+// L'avertissement « Android a coupé l'îlot » : vu à l'ouverture, au retour dans l'app, puis toutes les 10 s.
+function drawAccessWarn() { $("accessWarn").hidden = !appInfo()?.accessLost; }
+$("accessFix").onclick = () => window.OvalApp?.openAccessSettings();
+$("accessMute").onclick = () => { window.OvalApp?.muteAccessWarn(); drawAccessWarn(); };
+setInterval(() => { if (!document.hidden) drawAccessWarn(); }, 10000);
+drawAccessWarn();
+document.addEventListener("visibilitychange", drawAccessWarn);
 $("accessRow").onclick = () => window.OvalApp?.openAccessSettings();
 $("overlayRow").onclick = () => window.OvalApp?.openOverlaySettings();
 $("listenerRow").onclick = () => window.OvalApp?.openListenerSettings();
@@ -1175,6 +1182,8 @@ connect();
 // --- Langue : Automatique (celle du téléphone), Français ou English ----------------------------
 // Les textes de la page sont écrits en français ; en anglais, chaque texte connu est remplacé (et remis si on revient au français).
 const EN = {
+  "Android a coupé l'îlot de Mirror.": "Android turned off Mirror's island.",
+  "Réactiver": "Turn back on",
   "Pour couper aussi Now brief ou le Now Bar entier, ouvre « Écran de verrouillage ».":
     "To also turn off Now brief or the whole Now Bar, open “Lock screen”.",
   "Ton téléphone peut afficher son propre îlot ou ses notifications en direct. Dans les réglages des notifications, désactive celui du lecteur multimédia pour ne garder que celui de Mirror.":

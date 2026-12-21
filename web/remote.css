@@ -42,6 +42,11 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 /* La roue des réglages, à droite des sources, et sa page. */
 #gear { position: absolute; z-index: 1; right: 16px; top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 11px);
   width: 40px; height: 40px; color: #ffffff8c; }
+#accessWarn { position: absolute; z-index: 1; left: 20px; right: 64px; top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 14px);
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 99px; background: #ff9f0a26; font-size: 13px; font-weight: 600; }
+#accessWarn span { flex: 1; min-width: 0; color: #ff9f0a; }
+#accessWarn #accessFix { padding: 7px 14px; border-radius: 99px; background: #ff9f0a; color: #000; font-weight: 700; }
+#accessWarn #accessMute { width: 28px; height: 28px; color: #ffffff8c; font-size: 18px; }
 #gear svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 /* Les réglages : le même dessin que sur le Mac (noir, lumière violette en haut, cartes fines). */
 #settings { position: fixed; z-index: 2; inset: 0; overflow-y: auto; overscroll-behavior: contain;

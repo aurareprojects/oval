@@ -41,6 +41,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Écouteurs Bluetooth : à la déconnexion, la pilule Android le dit un instant (« Déconnectés », en test, à raccourcir). Branchés : une icône AirPods à gauche des commandes du lecteur (Mac et Android), qui ouvre une carte avec leur nom et leur batterie quand l'appareil la donne (gauche, droite, boîtier sur Mac). Grisée quand le son vu joue sur l'autre appareil. En test.
 - Passer la lecture du Mac au téléphone ou l'inverse montre la même lumière d'attente qu'un mix qui se prépare. En test.
 - Samsung : « Remplacer l'affichage d'Android », un interrupteur qui enlève les pastilles de One UI en double avec l'îlot (torche, minuteur, chrono, Maps, lecteur) et remet tout comme avant quand on le désactive. En test.
+- Téléphone : si Android (Samsung surtout) coupe tout seul le service d'accessibilité, un avertissement « Android a coupé l'îlot de Mirror » avec un bouton « Réactiver » apparaît en haut du lecteur. — En test
 - Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.
 
 ## Apps de musique
