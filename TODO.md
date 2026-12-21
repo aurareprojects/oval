@@ -1,11 +1,38 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version : **1.2.110** (21/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non publiés, voir « Où on en est (21/12 soir) ». Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 
 
 
-## 📍 Où on en est (21/12 midi), reprendre ici : 1.2.110 en ligne
+## 📍 Où on en est (21/12 soir), reprendre ici
+
+**État** : dernière version publiée = **1.2.110**. Depuis, tout est **poussé mais pas publié** (pas de `release.sh`) : Android 191 (le S25 la prend seul depuis le Mac), Mac installé en local dans /Applications. Rien n'est publié tant qu'Andy n'a pas essayé.
+
+**Décisions d'Andy du 21/12 (à ne pas rediscuter)** : détail dans `docs/DECOUPAGE.md`.
+- **De base, Mirror est un lecteur + une télécommande** (+ le pont Mac ↔ téléphone pour Apple Music, Deezer, puis les autres services). Tout le reste est **expérimental, éteint par défaut, et son droit n'est demandé qu'en l'allumant** : notifications, calendrier, vidéos / sites / vocaux, activités du téléphone (appel, minuteur, torche, trajet, écouteurs), îlot flottant sur le téléphone, remplacer volume et luminosité du Mac.
+- **Un seul APK pour les essais : `dist/Mirror.apk`** (édition complète). `dist/Mirror-Play.apk` (édition sans accessibilité ni installation, `sh android/build.sh play`) ne sert qu'à Google Play, plus tard. Ne pas l'installer sur le S25 sans prévenir : Android coupe alors le service d'accessibilité (réactivé à la main le 21/12).
+- Tout est reparti de zéro (une fois, `edition.reset`), sauf le calage de la pilule d'Andy (livré en défaut dans `Experiments.nudge`).
+- Pause au micro et « une seule musique à la fois » restent **de base** (j'avais eu tort de les classer expérimentales). Le calendrier est **expérimental**.
+
+### Chantier suivant, dans cet ordre (demande d'Andy du 21/12 soir : « tout propre, simple, le même sur Mac et Android »)
+1. **Réglages du téléphone : en-tête figé.** Retirer la fonction « la pilule remonte derrière la caméra quand on défile » (marche mal : `dockPill`, `slotSeen`, seuil .9 dans `web/remote.js`). À la place : tout le haut (logo, pilule, jusqu'aux onglets de sélection) reste **figé**, et le contenu défile **dessous**, avec un petit **dégradé** qui apparaît au bord (comme ailleurs dans l'app). Vérifier sur le S25.
+2. **Grand ménage des réglages, Mac d'abord.** Pour chaque réglage du Mac : utile ? sinon → Expérimental (ou supprimé après accord). Ranger par catégories claires, une page à la fois, avec captures. Rien n'est retiré sans accord d'Andy.
+3. **Android = la même appli que le Mac.** Mêmes pages, mêmes rubriques, mêmes cartes arrondies, mêmes interrupteurs, mêmes textes, même design ; seule différence : la barre d'onglets en haut au lieu de la barre à gauche. N'ajouter côté Android que ce qui n'a de sens que là (position de la pilule, autorisations, Samsung, service d'accessibilité) et inversement. Proposition à valider : **une seule description des réglages** (`design/settings.json`, comme `design/tokens.json`) d'où sortent la page SwiftUI et la page web, pour qu'ils ne divergent plus. Aujourd'hui les pages web du téléphone (`web/remote.html`) sont écrites à la main et diffèrent (`PREFERENCES.md`, `docs/REGLAGES.md` : inventaire).
+4. **Gros nettoyage du code**, une fois 2 et 3 faits : découpage (fichiers > 400 lignes : `PhoneWatch`, `NotifCard`, `MainActivity`, `PhoneQueue`…), doublons Mac / Android, code mort (`NotifsView`, `LiveCard.NOTIFS`, `Island.allowed`…), **sécurité** (les huit points de `docs/SECURITE.md` ; relire `Certificate.swift` et la mise à jour du Mac, non lus), **batterie** (mesurer une journée sur batterie, `dumpsys batterystats`, réveils inutiles : `Live.start` / `MicWatch` tournent même éteints), **permissions** (`docs/PERMISSIONS.md`), **RAM**, légèreté. Preuves : `parity/run.sh` (émulateur), tests, mesures chiffrées avant / après.
+5. **Ensuite** : autres plateformes (Spotify en entier, Tidal, YouTube Music), préparation Google Play (compte, déclarations, vérification des développeurs : dates à confirmer), post Reddit.
+
+### Restes et bugs notés le 21/12 (à reprendre avec le chantier ci-dessus)
+- **Placeholder violet** : quand rien n'a encore joué (première ouverture seulement ; ensuite on garde le dernier morceau joué), barres et pochette **violettes** (pas orange). Fait dans la page de réglages du téléphone (`#8b5cf6`) ; **reste** : pilule native Android (`BarsView`, `IslandBase`) et îlot du Mac (`Parts`, `ExpandedContent`).
+- **Pochette vide** dans l'îlot du téléphone alors qu'une musique joue : cause non cherchée.
+- **Changement de morceau par glissé « laggy »** sur le Mac : seuil abaissé de 60 à 40 (non mesuré). Comparer avec le bouton « suivant » : si lui aussi est lent, c'est la commande AppleScript, pas le geste.
+- **Volume au clavier du Mac** : « remplacer volume et luminosité » est expérimental (Accessibilité) ; Andy l'a allumé pour lui, mais l'autorisation Accessibilité saute après une mise à jour (la retirer puis la remettre dans Réglages Système). **Décider** : le volume revient-il « de base » ?
+- **Appairage d'un téléphone déjà connu** : la liste des appareils du Mac les nomme « Téléphone 1 » jusqu'à leur prochaine connexion. Côté téléphone, « Appareils » ne montre que le Mac.
+- **Pas essayé** : installation neuve sur un téléphone vierge (onboarding), l'Oppo (Play Protect), le type du service au premier plan (`connectedDevice` au lieu de `mediaPlayback`), la page Appareils (liste + « Oublier » un par un) et la page Expérimental du Mac en vrai, le Mac sur une installation neuve (pas de droit demandé hors Automatisation et Réseau local ?).
+- **À faire par Andy** : sauvegarder `~/Library/Application Support/Island/android.keystore` + `android.pass` hors du Mac (perdue = plus aucune mise à jour possible).
+- **Leçons** : lancer `sh tests/run.sh` (il cherche les clés en double de `TrEnglish.swift`, plantage en boucle le 21/12) **et ouvrir l'app** avant d'installer sur le Mac d'Andy ; ne rien taper sur son téléphone sans prévenir (il s'en sert) ; `parity/run.sh` écrase `parity/out/` si l'émulateur est éteint : ne pas l'ajouter au commit.
+
+## (avant) Où on en est (21/12 midi) : 1.2.110 en ligne
 
 **Le produit** : une télécommande pour Apple Music et Deezer (les apps sans Spotify Connect), sur Mac et Android. Le reste (notifications, agenda, activités) est venu parce qu'un îlot « gère tout », mais il ne doit jamais gêner la télécommande. Andy s'est demandé s'il s'éparpillait : la décision à prendre au retour, voir « Cadre » ci-dessous.
 
