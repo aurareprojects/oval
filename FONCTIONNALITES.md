@@ -63,3 +63,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Un single trouvé dans les résultats d'albums de Deezer lance le mix de son titre (plus d'album d'un seul titre sans suite). En test.
 - Mac : un morceau qui joue sur le téléphone colore les barres avec sa pochette et montre le logo de l'app (si elle est installée sur le Mac). En test.
 - Réglages : les mêmes pages sur le Mac et le téléphone (Général, Lecture, Son, Alertes, Appareils, Expérimental, À propos) ; le haut des réglages du téléphone reste figé et les pages défilent dessous. Le téléphone pilote une vingtaine de réglages du Mac. — En test
+- Recherche d'un artiste : ses pastilles rondes (photo et nom) forment une rangée au-dessus des albums, un toucher lance sa station (Apple Music) ou son mix (Deezer) ; les singles ne sont plus pris pour des albums. Mac et Android. En test.
+- « Précédemment » : en remontant la liste, la fenêtre grandit au fil du défilement (5 titres au plus) et redescend en revenant sur « À suivre » ; une file courte garde sa taille. Mac et Android. En test.
+- Mac : l'îlot s'efface quand une vidéo ou une app couvre tout l'écran ; téléphone : il s'efface à l'horizontale. En test.
+- Volume du téléphone (touches, télécommande) : de 10 % en 10 %, comme sur le Mac. En test.
