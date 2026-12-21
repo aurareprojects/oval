@@ -51,15 +51,10 @@ final class PairScreen {
         scan.setBackground(rounded(0xFF8B5CF6, 18));
         scan.setOnClickListener(v -> activity.startActivity(new Intent(activity, ScanActivity.class)));
         add(box, scan, -1, dp(56), 56);
-        TextView manual = label(Tr.t("ou à la main"), 14, 0xFF8A8793);
-        manual.setPadding(0, dp(12), 0, dp(12));
-        add(box, manual, -1, -2, 12);
-        // Le chemin normal : scanner le QR code (connexion directe). L'adresse et le code ne servent qu'à la main.
+        // Le chemin normal : scanner le QR code (connexion directe). Adresse et code ne s'affichent que pour un lien reçu.
         LinearLayout hand = new LinearLayout(activity);
         hand.setOrientation(LinearLayout.VERTICAL);
         hand.setVisibility(linkHost != null ? View.VISIBLE : View.GONE);
-        manual.setOnClickListener(v -> { manual.setVisibility(View.GONE); hand.setVisibility(View.VISIBLE); });
-        if (linkHost != null) manual.setVisibility(View.GONE);
         add(box, hand, -1, -2, 0);
 
         host = field(Tr.t("Adresse du Mac (192.168....)"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -86,9 +81,9 @@ final class PairScreen {
         frame.setBackgroundColor(0xFF08080A);
         ImageView halo = new ImageView(activity);
         halo.setImageResource(R.drawable.halo);
-        halo.setScaleType(ImageView.ScaleType.FIT_START);
-        halo.setAdjustViewBounds(true);
-        frame.addView(halo, -1, -2);
+        // Pleine largeur, sans bande sur les côtés : la hauteur suit le rapport de l'image (780 x 1920).
+        halo.setScaleType(ImageView.ScaleType.FIT_XY);
+        frame.addView(halo, new FrameLayout.LayoutParams(-1, Math.round(activity.getResources().getDisplayMetrics().widthPixels * 1920f / 780f), Gravity.TOP));
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(box);
         frame.addView(scroll);
