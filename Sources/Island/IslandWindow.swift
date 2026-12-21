@@ -119,8 +119,17 @@ final class IslandWindow {
         }
         panel.setFrame(NSRect(x: centerX - panelSize.width / 2, y: screen.frame.maxY - panelSize.height,
                               width: panelSize.width, height: panelSize.height), display: true)
+        if suppressed { return }
         panel.orderFrontRegardless()
         panel.orderFrontRegardless()                                  // l'îlot au-dessus de son flou
+    }
+
+    /// Une vidéo (ou une app) couvre tout cet écran : l'îlot s'efface, il ne gêne pas l'image (voir IslandController.watchCover).
+    private(set) var suppressed = false
+    func suppress(_ on: Bool) {
+        guard on != suppressed else { return }
+        suppressed = on
+        if on { setExpanded(false); panel.orderOut(nil) } else { panel.orderFrontRegardless() }
     }
 
     /// Zone occupée par l'îlot, en coordonnées écran.

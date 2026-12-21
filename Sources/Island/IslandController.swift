@@ -92,6 +92,7 @@ final class IslandController {
         checkFront()
         watchMouse()
         watchScroll()
+        watchCover()
         settingsWatch = settings.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.place(); self?.checkFront(); self?.model.hudKeys?.update() }
         }
@@ -149,6 +150,43 @@ final class IslandController {
             window.panel.close()
         }
         windows = kept
+    }
+
+    /// Quand une fenêtre d'une autre app couvre tout un écran (vidéo en plein écran, jeu, présentation), l'îlot s'efface sur cet écran,
+    /// quel qu'il soit. On regarde au changement d'espace ou d'app, puis toutes les 2 s (lire la liste des fenêtres coûte presque rien).
+    private func watchCover() {
+        let check = { [weak self] in self?.updateCover() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in check() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { _ in check() }
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in check() }
+    }
+
+    private func updateCover() {
+        let covered = settings.hideInFullscreen ? Self.coveredScreens() : []
+        for (id, window) in windows { window.suppress(covered.contains(id)) }
+    }
+
+    /// Les écrans entièrement couverts par une fenêtre ordinaire d'une autre app.
+    static func coveredScreens() -> Set<NSNumber> {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+              let primary = NSScreen.screens.first else { return [] }
+        let me = ProcessInfo.processInfo.processIdentifier
+        var out = Set<NSNumber>()
+        for info in list {
+            guard (info[kCGWindowLayer as String] as? Int) == 0, (info[kCGWindowOwnerPID as String] as? Int32) != me,
+                  let dict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: dict) else { continue }
+            for screen in NSScreen.screens {
+                // CoreGraphics compte depuis le haut de l'écran principal.
+                let f = screen.frame
+                let cg = CGRect(x: f.minX, y: primary.frame.maxY - f.maxY, width: f.width, height: f.height)
+                // Strict : une fenêtre zoomée commence sous la barre des menus, jamais à 0. (Sur un écran à encoche, le plein écran de macOS
+                // reste sous l'encoche : l'îlot n'y gêne pas l'image, on le laisse.)
+                if rect.width >= cg.width - 1, rect.height >= cg.height - 1, abs(rect.minX - cg.minX) < 2, abs(rect.minY - cg.minY) < 2,
+                   let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber { out.insert(id) }
+            }
+        }
+        return out
     }
 
     private func checkFront() {
