@@ -43,7 +43,7 @@ final class PairScreen {
         add(box, label(Tr.t("La télécommande de ton Mac"), 16, 0xFFB4B1C2), -1, -2, 14);
 
         Button scan = new Button(activity);
-        scan.setText(Tr.t("Scanner le QR code du Mac"));
+        scan.setText(Tr.t("Connecter mon Mac"));
         scan.setAllCaps(false);
         scan.setTextSize(17);
         scan.setTextColor(Color.WHITE);
@@ -51,14 +51,23 @@ final class PairScreen {
         scan.setBackground(rounded(0xFF8B5CF6, 18));
         scan.setOnClickListener(v -> activity.startActivity(new Intent(activity, ScanActivity.class)));
         add(box, scan, -1, dp(56), 56);
-        add(box, label(Tr.t("ou à la main"), 14, 0xFF8A8793), -1, -2, 20);
+        TextView manual = label(Tr.t("ou à la main"), 14, 0xFF8A8793);
+        manual.setPadding(0, dp(12), 0, dp(12));
+        add(box, manual, -1, -2, 12);
+        // Le chemin normal : scanner le QR code (connexion directe). L'adresse et le code ne servent qu'à la main.
+        LinearLayout hand = new LinearLayout(activity);
+        hand.setOrientation(LinearLayout.VERTICAL);
+        hand.setVisibility(linkHost != null ? View.VISIBLE : View.GONE);
+        manual.setOnClickListener(v -> { manual.setVisibility(View.GONE); hand.setVisibility(View.VISIBLE); });
+        if (linkHost != null) manual.setVisibility(View.GONE);
+        add(box, hand, -1, -2, 0);
 
         host = field(Tr.t("Adresse du Mac (192.168....)"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         host.setText(linkHost != null ? linkHost : prefs.getString("host", ""));
-        add(box, host, -1, dp(56), 14);
+        add(hand, host, -1, dp(56), 14);
         pin = field(Tr.t("Code à 6 chiffres"), InputType.TYPE_CLASS_NUMBER);
         if (linkPin != null) pin.setText(linkPin);
-        add(box, pin, -1, dp(56), 14);
+        add(hand, pin, -1, dp(56), 14);
         Button connect = new Button(activity);
         connect.setText(Tr.t("Connecter"));
         connect.setAllCaps(false);
@@ -67,7 +76,9 @@ final class PairScreen {
         connect.setStateListAnimator(null);
         connect.setBackground(rounded(0x17FFFFFF, 18));
         connect.setOnClickListener(v -> pair(connect));
-        add(box, connect, -1, dp(56), 14);
+        add(hand, connect, -1, dp(56), 14);
+        // Venu d'un QR code scanné (adresse + code frais) : on se connecte tout de suite.
+        if (linkHost != null && linkPin != null && !linkPin.equals(prefs.getString("usedPin", null))) connect.post(() -> connect.performClick());
         add(box, label(Tr.t("Sur le Mac : Préférences → Téléphone"), 14, 0xFF8A8793), -1, -2, 24);
 
         // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
