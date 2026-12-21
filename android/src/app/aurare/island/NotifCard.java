@@ -218,6 +218,8 @@ final class NotifCard {
 
     static final class Kept {
         String group, app, conv, text, pkg = "";
+        android.graphics.drawable.Icon photo;                     // la photo de la personne, quand la notification en a une
+        List<String[]> lines = new ArrayList<>();                 // {personne, message}, les derniers
         PendingIntent open;
         final java.util.Set<String> keys = new java.util.HashSet<>();
     }
@@ -235,10 +237,12 @@ final class NotifCard {
         entry.app = c.app;
         entry.conv = c.conv;
         entry.text = c.last();
+        entry.lines = new ArrayList<>(c.lines.subList(Math.max(0, c.lines.size() - 3), c.lines.size()));
         if (sbn != null) {
             entry.keys.add(sbn.getKey());
             entry.open = sbn.getNotification().contentIntent;
             entry.pkg = sbn.getPackageName();
+            entry.photo = sbn.getNotification().getLargeIcon();
         }
         recent.add(0, entry);
         while (recent.size() > 40) recent.remove(recent.size() - 1);

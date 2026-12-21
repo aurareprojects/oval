@@ -136,20 +136,50 @@ final class NotifsView {
             back.setCornerRadius(dp(14));
             row.setBackground(back);
             Drawable logo = iconOf(entry);      // le logo de l'app, comme sur le Mac
-            if (logo != null) {
+            Drawable photo = null;              // la photo de la personne : devant, le logo de l'app en petit dessus (comme sur iPhone et sur le Mac)
+            try { if (entry.photo != null) photo = entry.photo.loadDrawable(ctx); } catch (RuntimeException ignored) { }
+            final boolean round = photo != null;
+            if (photo != null || logo != null) {
+                android.widget.FrameLayout badge = new android.widget.FrameLayout(ctx);
                 android.widget.ImageView img = new android.widget.ImageView(ctx);
-                img.setImageDrawable(logo);
-                LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(28), dp(28));
+                img.setImageDrawable(photo != null ? photo : logo);
+                img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                img.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), round ? v.getWidth() / 2f : dp(7)); }
+                });
+                img.setClipToOutline(true);
+                badge.addView(img, new android.widget.FrameLayout.LayoutParams(dp(36), dp(36)));
+                if (photo != null && logo != null) {
+                    android.widget.ImageView small = new android.widget.ImageView(ctx);
+                    small.setImageDrawable(logo);
+                    small.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                        @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(4)); }
+                    });
+                    small.setClipToOutline(true);
+                    android.widget.FrameLayout.LayoutParams sl = new android.widget.FrameLayout.LayoutParams(dp(16), dp(16), Gravity.BOTTOM | Gravity.END);
+                    badge.addView(small, sl);
+                }
+                LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(40), dp(38));
                 il.rightMargin = dp(10);
-                row.addView(img, il);
+                row.addView(badge, il);
             }
             LinearLayout col = new LinearLayout(ctx);
             col.setOrientation(LinearLayout.VERTICAL);
             boolean same = entry.app.isEmpty() || entry.app.equalsIgnoreCase(entry.conv);
-            col.addView(text(same ? entry.conv : entry.conv + "  ·  " + entry.app, 13, Color.WHITE, true));
-            TextView last = text(entry.text, 12, 0x99FFFFFF, false);
-            last.setPadding(0, dp(3), 0, 0);
-            col.addView(last);
+            col.addView(text(entry.conv, 13, Color.WHITE, true));
+            if (!same) col.addView(text(entry.app, 11, 0x80FFFFFF, true));
+            java.util.List<String[]> shown = entry.lines.isEmpty() ? java.util.Collections.singletonList(new String[]{"", entry.text}) : entry.lines;
+            for (String[] line : shown) {
+                TextView t = text((line[0].isEmpty() ? "" : line[0] + "  ") + line[1], 12, 0x99FFFFFF, false);
+                t.setPadding(0, dp(3), 0, 0);
+                if (!line[0].isEmpty()) {
+                    android.text.SpannableString sp = new android.text.SpannableString(t.getText());
+                    sp.setSpan(new android.text.style.ForegroundColorSpan(Color.WHITE), 0, line[0].length(), 0);
+                    sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, line[0].length(), 0);
+                    t.setText(sp);
+                }
+                col.addView(t);
+            }
             row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
             TextView x = text("✕", 12, 0x99FFFFFF, false);
             x.setGravity(Gravity.CENTER);
