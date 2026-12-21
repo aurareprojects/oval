@@ -192,14 +192,25 @@ final class Tap {
             // Pas assez : on en rejoue un, avant de tomber à sec (un trou s'entendrait).
             if primed.pointee, fill < target - 512, read.pointee > 0 { read.pointee -= 1 }
             var gain = current.pointee
+            // Pointeurs pris une fois : la boucle par échantillon ne passe plus par les collections Swift (coûteux ici).
+            let left = outputs.count > 0 ? outputs[0].mData?.assumingMemoryBound(to: Float32.self) : nil
+            let right = outputs.count > 1 ? outputs[1].mData?.assumingMemoryBound(to: Float32.self) : nil
+            let goal = wanted.pointee
+            var cursor = read.pointee
+            let on = primed.pointee
             for frame in 0..<frames {
-                gain += (wanted.pointee - gain) * 0.002          // glisse, sans « clic »
-                let at = read.pointee % size * 2
-                for (side, buffer) in outputs.enumerated() where side < 2 {
-                    buffer.mData?.assumingMemoryBound(to: Float32.self)[frame] = primed.pointee ? ring[at + side] * gain : 0
+                gain += (goal - gain) * 0.002          // glisse, sans « clic »
+                if on {
+                    let at = cursor % size * 2
+                    left?[frame] = ring[at] * gain
+                    right?[frame] = ring[at + 1] * gain
+                    cursor += 1
+                } else {
+                    left?[frame] = 0
+                    right?[frame] = 0
                 }
-                if primed.pointee { read.pointee += 1 }
             }
+            if on { read.pointee = cursor }
             current.pointee = gain
             return noErr
         }
