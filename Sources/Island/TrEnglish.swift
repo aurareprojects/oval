@@ -77,7 +77,7 @@ extension Tr {
         "Modèles 3D": "3D models", "Sonner à chaque heure": "Chime every hour", "Garder éveillé": "Keep awake",
         "Montrer sur l'économiseur d'écran": "Show on the screen saver",
         // Téléphone
-        "Téléphones connectés": "Connected phones", "Téléphone connecté ✓": "Phone connected ✓", "Connecter un autre téléphone": "Connect another phone",
+        "Téléphones connectés": "Connected phones", "Téléphone connecté ✓": "Phone connected ✓", "Téléphone connecté": "Phone connected", "Mirror est prêt : musique, notifications et fichiers entre ton Mac et ton téléphone.": "Mirror is ready: music, notifications and files between your Mac and your phone.", "Connecter un autre téléphone": "Connect another phone",
         
         
         "Valable 10 minutes, une seule fois.": "Valid for 10 minutes, one use.",

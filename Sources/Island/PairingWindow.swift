@@ -55,8 +55,20 @@ struct PairingView: View {
             } else if RemoteServer.address == nil {
                 Text(tr("Le Mac n'est connecté à aucun réseau."))
             } else {
-                Text(tr("Téléphone connecté ✓")).font(.title3)
-                Button("Connecter un autre téléphone") { server.startPairing() }
+                // Confirmation : une grande pastille avec une coche, un titre, une phrase, et le bouton discret.
+                ZStack {
+                    Circle().fill(LinearGradient(colors: [Color(red: 0.55, green: 0.36, blue: 0.96), Color(red: 0.30, green: 0.11, blue: 0.58)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 84, height: 84)
+                        .shadow(color: Color(red: 0.55, green: 0.36, blue: 0.96).opacity(0.5), radius: 18)
+                    Image(systemName: "checkmark").font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
+                }
+                .padding(.top, 14)
+                Text(tr("Téléphone connecté")).font(.system(size: 20, weight: .semibold))
+                Text(tr("Mirror est prêt : musique, notifications et fichiers entre ton Mac et ton téléphone."))
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Button(tr("Connecter un autre téléphone")) { server.startPairing() }
+                    .buttonStyle(.link).padding(.top, 6)
             }
         }
         .padding(28)

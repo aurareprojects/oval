@@ -16,6 +16,8 @@ final class PairScreen {
     private final SharedPreferences prefs;
     private final Runnable paired;
     private EditText host, pin;
+    private static final java.util.concurrent.atomic.AtomicBoolean BUSY = new java.util.concurrent.atomic.AtomicBoolean();
+    private static String autoPin;     // le dernier code déjà tenté tout seul : un code ne sert qu'une fois
     private final String linkKey;      // empreinte du Mac, donnée par le QR code
 
     PairScreen(android.app.Activity activity, SharedPreferences prefs, Runnable paired) {
@@ -99,7 +101,10 @@ final class PairScreen {
         connect.setOnClickListener(v -> pair(connect));
         add(hand, connect, -1, dp(56), 14);
         // Venu d'un QR code scanné (adresse + code frais) : on se connecte tout de suite.
-        if (linkHost != null && linkPin != null && !linkPin.equals(prefs.getString("usedPin", null))) connect.post(() -> connect.performClick());
+        if (linkHost != null && linkPin != null && !linkPin.equals(prefs.getString("usedPin", null)) && !linkPin.equals(autoPin)) {
+            autoPin = linkPin;
+            connect.post(() -> connect.performClick());
+        }
 
         add(box, Hints.whereOnMac(activity), -1, -2, 18);
         Button scan = new Button(activity);
@@ -220,6 +225,7 @@ final class PairScreen {
 
     private void pair(Button button) {
         String address = host.getText().toString().trim(), code = pin.getText().toString().trim();
+        if (!BUSY.compareAndSet(false, true)) return;      // un seul essai à la fois
         button.setEnabled(false);
         // Empreinte du QR code, pour l'adresse qu'il donne ; tapée à la main : retenue à la connexion.
         Uri link_ = activity.getIntent().getData();
@@ -234,12 +240,14 @@ final class PairScreen {
                     Pin probe = new Pin(null);
                     new Link(address, probe).close();
                     if (!confirmMac(probe.seen)) {
+                        BUSY.set(false);
                         activity.runOnUiThread(() -> button.setEnabled(true));
                         return;
                     }
                     trust = new Pin(probe.seen);
                 }
             } catch (Exception e) {
+                BUSY.set(false);
                 activity.runOnUiThread(() -> { button.setEnabled(true); Toast.makeText(activity, Tr.t("Mac injoignable : vérifie l'adresse et le Wi-Fi."), Toast.LENGTH_LONG).show(); });
                 return;
             }
@@ -259,6 +267,8 @@ final class PairScreen {
                 failure = Tr.t("Mac injoignable : vérifie l'adresse et le Wi-Fi.");
             }
             String message = failure;
+            android.util.Log.i("MirrorPair", "appairage " + (message == null ? "réussi" : "refusé : " + message));
+            BUSY.set(false);
             activity.runOnUiThread(() -> {
                 button.setEnabled(true);
                 if (message != null) {
