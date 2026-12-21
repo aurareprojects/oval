@@ -331,6 +331,7 @@ abstract class UpNextBase {
     abstract void pin(View header);
     abstract void fades();
     abstract int home();
+    abstract int heightPx();
     abstract Song past(String t, String by, String source);
     abstract void loadHistory();
     abstract ImageView chevron(float rotation);

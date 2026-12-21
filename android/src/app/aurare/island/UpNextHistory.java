@@ -64,6 +64,7 @@ abstract class UpNextHistory extends UpNextBase {
 
     /** Opacité des dégradés selon l'endroit où la liste a défilé (pleine à 20 dp du bord). */
     void fades() {
+        lookBack();
         View content = scroll.getChildAt(0);
         int max = Math.max(content.getHeight() - scroll.getHeight(), 0), y = scroll.getScrollY(), away = Math.abs(y - home());
         float edge = dp(20);
@@ -78,6 +79,18 @@ abstract class UpNextHistory extends UpNextBase {
         toTop.setRotation(y < home() ? 180 : 0);
         toTop.setVisibility(top > 0.02f ? View.VISIBLE : View.INVISIBLE);
         toTop.setAlpha(top);
+    }
+
+    /** En remontant vers « Précédemment », la fenêtre s'agrandit (jusqu'à 5 titres), comme sur le Mac. Jamais à l'ouverture. */
+    boolean looksBack, settled;
+
+    private void lookBack() {
+        if (home() <= 0) { looksBack = false; return; }
+        int y = scroll.getScrollY();
+        boolean was = looksBack;
+        if (y >= home() - dp(1)) { settled = true; if (y >= home() + dp(1)) looksBack = false; }
+        else if (settled && y < home() - dp(8)) looksBack = true;
+        if (was != looksBack) { lastHeight = -1; main.post(() -> { int h = heightPx(); if (h != lastHeight) { lastHeight = h; host.resized(); } }); }
     }
 
     void look(int[] c) { colors = c; }

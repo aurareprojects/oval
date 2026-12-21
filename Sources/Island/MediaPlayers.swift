@@ -79,6 +79,17 @@ final class MediaPlayers {
     /// Un téléphone relié se sert de son micro (message vocal, dictée, appel) : pareil que le micro du Mac.
     var phoneMic = false { didSet { if phoneMic != oldValue { micChanged() } } }
 
+    /// Les événements du son arrivent en rafale : une seule lecture des entrées, une seconde plus tard.
+    private var micPending = false
+    private func micSoon() {
+        guard !micPending else { return }
+        micPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            self?.micPending = false
+            self?.micChanged()
+        }
+    }
+
     /// Dictée, message vocal, appel : la musique se met en pause, puis repart.
     private func micChanged() {
         // Rien à surveiller : réglage éteint, pas de téléphone, micro déjà vu fermé. (Lire chaque processus audio coûtait des % de processeur.)
@@ -137,11 +148,11 @@ final class MediaPlayers {
             self?.refresh()
             self?.oneAtATime.outputsChanged()
         }
-        // macOS prévient parfois avec plusieurs secondes de retard qu'un micro s'ouvre : on regarde aussi (toutes les 1,5 s : les écouteurs du système préviennent déjà).
-        micTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.micChanged() }
+        // macOS prévient parfois avec plusieurs secondes de retard qu'un micro s'ouvre : on regarde aussi (toutes les 5 s : les écouteurs du système préviennent déjà).
+        micTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.micChanged() }
         outputs.onAny = { [weak self] in
             self?.watched.update()
-            self?.micChanged()
+            self?.micSoon()
         }
         watched.onChange = { [weak self] bundle, playing in
             guard let self else { return }

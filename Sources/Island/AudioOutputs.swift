@@ -99,9 +99,21 @@ final class AudioOutputs {
         processes().filter { owners($0).contains(bundle) }.sorted()
     }
 
+    /// Les propriétaires d'un processus ne changent pas tant que son pid est le même : on ne les redemande pas (NSRunningApplication et
+    /// Core Audio, pour chaque processus de chaque navigateur, à chaque relecture, faisaient monter le processeur par à-coups).
+    private static var ownersCache: [AudioObjectID: (pid: pid_t, names: [String])] = [:]
+
     static func owners(_ process: AudioObjectID) -> [String] {
         guard #available(macOS 14.2, *) else { return [] }
         let pid = pid_t(bitPattern: number(process, kAudioProcessPropertyPID))
+        if let hit = ownersCache[process], hit.pid == pid { return hit.names }
+        if ownersCache.count > 400 { ownersCache.removeAll() }
+        let names = ownersRead(process, pid)
+        if !names.isEmpty { ownersCache[process] = (pid, names) }
+        return names
+    }
+
+    private static func ownersRead(_ process: AudioObjectID, _ pid: pid_t) -> [String] {
         var names = [responsible?(pid) ?? pid, pid].compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
         // Les services cachés (aperçu du Finder…) n'ont que le nom donné par Core Audio.
         var address = address(kAudioProcessPropertyBundleID)

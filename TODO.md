@@ -395,3 +395,6 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - CPU : boucle audio du tap sans collections Swift (≈2 % mesuré, Music en lecture). Andy voyait 3 à 20 % : à revérifier ; si ça oscille encore, c'est autre chose (relancer `sample` pendant un pic).
 - « Précédemment » : en remontant dans Up Next, la fenêtre s'agrandit pour montrer jusqu'à 5 titres déjà joués (Mac). Pas encore sur Android.
 - Volume du téléphone (touches et télécommande) : de 10 % en 10 % comme le Mac (Android 205).
+
+- CPU (suite) : pics à 20-30 % venaient de la lecture des entrées audio (micro) à chaque rafale d'événements du son : regroupée en une par seconde, propriétaires des processus gardés en mémoire, filet de sécurité toutes les 5 s. Mesuré 40 s : 1,1-1,5 % sans pic.
+- « Précédemment » agrandit aussi la fenêtre sur Android (206), à vérifier.
