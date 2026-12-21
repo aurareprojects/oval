@@ -10,6 +10,7 @@ struct NotifEntry: Identifiable {
     var app, conv: String
     var lines: [Banner.Line]
     var icon: NSImage?
+    var badge: NSImage?
     var at: Date
     var keys: Set<String> = []          // les notifications du téléphone derrière cette ligne
     var replyKey: String?               // celle à laquelle on peut répondre
@@ -27,6 +28,7 @@ extension IslandModel {
         for line in banner.lines where !entry.lines.contains(line) { entry.lines.append(line) }
         entry.lines = Banner.kept(entry.lines)
         entry.icon = banner.icon ?? entry.icon
+        entry.badge = banner.badge ?? entry.badge
         entry.at = Date()
         if let key = banner.key {
             entry.keys.insert(key)
@@ -217,7 +219,14 @@ private struct NotifRow: View {
                     }
                 }
                 .frame(width: 28, height: 28)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(entry.badge == nil ? AnyShape(RoundedRectangle(cornerRadius: 8, style: .continuous)) : AnyShape(Circle()))
+                .overlay(alignment: .bottomTrailing) {
+                    // La photo d'une personne devant, le logo de l'app dans son coin (comme sur iPhone et Samsung).
+                    if let badge = entry.badge {
+                        Image(nsImage: badge).resizable().frame(width: 13, height: 13)
+                            .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous)).offset(x: 3, y: 3)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
                         Text(entry.conv).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)

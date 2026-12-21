@@ -55,6 +55,7 @@ extension RemoteServer {
         guard !conv.isEmpty || !lines.isEmpty else { return }
         let icon = Data(base64Encoded: message["icon"] as? String ?? "").flatMap(NSImage.init(data:))
         var banner = Banner(app: text(message["app"], 80), conv: conv, lines: lines, icon: icon)
+        banner.badge = Data(base64Encoded: message["badge"] as? String ?? "").flatMap(NSImage.init(data:))
         banner.key = (message["key"] as? String).map { String($0.prefix(300)) }
         banner.canReply = message["reply"] as? Bool ?? false
         model.show(banner: banner)

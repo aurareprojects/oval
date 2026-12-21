@@ -195,7 +195,7 @@ final class LiveCard {
         session = true;
         fresh = what != null;
         pages.clear();
-        pages.add(NOTIFS);
+        // (les notifications se lisent dans le volet d'Android, comme sur iPhone : pas de page à gauche sur le téléphone)
         if (what == null || hasMusic.getAsBoolean()) pages.add(MUSIC);
         pages.add(AGENDA);
         for (LiveRules.Kind k : Live.kinds()) pages.add(k);

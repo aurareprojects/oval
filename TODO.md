@@ -3,6 +3,11 @@
 Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 
+
+## 1.2.110 (21/12)
+- Notifications : le téléphone n'a plus de page à gauche (le volet d'Android fait l'historique, comme sur iPhone) ; l'îlot montre la notification qui arrive, Android la garde dans son volet (mise de côté 1,5 s, `takeFromPanel`) ; Mac : la photo de la personne avec le logo de l'app dans son coin ; Instagram : la personne = titre, « Instagram · compte » dessous, message en dessous.
+- Limite vue : la bannière d'Android peut encore apparaître un instant avant d'être mise de côté. Recensement app par app (Beeper, Messages, Revolut) pas fait ; geste d'ouverture des notifs sur Mac à revoir.
+
 ## 1.2.109 (21/12)
 - Fait : logo Deezer dessiné, le même sur le Mac et le téléphone (plus l'icône verte du bêta) ; page des notifications plus haute (3-4 lignes, Mac et Android) ; logos des apps sur les notifications Android.
 - À essayer sur le S25 : la page des notifications (hauteur, logos, toucher une ligne).

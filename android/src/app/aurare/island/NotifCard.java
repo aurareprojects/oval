@@ -217,8 +217,22 @@ final class NotifCard {
                 b.compress(Bitmap.CompressFormat.PNG, 100, out);
                 if (out.size() < 30_000) icon = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
             }
+            // Une photo de personne devant : le logo de l'app en petit dans son coin, comme sur Samsung et iPhone.
+            String badge = "";
+            if (sbn.getNotification().getLargeIcon() != null) {
+                try {
+                    Drawable app = ctx.getPackageManager().getApplicationIcon(sbn.getPackageName());
+                    Bitmap b = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+                    app.setBounds(0, 0, 48, 48);
+                    app.draw(new android.graphics.Canvas(b));
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    b.compress(Bitmap.CompressFormat.PNG, 100, out);
+                    if (out.size() < 20_000) badge = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+                }
+            }
             remember(sbn);
-            RemoteService.sendMac("phone_notif", new JSONObject().put("app", c.app).put("conv", c.conv).put("lines", lines).put("icon", icon)
+            RemoteService.sendMac("phone_notif", new JSONObject().put("app", c.app).put("conv", c.conv).put("lines", lines).put("icon", icon).put("badge", badge)
                     .put("key", sbn.getKey()).put("reply", replyAction(sbn) != null));
         } catch (org.json.JSONException ignored) {
         }

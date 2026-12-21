@@ -132,6 +132,7 @@ struct Banner {
     let app, conv: String
     var lines: [Line]
     let icon: NSImage?
+    var badge: NSImage?           // le logo de l'app, en petit dans le coin d'une photo de personne
     var open: () -> Void = {}
     /// Venue du téléphone : son repère là-bas, et si on peut y répondre.
     var key: String?
