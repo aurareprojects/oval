@@ -91,6 +91,7 @@ public final class ScanActivity extends Activity {
         wp.topMargin = Math.round(frame.holeBottom() + 36 * d);
         root.addView(words, wp);
         setContentView(root);
+        getWindow().getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
@@ -288,12 +289,13 @@ public final class ScanActivity extends Activity {
             if (result == null) result = read(data, stride, width, height, true);
             if (result == null) return;
             String text = result.getText();
-            if (text == null || !text.startsWith("island://")) return;
+            Uri link = pairLink(text);
+            if (link == null) return;
             done = true;
             runOnUiThread(() -> {
                 frame.found = true;
                 frame.invalidate();
-                startActivity(new Intent(this, MainActivity.class).setData(Uri.parse(text)).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                startActivity(new Intent(this, MainActivity.class).setData(link).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
                 finish();
             });
         } finally {
@@ -357,6 +359,28 @@ public final class ScanActivity extends Activity {
             request.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, comp);
             session.setRepeatingRequest(request.build(), null, work);
         } catch (Exception ignored) { }
+    }
+
+    /**
+     * Ce que le QR du Mac contient : « http://adresse:port/#pin=123456&key=… » (la page d'installation, que n'importe quel
+     * appareil photo ouvre). On en tire adresse, code et empreinte ; « island://pair?… » est accepté tel quel.
+     */
+    static Uri pairLink(String text) {
+        if (text == null) return null;
+        Uri uri = Uri.parse(text.trim());
+        if ("island".equals(uri.getScheme())) return uri.getQueryParameter("host") == null ? null : uri;
+        if (!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme())) return null;
+        String host = uri.getHost(), fragment = uri.getFragment();
+        if (host == null || fragment == null) return null;
+        String pin = null, key = null;
+        for (String part : fragment.split("&")) {
+            if (part.startsWith("pin=")) pin = part.substring(4);
+            else if (part.startsWith("key=")) key = part.substring(4);
+        }
+        if (pin == null || !pin.matches("\\d{6}")) return null;
+        Uri.Builder link = new Uri.Builder().scheme("island").authority("pair").appendQueryParameter("host", host).appendQueryParameter("pin", pin);
+        if (key != null && key.matches("[0-9a-f]{64}")) link.appendQueryParameter("key", key);
+        return link.build();
     }
 
     private void close() {

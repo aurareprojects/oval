@@ -161,6 +161,7 @@ public class MainActivity extends Activity {
         // La page passe sous les barres du téléphone : son dégradé les colore. On lui
         // donne leur hauteur pour qu'elle n'y mette rien d'important.
         Window window = getWindow();
+        window.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         window.setDecorFitsSystemWindows(false);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);

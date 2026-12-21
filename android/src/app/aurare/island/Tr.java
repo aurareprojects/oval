@@ -58,7 +58,7 @@ final class Tr {
         add("En premier", "Play next"); add("En dernier", "Play last");
         add("La télécommande de ton Mac", "Your Mac's remote"); add("Code à 6 chiffres", "6-digit code");
         add("Adresse du Mac (192.168....)", "Mac address (192.168....)"); add("Connecter", "Connect");
-        add("Connecter mon Mac", "Connect my Mac"); add("Préférences", "Preferences"); add("Téléphone", "Phone"); add("Scanne le QR code de ton Mac", "Scan your Mac's QR code"); add("La caméra ne sert qu'à lire ce code", "The camera only reads this code");
+        add("Connecter mon Mac", "Connect my Mac"); add("Saisir l'adresse à la main", "Enter the address by hand"); add("Préférences", "Preferences"); add("Téléphone", "Phone"); add("Scanne le QR code de ton Mac", "Scan your Mac's QR code"); add("La caméra ne sert qu'à lire ce code", "The camera only reads this code");
         add("Ta musique, à portée de pouce", "Your music, within thumb's reach"); add("Lecture, volume, file d'attente", "Playback, volume, queue");
         add("Tes notifications Mac", "Your Mac notifications"); add("Sur ton téléphone, en un coup d'œil", "On your phone, at a glance");
         add("Fichiers dans les deux sens", "Files both ways"); add("Partager vers le Mac en un geste", "Share to your Mac in one tap");

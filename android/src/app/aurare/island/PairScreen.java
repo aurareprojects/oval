@@ -111,6 +111,11 @@ final class PairScreen {
         scan.setBackground(rounded(0xFF8B5CF6, 18));
         scan.setOnClickListener(v -> activity.startActivity(new Intent(activity, ScanActivity.class)));
         add(box, scan, -1, dp(56), 12);
+        // Le chemin de secours : adresse et code à la main (caméra refusée, QR illisible).
+        TextView manual = label(Tr.t("Saisir l'adresse à la main"), 14, 0xFFC4B5FD);
+        manual.setPadding(dp(8), dp(12), dp(8), dp(4));
+        manual.setOnClickListener(v -> { manual.setVisibility(View.GONE); hand.setVisibility(View.VISIBLE); });
+        if (linkHost == null) add(box, manual, -2, -2, 6);
         add(box, Hints.lock(activity, Tr.t("Connexion chiffrée, uniquement sur ton Wi-Fi")), -1, -2, 14);
 
         // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
@@ -128,6 +133,7 @@ final class PairScreen {
         activity.setContentView(frame);
         // Sous les barres du téléphone : le fond monte jusqu'en haut et descend jusqu'en bas, le contenu reste entre les barres.
         android.view.Window window = activity.getWindow();
+        window.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         window.setDecorFitsSystemWindows(false);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);

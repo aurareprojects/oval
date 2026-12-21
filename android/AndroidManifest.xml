@@ -46,7 +46,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ScanActivity" android:exported="false" android:screenOrientation="portrait"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <!-- Le menu « Partager » d'Android : envoyer un fichier au Mac. -->
         <activity android:name=".SendActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"
