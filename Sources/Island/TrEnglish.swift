@@ -22,7 +22,7 @@ extension Tr {
         "Encoche dessinée": "Drawn notch",
         "Téléphones": "Phones", "Aucun téléphone connecté": "No phone connected", "En ligne": "Online", "Hors ligne": "Offline",
         "Oublier": "Forget", "Annuler": "Cancel", "Oublier « %@ » ?": "Forget “%@”?", "Il faudra le connecter de nouveau avec un code.": "You will have to connect it again with a code.",
-        "Oublier tous les téléphones": "Forget all phones", "Oublier tous les téléphones ?": "Forget all phones?", "Il faudra les connecter de nouveau avec un code.": "You will have to connect them again with a code.", "Téléphone": "Phone",
+        "Oublier tous les téléphones": "Forget all phones", "Oublier tous les téléphones ?": "Forget all phones?", "Il faudra les connecter de nouveau avec un code.": "You will have to connect them again with a code.", 
         "Expérimental": "Experimental", "Autres sources": "Other sources",
         "Ces fonctions sont en test. Elles sont éteintes tant que tu ne les allumes pas, et macOS ne te demande son autorisation qu’ici, au moment de les allumer.": "These features are in testing. They stay off until you turn them on, and macOS only asks for their permission here, when you do.",
         "Vidéos et sites (YouTube, navigateurs…)": "Videos and sites (YouTube, browsers…)",
@@ -78,8 +78,8 @@ extension Tr {
         "Montrer sur l'économiseur d'écran": "Show on the screen saver",
         // Téléphone
         "Téléphones connectés": "Connected phones", "Téléphone connecté ✓": "Phone connected ✓", "Connecter un autre téléphone": "Connect another phone",
-        "Oublier tous les téléphones ?": "Forget all phones?", "Oublier": "Forget", "Annuler": "Cancel",
-        "Il faudra les connecter de nouveau avec un code.": "You'll need to connect them again with a code.",
+        
+        
         "Valable 10 minutes, une seule fois.": "Valid for 10 minutes, one use.",
         "Le téléphone doit être sur le même réseau que le Mac.": "The phone must be on the same network as the Mac.",
         "Le Mac n'est connecté à aucun réseau.": "The Mac isn't connected to any network.",
