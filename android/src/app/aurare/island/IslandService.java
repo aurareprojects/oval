@@ -95,6 +95,11 @@ public class IslandService extends AccessibilityService {
 
     private void checkShade() { checkShade(true); }
 
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        checkShade(false);
+    }
+
     /**
      * Le volet des notifications (ou l'écran de verrouillage) est une fenêtre du système qui couvre une grande
      * partie de l'écran : l'îlot, posé au-dessus de tout, doit alors s'effacer au lieu de le recouvrir.
@@ -122,6 +127,10 @@ public class IslandService extends AccessibilityService {
         // L'écran de verrouillage est lui aussi une fenêtre du système en plein écran : là, l'îlot reste.
         if (now && getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
                 && getSystemService(android.os.PowerManager.class).isInteractive()) now = false;
+        // Une vidéo en plein écran se regarde à l'horizontale : l'îlot s'efface (il gênerait l'image), comme sur le Mac.
+        if (!now && getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                && getSystemService(android.os.PowerManager.class).isInteractive()
+                && !getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()) now = true;
         if (now == covered) return;
         covered = now;
         RemoteService.islandCovered(now);

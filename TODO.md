@@ -400,3 +400,9 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 - « Précédemment » agrandit aussi la fenêtre sur Android (206), à vérifier.
 
 - Recherche d'artiste (21/12 nuit) : les artistes (ronds) ont leur propre rangée AU-DESSUS des albums, Mac + Android 209 ; la fenêtre grandit d'une rangée quand les deux sont là. Flèche « revenir » du téléphone : pleine dès 6 dp de défilement (elle était semi-transparente en début de course). À vérifier.
+
+## Fin de soirée 21/12 : ce qui est fait / à vérifier / laissé
+- Glissé « suivant / précédent » (Mac) : les ordres à Music et Spotify partent dans le processus (NSAppleScript, ≈ 20 ms) au lieu d'un `osascript` lancé à chaque geste (≈ 200 ms mesurés) ; repli sur `osascript` si ça échoue. À vérifier : glisser sur l'îlot, le titre doit changer plus vite.
+- Vidéo plein écran sur le téléphone : l'îlot s'efface quand l'écran passe à l'horizontale (hors écran verrouillé). Une vidéo plein écran en portrait n'est pas détectée (Android ne dit pas si une app est en immersif). À vérifier avec une vidéo.
+- Laissé volontairement : découpe des gros fichiers (NotifCard, PhoneQueue, LiveCard, RemoteService, MediaPlayers) : risque de casser ce qui marche, à faire seulement avec un banc de non-régression ; sécurité point 1 (empreinte à comparer si l'adresse est tapée à la main) : le QR code reste la voie sûre, rien changé ; batterie d'une journée : à mesurer par Andy (`adb shell dumpsys batterystats --reset` le matin, `dumpsys batterystats app.aurare.island` le soir).
+- Volume de base ou expérimental : `replaceHud` (remplacer volume et luminosité du Mac) reste expérimental.

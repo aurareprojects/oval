@@ -521,7 +521,12 @@ final class MediaPlayers {
     /// Exécute un script (« playpause »…) pour Music et Spotify, puis relit l'état.
     func send(_ script: String, to player: Player) {
         queue.async { [self] in
-            if player.isRunning { _ = run("tell application id \"\(player.rawValue)\" to \(script)") }
+            if player.isRunning {
+                // Dans le processus (≈ 20 ms) plutôt qu'un osascript lancé à chaque geste (≈ 200 ms : le glissé « suivant » traînait).
+                let source = "tell application id \"\(player.rawValue)\" to \(script)"
+                var failure: NSDictionary?
+                if NSAppleScript(source: source)?.executeAndReturnError(&failure) == nil || failure != nil { _ = run(source) }
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.refresh() }
         }
     }
