@@ -29,6 +29,8 @@ final class SetupScreen {
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Step launched;          // l'étape qu'on vient d'ouvrir : si elle est faite au retour, on enchaîne
     private LinearLayout box;
+    private boolean helperAsked;
+    private boolean helper;          // on vient d'ouvrir la page « par-dessus les autres applis » (aide au guidage de l'accessibilité)
 
     SetupScreen(Activity activity, Runnable done) {
         this.activity = activity;
@@ -52,10 +54,14 @@ final class SetupScreen {
 
     /** À montrer au retour d'une page d'Android (et à l'ouverture) : met l'écran à jour, enchaîne ou se termine. */
     void refresh() {
+        TipBar.hide();
         List<Step> left = missing();
         if (left.isEmpty()) { handler.removeCallbacksAndMessages(null); done.run(); return; }
         draw(left);
-        if (launched != null && !left.contains(launched)) {      // l'étape qu'on vient de faire est passée : la suivante s'ouvre toute seule
+        if (helper && Settings.canDrawOverlays(activity)) {          // l'aide est en place : on ouvre l'accessibilité tout de suite
+            helper = false;
+            handler.postDelayed(() -> run(Step.ACCESS), 450);
+        } else if (launched != null && !left.contains(launched)) {      // l'étape qu'on vient de faire est passée : la suivante s'ouvre toute seule
             launched = null;
             handler.postDelayed(() -> run(left.get(0)), 650);
         }
@@ -189,9 +195,16 @@ final class SetupScreen {
                     else activity.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
                     break;
                 default:
-                    // Le rappel reste visible par-dessus la page d'Android, le temps de trouver Mirror.
-                    android.widget.Toast.makeText(activity, accessPath(), android.widget.Toast.LENGTH_LONG).show();
-                    handler.postDelayed(() -> android.widget.Toast.makeText(activity, accessPath(), android.widget.Toast.LENGTH_LONG).show(), 3500);
+                    // D'abord l'autorisation « par-dessus les autres applis » (une page, un interrupteur) : elle permet de garder une bulle
+                    // d'aide visible sur les réglages d'accessibilité, où Mirror ne peut pas encore surligner.
+                    if (!Settings.canDrawOverlays(activity) && !helperAsked) {
+                        helperAsked = true;
+                        helper = true;
+                        launched = null;
+                        activity.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.getPackageName())));
+                        break;
+                    }
+                    TipBar.show(activity, accessPath());
                     openAccess();
             }
         } catch (RuntimeException e) {
