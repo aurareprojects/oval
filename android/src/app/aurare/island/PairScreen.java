@@ -42,9 +42,20 @@ final class PairScreen {
         add(box, name, dp(177), dp(58), 34);
         add(box, label(Tr.t("La télécommande de ton Mac"), 16, 0xFFB4B1C2), -1, -2, 14);
 
+        Button scan = new Button(activity);
+        scan.setText(Tr.t("Scanner le QR code du Mac"));
+        scan.setAllCaps(false);
+        scan.setTextSize(17);
+        scan.setTextColor(Color.WHITE);
+        scan.setStateListAnimator(null);
+        scan.setBackground(rounded(0xFF8B5CF6, 18));
+        scan.setOnClickListener(v -> activity.startActivity(new Intent(activity, ScanActivity.class)));
+        add(box, scan, -1, dp(56), 56);
+        add(box, label(Tr.t("ou à la main"), 14, 0xFF8A8793), -1, -2, 20);
+
         host = field(Tr.t("Adresse du Mac (192.168....)"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         host.setText(linkHost != null ? linkHost : prefs.getString("host", ""));
-        add(box, host, -1, dp(56), 72);
+        add(box, host, -1, dp(56), 14);
         pin = field(Tr.t("Code à 6 chiffres"), InputType.TYPE_CLASS_NUMBER);
         if (linkPin != null) pin.setText(linkPin);
         add(box, pin, -1, dp(56), 14);
@@ -54,7 +65,7 @@ final class PairScreen {
         connect.setTextSize(17);
         connect.setTextColor(Color.WHITE);
         connect.setStateListAnimator(null);
-        connect.setBackground(rounded(0xFF8B5CF6, 18));
+        connect.setBackground(rounded(0x17FFFFFF, 18));
         connect.setOnClickListener(v -> pair(connect));
         add(box, connect, -1, dp(56), 14);
         add(box, label(Tr.t("Sur le Mac : Préférences → Téléphone"), 14, 0xFF8A8793), -1, -2, 24);

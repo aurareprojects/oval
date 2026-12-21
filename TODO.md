@@ -420,3 +420,7 @@ Mac : MediaPlayers (602 → 483, micro et source du système en extensions), Isl
 - Micro : la pause revenait 2-3 s trop tard à cause de mon regroupement des événements (1 s + 0,3 s) ; le premier événement d'une rafale est maintenant traité tout de suite (puis au plus une lecture toutes les 0,5 s). À vérifier : ouvrir le micro, la musique doit baisser presque aussitôt.
 - Raccourci de recherche (Réglages › Général › Raccourcis) : fait, `Sources/Island/Shortcut.swift`. Essayé : l'îlot s'ouvre sur « À suivre » (`--args --search`) ; le raccourci lui-même (touche pressée) n'a pas pu être simulé ici, et le curseur dans le champ n'est pas vérifié à l'œil. À essayer : choisir un raccourci, taper, chercher.
 - Audit complet : demandé à 16 h, fait (docs/AUDIT-21-12.md).
+
+## 21/12 soir — Scanner le QR code dans l'appli Android
+- Fait : bouton « Scanner le QR code du Mac » sur l'écran de connexion (`ScanActivity`, Camera2 + ZXing core 3.5.3 dans `android/lib/`, sha1 vérifié) ; le QR `island://…` rouvre l'écran rempli. Permission caméra, seulement pendant le scan.
+- À vérifier : sur l'Oppo (écran verrouillé pendant mes essais, non testé à l'écran) et le S25 : permission caméra, aperçu droit, lecture du QR de Préférences → Téléphone.

@@ -58,6 +58,8 @@ final class Tr {
         add("En premier", "Play next"); add("En dernier", "Play last");
         add("La télécommande de ton Mac", "Your Mac's remote"); add("Code à 6 chiffres", "6-digit code");
         add("Adresse du Mac (192.168....)", "Mac address (192.168....)"); add("Connecter", "Connect");
+        add("Scanner le QR code du Mac", "Scan the Mac's QR code"); add("ou à la main", "or by hand");
+        add("Vise le QR code de la fenêtre « Téléphone » du Mac", "Point at the QR code in the Mac's Phone window");
         add("Mirror, la télécommande de ton Mac", "Mirror, your Mac's remote");
         add("Continuer", "Continue");
         add("Pour parler à ton Mac, Android va te demander deux autorisations : le réseau local (c'est le Wi-Fi de la maison) et les notifications (celle qui garde le lien ouvert).\n\nMirror ne lit ni tes messages, ni tes photos, ni ton écran. Les fonctions qui en ont besoin sont dans Réglages › Expérimental, éteintes tant que tu ne les allumes pas.",
