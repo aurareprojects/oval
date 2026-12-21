@@ -267,7 +267,6 @@ abstract class IslandBase {
 
     AgendaView agenda;
     org.json.JSONArray lastAgenda;
-    NotifsView notifs;
 
     // --- Les petites vues ---------------------------------------------------------------
 

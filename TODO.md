@@ -22,6 +22,9 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 4. **Gros nettoyage du code**, une fois 2 et 3 faits : découpage (fichiers > 400 lignes : `PhoneWatch`, `NotifCard`, `MainActivity`, `PhoneQueue`…), doublons Mac / Android, code mort (`NotifsView`, `LiveCard.NOTIFS`, `Island.allowed`…), **sécurité** (les huit points de `docs/SECURITE.md` ; relire `Certificate.swift` et la mise à jour du Mac, non lus), **batterie** (mesurer une journée sur batterie, `dumpsys batterystats`, réveils inutiles : `Live.start` / `MicWatch` tournent même éteints), **permissions** (`docs/PERMISSIONS.md`), **RAM**, légèreté. Preuves : `parity/run.sh` (émulateur), tests, mesures chiffrées avant / après.
 5. **Ensuite** : autres plateformes (Spotify en entier, Tidal, YouTube Music), préparation Google Play (compte, déclarations, vérification des développeurs : dates à confirmer), post Reddit.
 
+### Idée d'Andy (21/12, à faire après le ménage)
+- **Recherche d'artistes** (Deezer, Apple Music) : en plus des morceaux et albums, une rangée d'**artistes en ronds** (comme Apple Music), façon liste d'albums ; un toucher lance **une station liée à l'artiste**. Mac et Android, même animation.
+
 ### Restes et bugs notés le 21/12 (à reprendre avec le chantier ci-dessus)
 - **Placeholder violet** : quand rien n'a encore joué (première ouverture seulement ; ensuite on garde le dernier morceau joué), barres et pochette **violettes** (pas orange). Fait dans la page de réglages du téléphone (`#8b5cf6`) ; **reste** : pilule native Android (`BarsView`, `IslandBase`) et îlot du Mac (`Parts`, `ExpandedContent`).
 - **Pochette vide** dans l'îlot du téléphone alors qu'une musique joue : cause non cherchée.

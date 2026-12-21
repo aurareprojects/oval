@@ -136,8 +136,7 @@ abstract class IslandViews extends IslandVolume {
         queueBox.addView(upNext.view, new LinearLayout.LayoutParams(-1, upNext.heightPx()));
         agenda = new AgendaView(ctx);
         if (lastAgenda != null) agenda.set(lastAgenda);
-        notifs = new NotifsView(ctx);
-        notifs.opened = agenda.opened = () -> setExpanded(false);
+        agenda.opened = () -> setExpanded(false);
         drop = new DropZone(ctx, island, box);
         queueBox.setAlpha(0);
         queueBox.setVisibility(View.INVISIBLE);
@@ -343,7 +342,7 @@ abstract class IslandViews extends IslandVolume {
                 return true;
             }
         });
-        card = new LiveCard(ctx, island, box, notifs.view, notifs, agenda.view, notifs::refresh, () -> last != null && !last.live && !last.file && !last.title.isEmpty(), () -> setExpanded(false), () -> { if (shown) setOpen(open); });
+        card = new LiveCard(ctx, island, box, agenda.view, () -> last != null && !last.live && !last.file && !last.title.isEmpty(), () -> setExpanded(false), () -> { if (shown) setOpen(open); });
         if (lastQueue != null) upNext.queue(lastQueue);
         setOpen(0);
     }

@@ -37,10 +37,10 @@ final class LiveCard {
     private final FrameLayout island;
     private final LinearLayout music;                  // la page du lecteur : la boîte de l'îlot
     private final java.util.function.BooleanSupplier hasMusic;
-    private final Runnable close, moved, refreshNotifs;
+    private final Runnable close, moved;
     private final Dots dots;
-    private final FrameLayout left, right;          // les notifications et l'agenda, chacun dans sa page
-    private static final Object MUSIC = "musique", NOTIFS = "notifications", AGENDA = "agenda";
+    private final FrameLayout right;                // l'agenda, dans sa page
+    private static final Object MUSIC = "musique", AGENDA = "agenda";
     private final float d;
 
     /** Une page d'aperçu : ce qu'on voit pour un minuteur, un trajet, la torche… */
@@ -108,7 +108,7 @@ final class LiveCard {
     private static final int ViewGroupWrap = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
     private final Map<LiveRules.Kind, Page> made = new HashMap<>();
-    private final List<Object> pages = new ArrayList<>();           // MUSIC, NOTIFS, AGENDA, ou une activité
+    private final List<Object> pages = new ArrayList<>();           // MUSIC, AGENDA, ou une activité
     private boolean session;                // l'îlot est ouvert : le bandeau existe
     private boolean fresh;                  // ouvert par `show` : `open` ne remet pas la page de départ
     private int own;                        // la hauteur du lecteur
@@ -120,12 +120,9 @@ final class LiveCard {
     private final List<Object> dying = new ArrayList<>();   // pages d'activités finies, qui s'effacent pendant qu'on revient au lecteur
     private float growH = -1;               // pendant qu'une page change de hauteur toute seule (le bouton change, un texte passe à deux lignes)
 
-    private final NotifsView notifsView;
-
-    LiveCard(Context ctx, FrameLayout island, LinearLayout music, View notifs, NotifsView notifsList, View agenda, Runnable refreshNotifs,
+    LiveCard(Context ctx, FrameLayout island, LinearLayout music, View agenda,
              java.util.function.BooleanSupplier hasMusic, Runnable close, Runnable moved) {
         this.ctx = ctx;
-        this.refreshNotifs = refreshNotifs;
         this.island = island;
         this.music = music;
         this.hasMusic = hasMusic;
@@ -133,15 +130,13 @@ final class LiveCard {
         this.moved = moved;
         d = ctx.getResources().getDisplayMetrics().density;
         topPadNow = dp(44);
-        left = side(notifs, Tokens.FIELD_GAP + 16);
-        notifsView = notifsList;
         right = side(agenda, 0);
         dots = new Dots(ctx);
         dots.setVisibility(View.INVISIBLE);
         island.addView(dots, new FrameLayout.LayoutParams(-1, dp(12), Gravity.TOP));
     }
 
-    /** Les notifications ou l'agenda : leur vue, posée dans une page de la largeur de l'îlot. */
+    /** L'agenda : sa vue, posée dans une page de la largeur de l'îlot. */
     private FrameLayout side(View content, float side) {
         FrameLayout page = new FrameLayout(ctx);
         page.addView(content, new FrameLayout.LayoutParams(-1, -1));
@@ -203,7 +198,6 @@ final class LiveCard {
         at = Math.max(pages.indexOf(what == null ? MUSIC : what.kind), 0);
         pos = at;
         growH = -1;
-        if (what == null) refreshNotifs.run();
         for (Object k : pages) if (k instanceof LiveRules.Kind) drawPage(page((LiveRules.Kind) k), true);
         sync();
     }
@@ -219,7 +213,6 @@ final class LiveCard {
         pages.clear();
         music.setTranslationX(0);
         music.setVisibility(View.VISIBLE);
-        left.setVisibility(View.INVISIBLE);
         right.setVisibility(View.INVISIBLE);
         dots.setVisibility(View.INVISIBLE);
     }
@@ -304,7 +297,6 @@ final class LiveCard {
 
     void begin(int w) {
         if (slide != null) slide.cancel();
-        refreshNotifs.run();
         width = Math.max(w, 1);
         base = pos;
     }
@@ -350,14 +342,7 @@ final class LiveCard {
 
     private int topPadNow;          // le haut des pages au dernier tracé
 
-    /** Les notifications : plus hautes que le lecteur, pour montrer 3 ou 4 lignes (Mac : pareil). */
-    private int notifsHeight(int m) {
-        int want = notifsView == null ? 0 : notifsView.wantedPx(Math.max(width, dp(200)) - 2 * ((Integer) left.getTag()));
-        return want == 0 ? m : Math.max(m, topPadNow - dp(4) + want + bottomPad());
-    }
-
     private int heightOf(int i, int m) {
-        if (i >= 0 && i < pages.size() && pages.get(i) == NOTIFS) return notifsHeight(m);
         LiveRules.Kind k = kindAt(i);
         if (k == null) return m;
         Page p = page(k);
@@ -374,12 +359,11 @@ final class LiveCard {
     void layout(int w, int h, int topPad, float alpha, float scale) {
         width = Math.max(w, 1);
         topPadNow = topPad;
-        for (FrameLayout page : new FrameLayout[]{left, right}) {
+        for (FrameLayout page : new FrameLayout[]{right}) {
             int side = (Integer) page.getTag();
             page.setPadding(side, topPad - dp(4), side, bottomPad());
             android.view.ViewGroup.LayoutParams lp = page.getLayoutParams();
-            int tall = page == left ? notifsHeight(own) : own;
-            if (lp.width != w || lp.height != tall) { lp.width = w; lp.height = tall; page.setLayoutParams(lp); }
+            if (lp.width != w || lp.height != own) { lp.width = w; lp.height = own; page.setLayoutParams(lp); }
             page.setAlpha(alpha);
             page.setPivotY(0);
             stretch(page, 1);
@@ -420,14 +404,10 @@ final class LiveCard {
         int m = pages.indexOf(MUSIC);
         if (m >= 0) { music.setTranslationX((m - pos) * width); music.setVisibility(Math.abs(m - pos) < 1 ? View.VISIBLE : View.INVISIBLE); }
         else music.setVisibility(View.INVISIBLE);
-        int n = pages.indexOf(NOTIFS), a = pages.indexOf(AGENDA);
-        left.setTranslationX((n - pos) * width);
-        left.setVisibility(n >= 0 && Math.abs(n - pos) < 1 ? View.VISIBLE : View.INVISIBLE);
+        int a = pages.indexOf(AGENDA);
         right.setTranslationX((a - pos) * width);
         right.setVisibility(a >= 0 && Math.abs(a - pos) < 1 ? View.VISIBLE : View.INVISIBLE);
-        boolean[] bell = new boolean[pages.size()];
-        for (int i = 0; i < bell.length; i++) bell[i] = pages.get(i) == NOTIFS;
-        dots.set(bell, pos);
+        dots.set(new boolean[pages.size()], pos);
         dots.setVisibility(paging() ? View.VISIBLE : View.INVISIBLE);
     }
 
