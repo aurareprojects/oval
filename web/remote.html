@@ -90,7 +90,7 @@
     <button data-tab="notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6H6zM10.500 20h3"/></svg><span>Notifications</span></button>
     <button data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><span>Calendrier</span></button>
     <button data-tab="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M10.500 17.500h3"/></svg><span>Appareils</span></button>
-    <button data-tab="experimental" data-full><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.500L5 19a1.500 1.500 0 0 0 1.300 2.200h11.400A1.500 1.500 0 0 0 19 19l-5-9.500V3"/></svg><span>Expérimental</span></button>
+    <button data-tab="experimental"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.500L5 19a1.500 1.500 0 0 0 1.300 2.200h11.400A1.500 1.500 0 0 0 19 19l-5-9.500V3"/></svg><span>Expérimental</span></button>
     <button data-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.800v.2"/></svg><span>À propos</span></button>
   </nav>
   <!-- Les mêmes sept pages, dans le même ordre, que sur le Mac (SettingsWindow.swift). -->
@@ -111,18 +111,12 @@
   <div data-page="sound" hidden>
     <h3>Musique sur l'ordinateur</h3>
     <div class="group">
-    <button class="line pref" data-pref="oneAtATime"><span>Une seule musique à la fois</span><i class="sw"><u></u></i></button>
     <button class="line pref" data-pref="autoResume"><span>Reprendre la musique après une vidéo</span><i class="sw"><u></u></i></button>
-    <button class="line pref" data-pref="pauseOnMic"><span>Pause quand le micro s'ouvre</span><i class="sw"><u></u></i></button>
     </div>
     <p class="hint">Ce sont les réglages de ton ordinateur : ils changent là-bas aussi.</p>
   </div>
   <div data-page="notifications" hidden>
-    <h3>Sur l'ordinateur</h3>
-    <div class="group">
-    <button class="line pref" data-pref="notifications"><span>Notifications dans l'îlot</span><i class="sw"><u></u></i></button>
-    <button class="line pref" data-pref="closeBanners"><span>Fermer la bannière de macOS</span><i class="sw"><u></u></i></button>
-    </div>
+    <p class="hint">Les notifications dans l'îlot (sur l'ordinateur et sur le téléphone) s'allument dans Expérimental.</p>
   </div>
   <div data-page="calendar" hidden>
     <h3>Calendrier de l'ordinateur</h3>
@@ -146,21 +140,32 @@
     </div>
   </div>
   <div data-page="experimental" hidden>
+    <h3>Sur l'ordinateur</h3>
+    <div class="group">
+    <button class="line pref" data-pref="otherSources"><span>Vidéos et sites (YouTube, navigateurs…)</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="notifications"><span>Notifications dans l'îlot</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="closeBanners"><span>Fermer la bannière de macOS</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="calendar"><span>Calendrier</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="oneAtATime"><span>Une seule musique à la fois</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="pauseOnMic"><span>Pause quand le micro s'ouvre</span><i class="sw"><u></u></i></button>
+    <button class="line pref" data-pref="replaceHud"><span>Remplacer volume et luminosité du Mac</span><i class="sw"><u></u></i></button>
+    </div>
+    <p class="hint">Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. macOS demande son autorisation sur l'ordinateur, à ce moment-là.</p>
     <p class="hint" data-app>Ces fonctions sont en test. Elles sont éteintes tant que tu ne les allumes pas, et Android ne te demande leur autorisation qu'ici, au moment de les allumer.</p>
-    <h3 data-app>Ce que lit Mirror sur le téléphone</h3>
-    <div class="group" data-app>
+    <h3 data-app data-full>Ce que lit Mirror sur le téléphone</h3>
+    <div class="group" data-app data-full>
       <button class="line" id="notifIslandRow"><span>Notifications dans l'îlot</span><em id="notifIslandState"></em></button>
       <button class="line" id="liveRow"><span>Appel, minuteur, torche, trajet…</span><em id="liveState"></em></button>
       <button class="line" id="mediaRow"><span>Vidéos, vocaux et autres apps</span><em id="mediaState"></em></button>
     </div>
-    <p class="hint" data-app>Demandent l'accès aux notifications d'Android : Mirror lit alors les notifications pour les montrer dans l'îlot. Rien n'est enregistré ni envoyé, hors ce qui part vers ton Mac.</p>
-    <h3 data-app>Îlot sur le téléphone</h3>
-    <div class="group" data-app>
+    <p class="hint" data-app data-full>Demandent l'accès aux notifications d'Android : Mirror lit alors les notifications pour les montrer dans l'îlot. Rien n'est enregistré ni envoyé, hors ce qui part vers ton Mac.</p>
+    <h3 data-app data-full>Îlot sur le téléphone</h3>
+    <div class="group" data-app data-full>
       <button class="line" id="accessRow"><span>Îlot au-dessus de la barre d'état</span><em id="accessState"></em></button>
       <button class="line" id="overlayRow"><span>Îlot par-dessus les applis</span><em id="overlayState"></em></button>
       <button class="line" id="notifTest"><span>M'envoyer une notif test</span><em>›</em></button>
     </div>
-    <p class="hint" data-app>Le service d'accessibilité sert uniquement à poser l'îlot au-dessus de la barre d'état et à prendre les touches de volume. Il ne lit pas ton écran.</p>
+    <p class="hint" data-app data-full>Le service d'accessibilité sert uniquement à poser l'îlot au-dessus de la barre d'état et à prendre les touches de volume. Il ne lit pas ton écran.</p>
     <h3 data-app>Position de l'îlot</h3>
     <div class="group" data-app>
       <div class="line"><span>Monter / descendre</span><span class="nudge"><button data-nudge="y" data-delta="-1" aria-label="Plus haut">−</button><em id="nudgeY"></em><button data-nudge="y" data-delta="1" aria-label="Plus bas">+</button></span></div>
@@ -170,7 +175,7 @@
       <button class="line" id="nudgeReset"><span>Remettre par défaut</span></button>
     </div>
     <p class="hint" data-app>Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.</p>
-    <h3 data-app>Samsung</h3>
+    <h3 data-app data-full>Samsung</h3>
     <div class="group" data-app id="replaceBox">
       <button class="line" id="replaceRow"><span>Remplacer l'affichage d'Android</span><em id="replaceState"></em></button>
     </div>

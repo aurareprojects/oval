@@ -325,6 +325,11 @@ final class IslandModel: ObservableObject {
     @Published var devicesOpen = false
     /// Le nom de ce Mac (« MacBook Pro d'Andy »), montré à côté de la qualité.
     static let deviceName: String? = Host.current().localizedName
+    /// Les apps de musique suivies de base (les autres sources sont expérimentales).
+    static func isMusicApp(_ bundle: String) -> Bool {
+        Player(rawValue: bundle) != nil || bundle.hasPrefix("phone:")
+            || ["com.deezer.deezer-desktop", "com.tidal.desktop", "com.amazon.music", "com.soundcloud.soundcloud"].contains(bundle)
+    }
     /// Un navigateur : son logo ne dit rien de ce qui joue (Instagram dans Dia…), on ne l'affiche pas.
     static func isBrowser(_ bundle: String) -> Bool {
         PagePause.browsers.contains(bundle) || ["org.mozilla.firefox", "com.brave.Browser", "com.microsoft.edgemac", "company.thebrowser.Browser", "com.operasoftware.Opera"].contains(bundle)

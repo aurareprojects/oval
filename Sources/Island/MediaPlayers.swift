@@ -249,6 +249,8 @@ final class MediaPlayers {
                 }
                 // Un site qu'on ne sait pas nommer dans un navigateur (Instagram…) : on ne le montre pas, la musique d'avant reste (Andy, 18/12).
                 if let t = track, IslandModel.isBrowser(t.bundleID), t.platform == nil { track = musicApps() }
+                // Socle : seulement les apps de musique ; vidéos et sites sont expérimentaux (Réglages › Expérimental).
+                if let t = track, !Settings.shared.otherSources, !IslandModel.isMusicApp(t.bundleID) { track = musicApps() }
             } else {
                 // Le système ne dit rien.
                 track = musicApps()

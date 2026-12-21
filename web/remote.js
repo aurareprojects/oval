@@ -1192,6 +1192,10 @@ connect();
 // --- Langue : Automatique (celle du téléphone), Français ou English ----------------------------
 // Les textes de la page sont écrits en français ; en anglais, chaque texte connu est remplacé (et remis si on revient au français).
 const EN = {
+  "Les notifications dans l'îlot (sur l'ordinateur et sur le téléphone) s'allument dans Expérimental.": "Notifications in the island (on the computer and on the phone) are turned on in Experimental.",
+  "Vidéos et sites (YouTube, navigateurs…)": "Videos and sites (YouTube, browsers…)",
+  "Remplacer volume et luminosité du Mac": "Replace the Mac's volume and brightness",
+  "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. macOS demande son autorisation sur l'ordinateur, à ce moment-là.": "These are your computer's settings: they change there too. macOS asks for its permission on the computer, at that moment.",
   "À activer ›": "Turn on ›", "Activé ›": "On ›", "Autorisé ›": "Allowed ›", "Autorisée ›": "Allowed ›", "Autorisées ›": "Allowed ›",
   "Refusé ›": "Denied ›", "Refusées ›": "Denied ›",
   "Expérimental": "Experimental",

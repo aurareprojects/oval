@@ -44,7 +44,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 }
 
-// Les mêmes sept pages, dans le même ordre, que sur Android (web/remote.html).
+// Les mêmes huit pages, dans le même ordre, que sur Android (web/remote.html).
 struct Page: Identifiable {
     let id, title, symbol: String
 }
@@ -56,6 +56,7 @@ private let pages = [
     Page(id: "notifications", title: "Notifications", symbol: "bell"),
     Page(id: "calendar", title: "Calendrier", symbol: "calendar"),
     Page(id: "phone", title: "Appareils", symbol: "iphone"),
+    Page(id: "experimental", title: "Expérimental", symbol: "testtube.2"),
     Page(id: "about", title: "À propos", symbol: "info.circle"),
 ]
 
@@ -112,11 +113,8 @@ struct SettingsView: View {
                         PlayingPage(settings: settings)
                         Card(title: "Deezer") { SwitchRow("Deezer : file d’attente et ajout", isOn: $settings.deezerLink, first: true) }
                     case "sound":
-                        Note(text: "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.")
                         Card(title: "Musique") {
-                            SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime, first: true)
-                            SwitchRow("Reprendre la musique après une vidéo", isOn: $settings.autoResume)
-                            SwitchRow("Pause quand le micro s'ouvre", isOn: $settings.pauseOnMic)
+                            SwitchRow("Reprendre la musique après une vidéo", isOn: $settings.autoResume, first: true)
                         }
                         SoundPage(settings: settings)
                         QualityPage(settings: settings)
@@ -126,6 +124,7 @@ struct SettingsView: View {
                         DisplayPage(settings: settings)
                         FocusPage(settings: settings)
                     case "calendar": CalendarPage(settings: settings)
+                    case "experimental": ExperimentalPage(settings: settings)
                     case "phone": PhonePage(settings: settings)
                     case "about": AboutPage()
                     default:

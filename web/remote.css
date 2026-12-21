@@ -57,6 +57,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 #settings header { display: flex; align-items: center; }
 #closeSettings { width: 40px; height: 40px; font-size: 34px; line-height: 1; margin-left: -8px; }
 body.app #settings header { display: none; }
+#liveSlot { position: sticky; top: calc(var(--bar-top, env(safe-area-inset-top, 0px)) + 4px); z-index: 4; }
 #settings .logo { display: flex; justify-content: center; margin: 18px 0 2px; }
 #settings .logo img { width: 128px; }
 /* La pilule fermée de l'îlot, avec ses mesures (cover 20 ou 22 × 13, barres de 2,5 sur 14), agrandie 1,3 fois. */

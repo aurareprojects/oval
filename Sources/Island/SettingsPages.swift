@@ -75,11 +75,6 @@ struct BatteryPage: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
-        Note(text: "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.")
-        Card {
-            SwitchRow("Notifications dans l'îlot", isOn: $settings.notifications, symbol: "bell.fill", first: true)
-            SwitchRow("Fermer la bannière de macOS", isOn: $settings.closeBanners)
-        }
         Card(title: "Batterie") {
             SwitchRow("Batterie", isOn: $settings.battery, symbol: "bolt.fill", first: true)
             SliderRow(title: "Durée", value: $settings.batteryDuration, range: 1...7, step: 0.5)
@@ -139,7 +134,6 @@ struct HudAccess: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
-        Note(text: "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.")
         Card {
             SwitchRow("Remplacer les barres de macOS", isOn: Binding(get: { settings.replaceHud }, set: {
                 settings.replaceHud = $0
@@ -166,7 +160,6 @@ struct DisplayPage: View {
             SwitchRow("Cacher le texte", isOn: $settings.brightnessHideLabel)
             TileRow(speedTiles, $settings.brightnessSpeed)
         }
-        HudAccess(settings: settings)
     }
 }
 
@@ -184,7 +177,6 @@ struct SoundPage: View {
             TileRow([Tile(id: "symbol", title: "Haut-parleur", symbol: "speaker.wave.2.fill"),
                      Tile(id: "device", title: "Appareil", symbol: "airpodspro")], $settings.soundIcon)
         }
-        HudAccess(settings: settings)
     }
 }
 
@@ -280,12 +272,8 @@ struct CalendarPage: View {
     private var agenda: Agenda? { (NSApp.delegate as? AppDelegate)?.model?.agenda }
 
     var body: some View {
-        Note(text: "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.")
+        if !settings.calendar { Note(text: "Le calendrier est éteint : allume-le dans Expérimental.") }
         Card {
-            SwitchRow("Calendrier", isOn: Binding(get: { settings.calendar }, set: {
-                settings.calendar = $0
-                if $0 { agenda?.enable() } else { agenda?.schedule() }
-            }), symbol: "calendar.badge.clock", first: true)
             Note(text: "Dans l’îlot ouvert, glisse à deux doigts vers la gauche pour l’agenda (et vers la droite pour les notifications) ; au bout, ça rebondit.")
             SliderRow(title: "Prévenir avant l'évènement", value: Binding(get: { settings.calendarLead }, set: {
                 settings.calendarLead = $0

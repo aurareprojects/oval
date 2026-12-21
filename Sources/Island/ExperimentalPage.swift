@@ -1,0 +1,33 @@
+import AppKit
+import SwiftUI
+
+/// Tout ce qui est « expérimental » sur le Mac (docs/DECOUPAGE.md) au même endroit, comme sur le téléphone :
+/// éteint au départ, et macOS ne demande son autorisation qu'au moment où l'on allume la ligne.
+struct ExperimentalPage: View {
+    @ObservedObject var settings: Settings
+
+    private var agenda: Agenda? { (NSApp.delegate as? AppDelegate)?.model?.agenda }
+
+    var body: some View {
+        Note(text: "Ces fonctions sont en test. Elles sont éteintes tant que tu ne les allumes pas, et macOS ne te demande son autorisation qu’ici, au moment de les allumer.")
+        Card(title: "Autres sources") {
+            SwitchRow("Vidéos et sites (YouTube, navigateurs…)", isOn: $settings.otherSources, first: true)
+        }
+        Note(text: "De base, l’îlot ne montre que les apps de musique (Music, Spotify, Deezer…). Allumé, il montre aussi ce qui joue dans un navigateur.")
+        Card(title: "Notifications") {
+            SwitchRow("Notifications dans l'îlot", isOn: $settings.notifications, symbol: "bell.fill", first: true)
+            SwitchRow("Fermer la bannière de macOS", isOn: $settings.closeBanners)
+        }
+        Card(title: "Calendrier") {
+            SwitchRow("Calendrier", isOn: Binding(get: { settings.calendar }, set: {
+                settings.calendar = $0
+                if $0 { agenda?.enable() } else { agenda?.schedule() }
+            }), symbol: "calendar.badge.clock", first: true)
+        }
+        Card(title: "Musique") {
+            SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime, first: true)
+            SwitchRow("Pause quand le micro s'ouvre", isOn: $settings.pauseOnMic)
+        }
+        HudAccess(settings: settings)
+    }
+}

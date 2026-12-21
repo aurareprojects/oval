@@ -203,7 +203,7 @@ extension RemoteServer {
 // Les quelques réglages du Mac qu'on peut changer depuis les réglages du téléphone, et eux seuls.
 extension RemoteServer {
     private static let phonePrefs: [String: ReferenceWritableKeyPath<Settings, Bool>] = [
-        "oneAtATime": \.oneAtATime, "autoResume": \.autoResume, "pauseOnMic": \.pauseOnMic,
+        "oneAtATime": \.oneAtATime, "otherSources": \.otherSources, "calendar": \.calendar, "replaceHud": \.replaceHud, "autoResume": \.autoResume, "pauseOnMic": \.pauseOnMic,
         "notifications": \.notifications, "closeBanners": \.closeBanners,
         "calendarSound": \.calendarSound, "hourlyChime": \.hourlyChime, "calendarColor": \.calendarColor,
     ]
