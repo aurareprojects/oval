@@ -1,0 +1,78 @@
+<!-- Maquettes de l'écran d'accueil Android (3 variantes de 360 × 720, rendues en double taille). -->
+<!doctype html><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 800px; background: #1b1b1f; font: 14px/1.35 Inter, -apple-system, Roboto, sans-serif; color: #fff; }
+  body { display: flex; gap: 30px; padding: 30px; }
+  figure { width: 360px; } figcaption { margin-top: 12px; font-size: 13px; color: #ffffffb0; text-align: center; }
+  .p { position: relative; width: 360px; height: 720px; border-radius: 30px; overflow: hidden; background: #08080a url(halo.png) top/100% auto no-repeat; box-shadow: 0 0 0 2px #2c2c33; padding: 64px 26px 28px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .clock { position: absolute; top: 14px; left: 24px; font-size: 13px; font-weight: 600; }
+  .wm { height: 30px; margin-top: 4px; }
+  .isl { background: #050507; border-radius: 22px; height: 44px; width: 190px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 6px; box-shadow: 0 8px 30px #0008, 0 0 0 1px #ffffff12; }
+  .isl .art { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg,#a78bfa,#4c1d95); }
+  .isl .bars { display: flex; gap: 3px; align-items: end; height: 16px; } .isl .bars i { width: 3px; border-radius: 2px; background: #fff; } 
+  .isl .t { flex: 1; text-align: left; margin-left: 9px; font-size: 11px; font-weight: 600; line-height: 1.2; } .isl .t span { display: block; font-weight: 400; color: #ffffff80; font-size: 10px; }
+  h1 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+  .sub { color: #b4b1c2; font-size: 14.5px; margin-top: 8px; }
+  .btn { background: #8b5cf6; border-radius: 18px; height: 54px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: 600; box-shadow: 0 10px 30px #8b5cf655; }
+  .trust { display: flex; align-items: center; justify-content: center; gap: 7px; color: #8a8793; font-size: 12.5px; margin-top: 14px; }
+  .lock { width: 11px; height: 9px; border-radius: 2px; background: #8a8793; position: relative; } .lock:before { content:""; position:absolute; left:2px; top:-5px; width:7px; height:7px; border:1.6px solid #8a8793; border-bottom:0; border-radius:4px 4px 0 0; }
+  .grow { flex: 1; }
+  /* A : 3 étapes */
+  .steps { width: 100%; margin-top: 30px; display: grid; gap: 10px; text-align: left; }
+  .step { display: flex; gap: 13px; align-items: center; background: #ffffff0d; border: 1px solid #ffffff12; border-radius: 16px; padding: 12px 14px; }
+  .step b { width: 26px; height: 26px; border-radius: 50%; background: #8b5cf633; color: #c4b5fd; font-size: 13px; display: grid; place-items: center; flex: none; }
+  .step div { font-size: 13.5px; color: #e8e6f0; } .step small { display: block; color: #8a8793; font-size: 12px; }
+  /* B : ce que ça fait */
+  .feat { width: 100%; margin-top: 26px; display: grid; gap: 10px; text-align: left; }
+  .f { display: flex; gap: 14px; align-items: center; padding: 6px 4px; } .f i { width: 38px; height: 38px; border-radius: 12px; background: #ffffff10; display: grid; place-items: center; font-style: normal; font-size: 18px; flex: none; }
+  .f div { font-size: 14px; font-weight: 600; } .f small { display: block; font-weight: 400; color: #8a8793; font-size: 12.5px; }
+  /* C : viseur */
+  .view { position: relative; width: 210px; height: 210px; margin-top: 36px; border-radius: 28px; background: #ffffff08; }
+  .view s { position: absolute; width: 38px; height: 38px; border: 3.5px solid #a78bfa; } 
+  .view .a { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 24px 0 0 0; } .view .b { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 24px 0 0; }
+  .view .c { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 24px; } .view .d { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 24px 0; }
+  .qr { position: absolute; inset: 40px; background:
+    conic-gradient(from 90deg at 3px 3px, #0000 90deg, #ffffff30 0) 0 0/14px 14px; border-radius: 6px; opacity: .8; }
+  .qr:after { content:""; position:absolute; left:-8px; right:-8px; top:50%; height:2px; background: linear-gradient(90deg,#0000,#a78bfa,#0000); box-shadow: 0 0 14px #a78bfa; }
+  .mac { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 52px; height: 38px; border: 3px solid #fff; border-radius: 6px; background:#08080a; } .mac:after { content:""; position:absolute; left:-9px; right:-9px; bottom:-9px; height:3px; background:#fff; border-radius: 2px; }
+  .or { color:#8a8793; font-size: 12.5px; margin-top: 14px; }
+</style>
+
+<figure><div class="p"><div class="clock">16:29</div>
+  <img class="wm" src="wordmark.png">
+  <h1 style="margin-top:22px">Ton Mac,<br>dans ta poche</h1>
+  <div class="sub">Musique, notifications et fichiers,<br>depuis ton téléphone.</div>
+  <div class="steps">
+    <div class="step"><b>1</b><div>Sur le Mac, ouvre Mirror<small>Préférences › Téléphone</small></div></div>
+    <div class="step"><b>2</b><div>Appuie sur « Connecter mon Mac »<small>et vise le QR code</small></div></div>
+    <div class="step"><b>3</b><div>C'est tout<small>Même Wi-Fi, c'est tout</small></div></div>
+  </div>
+  <div class="grow"></div>
+  <div class="btn">Connecter mon Mac</div>
+  <div class="trust"><span class="lock"></span>Reste chez toi : Wi-Fi local, sans compte</div>
+</div><figcaption>A — trois étapes claires</figcaption></figure>
+
+<figure><div class="p"><div class="clock">16:29</div>
+  <div class="isl" style="margin-top:6px"><div class="art"></div><div class="t">Nightcall<span>Kavinsky</span></div><div class="bars"><i style="height:8px"></i><i style="height:15px"></i><i style="height:10px"></i></div></div>
+  <img class="wm" src="wordmark.png" style="margin-top:34px">
+  <div class="sub" style="margin-top:10px">La télécommande de ton Mac</div>
+  <div class="feat">
+    <div class="f"><i>♪</i><div>Ta musique, à portée de pouce<small>Lecture, volume, file d'attente</small></div></div>
+    <div class="f"><i>◔</i><div>Tes notifications Mac<small>Sur ton téléphone, en un coup d'œil</small></div></div>
+    <div class="f"><i>⇄</i><div>Fichiers dans les deux sens<small>Partager vers le Mac en un geste</small></div></div>
+  </div>
+  <div class="grow"></div>
+  <div class="btn">Connecter mon Mac</div>
+  <div class="trust"><span class="lock"></span>Connexion chiffrée, uniquement sur ton Wi-Fi</div>
+</div><figcaption>B — ce que ça fait</figcaption></figure>
+
+<figure><div class="p"><div class="clock">16:29</div>
+  <img class="wm" src="wordmark.png">
+  <div class="view"><s class="a"></s><s class="b"></s><s class="c"></s><s class="d"></s><div class="qr"></div></div>
+  <h1 style="margin-top:30px;font-size:22px">Scanne le QR code<br>de ton Mac</h1>
+  <div class="sub">Sur le Mac : Mirror › Préférences › Téléphone.<br>On se connecte tout seul.</div>
+  <div class="grow"></div>
+  <div class="btn">Ouvrir la caméra</div>
+  <div class="trust"><span class="lock"></span>La caméra ne sert qu'à lire ce code</div>
+</div><figcaption>C — le scanner d'abord</figcaption></figure>
