@@ -846,10 +846,14 @@ for (const tab of document.querySelectorAll("#tabs button")) tab.onclick = () =>
 showTab("general");
 
 let prefs = null;
+/** Les réglages qui n'ont de sens que si un autre est allumé (comme sur le Mac : ils n'y apparaissent qu'alors). */
+const NEEDS = { calendarSound: "calendar", hourlyChime: "calendar", calendarColor: "calendar" };
 function drawPrefs() {
   for (const row of document.querySelectorAll("#settings .pref")) {
     row.disabled = !prefs || ws?.readyState !== 1;
     row.classList.toggle("on", !!prefs?.[row.dataset.pref]);
+    const needs = NEEDS[row.dataset.pref];
+    if (needs) row.hidden = !prefs?.[needs];
   }
 }
 for (const row of document.querySelectorAll("#settings .pref")) row.onclick = () => {
