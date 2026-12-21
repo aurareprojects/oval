@@ -74,7 +74,8 @@ body.app #settings header { display: none; }
 #liveArt:not([src]) { color: transparent; }
 #liveBars { display: flex; align-items: center; justify-content: center; gap: 2px; width: 22px; height: 14px; }
 /* Rien n'a encore joué : une pochette violette, comme les barres (ensuite on garde la dernière jouée). */
-#liveArt:not([src]) { background: linear-gradient(135deg, #8b5cf6, #4c2a9a); }
+/* Une image (et non un fond) : le dégradé remplit la case jusqu'au bord, sans liseré clair sur les côtés. */
+#liveArt:not([src]) { background: none; content: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 1 1' preserveAspectRatio='none'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%238b5cf6'/><stop offset='1' stop-color='%234c2a9a'/></linearGradient></defs><rect width='1' height='1' fill='url(%23g)'/></svg>"); }
 #live.still #liveBars { visibility: hidden; }
 #liveBars s { width: 2.5px; height: 14px; border-radius: 2px; background: #8b5cf6; transform: scaleY(.2); }
 #live.idle #liveBars s:nth-child(1) { transform: scaleY(.5); } #live.idle #liveBars s:nth-child(2) { transform: scaleY(.86); }
