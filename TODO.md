@@ -30,6 +30,8 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 - Fait : l'îlot du Mac s'efface sur un écran couvert par une vidéo / app en plein écran (`watchCover`, **à essayer** : YouTube plein écran sur l'écran externe et sur le MacBook) ; pochette vide de l'îlot du téléphone (cause probable : la pochette déjà reçue n'était pas réappliquée à un nouvel objet `Now`, **à confirmer en usage**) ; sécurité : points 2 et 5 traités.
 - Toujours ouvert : glissé « laggy » (la commande « suivant » part en AppleScript, non mesuré), volume « de base » à décider, `design/settings.json`, découpage > 400 lignes, mesure batterie d'une journée, sécurité 1, permissions / Google Play, vidéo plein écran sur le téléphone.
 
+- **Pilule des réglages du téléphone (Android 204)** : j'avais retiré par erreur la descente de la pilule sous le logo (doublon avec celle de la caméra). Remise comme avant (`dockPill` : la vraie descend sous le logo à l'ouverture, remonte à la fermeture), mais **sans** remontée au défilement (l'en-tête est figé, sa place est toujours à l'écran). **À vérifier sur le S25** : une seule pilule à la fois, animation de descente à l'ouverture des réglages. Je n'ai pas pu le voir (téléphone verrouillé pendant mon essai).
+
 ### Albums de la recherche : singles retirés (21/12 soir)
 - Les « albums » de la recherche contenaient des singles (Apple : « Titre - Single », 1 piste ; Deezer : `record_type` single) : filtrés sur Mac et Android, on demande plus de résultats (20-25) pour garder 8 vrais albums. Vérifié à l'API : Apple et Deezer étaient touchés. Les EP restent.
 
