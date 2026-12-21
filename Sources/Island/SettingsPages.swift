@@ -16,7 +16,6 @@ struct GeneralPage: View {
             SwitchRow("Afficher dans le Dock", isOn: $settings.showInDock)
             SwitchRow("Cacher en plein écran", isOn: $settings.hideInFullscreen)
             SwitchRow("Cacher dans Mission Control", isOn: $settings.hideInMissionControl)
-            SwitchRow(soon: "Cacher pendant un jeu")
             SwitchRow("Cacher des captures d'écran", isOn: $settings.hideFromCapture)
             MenuRow(title: "Afficher sur", choice: $settings.display,
                     options: [("all", "Tous les écrans"), ("auto", "L'écran à encoche"), ("main", "L'écran principal")])
@@ -26,8 +25,7 @@ struct GeneralPage: View {
         Card(title: "Activité au repos") {
             TileRow([Tile(id: "none", title: "Aucune", symbol: "nosign"),
                      Tile(id: "playing", title: "Lecture", symbol: "play.fill"),
-                     Tile(id: "calendar", title: "Calendrier", symbol: "calendar", soon: true),
-                     Tile(id: "duo", title: "Duo", symbol: "rectangle.split.2x1.fill", soon: true)],
+                    ],
                     $settings.idleActivity, first: true)
         }
         Card(title: "Comportement") {
@@ -39,8 +37,6 @@ struct GeneralPage: View {
         Card(title: "Gestes") {
             SwitchRow("Mouvement naturel", isOn: $settings.naturalMovement, first: true)
             SwitchRow("Balayer pour ouvrir et fermer", isOn: $settings.swipeToOpen)
-            SwitchRow(soon: "Balayer pour changer d'activité")
-            SwitchRow(soon: "Balayer pour écarter une activité")
             SwitchRow("Balayer pour changer de morceau", isOn: $settings.swipeToSkip)
         }
         Card(title: "Réglage fin") {
@@ -96,25 +92,7 @@ struct ConnectivityPage: View {
             SwitchRow("Connectivité", isOn: $settings.connectivity, symbol: "headphones", first: true)
             SliderRow(title: "Durée", value: $settings.connectivityDuration, range: 1...7, step: 0.5)
             SwitchRow("Son à la connexion", isOn: $settings.connectivitySound, play: playTink)
-            SwitchRow(soon: "Prévenir quand le casque est faible")
-            TileRow([Tile(id: "3d", title: "Modèles 3D", symbol: "cube.fill", soon: true),
-                     Tile(id: "symbols", title: "Symboles", symbol: "airpodspro")], .constant("symbols"))
         }
-    }
-}
-
-struct FocusPage: View {
-    @ObservedObject var settings: Settings
-
-    var body: some View {
-        Card(title: "Concentration") {
-            SwitchRow(soon: "Concentration", first: true)
-            SliderRow(title: "Durée", value: .constant(5), range: 1...7, step: 0.5, soon: true)
-            SwitchRow(soon: "Son avec « Sommeil »")
-            SwitchRow(soon: "Remplacer l'onde pendant la concentration")
-            SwitchRow(soon: "Cacher le texte")
-        }
-        Note(text: "macOS ne dit pas quel mode de concentration est actif sans « Accès complet au disque » pour Mirror. À décider.")
     }
 }
 
@@ -233,15 +211,12 @@ struct PlayingPage: View {
             SwitchRow("Lecture en cours", isOn: $settings.nowPlaying, symbol: "play.fill", first: true)
             SliderRow(title: "Délai avant de se ranger", value: $settings.idleDuration, range: 1...30)
             TileRow([Tile(id: "none", title: "Aucun", symbol: "nosign"),
-                     Tile(id: "explicit", title: "Explicite", symbol: "e.square.fill", soon: true),
                      Tile(id: "format", title: "Format", symbol: "waveform")], $settings.badge)
             TileRow([Tile(id: "mono", title: "Monochrome", bar: [.gray]),
                      Tile(id: "colored", title: "Couleur", bar: [Look.islandAccent]),
                      Tile(id: "gradient", title: "Dégradé", bar: [Look.islandAccent, Color(red: 0.93, green: 0.6, blue: 0.4)])],
                     $settings.barStyle)
-            SwitchRow(soon: "Onde du vrai son")
             SwitchRow("Pas d'onde quand l'îlot est replié", isOn: $settings.noCompactWaveform)
-            SwitchRow(soon: "Pas de retournement de pochette")
             SwitchRow("Cacher quand l'app source est devant", isOn: $settings.hideWhenSourceActive)
             SwitchRow("Cacher les mentions des titres", isOn: $settings.hideTitleExtras)
             TileRow([Tile(id: "fav", title: "Favori", symbol: "star.fill"),
@@ -284,10 +259,7 @@ struct CalendarPage: View {
                 agenda?.schedule()
             }), play: playTink)
             SwitchRow("Couleur de l'agenda dans l'alerte", isOn: $settings.calendarColor)
-            SwitchRow(soon: "Météo les jours vides")
-            SwitchRow(soon: "Toujours la vue du mois")
         }
-        Card { SwitchRow(soon: "Prévenir quand il faut partir", first: true) }
         if settings.calendar && !Agenda.allowed {
             Note(text: "Mirror n'a pas accès au Calendrier : Réglages Système → Confidentialité et sécurité → Calendriers.")
         }
@@ -315,19 +287,6 @@ struct CalendarPage: View {
                 }
             }
         }
-    }
-}
-
-struct LockPage: View {
-    var body: some View {
-        Card(title: "Écran verrouillé") {
-            SwitchRow(soon: "Écran verrouillé", first: true)
-            SliderRow(title: "Garder éveillé", value: .constant(0), range: 0...30, step: 5, unit: "min", soon: true)
-            SwitchRow(soon: "Montrer sur l'économiseur d'écran")
-            SwitchRow(soon: "Son au verrouillage")
-            SwitchRow(soon: "Son au déverrouillage")
-        }
-        Note(text: "macOS n'a rien d'officiel pour dessiner sur l'écran verrouillé. Il faudrait des fonctions privées d'Apple, qui peuvent casser à chaque mise à jour.")
     }
 }
 

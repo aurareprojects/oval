@@ -123,13 +123,11 @@ struct SettingsView: View {
                         BatteryPage(settings: settings)
                         ConnectivityPage(settings: settings)
                         DisplayPage(settings: settings)
-                        FocusPage(settings: settings)
                     case "experimental": ExperimentalPage(settings: settings)
                     case "phone": PhonePage(settings: settings)
                     case "about": AboutPage()
                     default:
                         GeneralPage(settings: settings)
-                        LockPage()
                     }
                 }
                 .padding(.horizontal, 36).padding(.bottom, 28)
