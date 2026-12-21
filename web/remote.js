@@ -1145,7 +1145,11 @@ connect();
 // --- Langue : Automatique (celle du téléphone), Français ou English ----------------------------
 // Les textes de la page sont écrits en français ; en anglais, chaque texte connu est remplacé (et remis si on revient au français).
 const EN = {
-  "Les notifications dans l'îlot (sur l'ordinateur et sur le téléphone) s'allument dans Expérimental.": "Notifications in the island (on the computer and on the phone) are turned on in Experimental.",
+  "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. Les notifications dans l'îlot s'allument dans Expérimental.": "These are your computer's settings: they change there too. Notifications in the island are turned on in Experimental.",
+  "Alertes": "Alerts", "Batterie": "Battery", "Connectivité": "Connectivity", "Volume": "Volume", "Luminosité": "Brightness", "Musique": "Music", "Lecteur": "Player", "Extension": "Extension", "Autres sources": "Other sources", "Volume et luminosité": "Volume and brightness",
+  "Signaler le mode économie": "Flag Low Power Mode", "Prévenir quand la batterie est faible": "Warn when the battery is low", "Son à la connexion": "Sound on connection",
+  "Jauge de volume dans l'îlot": "Volume gauge in the island", "Jauge de luminosité dans l'îlot": "Brightness gauge in the island",
+  "Lecture en cours": "Now playing", "Pas d'onde quand l'îlot est replié": "No waveform when the island is folded", "Cacher quand l'app source est devant": "Hide when the source app is in front", "Cacher les mentions des titres": "Hide title mentions", "Aperçu rapide au changement de titre": "Quick peek when the track changes", "Deezer : file d'attente et ajout": "Deezer: queue and add",
   "Vidéos et sites (YouTube, navigateurs…)": "Videos and sites (YouTube, browsers…)",
   "Remplacer volume et luminosité du Mac": "Replace the Mac's volume and brightness",
   "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. macOS demande son autorisation sur l'ordinateur, à ce moment-là.": "These are your computer's settings: they change there too. macOS asks for its permission on the computer, at that moment.",

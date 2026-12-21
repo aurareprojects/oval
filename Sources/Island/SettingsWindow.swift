@@ -53,7 +53,7 @@ private let pages = [
     Page(id: "general", title: "Général", symbol: "gearshape"),
     Page(id: "playing", title: "Lecture", symbol: "play"),
     Page(id: "sound", title: "Son", symbol: "speaker.wave.2"),
-    Page(id: "notifications", title: "Notifications", symbol: "bell"),
+    Page(id: "notifications", title: "Alertes", symbol: "bell"),
     Page(id: "phone", title: "Appareils", symbol: "iphone"),
     Page(id: "experimental", title: "Expérimental", symbol: "testtube.2"),
     Page(id: "about", title: "À propos", symbol: "info.circle"),
@@ -118,11 +118,11 @@ struct SettingsView: View {
                             SwitchRow("Pause quand le micro s'ouvre", isOn: $settings.pauseOnMic)
                         }
                         SoundPage(settings: settings)
+                        DisplayPage(settings: settings)
                         QualityPage(settings: settings)
                     case "notifications":
                         BatteryPage(settings: settings)
                         ConnectivityPage(settings: settings)
-                        DisplayPage(settings: settings)
                     case "experimental": ExperimentalPage(settings: settings)
                     case "phone": PhonePage(settings: settings)
                     case "about": AboutPage()

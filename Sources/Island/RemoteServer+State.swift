@@ -206,6 +206,10 @@ extension RemoteServer {
         "oneAtATime": \.oneAtATime, "otherSources": \.otherSources, "calendar": \.calendar, "replaceHud": \.replaceHud, "autoResume": \.autoResume, "pauseOnMic": \.pauseOnMic,
         "notifications": \.notifications, "closeBanners": \.closeBanners,
         "calendarSound": \.calendarSound, "hourlyChime": \.hourlyChime, "calendarColor": \.calendarColor,
+        "battery": \.battery, "lowPowerNotice": \.lowPowerNotice, "lowWarning": \.lowWarning, "connectivity": \.connectivity, "connectivitySound": \.connectivitySound,
+        "sound": \.sound, "brightness": \.brightness,
+        "nowPlaying": \.nowPlaying, "noCompactWaveform": \.noCompactWaveform, "hideWhenSourceActive": \.hideWhenSourceActive, "hideTitleExtras": \.hideTitleExtras,
+        "quickPeek": \.quickPeek, "deezerLink": \.deezerLink,
     ]
 
     func prefsMessage() -> [String: Any] {
