@@ -752,6 +752,11 @@ public class RemoteService extends Service {
             now.art = macNow.art;
             now.tint = macNow.tint;
         }
+        // La pochette déjà reçue pour cet identifiant (elle n'est pas redemandée) : sans ça, un nouvel objet `Now` restait sans image.
+        if (now.art == null && artwork != null && !id.isEmpty() && id.equals(artworkId)) {
+            now.art = artwork;
+            now.tint = Now.tintOf(artwork);
+        }
         now.macTint = parseTint(media.optString("tint"));
         if (now.macTint != 0) now.tint = now.macTint;       // la couleur du Mac prime sur celle qu'on recalcule
         macNow = now;
