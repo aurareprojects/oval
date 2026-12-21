@@ -151,24 +151,18 @@ private struct SwitchStyle: ToggleStyle {
     }
 }
 
-/// Ligne avec interrupteur. `soon` : pas encore fait, grisée.
+/// Ligne avec interrupteur.
 struct SwitchRow: View {
     let title: String
     var symbol: String?
     var icon: (String, Color)?
     @Binding var isOn: Bool
-    var soon = false
     var first = false
     var play: (() -> Void)?
 
     init(_ title: String, isOn: Binding<Bool>, symbol: String? = nil, icon: (String, Color)? = nil,
          first: Bool = false, play: (() -> Void)? = nil) {
         (self.title, _isOn, self.symbol, self.icon, self.first, self.play) = (title, isOn, symbol, icon, first, play)
-    }
-
-    /// Réglage pas encore fait.
-    init(soon title: String, first: Bool = false, icon: (String, Color)? = nil) {
-        (self.title, _isOn, soon, self.first, self.icon) = (title, .constant(false), true, first, icon)
     }
 
     var body: some View {
@@ -184,13 +178,10 @@ struct SwitchRow: View {
                     .buttonStyle(.plain)
             }
             Spacer()
-            if soon { Image(systemName: "hammer.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.35)).help("Pas encore fait") }
-            Toggle("", isOn: $isOn).toggleStyle(SwitchStyle()).labelsHidden().disabled(soon)
+            Toggle("", isOn: $isOn).toggleStyle(SwitchStyle()).labelsHidden()
         }
         .frame(minHeight: 50)
         .padding(.horizontal, 16)
-        .opacity(soon ? 0.45 : 1)
-        .allowsHitTesting(!soon)
     }
 }
 
@@ -202,7 +193,6 @@ struct SliderRow: View {
     var step: Double = 1
     var unit = "s"
     var first = false
-    var soon = false
 
     var body: some View {
         if !first { Separator() }
@@ -244,8 +234,6 @@ struct SliderRow: View {
             .padding(.horizontal, 9)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .opacity(soon ? 0.45 : 1)
-        .allowsHitTesting(!soon)
     }
 }
 
@@ -256,7 +244,6 @@ struct Tile: Identifiable {
     var symbol: String?
     var bar: [Color]?
     var glow = false
-    var soon = false
 }
 
 struct TileRow: View {
@@ -296,9 +283,7 @@ struct TileRow: View {
                         .lineLimit(1)
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { if !tile.soon { withAnimation(.snappy(duration: 0.2)) { pick(tile.id) } } }
-                .opacity(tile.soon ? 0.4 : 1)
-                .help(tile.soon ? "Pas encore fait" : "")
+                .onTapGesture { withAnimation(.snappy(duration: 0.2)) { pick(tile.id) } }
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 12)

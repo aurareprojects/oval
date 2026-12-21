@@ -9,23 +9,28 @@ struct GeneralPage: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
-        Card {
+        Card(title: "Application") {
             MenuRow(title: "Langue", choice: $settings.language,
                     options: [("auto", tr("Automatique") + " · " + (Tr.code == "fr" ? "Français" : "English")), ("fr", "Français"), ("en", "English")], first: true)
             SwitchRow("Ouvrir au démarrage", isOn: $settings.launchAtLogin)
             SwitchRow("Afficher dans le Dock", isOn: $settings.showInDock)
-            SwitchRow("Cacher en plein écran", isOn: $settings.hideInFullscreen)
-            SwitchRow("Cacher dans Mission Control", isOn: $settings.hideInMissionControl)
-            SwitchRow("Cacher des captures d'écran", isOn: $settings.hideFromCapture)
+        }
+        Card(title: "Affichage") {
             MenuRow(title: "Afficher sur", choice: $settings.display,
-                    options: [("all", "Tous les écrans"), ("auto", "L'écran à encoche"), ("main", "L'écran principal")])
+                    options: [("all", "Tous les écrans"), ("auto", "L'écran à encoche"), ("main", "L'écran principal")], first: true)
             MenuRow(title: "Sans encoche", choice: $settings.externalStyle,
                     options: [("pill", "Pilule"), ("notch", "Encoche dessinée")])
+            SliderRow(title: "Largeur de l'encoche", value: $settings.notchWidth, range: -20...20, unit: "px")
+            SliderRow(title: "Hauteur de l'encoche", value: $settings.notchHeight, range: -8...8, unit: "px")
+        }
+        Card(title: "Cacher l'îlot") {
+            SwitchRow("En plein écran", isOn: $settings.hideInFullscreen, first: true)
+            SwitchRow("Dans Mission Control", isOn: $settings.hideInMissionControl)
+            SwitchRow("Des captures d'écran", isOn: $settings.hideFromCapture)
         }
         Card(title: "Activité au repos") {
             TileRow([Tile(id: "none", title: "Aucune", symbol: "nosign"),
-                     Tile(id: "playing", title: "Lecture", symbol: "play.fill"),
-                    ],
+                     Tile(id: "playing", title: "Lecture", symbol: "play.fill")],
                     $settings.idleActivity, first: true)
         }
         Card(title: "Comportement") {
@@ -38,10 +43,6 @@ struct GeneralPage: View {
             SwitchRow("Mouvement naturel", isOn: $settings.naturalMovement, first: true)
             SwitchRow("Balayer pour ouvrir et fermer", isOn: $settings.swipeToOpen)
             SwitchRow("Balayer pour changer de morceau", isOn: $settings.swipeToSkip)
-        }
-        Card(title: "Réglage fin") {
-            SliderRow(title: "Largeur de l'encoche", value: $settings.notchWidth, range: -20...20, unit: "px", first: true)
-            SliderRow(title: "Hauteur de l'encoche", value: $settings.notchHeight, range: -8...8, unit: "px")
         }
     }
 }
