@@ -1145,11 +1145,7 @@ connect();
 // --- Langue : Automatique (celle du téléphone), Français ou English ----------------------------
 // Les textes de la page sont écrits en français ; en anglais, chaque texte connu est remplacé (et remis si on revient au français).
 const EN = {
-  "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. Les notifications dans l'îlot s'allument dans Expérimental.": "These are your computer's settings: they change there too. Notifications in the island are turned on in Experimental.",
-  "Alertes": "Alerts", "Batterie": "Battery", "Connectivité": "Connectivity", "Volume": "Volume", "Luminosité": "Brightness", "Musique": "Music", "Lecteur": "Player", "Extension": "Extension", "Autres sources": "Other sources", "Volume et luminosité": "Volume and brightness",
-  "Signaler le mode économie": "Flag Low Power Mode", "Prévenir quand la batterie est faible": "Warn when the battery is low", "Son à la connexion": "Sound on connection",
-  "Jauge de volume dans l'îlot": "Volume gauge in the island", "Jauge de luminosité dans l'îlot": "Brightness gauge in the island",
-  "Lecture en cours": "Now playing", "Pas d'onde quand l'îlot est replié": "No waveform when the island is folded", "Cacher quand l'app source est devant": "Hide when the source app is in front", "Cacher les mentions des titres": "Hide title mentions", "Aperçu rapide au changement de titre": "Quick peek when the track changes", "Deezer : file d'attente et ajout": "Deezer: queue and add",
+  "Alertes": "Alerts",
   "Vidéos et sites (YouTube, navigateurs…)": "Videos and sites (YouTube, browsers…)",
   "Remplacer volume et luminosité du Mac": "Replace the Mac's volume and brightness",
   "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. macOS demande son autorisation sur l'ordinateur, à ce moment-là.": "These are your computer's settings: they change there too. macOS asks for its permission on the computer, at that moment.",
@@ -1195,6 +1191,44 @@ const EN = {
   "Chercher un titre ou un artiste": "Search for a song or an artist", "Ordinateur injoignable, nouvel essai…": "Computer unreachable, retrying…",
   "Sur le Mac : Préférences → Téléphone": "On the Mac: Preferences → Phone", "Langue": "Language",
 };
+// GEN:en (design/settings.json)
+Object.assign(EN, {
+  "Lecteur": "Player",
+  "Lecture en cours": "Now playing",
+  "Pas d'onde quand l'îlot est replié": "No waveform when the island is folded",
+  "Cacher quand l'app source est devant": "Hide when the source app is in front",
+  "Cacher les mentions des titres": "Hide title mentions",
+  "Extension": "Extension",
+  "Aperçu rapide au changement de titre": "Quick peek when the track changes",
+  "Deezer": "Deezer",
+  "Deezer : file d'attente et ajout": "Deezer: queue and add",
+  "Musique": "Music",
+  "Une seule musique à la fois": "One music source at a time",
+  "Reprendre la musique après une vidéo": "Resume music after a video",
+  "Pause quand le micro s'ouvre": "Pause when the mic opens",
+  "Volume": "Volume",
+  "Jauge de volume dans l'îlot": "Volume gauge in the island",
+  "Luminosité": "Brightness",
+  "Jauge de luminosité dans l'îlot": "Brightness gauge in the island",
+  "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. Les notifications dans l'îlot s'allument dans Expérimental.": "These are your computer's settings: they change there too. Notifications in the island are turned on in Experimental.",
+  "Batterie": "Battery",
+  "Signaler le mode économie": "Flag Low Power Mode",
+  "Prévenir quand la batterie est faible": "Warn when the battery is low",
+  "Connectivité": "Connectivity",
+  "Son à la connexion": "Sound on connection",
+  "Autres sources": "Other sources",
+  "Vidéos et sites (YouTube, navigateurs…)": "Videos and sites (YouTube, browsers…)",
+  "Notifications": "Notifications",
+  "Notifications dans l'îlot": "Notifications in the island",
+  "Fermer la bannière de macOS": "Dismiss the macOS banner",
+  "Calendrier": "Calendar",
+  "Son avant un évènement": "Sound before an event",
+  "Sonner à chaque heure": "Chime every hour",
+  "Couleur de l'agenda dans l'alerte": "Calendar color in the alert",
+  "Volume et luminosité": "Volume and brightness",
+  "Remplacer volume et luminosité du Mac": "Replace the Mac's volume and brightness",
+});
+// /GEN
 const LANGS = ["auto", "fr", "en"], LANG_NAMES = { auto: ["Automatique", "Automatic"], fr: ["Français", "Français"], en: ["English", "English"] };
 const langChoice = () => window.OvalApp ? OvalApp.languageChoice() : (localStorage.getItem("lang") || "auto");
 const langCode = () => window.OvalApp ? OvalApp.language() : (langChoice() === "auto" ? ((navigator.language || "fr").startsWith("fr") ? "fr" : "en") : langChoice());

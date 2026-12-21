@@ -202,15 +202,7 @@ extension RemoteServer {
 
 // Les quelques réglages du Mac qu'on peut changer depuis les réglages du téléphone, et eux seuls.
 extension RemoteServer {
-    private static let phonePrefs: [String: ReferenceWritableKeyPath<Settings, Bool>] = [
-        "oneAtATime": \.oneAtATime, "otherSources": \.otherSources, "calendar": \.calendar, "replaceHud": \.replaceHud, "autoResume": \.autoResume, "pauseOnMic": \.pauseOnMic,
-        "notifications": \.notifications, "closeBanners": \.closeBanners,
-        "calendarSound": \.calendarSound, "hourlyChime": \.hourlyChime, "calendarColor": \.calendarColor,
-        "battery": \.battery, "lowPowerNotice": \.lowPowerNotice, "lowWarning": \.lowWarning, "connectivity": \.connectivity, "connectivitySound": \.connectivitySound,
-        "sound": \.sound, "brightness": \.brightness,
-        "nowPlaying": \.nowPlaying, "noCompactWaveform": \.noCompactWaveform, "hideWhenSourceActive": \.hideWhenSourceActive, "hideTitleExtras": \.hideTitleExtras,
-        "quickPeek": \.quickPeek, "deezerLink": \.deezerLink,
-    ]
+    private static let phonePrefs = PhonePrefs.paths      // la liste : design/settings.json
 
     func prefsMessage() -> [String: Any] {
         ["type": "prefs", "values": Self.phonePrefs.mapValues { Settings.shared[keyPath: $0] }]

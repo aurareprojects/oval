@@ -7,6 +7,7 @@ Montrer un résultat visible à la fin de chaque phase avant de continuer.
 
 ## Règles de l'audit (16/12, voir docs/AUDIT.md)
 - Tout changement d'allure touche le Mac ET Android ; les tailles et textes communs vivent dans `design/tokens.json` (`python3 design/gen.py`).
+- Un réglage du Mac que le téléphone doit pouvoir changer s'ajoute dans `design/settings.json`, puis `python3 design/gen.py` (écrit `PhonePrefs.swift`, les lignes de `web/remote.html` entre `GEN:` et leurs traductions) ; page Mac : à la main (`SettingsPages.swift`).
 - Un message du protocole se déclare d'abord dans `protocol/messages.json`, puis `python3 protocol/check.py --write`.
 - Preuve visuelle : `sh parity/run.sh` avant et après ; règles pures testées par `sh android/test/run.sh`.
 - Pas de fichier de plus de 400 lignes sans raison : Mac en extensions (`RemoteServer+*.swift`, `IslandModel+Queue.swift`), Android une classe par rôle.

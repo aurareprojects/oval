@@ -1,0 +1,61 @@
+{
+  "_": "Les réglages du Mac que le téléphone peut changer : une seule liste. `python3 design/gen.py` écrit la liste du Mac (PhonePrefs.swift), les lignes de la page du téléphone (web/remote.html) et leurs traductions (web/remote.js). Les titres de cartes et lignes : en français ; `en` : l'anglais.",
+  "pages": {
+    "playing": {
+      "hint": "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi.",
+      "cards": [
+        { "title": "Lecteur", "en": "Player", "rows": [
+          { "key": "nowPlaying", "title": "Lecture en cours", "en": "Now playing" },
+          { "key": "noCompactWaveform", "title": "Pas d'onde quand l'îlot est replié", "en": "No waveform when the island is folded" },
+          { "key": "hideWhenSourceActive", "title": "Cacher quand l'app source est devant", "en": "Hide when the source app is in front" },
+          { "key": "hideTitleExtras", "title": "Cacher les mentions des titres", "en": "Hide title mentions" } ] },
+        { "title": "Extension", "en": "Extension", "rows": [
+          { "key": "quickPeek", "title": "Aperçu rapide au changement de titre", "en": "Quick peek when the track changes" } ] },
+        { "title": "Deezer", "en": "Deezer", "rows": [
+          { "key": "deezerLink", "title": "Deezer : file d'attente et ajout", "en": "Deezer: queue and add" } ] }
+      ]
+    },
+    "sound": {
+      "hint": "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi.",
+      "cards": [
+        { "title": "Musique", "en": "Music", "rows": [
+          { "key": "oneAtATime", "title": "Une seule musique à la fois", "en": "One music source at a time" },
+          { "key": "autoResume", "title": "Reprendre la musique après une vidéo", "en": "Resume music after a video" },
+          { "key": "pauseOnMic", "title": "Pause quand le micro s'ouvre", "en": "Pause when the mic opens" } ] },
+        { "title": "Volume", "en": "Volume", "rows": [
+          { "key": "sound", "title": "Jauge de volume dans l'îlot", "en": "Volume gauge in the island" } ] },
+        { "title": "Luminosité", "en": "Brightness", "rows": [
+          { "key": "brightness", "title": "Jauge de luminosité dans l'îlot", "en": "Brightness gauge in the island" } ] }
+      ]
+    },
+    "notifications": {
+      "hint": "Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. Les notifications dans l'îlot s'allument dans Expérimental.",
+      "hintEn": "These are your computer's settings: they change there too. Notifications in the island are turned on in Experimental.",
+      "cards": [
+        { "title": "Batterie", "en": "Battery", "rows": [
+          { "key": "battery", "title": "Batterie", "en": "Battery" },
+          { "key": "lowPowerNotice", "title": "Signaler le mode économie", "en": "Flag Low Power Mode" },
+          { "key": "lowWarning", "title": "Prévenir quand la batterie est faible", "en": "Warn when the battery is low" } ] },
+        { "title": "Connectivité", "en": "Connectivity", "rows": [
+          { "key": "connectivity", "title": "Connectivité", "en": "Connectivity" },
+          { "key": "connectivitySound", "title": "Son à la connexion", "en": "Sound on connection" } ] }
+      ]
+    },
+    "experimental": {
+      "cards": [
+        { "title": "Autres sources", "en": "Other sources", "rows": [
+          { "key": "otherSources", "title": "Vidéos et sites (YouTube, navigateurs…)", "en": "Videos and sites (YouTube, browsers…)" } ] },
+        { "title": "Notifications", "en": "Notifications", "rows": [
+          { "key": "notifications", "title": "Notifications dans l'îlot", "en": "Notifications in the island" },
+          { "key": "closeBanners", "title": "Fermer la bannière de macOS", "en": "Dismiss the macOS banner" } ] },
+        { "title": "Calendrier", "en": "Calendar", "rows": [
+          { "key": "calendar", "title": "Calendrier", "en": "Calendar" },
+          { "key": "calendarSound", "title": "Son avant un évènement", "en": "Sound before an event" },
+          { "key": "hourlyChime", "title": "Sonner à chaque heure", "en": "Chime every hour" },
+          { "key": "calendarColor", "title": "Couleur de l'agenda dans l'alerte", "en": "Calendar color in the alert" } ] },
+        { "title": "Volume et luminosité", "en": "Volume and brightness", "rows": [
+          { "key": "replaceHud", "title": "Remplacer volume et luminosité du Mac", "en": "Replace the Mac's volume and brightness" } ] }
+      ]
+    }
+  }
+}
