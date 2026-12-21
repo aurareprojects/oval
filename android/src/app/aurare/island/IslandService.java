@@ -8,6 +8,7 @@ import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -219,6 +220,18 @@ public class IslandService extends AccessibilityService {
     };
 
     /** Deezer ou Apple Music vient de passer devant : on le dit à l'îlot (une fois par ouverture). */
+    /**
+     * Android 12 et plus n'envoie plus le signal « Home / apps récentes » : l'îlot ouvert se ferme alors quand une autre
+     * app (le lanceur, une app qu'on ouvre) prend l'écran. Ni notre fenêtre, ni le système, ni le clavier ne comptent.
+     */
+    private void closeOnLeave(CharSequence name) {
+        if (name == null || Build.VERSION.SDK_INT < 31) return;
+        String pkg = name.toString();
+        if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui") || pkg.toLowerCase().contains("inputmethod") || pkg.toLowerCase().contains("keyboard")) return;
+        Island island = RemoteService.islandNow();
+        if (island != null && island.expanded && !island.typing) island.setExpanded(false);
+    }
+
     private void noteApp(CharSequence name) {
         if (name == null) return;
         String pkg = name.toString();
@@ -244,7 +257,7 @@ public class IslandService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) checkShade();
-        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) noteApp(event.getPackageName());
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { noteApp(event.getPackageName()); closeOnLeave(event.getPackageName()); }
         if (guide.length == 0) return;
         if (System.currentTimeMillis() > guideUntil) { endGuide(); return; }
         CharSequence pkg = event.getPackageName();
