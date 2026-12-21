@@ -5,7 +5,7 @@ Périmètre lu : manifeste Android, `MainActivity` (pont `OvalApp`, liens), `Pin
 ## Corrigé le 21/12
 - **Important** : `MainActivity` est ouverte à toute appli du téléphone, et l'extra `url` (outil de développement) chargeait n'importe quelle adresse dans la WebView, qui reçoit le pont `OvalApp` (mise à jour, oublier le Mac, réglages…). Maintenant l'extra n'est suivi que sur l'émulateur et seulement vers `10.0.2.2` / `127.0.0.1` (`devPage()`).
 
-- **21/12 (Android 195)** : point 6 fait : les extras `demo`, `guide`, `nudgeY` ne marchent plus que sur l'émulateur (comme `url`).
+- **21/12 (Android 195)** : point 5 fait (un seul envoi entrant à la fois, `429` sinon) ; points 3 et 4 : déjà couverts en partie (8 connexions en attente au plus, 10 s pour s'identifier, 5 essais de code au total), pas de limite par adresse ; point 6 fait : les extras `demo`, `guide`, `nudgeY` ne marchent plus que sur l'émulateur (comme `url`).
 
 ## Bon
 - Lien chiffré (TLS) avec empreinte du Mac retenue (`Pin`) ; jetons de 32 octets tirés au hasard, seul le hachage SHA-256 est gardé sur le Mac ; code d'appairage à 6 chiffres, une fois, 10 min, 5 essais ; 5 téléphones au plus ; messages refusés avant `auth` / `pair`.

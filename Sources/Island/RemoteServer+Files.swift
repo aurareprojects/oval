@@ -186,6 +186,8 @@ extension RemoteServer {
         guard query.count == 2, let token = query[1].removingPercentEncoding, tokens.contains(digest(token)) else { return reply("401 Unauthorized") }
         guard let length = Int64(headers["content-length"] ?? ""), length > 0 else { return reply("400 Bad Request") }
         guard length <= Self.maxFileSize else { return reply("413 Payload Too Large") }
+        // Un seul envoi à la fois : un téléphone ne peut pas saturer le disque avec des envois en parallèle.
+        if let t = model.transfer, t.direction == .incoming, t.state == .active { return reply("429 Too Many Requests") }
         let phone = owners.filter { $0.value == digest(token) }.compactMap { names[$0.key] }.first ?? tr("Téléphone")
         let rawName = (headers["x-name"]?.removingPercentEncoding ?? "fichier")
         let name = Self.safeName(rawName)
