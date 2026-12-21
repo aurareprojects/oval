@@ -14,6 +14,10 @@ struct ExperimentalPage: View {
             SwitchRow("Vidéos et sites (YouTube, navigateurs…)", isOn: $settings.otherSources, first: true)
         }
         Note(text: "De base, l’îlot ne montre que les apps de musique (Music, Spotify, Deezer…). Allumé, il montre aussi ce qui joue dans un navigateur.")
+        Card(title: "Fichiers") {
+            SwitchRow("Envoyer et recevoir des fichiers", isOn: $settings.files, symbol: "doc.on.doc", first: true)
+        }
+        Note(text: "Glisse un fichier sur l’îlot pour l’envoyer au téléphone ; le téléphone peut en envoyer au Mac (Téléchargements). Allume aussi « Fichiers » sur le téléphone.")
         Card(title: "Notifications") {
             SwitchRow("Notifications dans l'îlot", isOn: $settings.notifications, symbol: "bell.fill", first: true)
             SwitchRow("Fermer la bannière de macOS", isOn: $settings.closeBanners)

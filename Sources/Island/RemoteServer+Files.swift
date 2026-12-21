@@ -12,6 +12,7 @@ extension RemoteServer {
     /// Des fichiers (ou dossiers) lâchés sur la pilule. Un seul téléphone branché : c'est lui. Plusieurs : celui
     /// qui était sous le fichier (`phoneIndex`, voir la carte « déposer »). Un dossier part en .zip.
     func sendFiles(_ urls: [URL], phoneIndex: Int?) {
+        guard Settings.shared.files else { return }
         let phones = model.phones
         guard !phones.isEmpty else { model.fileNote = tr("Aucun téléphone branché"); clearNote(); return }
         var targets = phones
@@ -174,6 +175,7 @@ extension RemoteServer {
             let head = "HTTP/1.1 \(status)\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
             connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in connection.cancel() })
         }
+        guard Settings.shared.files else { return reply("403 Forbidden") }      // fonction expérimentale éteinte
         guard let split = data.range(of: Data("\r\n\r\n".utf8)) else { return reply("400 Bad Request") }
         let lines = String(decoding: data[..<split.lowerBound], as: UTF8.self).components(separatedBy: "\r\n")
         var headers: [String: String] = [:]

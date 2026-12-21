@@ -20,6 +20,7 @@ enum PhonePrefs {
         "connectivity": \.connectivity,
         "connectivitySound": \.connectivitySound,
         "otherSources": \.otherSources,
+        "files": \.files,
         "notifications": \.notifications,
         "closeBanners": \.closeBanners,
         "calendar": \.calendar,

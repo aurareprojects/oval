@@ -15,6 +15,11 @@ import java.util.ArrayList;
 public class ShareActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!Experiments.files(this)) {
+            Toast.makeText(this, Tr.t("Allume « Fichiers » dans Réglages › Expérimental"), Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         Intent in = getIntent();
         ArrayList<Uri> uris = new ArrayList<>();
         if (Intent.ACTION_SEND.equals(in.getAction())) {

@@ -8,7 +8,7 @@ final class Settings: ObservableObject {
 
     /// Les fonctions « expérimentales » (docs/DECOUPAGE.md) : éteintes par défaut, et remises à zéro une fois
     /// pour tout le monde au passage au socle « lecteur + télécommande ». Rien ne demande de droit tant qu'elles sont éteintes.
-    static let experimental = ["otherSources", "notifications", "closeBanners", "calendar", "replaceHud"]
+    static let experimental = ["otherSources", "files", "notifications", "closeBanners", "calendar", "replaceHud"]
     private static func migrate() {
         let defaults = UserDefaults.standard
         guard defaults.integer(forKey: "edition.reset") < 1 else { return }
@@ -37,6 +37,7 @@ final class Settings: ObservableObject {
     @Published var showInDock = bool("showInDock", true) { didSet { save(showInDock, "showInDock"); applyDock() } }
     func applyDock() { NSApp.setActivationPolicy(showInDock ? .regular : .accessory) }
     @Published var autoResume = bool("autoResume", true) { didSet { save(autoResume, "autoResume") } }
+    @Published var files = bool("files", false) { didSet { save(files, "files") } }      // envoyer / recevoir des fichiers (expérimental)
     @Published var otherSources = bool("otherSources", false) { didSet { save(otherSources, "otherSources") } }
     @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
     @Published var pauseOnMic = bool("pauseOnMic", true) { didSet { save(pauseOnMic, "pauseOnMic") } }

@@ -513,6 +513,7 @@ public class PhoneWatch extends NotificationListenerService {
             if (codec.trim().isEmpty()) return lastBadge;
             // Apple Music annonce « mp4a-latm » (le conteneur) même pour de l'ALAC : le débit tranche (AAC ≤ 320 kb/s, Lossless ≥ 700 kb/s).
             int rate = extras.getInt(key + "SAMPLE_RATE"), bits = extras.getInt(key + "BIT_RATE"), depth = extras.getInt(key + "BIT_DEPTH");
+            if (bits <= 0 && !codec.contains("alac")) return lastBadge;      // le débit n'est pas encore publié (-1) : on garde ce qui était montré, pas de clignotement
             if (bits >= 700000) return lastBadge = rate > 48000 || depth > 16 ? "hires" : "lossless";
             if (codec.contains("alac")) return lastBadge = extras.getInt(key + "SAMPLE_RATE") > 48000 ? "hires" : "lossless";
             if (codec.contains("eac3") || codec.contains("ec-3") || codec.contains("ec+3")) return lastBadge = "atmos";

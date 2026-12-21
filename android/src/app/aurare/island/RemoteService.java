@@ -218,6 +218,10 @@ public class RemoteService extends Service {
     }
 
     private void receiveFile(JSONObject offer) {
+        if (!Experiments.files(this)) {      // fonction expérimentale éteinte : on refuse
+            try { send("file_status", new JSONObject().put("id", offer.optString("id")).put("state", "failed")); } catch (org.json.JSONException ignored) { }
+            return;
+        }
         final String id = offer.optString("id"), name = offer.optString("name", "fichier"), mime = offer.optString("mime");
         final long size = offer.optLong("size");
         main.post(() -> { island.fileCancel = () -> { FileReceiver.cancel(id); island.fileClose(); }; island.fileState(name, 0, size, Tr.t("Reçu du Mac")); });

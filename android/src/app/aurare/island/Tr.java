@@ -24,7 +24,7 @@ final class Tr {
         add("Notifications", "Notifications"); add("Tout effacer", "Clear all"); add("Rien de neuf", "Nothing new"); add("1 autre message", "1 more message"); add("%d autres messages", "%d more messages"); add("Effacer", "Clear");
         add("Précédemment", "Earlier");
         add("Envoyer au Mac", "Send to Mac"); add("Galerie", "Photos"); add("Fichiers", "Files");
-        add("Ouvrir", "Open"); add("Annuler", "Cancel"); add("Fermer", "Close"); add("Fichier", "File");
+        add("Ouvrir", "Open"); add("Annuler", "Cancel"); add("Fermer", "Close"); add("Fichier", "File"); add("Allume « Fichiers » dans Réglages › Expérimental", "Turn on “Files” in Settings › Experimental");
         add("Reçu du Mac", "Received from the Mac"); add("Envoi au Mac", "Sending to the Mac"); add("Envoyé au Mac", "Sent to the Mac");
         add("Enregistré dans Téléchargements", "Saved in Downloads"); add("N'est pas arrivé", "Didn't arrive");
         add("Impossible d'ouvrir l'application", "Can't open the app");

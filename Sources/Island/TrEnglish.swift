@@ -24,6 +24,8 @@ extension Tr {
         "Oublier": "Forget", "Annuler": "Cancel", "Oublier « %@ » ?": "Forget “%@”?", "Il faudra le connecter de nouveau avec un code.": "You will have to connect it again with a code.",
         "Oublier tous les téléphones": "Forget all phones", "Oublier tous les téléphones ?": "Forget all phones?", "Il faudra les connecter de nouveau avec un code.": "You will have to connect them again with a code.", 
         "Expérimental": "Experimental", "Autres sources": "Other sources",
+        "Glisse un fichier sur l’îlot pour l’envoyer au téléphone ; le téléphone peut en envoyer au Mac (Téléchargements). Allume aussi « Fichiers » sur le téléphone.": "Drop a file on the island to send it to your phone; the phone can send files to the Mac (Downloads). Also turn on “Files” on the phone.",
+        "Envoyer et recevoir des fichiers": "Send and receive files",
         "Ces fonctions sont en test. Elles sont éteintes tant que tu ne les allumes pas, et macOS ne te demande son autorisation qu’ici, au moment de les allumer.": "These features are in testing. They stay off until you turn them on, and macOS only asks for their permission here, when you do.",
         "Vidéos et sites (YouTube, navigateurs…)": "Videos and sites (YouTube, browsers…)",
         "De base, l’îlot ne montre que les apps de musique (Music, Spotify, Deezer…). Allumé, il montre aussi ce qui joue dans un navigateur.": "By default the island only shows music apps (Music, Spotify, Deezer…). Turned on, it also shows what plays in a browser.",

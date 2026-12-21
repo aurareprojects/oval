@@ -45,6 +45,8 @@
       "cards": [
         { "title": "Autres sources", "en": "Other sources", "rows": [
           { "key": "otherSources", "title": "Vidéos et sites (YouTube, navigateurs…)", "en": "Videos and sites (YouTube, browsers…)" } ] },
+        { "title": "Fichiers", "en": "Files", "rows": [
+          { "key": "files", "title": "Envoyer et recevoir des fichiers", "en": "Send and receive files" } ] },
         { "title": "Notifications", "en": "Notifications", "rows": [
           { "key": "notifications", "title": "Notifications dans l'îlot", "en": "Notifications in the island" },
           { "key": "closeBanners", "title": "Fermer la bannière de macOS", "en": "Dismiss the macOS banner" } ] },

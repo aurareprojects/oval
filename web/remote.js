@@ -809,6 +809,7 @@ function drawSettings() {
   $("notifIslandState").textContent = app.notifIsland ? "Activé" : "Désactivé";
   $("liveState").textContent = app.live ? "Activé" : "Désactivé";
   $("mediaState").textContent = app.media ? "Activé" : "Désactivé";
+  $("filesState").textContent = app.files ? "Activé" : "Désactivé";
   $("notifTest").onclick = () => OvalApp.testNotif();
   // Une fonction expérimentale : on l'allume, et seulement alors Android demande l'accès aux notifications.
   const experiment = (id, key, setter, stateId) => {
@@ -822,6 +823,11 @@ function drawSettings() {
   experiment("notifIslandRow", "notifIsland", "setNotifIsland", "notifIslandState");
   experiment("liveRow", "live", "setLive", "liveState");
   experiment("mediaRow", "media", "setMedia", "mediaState");
+  $("filesRow").onclick = () => {      // pas d'accès aux notifications à demander : seulement l'entrée du menu Partager
+    const on = !appInfo().files;
+    OvalApp.setFiles(on);
+    $("filesState").textContent = on ? "Activé" : "Désactivé";
+  };
   $("overlayState").textContent = app.overlay ? "Autorisé ›" : "Refusé ›";
   $("listenerState").textContent = app.listener ? "Autorisé ›" : "Refusé ›";
   $("notifState").textContent = app.notifications ? "Autorisées ›" : "Refusées ›";
@@ -1210,6 +1216,8 @@ const EN = {
   "Ce que lit Mirror sur le téléphone": "What Mirror reads on the phone",
   "Appel, minuteur, torche, trajet…": "Call, timer, flashlight, route…",
   "Vidéos, vocaux et autres apps": "Videos, voice messages and other apps",
+  "Fichiers (Partager vers le Mac)": "Files (Share to the Mac)",
+  "Allume aussi « Fichiers » sur le Mac (Réglages › Expérimental) : envoyer un fichier d'un appareil à l'autre, rien ne passe par internet.": "Also turn on “Files” on the Mac (Settings › Experimental): send a file from one device to the other; nothing goes through the internet.",
   "Demandent l'accès aux notifications d'Android : Mirror lit alors les notifications pour les montrer dans l'îlot. Rien n'est enregistré ni envoyé, hors ce qui part vers ton Mac.": "These need Android's notification access: Mirror then reads notifications to show them in the island. Nothing is recorded or sent, except what goes to your Mac.",
   "Îlot sur le téléphone": "Island on the phone",
   "Le service d'accessibilité sert uniquement à poser l'îlot au-dessus de la barre d'état et à prendre les touches de volume. Il ne lit pas ton écran.": "The accessibility service is only used to place the island above the status bar and to catch the volume keys. It does not read your screen.",
@@ -1272,6 +1280,8 @@ Object.assign(EN, {
   "Son à la connexion": "Sound on connection",
   "Autres sources": "Other sources",
   "Vidéos et sites (YouTube, navigateurs…)": "Videos and sites (YouTube, browsers…)",
+  "Fichiers": "Files",
+  "Envoyer et recevoir des fichiers": "Send and receive files",
   "Notifications": "Notifications",
   "Notifications dans l'îlot": "Notifications in the island",
   "Fermer la bannière de macOS": "Dismiss the macOS banner",

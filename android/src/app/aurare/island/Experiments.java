@@ -33,6 +33,16 @@ final class Experiments {
     static boolean notifications(Context c) { return NotifCard.enabled(c); }
     static boolean live(Context c) { return Live.enabled(c); }
     /** Vidéos, vocaux, sites web, autres apps : montrés comme lecteurs seulement si on l'a demandé. */
+    /** Envoyer des fichiers au Mac (menu Partager) et en recevoir : éteint tant qu'on ne l'a pas demandé. */
+    static boolean files(Context c) { return prefs(c).getBoolean("exp.files", false); }
+
+    /** L'entrée « Mirror (Mac) » du menu Partager n'existe que quand la fonction est allumée. */
+    static void syncShareTarget(Context c) {
+        c.getPackageManager().setComponentEnabledSetting(new android.content.ComponentName(c, ShareActivity.class),
+                files(c) ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP);
+    }
+
     static boolean otherMedia(Context c) { return prefs(c).getBoolean("exp.media", false); }
 
     static boolean music(String pkg) {

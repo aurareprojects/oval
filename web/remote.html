@@ -184,6 +184,10 @@
     <div class="group">
     <button class="line pref" data-pref="otherSources"><span>Vidéos et sites (YouTube, navigateurs…)</span><i class="sw"><u></u></i></button>
     </div>
+    <h3>Fichiers</h3>
+    <div class="group">
+    <button class="line pref" data-pref="files"><span>Envoyer et recevoir des fichiers</span><i class="sw"><u></u></i></button>
+    </div>
     <h3>Notifications</h3>
     <div class="group">
     <button class="line pref" data-pref="notifications"><span>Notifications dans l'îlot</span><i class="sw"><u></u></i></button>
@@ -204,6 +208,10 @@
     <p class="hint">Ce sont les réglages de ton ordinateur : ils changent là-bas aussi. macOS demande son autorisation sur l'ordinateur, à ce moment-là.</p>
     <p class="hint" data-app>Ces fonctions sont en test. Elles sont éteintes tant que tu ne les allumes pas, et Android ne te demande leur autorisation qu'ici, au moment de les allumer.</p>
     <h3 data-app data-full>Ce que lit Mirror sur le téléphone</h3>
+    <div class="group" data-app>
+      <button class="line" id="filesRow"><span>Fichiers (Partager vers le Mac)</span><em id="filesState"></em></button>
+    </div>
+    <p class="hint" data-app>Allume aussi « Fichiers » sur le Mac (Réglages › Expérimental) : envoyer un fichier d'un appareil à l'autre, rien ne passe par internet.</p>
     <div class="group" data-app data-full>
       <button class="line" id="notifIslandRow"><span>Notifications dans l'îlot</span><em id="notifIslandState"></em></button>
       <button class="line" id="liveRow"><span>Appel, minuteur, torche, trajet…</span><em id="liveState"></em></button>

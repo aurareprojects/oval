@@ -37,7 +37,7 @@ final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     private let fileOptions: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: fileOptions) else { return [] }
+        guard Settings.shared.files, sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: fileOptions) else { return [] }
         dropped = false
         onDrag?(true)
         return .copy
