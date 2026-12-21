@@ -6,7 +6,7 @@ Dernière version : **1.2.91** (17/12). Ce que fait l'app : `FONCTIONNALITES.md`
 ## 1.2.109 (21/12)
 - Fait : logo Deezer dessiné, le même sur le Mac et le téléphone (plus l'icône verte du bêta) ; page des notifications plus haute (3-4 lignes, Mac et Android) ; logos des apps sur les notifications Android.
 - À essayer sur le S25 : la page des notifications (hauteur, logos, toucher une ligne).
-- **Pas réglé, il faut le téléphone branché** : badge HiFi de Deezer (lu seulement quand Deezer est devant, `IslandService.readQuality`, peut-être un texte changé dans le bêta) et Lossless d'Apple Music sur le téléphone (codec lu dans les extras de la session) : lire ce que publient les sessions sur le S25 (`adb shell dumpsys media_session`).
+- **Cause trouvée (21/12, sur le S25)** : Samsung avait coupé le service d'accessibilité de Mirror (`enabled_accessibility_services` = null) : plus de HiFi Deezer (lu à l'écran), îlot pas cliquable. Réactivé : logo Deezer, HiFi et nom du téléphone s'affichent. À faire : prévenir dans l'îlot / l'app quand le service est coupé. Lossless Apple Music sur le téléphone : pas testé (Spotify jouait en même temps).
 - Îlot pas toujours cliquable : pas reproduit.
 
 ## Où on en est : reprendre ici
