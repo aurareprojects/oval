@@ -58,7 +58,14 @@ final class Tr {
         add("En premier", "Play next"); add("En dernier", "Play last");
         add("La télécommande de ton Mac", "Your Mac's remote"); add("Code à 6 chiffres", "6-digit code");
         add("Adresse du Mac (192.168....)", "Mac address (192.168....)"); add("Connecter", "Connect");
-        add("Connecter mon Mac", "Connect my Mac"); add("Saisir l'adresse à la main", "Enter the address by hand"); add("Préférences", "Preferences"); add("Téléphone", "Phone"); add("Scanne le QR code de ton Mac", "Scan your Mac's QR code"); add("La caméra ne sert qu'à lire ce code", "The camera only reads this code");
+        add("Connecter mon Mac", "Connect my Mac");
+        add("Dernière étape", "Last step"); add("Quelques autorisations, et ton Mac est dans ta poche.", "A few permissions, and your Mac is in your pocket.");
+        add("Rester actif en arrière-plan", "Stay active in the background"); add("Garde le lien avec ton Mac ouvert", "Keeps the link with your Mac open");
+        add("Sinon Android coupe le lien écran éteint", "Otherwise Android cuts the link when the screen is off"); add("L'îlot sur ton écran", "The island on your screen");
+        add("Affiche l'îlot au-dessus des autres applis", "Shows the island above other apps");
+        add("Appuie sur « Autoriser » dans la fenêtre qui s'ouvre.", "Tap “Allow” in the window that opens.");
+        add("Appuie sur « Autoriser » (ou choisis « Sans restriction » pour Mirror).", "Tap “Allow” (or choose “Unrestricted” for Mirror).");
+        add("Touche Mirror dans la liste, puis l'interrupteur en haut.", "Tap Mirror in the list, then the switch at the top."); add("Plus tard", "Later"); add("Saisir l'adresse à la main", "Enter the address by hand"); add("Préférences", "Preferences"); add("Téléphone", "Phone"); add("Scanne le QR code de ton Mac", "Scan your Mac's QR code"); add("La caméra ne sert qu'à lire ce code", "The camera only reads this code");
         add("Ta musique, à portée de pouce", "Your music, within thumb's reach"); add("Lecture, volume, file d'attente", "Playback, volume, queue");
         add("Tes notifications Mac", "Your Mac notifications"); add("Sur ton téléphone, en un coup d'œil", "On your phone, at a glance");
         add("Fichiers dans les deux sens", "Files both ways"); add("Partager vers le Mac en un geste", "Share to your Mac in one tap");

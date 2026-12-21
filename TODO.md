@@ -424,3 +424,7 @@ Mac : MediaPlayers (602 → 483, micro et source du système en extensions), Isl
 ## 21/12 soir — Scanner le QR code dans l'appli Android
 - Fait : bouton « Scanner le QR code du Mac » sur l'écran de connexion (`ScanActivity`, Camera2 + ZXing core 3.5.3 dans `android/lib/`, sha1 vérifié) ; le QR `island://…` rouvre l'écran rempli. Permission caméra, seulement pendant le scan.
 - À vérifier : sur l'Oppo (écran verrouillé pendant mes essais, non testé à l'écran) et le S25 : permission caméra, aperçu droit, lecture du QR de Préférences → Téléphone.
+
+## 21/12 soir — « Dernière étape » (autorisations guidées, Android)
+- Fait (non vu à l'écran) : après l'appairage, écran `SetupScreen` : notifications, rester actif en arrière-plan (batterie), accessibilité (îlot). Un seul bouton « Continuer » ouvre la bonne page ; au retour, on enchaîne ; à la fin la télécommande s'ouvre. « Plus tard » le saute.
+- À vérifier sur l'Oppo : la page d'accessibilité s'ouvre-t-elle directement sur Mirror (`ACCESSIBILITY_DETAILS_SETTINGS`) ou sur la liste ?

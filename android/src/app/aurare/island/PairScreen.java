@@ -123,34 +123,7 @@ final class PairScreen {
         if (linkHost == null) add(box, manual, -2, -2, 6);
         add(box, Hints.lock(activity, Tr.t("Connexion chiffrée, uniquement sur ton Wi-Fi")), -1, -2, 14);
 
-        // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
-        FrameLayout frame = new FrameLayout(activity);
-        frame.setBackgroundColor(0xFF08080A);
-        ImageView halo = new ImageView(activity);
-        halo.setImageResource(R.drawable.halo);
-        // Pleine largeur, sans bande sur les côtés : la hauteur suit le rapport de l'image (780 x 1920).
-        halo.setScaleType(ImageView.ScaleType.FIT_XY);
-        frame.addView(halo, new FrameLayout.LayoutParams(-1, Math.round(activity.getResources().getDisplayMetrics().widthPixels * 1920f / 780f), Gravity.TOP));
-        ScrollView scroll = new ScrollView(activity);
-        scroll.setFillViewport(true);
-        scroll.addView(box);
-        frame.addView(scroll);
-        activity.setContentView(frame);
-        // Sous les barres du téléphone : le fond monte jusqu'en haut et descend jusqu'en bas, le contenu reste entre les barres.
-        android.view.Window window = activity.getWindow();
-        window.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        window.setDecorFitsSystemWindows(false);
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
-        window.setNavigationBarContrastEnforced(false);
-        final int basePad = box.getPaddingTop(), baseBottom = box.getPaddingBottom();
-        frame.setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
-            box.setPadding(dp(28) + bars.left, basePad + bars.top, dp(28) + bars.right, baseBottom + Math.max(bars.bottom, keyboard));
-            return WindowInsets.CONSUMED;
-        });
-        frame.requestApplyInsets();
+        Look.page(activity, box);
     }
 
     /** Une ligne « icône + titre + précision » de l'accueil. */
@@ -196,21 +169,9 @@ final class PairScreen {
         box.addView(view, params);
     }
 
-    private GradientDrawable rounded(int color, int radius) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
-        shape.setCornerRadius(dp(radius));
-        return shape;
-    }
+    private GradientDrawable rounded(int color, int radius) { return Look.rounded(activity, color, radius); }
 
-    private TextView label(String words, int size, int color) {
-        TextView text = new TextView(activity);
-        text.setText(words);
-        text.setTextSize(size);
-        text.setTextColor(color);
-        text.setGravity(Gravity.CENTER);
-        return text;
-    }
+    private TextView label(String words, int size, int color) { return Look.label(activity, words, size, color); }
 
     private EditText field(String hint, int type) {
         EditText field = new EditText(activity);

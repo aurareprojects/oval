@@ -90,7 +90,17 @@ public class MainActivity extends Activity {
         boolean newPin = linkPin != null && !linkPin.equals(prefs.getString("usedPin", null));
         if (devPage() != null && token == null) token = "dev";   // développement : page de test
         if (token == null || newPin) { web = null; new PairScreen(this, prefs, this::show).form(linkHost, linkPin); }
-        else remote(token);
+        else if (!prefs.getBoolean("setup.skipped", false) && setupWanted()) setup.refresh();
+        else { setup = null; remote(token); }
+    }
+
+    private SetupScreen setup;       // « Dernière étape » : les autorisations, juste après l'appairage
+
+    private boolean setupWanted() {
+        if (setup == null) setup = new SetupScreen(this, this::show);
+        if (setup.nothingToAsk()) { setup = null; return false; }
+        web = null;
+        return true;
     }
 
     /**
@@ -415,6 +425,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         RemoteService.calibrating(true);
+        if (setup != null) setup.refresh();      // retour d'une page d'Android : l'étape est-elle faite ?
         if (web != null) web.evaluateJavascript("window.mirrorBack && mirrorBack()", null);
         IslandService.stopGuide(); // retour dans Mirror : fin du guidage
         // Jeton refusé ou oublié par le Mac : retour à l'appairage.
