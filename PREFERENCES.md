@@ -27,3 +27,7 @@ fait est grisé avec un marteau.
 - Pas fait : Concentration, Écran verrouillé, Fichiers, jeu, activités au repos « calendrier » et
   « duo », gestes d'activités, météo, vue du mois, « partir maintenant », badge explicite, onde du
   vrai son, retournement de pochette, niveau de charge des écouteurs, modèles 3D.
+
+## État au 21/12/2026 (ménage)
+
+Les lignes grisées « pas encore fait » (marteau) et les pages Concentration et Écran verrouillé ont été **retirées** (décision d'Andy) : la liste ci-dessus est l'inspiration d'origine, plus un reste à faire. Pages actuelles, les mêmes sur le Mac et le téléphone : **Général** (Mac : Application, Affichage, Cacher l'îlot, Activité, Comportement, Gestes), **Lecture**, **Son** (musique, volume, luminosité, qualité), **Alertes** (batterie, connectivité), **Appareils**, **Expérimental**, **À propos**. Le téléphone pilote 25 réglages booléens du Mac (`RemoteServer.phonePrefs`) ; le calage de l'encoche, le Dock, les gestes et les styles de barres restent propres au Mac.

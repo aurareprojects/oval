@@ -29,6 +29,8 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 - En-tête des réglages du téléphone figé (logo, pilule, onglets), dégradé depuis le noir. Mac : lignes « bientôt » et pages Concentration / Écran verrouillé retirées, page Général en cartes (Application, Affichage, Cacher l'îlot, Activité, Comportement, Gestes). Android : page Notifications de l'îlot (`NotifsView`, `LiveCard.NOTIFS`) supprimée. Sécurité : extras de développement limités à l'émulateur.
 - **Pas fait / pas vérifié** : le Mac n'a pas été relancé avec la nouvelle page Général (build et tests seulement) ; rangement des autres pages Mac (Lecture, Son, Alertes) ; réglages du téléphone = même appli que le Mac (`design/settings.json` pas commencé) ; découpage des fichiers > 400 lignes ; batterie (mesure d'une journée) ; sécurité points 1, 2, 3, 5.
 
+- **Vidéo en plein écran** (Andy, 21/12) : l'îlot doit disparaître quand une vidéo passe en plein écran, **sur n'importe quel écran** (aujourd'hui seulement « Cacher en plein écran » = apps en plein écran, `hideInFullscreen` ; vérifier le cas d'une vidéo de navigateur / YouTube / QuickTime sur l'écran à encoche et sur les écrans externes, et sur le téléphone).
+
 ### Restes et bugs notés le 21/12 (à reprendre avec le chantier ci-dessus)
 - **Placeholder violet** : quand rien n'a encore joué (première ouverture seulement ; ensuite on garde le dernier morceau joué), barres et pochette **violettes** (pas orange). Fait dans la page de réglages du téléphone (`#8b5cf6`) ; **reste** : pilule native Android (`BarsView`, `IslandBase`) et îlot du Mac (`Parts`, `ExpandedContent`).
 - **Pochette vide** dans l'îlot du téléphone alors qu'une musique joue : cause non cherchée.

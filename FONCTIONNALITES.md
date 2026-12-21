@@ -62,3 +62,4 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Une liste « À suivre » courte grandit quand il y a un « Précédemment » à voir au-dessus. Sur Mac, la barre de recherche monte presque à la place des pilules des pages. En test.
 - Un single trouvé dans les résultats d'albums de Deezer lance le mix de son titre (plus d'album d'un seul titre sans suite). En test.
 - Mac : un morceau qui joue sur le téléphone colore les barres avec sa pochette et montre le logo de l'app (si elle est installée sur le Mac). En test.
+- Réglages : les mêmes pages sur le Mac et le téléphone (Général, Lecture, Son, Alertes, Appareils, Expérimental, À propos) ; le haut des réglages du téléphone reste figé et les pages défilent dessous. Le téléphone pilote une vingtaine de réglages du Mac. — En test
