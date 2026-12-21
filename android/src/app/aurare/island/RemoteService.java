@@ -297,7 +297,7 @@ public class RemoteService extends Service {
         main.postDelayed(updates, 20_000);
         Updater.watchCrashes(this);
         island = new Island(this, IslandService.instance);
-        Live.start(this);
+        Live.sync(this);
         mic = new MicWatch(this, main);
         main.post(() -> island.calibrationChanged());   // les réglages étaient peut-être déjà ouverts
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Lecture sur le Mac", NotificationManager.IMPORTANCE_LOW);

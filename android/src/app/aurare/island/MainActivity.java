@@ -373,6 +373,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setNotifIsland(boolean on) { prefs.edit().putBoolean("notifs.island", on).apply(); }
         @JavascriptInterface public void setLive(boolean on) {
             prefs.edit().putBoolean("live.island", on).apply();
+            runOnUiThread(() -> Live.sync(MainActivity.this));
             // Batterie des écouteurs : l'autorisation « appareils à proximité » se demande ici, pas à l'installation.
             if (on && Build.VERSION.SDK_INT >= 31 && Edition.full(MainActivity.this))
                 runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, 2));

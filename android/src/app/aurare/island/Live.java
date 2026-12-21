@@ -431,6 +431,11 @@ final class Live {
         }
     };
 
+    /** Les écouteurs système (lampe, caméra, écouteurs, charge…) ne tournent que si les activités sont allumées : éteintes, rien ne réveille l'appli. */
+    static void sync(Context context) {
+        if (enabled(context)) start(context); else stop();
+    }
+
     static void start(Context context) {
         if (ctx != null) return;
         ctx = context.getApplicationContext();
