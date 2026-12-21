@@ -76,17 +76,32 @@ final class IslandController {
     private var settingsWatch: AnyCancellable?
     private var settings: Settings { .shared }
 
-    func stop() {
-        // Le volume d'Oval disparaît avec lui : ce qui joue sortirait à plein volume.
-        if !AppVolume.macHasVolume && AppVolume.shared.master < 0.95 && model.players.system.info["playing"] as? Bool == true {
-            // Un lecteur de musique : on le met en pause. Tout autre son (YouTube, un navigateur…) n'est JAMAIS coupé :
-            // son volume remonte en douceur à la place, au lieu d'un coup de volume plein.
-            if let track = model.track, track.isPlaying, IslandModel.isMusicApp(track.bundleID) {
-                model.players.system.send(1)             // pause
-                Thread.sleep(forTimeInterval: 0.5)       // le temps qu'elle arrive
+    /// Mirror se ferme avec un lecteur de musique en route, et son volume (< 100 %) disparaîtrait avec lui : la musique sortirait à plein volume.
+    var needsGentleQuit: Bool {
+        guard !AppVolume.macHasVolume, AppVolume.shared.master < 0.95, let track = model.track, track.isPlaying,
+              IslandModel.isMusicApp(track.bundleID) else { return false }
+        return true
+    }
+
+    /// Un petit fondu, avec une jauge qui descend dans l'îlot, puis la pause ; ensuite seulement Mirror se ferme.
+    /// Jamais de pause pour un autre son que la musique (YouTube…) : voir `stop`.
+    func quitGently(then done: @escaping () -> Void) {
+        let fade = 0.6
+        model.notice = Notice(symbol: "pause.fill", title: "", level: 1, tint: .white)
+        model.togglePlay(fadeOut: fade, byYou: false)
+        let steps = 12
+        for step in 1...steps {
+            DispatchQueue.main.asyncAfter(deadline: .now() + fade * Double(step) / Double(steps)) { [weak self] in
+                self?.model.notice = Notice(symbol: "pause.fill", title: "", level: 1 - Double(step) / Double(steps), tint: .white)
             }
-            AppVolume.shared.swellToFull(over: 0.7)
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + fade + 0.5, execute: done)      // la pause a le temps d'arriver
+    }
+
+    func stop() {
+        // Le volume de Mirror disparaît avec lui : les sons qui restent (YouTube, un navigateur…) ne sont JAMAIS mis en pause ;
+        // leur volume remonte en douceur au lieu de sauter d'un coup.
+        if !AppVolume.macHasVolume && AppVolume.shared.master < 0.95 && AudioOutputs.anyPlaying(except: []) { AppVolume.shared.swellToFull(over: 0.7) }
         model.players.system.stop()
     }
 

@@ -29,6 +29,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Arrête aussi le lecteur en arrière-plan.
     func applicationWillTerminate(_ notification: Notification) { island?.stop() }
 
+    /// Musique en route : un fondu et la pause d'abord (jauge dans l'îlot), puis Mirror se ferme.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let island, island.needsGentleQuit else { return .terminateNow }
+        var answered = false
+        let reply = { if !answered { answered = true; NSApp.reply(toApplicationShouldTerminate: true) } }
+        island.quitGently(then: reply)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: reply)      // jamais bloqué
+        return .terminateLater
+    }
+
     // Clic sur l'icône du Dock (si elle y est) : les préférences.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         preferences.show()
