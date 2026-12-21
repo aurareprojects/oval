@@ -16,6 +16,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.view.Gravity;
+import android.view.View;
 import android.view.Surface;
 import android.view.TextureView;
 import android.widget.FrameLayout;
@@ -36,7 +37,9 @@ public final class ScanActivity extends Activity {
     private HandlerThread thread;
     private Handler work;
     private volatile boolean done;
-    private long last;
+    private long last, tuned;
+    private CaptureRequest.Builder request;
+    private int comp, compMin, compMax;       // correction d'exposition en crans (négative : image plus sombre)
 
     private Frame frame;
     private android.animation.ValueAnimator sweep;
@@ -77,18 +80,10 @@ public final class ScanActivity extends Activity {
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
         words.addView(title);
-        TextView hint = new TextView(this);
-        hint.setText(Tr.t("Sur le Mac : Préférences → Téléphone"));
-        hint.setTextColor(0xFFB4B1C2);
-        hint.setTextSize(14.5f);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, Math.round(8 * d), 0, 0);
-        words.addView(hint);
-        TextView note = new TextView(this);
-        note.setText("🔒  " + Tr.t("La caméra ne sert qu'à lire ce code"));
-        note.setTextColor(0xFF8A8793);
-        note.setTextSize(12.5f);
-        note.setGravity(Gravity.CENTER);
+        View where = Hints.whereOnMac(this);
+        where.setPadding(0, Math.round(12 * d), 0, 0);
+        words.addView(where);
+        View note = Hints.lock(this, Tr.t("La caméra ne sert qu'à lire ce code"));
         note.setPadding(0, Math.round(18 * d), 0, 0);
         words.addView(note);
         FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
@@ -235,6 +230,9 @@ public final class ScanActivity extends Activity {
                 if (s.getWidth() <= 1280 && s.getHeight() <= 960 && s.getWidth() * 9 == s.getHeight() * 16 && (best == null || s.getWidth() > best.getWidth())) best = s;
             if (best == null) best = new android.util.Size(1280, 720);
             final android.util.Size size = best;
+            android.util.Range<Integer> range = manager.getCameraCharacteristics(id).get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+            compMin = range == null ? 0 : range.getLower();
+            compMax = range == null ? 0 : range.getUpper();
             // Écran en portrait : l'image du capteur est tournée, on garde le bon rapport largeur / hauteur.
             // Image qui remplit tout l'écran (rognée sur les côtés), au bon rapport.
             android.util.DisplayMetrics m = getResources().getDisplayMetrics();
@@ -249,7 +247,7 @@ public final class ScanActivity extends Activity {
                         SurfaceTexture texture = view.getSurfaceTexture();
                         texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
                         Surface preview = new Surface(texture);
-                        CaptureRequest.Builder request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                        request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                         request.addTarget(preview);
                         request.addTarget(reader.getSurface());
                         request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
@@ -283,9 +281,12 @@ public final class ScanActivity extends Activity {
             byte[] data = new byte[buffer.remaining()];
             buffer.get(data);
             int width = image.getWidth(), height = image.getHeight(), stride = plane.getRowStride();
-            PlanarYUVLuminanceSource source = new PlanarYUVLuminanceSource(data, stride, height, 0, 0, width, height, false);
-            Result result = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source)),
-                    Collections.singletonMap(DecodeHintType.TRY_HARDER, Boolean.TRUE));
+            int[] spread = levels(data, stride, width, height);
+            tune(spread[2], now);
+            Result result = read(data, stride, width, height, false);
+            // Écran trop flashy ou reflets : on étire le contraste (le blanc brûlé et le noir bouché se séparent), puis on réessaie.
+            if (result == null) result = read(data, stride, width, height, true);
+            if (result == null) return;
             String text = result.getText();
             if (text == null || !text.startsWith("island://")) return;
             done = true;
@@ -295,11 +296,67 @@ public final class ScanActivity extends Activity {
                 startActivity(new Intent(this, MainActivity.class).setData(Uri.parse(text)).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
                 finish();
             });
-        } catch (ReaderException e) {
-            // Pas de QR code dans cette image.
         } finally {
             image.close();
         }
+    }
+
+    private static final java.util.Map<DecodeHintType, Object> HINTS = new java.util.EnumMap<>(DecodeHintType.class);
+    static { HINTS.put(DecodeHintType.TRY_HARDER, Boolean.TRUE); HINTS.put(DecodeHintType.POSSIBLE_FORMATS, Collections.singletonList(BarcodeFormat.QR_CODE)); }
+
+    /** Lit un QR code ; avec « stretch », le contraste est étiré entre les 2 % les plus sombres et les 2 % les plus clairs. */
+    private static Result read(byte[] data, int stride, int width, int height, boolean stretch) {
+        byte[] luma = data;
+        if (stretch) {
+            int[] lv = levels(data, stride, width, height);
+            int lo = lv[0], hi = Math.max(lv[1], lv[0] + 24);
+            luma = new byte[data.length];
+            for (int i = 0; i < data.length; i++) {
+                int v = ((data[i] & 0xFF) - lo) * 255 / (hi - lo);
+                luma[i] = (byte) (v < 0 ? 0 : Math.min(v, 255));
+            }
+        }
+        PlanarYUVLuminanceSource source = new PlanarYUVLuminanceSource(luma, stride, height, 0, 0, width, height, false);
+        try {
+            return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source)), HINTS);
+        } catch (ReaderException e) {
+            try { return new QRCodeReader().decode(new BinaryBitmap(new com.google.zxing.common.GlobalHistogramBinarizer(source)), HINTS); }
+            catch (ReaderException again) { return null; }
+        }
+    }
+
+    /** { clair 2 %, sombre 98 %, moyenne } de la luminance (un pixel sur 4 dans chaque sens, assez pour décider). */
+    private static int[] levels(byte[] data, int stride, int width, int height) {
+        int[] histogram = new int[256];
+        long sum = 0, count = 0;
+        for (int y = 0; y < height; y += 4) for (int x = 0; x < width; x += 4) {
+            int v = data[y * stride + x] & 0xFF;
+            histogram[v]++; sum += v; count++;
+        }
+        long low = count / 50, high = count - count / 50, seen = 0;
+        int lo = 0, hi = 255;
+        for (int v = 0; v < 256; v++) { seen += histogram[v]; if (seen >= low) { lo = v; break; } }
+        seen = 0;
+        for (int v = 0; v < 256; v++) { seen += histogram[v]; if (seen >= high) { hi = v; break; } }
+        return new int[] { lo, hi, count == 0 ? 128 : (int) (sum / count) };
+    }
+
+    /**
+     * Un écran de Mac très lumineux « brûle » l'image : le QR code devient une tache blanche. Si l'image est trop claire,
+     * on baisse l'exposition de la caméra, cran par cran, jusqu'à retrouver du contraste (et on remonte si elle devient trop sombre).
+     */
+    private void tune(int mean, long now) {
+        if (request == null || session == null || now - tuned < 350 || compMin == compMax) return;
+        int next = comp;
+        if (mean > 150 && comp > compMin) next = Math.max(compMin, comp - Math.max(1, (compMax - compMin) / 8));
+        else if (mean < 70 && comp < 0) next = Math.min(0, comp + 1);
+        if (next == comp) return;
+        comp = next;
+        tuned = now;
+        try {
+            request.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, comp);
+            session.setRepeatingRequest(request.build(), null, work);
+        } catch (Exception ignored) { }
     }
 
     private void close() {

@@ -101,7 +101,7 @@ final class PairScreen {
         // Venu d'un QR code scanné (adresse + code frais) : on se connecte tout de suite.
         if (linkHost != null && linkPin != null && !linkPin.equals(prefs.getString("usedPin", null))) connect.post(() -> connect.performClick());
 
-        add(box, label(Tr.t("Sur le Mac : Préférences → Téléphone"), 13, 0xFF8A8793), -1, -2, 18);
+        add(box, Hints.whereOnMac(activity), -1, -2, 18);
         Button scan = new Button(activity);
         scan.setText(Tr.t("Connecter mon Mac"));
         scan.setAllCaps(false);
@@ -111,7 +111,7 @@ final class PairScreen {
         scan.setBackground(rounded(0xFF8B5CF6, 18));
         scan.setOnClickListener(v -> activity.startActivity(new Intent(activity, ScanActivity.class)));
         add(box, scan, -1, dp(56), 12);
-        add(box, label("\uD83D\uDD12  " + Tr.t("Connexion chiffrée, uniquement sur ton Wi-Fi"), 12, 0xFF8A8793), -1, -2, 14);
+        add(box, Hints.lock(activity, Tr.t("Connexion chiffrée, uniquement sur ton Wi-Fi")), -1, -2, 14);
 
         // La lumière derrière, qui ne bouge pas quand le clavier fait défiler.
         FrameLayout frame = new FrameLayout(activity);
