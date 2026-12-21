@@ -24,7 +24,7 @@ final class Now {
     String artId = "";
     Boolean favorite, shuffle;           // null : l'app ne le dit pas
     int repeat = -1;                     // -1 : inconnu, 0 off, 1 all, 2 one
-    int tint = Color.WHITE;
+    int tint = 0xFF8B5CF6;        // sans pochette : le violet de Mirror
     /** Le Mac montre encore la pochette de ce titre-là (la nouvelle n'est pas arrivée) : la bascule attend. */
     String coverOf = "", platform = "";       // `platform` : le site qui joue dans un navigateur du Mac (« youtube »)
 

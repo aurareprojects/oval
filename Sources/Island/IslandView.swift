@@ -310,7 +310,7 @@ final class BarsView: NSView {
 
 /// Couleurs des barres et de la progression, selon le réglage.
 func barColors(_ track: NowPlaying) -> [NSColor] {
-    let tint = track.tint ?? .white
+    let tint = track.tint ?? NSColor(red: 0.545, green: 0.361, blue: 0.965, alpha: 1)   // sans pochette : le violet de Mirror
     switch Settings.shared.barStyle {
     case "mono": return [NSColor(white: 0.85, alpha: 1)]
     case "gradient": return [tint, NSColor(red: 0.95, green: 0.6, blue: 0.4, alpha: 1)]
