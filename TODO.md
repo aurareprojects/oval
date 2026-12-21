@@ -389,3 +389,9 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 ## CPU (21/12 nuit) : FAIT
 - Mac : le sondage du micro tournait toutes les 0,3 s même sans réglage qui s'en serve (≈6-9 % au repos) ; maintenant arrêt immédiat si rien ne l'utilise et 1,5 s : ≈2 % au repos. La barre de progression se redessine 2 fois par seconde (au lieu de 4) et plus du tout en pause.
 - À vérifier par Andy : Activity Monitor, îlot ouvert pendant une lecture ; si > 8 %, relancer `sample` (le reste est le coût de SwiftUI).
+
+
+## Suite du 21/12 nuit : FAIT, à vérifier
+- CPU : boucle audio du tap sans collections Swift (≈2 % mesuré, Music en lecture). Andy voyait 3 à 20 % : à revérifier ; si ça oscille encore, c'est autre chose (relancer `sample` pendant un pic).
+- « Précédemment » : en remontant dans Up Next, la fenêtre s'agrandit pour montrer jusqu'à 5 titres déjà joués (Mac). Pas encore sur Android.
+- Volume du téléphone (touches et télécommande) : de 10 % en 10 % comme le Mac (Android 205).

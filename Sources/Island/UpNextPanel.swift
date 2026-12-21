@@ -24,9 +24,10 @@ struct UpNextPanel: View {
         let albums = found.filter { Search.isAlbum($0.key) }
         let hits = found.filter { !Search.isAlbum($0.key) }
         let waiting = searching ? model.searchLoading : model.queueLaunching
-        let shown = waiting || !albums.isEmpty ? Self.visibleRows : searching ? max(3, min(hits.count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
-        let viewport = Tokens.sectionHeight + Self.row * CGFloat(shown)
         let past = searching || waiting ? [] : model.historyHere
+        let base = waiting || !albums.isEmpty ? Self.visibleRows : searching ? max(3, min(hits.count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
+        let shown = model.queueLooksBack && !searching && !waiting ? max(base, min(past.count, Self.visibleRows)) : base
+        let viewport = Tokens.sectionHeight + Self.row * CGFloat(shown)
         // Ce qu'il y a au-dessus de « À suivre » : les titres déjà écoutés, qu'on découvre en remontant.
         let home = past.isEmpty ? 0 : Tokens.sectionHeight + Self.row * CGFloat(past.count)
         let cards = albums.isEmpty ? 0 : AlbumCards.height
@@ -69,13 +70,21 @@ struct UpNextPanel: View {
                 }
                 .frame(height: block - Tokens.sectionHeight, alignment: .topLeading)
             }
-            .background(ScrollSpy(detent: home) { model.queueScroll = $0 })
+            .background(ScrollSpy(detent: home) { value in
+                model.queueScroll = value
+                if value >= home - 1 {
+                    model.queueSettled = true
+                    if model.queueLooksBack, value >= home + 1 { withAnimation(Theme.open) { model.queueLooksBack = false } }
+                } else if model.queueSettled, value < home - 8, !model.queueLooksBack {
+                    withAnimation(Theme.open) { model.queueLooksBack = true }
+                }
+            })
                         }
             .coordinateSpace(name: "upnext")
             .onAppear { DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } }
             .onChange(of: model.queueScrollTop) { _ in withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo("home", anchor: .top) } }
             .onChange(of: home) { _ in DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } }
-            .onChange(of: model.queueOpen) { open in if open { DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } } }
+            .onChange(of: model.queueOpen) { open in model.queueSettled = false; model.queueLooksBack = false; if open { DispatchQueue.main.async { proxy.scrollTo("home", anchor: .top) } } }
             .frame(height: viewport)
             // Dégradés noirs sur les bords : ils apparaissent et disparaissent en fondu selon le défilement.
             .overlay(alignment: .top) {

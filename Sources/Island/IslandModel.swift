@@ -520,6 +520,9 @@ final class IslandModel: ObservableObject {
     @Published var queueRevealed: String?
     /// Où la liste « À suivre » a défilé (pour les dégradés des bords).
     @Published var queueScroll: CGFloat = 0
+    /// La liste s'agrandit quand on remonte vers « Précédemment » (jamais à l'ouverture : seulement après être passé par « À suivre »).
+    @Published var queueLooksBack = false
+    var queueSettled = false
     /// Un tour de plus = « revenir en haut » demandé.
     @Published var queueScrollTop = 0
     /// La clé du titre en cours (premier de la liste de Music) : on la garde à chaque lecture de la file.

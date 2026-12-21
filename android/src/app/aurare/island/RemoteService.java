@@ -507,8 +507,7 @@ public class RemoteService extends Service {
         // et rien n'est mis en pause, ni ici ni sur le Mac.
         if (phoneSounding(audio)) {
             int music2 = android.media.AudioManager.STREAM_MUSIC;
-            audio.adjustStreamVolume(music2, way, 0);
-            island.gauge(audio.getStreamVolume(music2) / (float) audio.getStreamMaxVolume(music2), false);
+            island.gauge(tenthStep(audio, music2, way) / 10f, false);
             return true;
         }
         service.setVolume(service.volume.getCurrentVolume() + way);
@@ -545,7 +544,7 @@ public class RemoteService extends Service {
     private static void phoneStep(android.media.AudioManager audio, Island island, int way) {
             int music = android.media.AudioManager.STREAM_MUSIC;
             android.media.session.MediaController c = zeroApp == null ? PhoneWatch.phoneController() : zeroApp.isEmpty() ? null : PhoneWatch.controllerFor(zeroApp);
-            audio.adjustStreamVolume(music, way, 0);
+            int tenth = tenthStep(audio, music, way);
             int now = audio.getStreamVolume(music);
             boolean playing = c != null && c.getPlaybackState() != null && c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
             if (now == 0 && playing) { zeroApp = c.getPackageName(); c.getTransportControls().pause(); }
@@ -555,7 +554,20 @@ public class RemoteService extends Service {
                 else if (c != null && !playing) c.getTransportControls().play();
                 zeroApp = null;
             }
-            if (island.canGauge()) island.gauge(now / (float) audio.getStreamMaxVolume(music), zeroApp != null);
+            if (island.canGauge()) island.gauge(tenth / 10f, zeroApp != null);
+    }
+
+    /** Le volume du téléphone va de 10 % en 10 %, comme sur le Mac (Android n'a que 15 crans : 6,7 % chacun). Rend le nouveau dixième (0 à 10). */
+    private static int tenthStep(android.media.AudioManager audio, int stream, int way) {
+        int max = audio.getStreamMaxVolume(stream);
+        double now = audio.getStreamVolume(stream) * 10.0 / max;
+        int tenth = way > 0 ? (int) Math.floor(now + 0.01) + 1 : (int) Math.ceil(now - 0.01) - 1;
+        tenth = Math.max(0, Math.min(10, tenth));
+        int before = audio.getStreamVolume(stream);
+        int target = (int) (way > 0 ? Math.ceil(tenth * max / 10.0) : Math.floor(tenth * max / 10.0));
+        if (target == before && tenth > 0 && tenth < 10) target += way > 0 ? 1 : -1;      // jamais deux pressions pour un cran
+        audio.setStreamVolume(stream, Math.max(0, Math.min(max, target)), 0);
+        return tenth;
     }
 
     private static void mediaKey(android.media.AudioManager audio, int code) {
