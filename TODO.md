@@ -5,6 +5,29 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 
 
 
+## 📍 Où on en est (21/12 nuit), reprendre ici d'abord
+
+Tout est **poussé et installé** (Mac + S25, Android ~205) ; rien publié (pas de `release.sh`). L'Oppo (Reno 6, ColorOS 13) a l'ancien APK, à remettre à jour quand il est branché.
+
+**Fait ce soir (à essayer par Andy)** :
+- Android : scan de QR dans l'appli (« Connecter mon Mac »), saisie manuelle en repli, accueil / appairage refaits, assistant « Dernière étape » (notifications, batterie, accessibilité guidée), pilule toujours centrée, appairage corrigé côté Mac (plus de « code refusé », plus de doublons, liste à jour), fenêtre d'appairage sombre. Essayé sur l'Oppo : appairé, îlot affiché, centré.
+- **Badge Lossless** : Apple Music annonce toujours le codec « mp4a-latm » ; on lit maintenant le **débit** (≥ 700 kb/s = Lossless, Hi-Res si > 48 kHz ou > 16 bits). Vu sur le S25 (aussi sur une station). Hi-Res jamais vu. Badge HiFi Deezer vu. Trace dans le journal Android `MirrorBadge`.
+- **Logo Deezer 2023** (cœur violet sur noir, tracé Wikimedia, `DeezerLogo.swift` / `.java`) ; espace avant la puce après « HiFi ».
+- **Fichiers Mac ↔ téléphone passés en expérimental, éteints par défaut** (réglage `files` sur le Mac, `exp.files` sur Android ; l'entrée « Mirror (Mac) » du menu Partager est désactivée tant que c'est éteint). Il faut l'allumer des deux côtés.
+- **On ne touche plus rien hors des plateformes gérées** (Apple Music, Deezer, Spotify, autres lecteurs de musique) tant que « Vidéos et sites » (Expérimental) est éteint : plus de pause de YouTube / navigateur, plus d'écoute d'Ableton / DaVinci / RAW, plus de message « Ableton, pas concerné » (`OneAtATime.silenceOthers`, `SoundWatch.listens`, `Audio.unaffected`).
+- **Fermeture de Mirror** : musique en route → fondu + jauge dans l'îlot + pause, puis Mirror se ferme (`applicationShouldTerminate`, `quitGently`) ; les autres sons (YouTube) ne sont jamais mis en pause, leur volume remonte doucement (`swellToFull`). Avant, la pause de sécurité tombait sur YouTube.
+- Mac : îlot du téléphone **en pause** reste visible (comme la musique du Mac), plus de pavé noir (`playbackChanged`). Fondu de pause au micro 0,25 s. Liste « À suivre » : le défilement ne redessine plus tout l'îlot (`QueueScrollState`, `ScrollReader`) ; glitch du dégradé du haut non reproduit.
+- Téléphone : la page **Agenda n'existe que si le calendrier du Mac est allumé** (message `agenda` avec `on`) ; **sans aucune page, glisser de côté sur le lecteur change de titre**, comme sur le Mac.
+- **Audit ressources** : `docs/AUDIT-RESSOURCES.md` (Mac 0,8 % CPU / 97 Mo ; S25 écran éteint ~0,2 % / 138 Mo PSS ; minuteurs du Mac avec tolérance ; barres de la pilule à 30 i/s). Le branchement audio permanent du Mac sous 100 % de volume est voulu, pas touché.
+
+**À faire / à vérifier (demain)** :
+1. **Mesure batterie du S25** : le débrancher (≥ 80 %), l'utiliser 3-4 h avec Mirror relié, rebrancher, puis `adb shell dumpsys batterystats --charged app.aurare.island` (stats remises à zéro le 21/12 vers 18:20). Vérifier aussi `dumpsys gfxinfo` pendant la lecture.
+2. **Bosse de volume à la reprise de la lecture** (après pause au micro) : cause non trouvée ; j'ai corrigé l'ordre de prise de relais des branchements (double volume) et ajouté au journal (`~/Library/Logs/Island.log`) les lignes « branchement … créé / refait ». À la prochaine bosse : lire le journal autour de l'heure.
+3. Essayer la fermeture douce de Mirror avec de la musique et avec YouTube ; le glissé de côté sans page ; la page Agenda éteinte ; Ableton plus annoncé.
+4. Jamais vu : badge Hi-Res ; badge Lossless sur l'Oppo ; musique du Mac dans l'îlot de l'Oppo ; une vraie mise à jour de l'APK garde-t-elle l'accessibilité sur ColorOS (un `adb install` la coupe).
+5. Suite du chantier : « Android = même appli que le Mac », gros nettoyage (fichiers > 400 lignes, `web/remote.js` 1350 lignes), **autres plateformes** (Spotify en entier, Tidal, YouTube Music), Google Play.
+**Règles apprises ce soir** : ne JAMAIS relancer Mirror ni toucher à son Mac / téléphone pendant qu'il teste (ça lui coupe YouTube et la musique) sans le prévenir ; le `adb install` fait sauter l'accessibilité sur l'Oppo.
+
 ## 📍 Où on en est (21/12 soir), reprendre ici
 
 **État** : dernière version publiée = **1.2.110**. Depuis, tout est **poussé mais pas publié** (pas de `release.sh`) : Android 191 (le S25 la prend seul depuis le Mac), Mac installé en local dans /Applications. Rien n'est publié tant qu'Andy n'a pas essayé.

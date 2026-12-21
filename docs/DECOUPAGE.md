@@ -8,7 +8,6 @@ Décision d'Andy (21/12) : **de base, Mirror n'est qu'un lecteur et une téléco
 | Lecteur de l'îlot (lecture, file, recherche, pochette, qualité) pour Apple Music / Deezer / Spotify | `MediaPlayers`, `DeezerPilot`, `MusicLaunch` | — | macOS : **Automatisation** (Music, Spotify) ; Deezer sans droit |
 | Télécommande sur le téléphone (lecteur, « À suivre », volume du Mac) | `RemoteServer*` | `MainActivity` + page `web/remote.*`, `RemoteService`, `Tunnel` | Mac : **Réseau local** ; Android : internet, réseau local (Android 17), service au premier plan (garde le lien), notification du service |
 | Appairage par QR / code | `PairingWindow` | `MainActivity` | caméra non utilisée (le QR s'ouvre avec l'appli photo) |
-| Fichiers Mac ↔ téléphone | `RemoteServer+Files`, `FilesCard` | `ShareActivity`, `FileSender`, `FileReceiver` | aucun (le menu « Partager » d'Android) |
 | Langue, aspect du lecteur, préférences | `Settings*` | `web/remote.*` | aucun |
 
 ## Expérimental (éteint par défaut, activable une par une)
@@ -25,6 +24,7 @@ Décision d'Andy (21/12) : **de base, Mirror n'est qu'un lecteur et une téléco
 | Une seule musique à la fois, pause au micro, pause d'une page web | `OneAtATime`, `PagePause`, `SoundWatch` (**Accessibilité**, micro) | `RemoteService` | **allumé** (`oneAtATime`, `pauseOnMic`) → à éteindre |
 | Volume d'une app, fondus (« audiophile ») | `AppVolume` (**audio du système, micro**) | — | éteint déjà |
 | Favori Spotify, boutons Deezer, ouvrir une source | `DeezerButtons`, `OpenSource`, `MediaPlayers+Read` (**Accessibilité**) | — | actif si accordé |
+| **Fichiers Mac ↔ téléphone** (décidé 21/12 nuit) | `RemoteServer+Files`, `FilesCard`, réglage `files` | `ShareActivity` (entrée du menu Partager activée seulement si `exp.files`), `FileSender`, `FileReceiver` | **éteint** (les deux côtés) |
 | Mise à jour de l'appli depuis le Mac | `Updates` | `Updater` (**installer des applis**) | actif ; **Play : absente** (Google Play s'en charge) |
 
 ## Ce que l'étape 2 en tire (fabrication de l'APK)

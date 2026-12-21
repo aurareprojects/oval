@@ -7,6 +7,9 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Expérimental, éteint au départ, chaque droit n'étant demandé qu'au moment d'allumer la fonction (Mac : pages Notifications, Calendrier, Barres de macOS, Son ; Android : Réglages › Expérimental) : notifications dans l'îlot, agenda, activités du téléphone (appel, minuteur, torche, trajet, écouteurs), vidéos / vocaux / autres apps, îlot flottant sur le téléphone, remplacer volume et luminosité du Mac, une seule musique à la fois. — En test
 - Deux éditions Android : « Play » (sans service d'accessibilité ni installation de mises à jour) et complète (avec l'onglet Expérimental). — En test
 
+- Mirror ne s'occupe que des lecteurs de musique (Apple Music, Deezer, Spotify et les autres) : tant que « Vidéos et sites » (Expérimental) est éteint, il ne met jamais en pause ni n'écoute YouTube, un navigateur, Ableton, DaVinci ou RAW. — En test
+- Les fichiers entre le Mac et le téléphone sont expérimentaux : éteints au départ, à allumer sur les deux appareils (Mac : Expérimental › Fichiers ; téléphone : Réglages › Expérimental › Fichiers). — En test
+
 ## Sur le Mac
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
 - Fermé : pochette et barres audio. Au survol : le lecteur (lecture, pause, suivant, précédent, barre de temps, favori, mélange, répétition).
@@ -70,6 +73,13 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Téléphone : lecture et pause en fondu, comme sur le Mac ; un titre, un album ou un mix lancé depuis la liste démarre en fondu sur les deux (plus de saut de volume). En test.
 - Appairage à la main : le téléphone montre l'empreinte du Mac, à comparer avec celle de la fenêtre « Téléphone » du Mac. En test.
 - Mac : un raccourci clavier (Réglages › Général › Raccourcis, vide au départ) ouvre l'îlot sur la recherche de « À suivre », curseur dedans, depuis n'importe quelle app, sur l'écran où est la souris. Aucun droit à demander. Mac seulement (pas de clavier sur le téléphone). En test.
+
+## Détails du 21/12 (nuit)
+- Qualité : Lossless / Hi-Res reconnus au débit publié par Apple Music (le codec annoncé ne dit rien), HiFi pour Deezer ; logo de Deezer = le cœur violet sur noir de 2023. — En test
+- Mac : le morceau du téléphone en pause reste affiché dans l'îlot (comme celui du Mac), puis s'efface au bout du délai de repos. — En test
+- Mac : fermer Mirror avec de la musique en route la met en pause en douceur (fondu et petite jauge dans l'îlot) ; les autres sons ne sont pas touchés, leur volume remonte doucement. — En test
+- Téléphone : la page Agenda n'existe que si le calendrier du Mac est allumé ; sans aucune page, glisser de côté sur le lecteur change de titre (comme sur le Mac). — En test
+- Android : scanner le QR du Mac dans l'appli, ou saisir l'adresse à la main ; une étape finale guide les autorisations. — En test
 
 ## Android : première connexion (21/12)
 - Bouton « Connecter mon Mac » : scan du QR code du Mac dans l'appli (lecture même sur écran très lumineux), connexion directe ; saisie de l'adresse à la main en secours.
