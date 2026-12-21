@@ -40,6 +40,7 @@ enum NowQueue {
                 limit.cancel()
                 answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
             }
+            if answer.isEmpty { let action = environment["ISLAND_ACTION"] ?? "?"; OneAtATime.log("pont de la file : réponse vide (\(action))") }
             finished(answer)
             DispatchQueue.main.async { then(answer) }
         }
