@@ -23,6 +23,17 @@ extension RemoteServer {
         clients.values.forEach { $0.cancel() }
         clients = [:]
         connected = 0
+        if pairingOpen { startPairing() }       // la fenêtre d'appairage reste ouverte : elle montre de nouveau un QR code
+        NotificationCenter.default.post(name: .phonesListChanged, object: nil)
+    }
+
+    /// Un téléphone qui s'appaire de nouveau (même nom) remplace sa fiche : on ne l'ajoute pas une deuxième fois.
+    func dropPhones(named name: String) {
+        let old = Set(phoneNames.filter { $0.value == name }.keys)
+        guard !old.isEmpty else { return }
+        tokens = tokens.filter { !old.contains($0) }
+        for id in old { phoneNames[id] = nil }
+        for (other, client) in clients where old.contains(owners[other] ?? "") { client.cancel() }
     }
 
     /// Le nom de chaque téléphone appairé, gardé avec son jeton (haché) pour pouvoir les lister et les oublier un par un.
@@ -45,6 +56,8 @@ extension RemoteServer {
         phoneNames[id] = nil
         for (other, client) in clients where owners[other] == id { client.cancel() }
         connected = clients.count
+        if pairingOpen && pin == nil { startPairing() }
+        NotificationCenter.default.post(name: .phonesListChanged, object: nil)
         objectWillChange.send()
     }
 

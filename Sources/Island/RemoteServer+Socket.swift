@@ -86,6 +86,7 @@ extension RemoteServer {
                 pinAttempts += 1
                 guard message["pin"] as? String == pin else { return refuse("bad_pin") }
                 // SystemRandomNumberGenerator : aléa de qualité cryptographique sur macOS.
+                if let name = message["name"] as? String, !name.isEmpty { dropPhones(named: String(name.prefix(40))) }
                 newToken = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
                 owner = digest(newToken!)
                 tokens = Array((tokens + [owner]).suffix(5))
@@ -105,6 +106,7 @@ extension RemoteServer {
             }
             connected = clients.count
             phonesChanged()
+            NotificationCenter.default.post(name: .phonesListChanged, object: nil)
             var welcome: [String: Any] = ["type": "welcome", "version": Updates.current,
                                           "host": ["name": Host.current().localizedName ?? "Mac", "os": "macOS"]]
             welcome["token"] = newToken

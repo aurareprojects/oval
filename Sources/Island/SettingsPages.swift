@@ -294,13 +294,25 @@ struct CalendarPage: View {
     }
 }
 
+/// Compte les changements de la liste des téléphones, pour que la page se redessine toute seule.
+final class PhonesTicker: ObservableObject {
+    @Published var count = 0
+    private var observer: NSObjectProtocol?
+    init() {
+        observer = NotificationCenter.default.addObserver(forName: .phonesListChanged, object: nil, queue: .main) { [weak self] _ in self?.count += 1 }
+    }
+    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+}
+
 struct PhonePage: View {
     @ObservedObject var settings: Settings
+    @StateObject private var ticker = PhonesTicker()
 
     private var app: AppDelegate? { NSApp.delegate as? AppDelegate }
 
     var body: some View {
         let phones = app?.pairedPhones() ?? []
+        let _ = ticker.count
         Card(title: "Téléphones") {
             if phones.isEmpty {
                 Text(tr("Aucun téléphone connecté")).foregroundStyle(.white.opacity(0.55))

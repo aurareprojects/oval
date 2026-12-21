@@ -11,9 +11,16 @@ final class PairingWindow: NSObject, NSWindowDelegate {
 
     func show() {
         server.startPairing()
+        server.pairingOpen = true
         if window == nil {
-            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            // Pas de barre grise : le fond continue jusqu'en haut, les trois boutons restent.
+            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
             w.title = "Connecter mon téléphone"
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.isMovableByWindowBackground = true
+            w.appearance = NSAppearance(named: .darkAqua)
+            w.backgroundColor = NSColor(red: 0.03, green: 0.03, blue: 0.04, alpha: 1)
             w.isReleasedWhenClosed = false
             w.delegate = self
             w.contentViewController = NSHostingController(rootView: PairingView(server: server))
@@ -24,7 +31,7 @@ final class PairingWindow: NSObject, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    func windowWillClose(_ notification: Notification) { server.stopPairing() }
+    func windowWillClose(_ notification: Notification) { server.pairingOpen = false; server.stopPairing() }
 }
 
 struct PairingView: View {
@@ -71,8 +78,16 @@ struct PairingView: View {
                     .buttonStyle(.link).padding(.top, 6)
             }
         }
-        .padding(28)
-        .frame(width: 320)
+        .padding(.horizontal, 28).padding(.top, 44).padding(.bottom, 28)
+        .frame(width: 340)
+        .background(
+            ZStack {
+                Color(red: 0.03, green: 0.03, blue: 0.04)
+                RadialGradient(colors: [Color(red: 0.42, green: 0.27, blue: 0.80).opacity(0.55), .clear],
+                               center: UnitPoint(x: 0.5, y: 0.0), startRadius: 4, endRadius: 330)
+            }.ignoresSafeArea()
+        )
+        .preferredColorScheme(.dark)
     }
 
     private func qrCode(_ text: String) -> NSImage? {

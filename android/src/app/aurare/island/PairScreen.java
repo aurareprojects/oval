@@ -272,6 +272,7 @@ final class PairScreen {
             activity.runOnUiThread(() -> {
                 button.setEnabled(true);
                 if (message != null) {
+                    activity.setIntent(new Intent());     // un lien déjà essayé ne doit pas se remplir (et se retenter) tout seul
                     Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
                 } else {
                     activity.setIntent(new Intent());

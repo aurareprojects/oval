@@ -15,7 +15,8 @@ final class RemoteServer: ObservableObject {
 
     /// Code d'appairage affiché à l'écran (`nil` : pas d'appairage en cours).
     @Published var pin: String?
-    @Published var connected = 0
+    @Published var connected = 0 { didSet { NotificationCenter.default.post(name: .phonesListChanged, object: nil) } }
+    var pairingOpen = false          // la fenêtre « Connecter mon téléphone » est ouverte : un code frais doit y rester affiché
 
     let model: IslandModel
     var setup: NWListener?
@@ -322,4 +323,9 @@ final class RemoteServer: ObservableObject {
         NSGraphicsContext.restoreGraphicsState()
         return bitmap.representation(using: .png, properties: [:])
     }
+}
+
+extension Notification.Name {
+    /// La liste des téléphones appairés (ou leur état en ligne) a changé : la page Réglages › Téléphone se redessine.
+    static let phonesListChanged = Notification.Name("phonesListChanged")
 }
