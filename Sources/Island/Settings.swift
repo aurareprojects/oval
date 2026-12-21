@@ -4,7 +4,17 @@ import ServiceManagement
 /// Toutes les préférences, gardées dans les réglages de macOS (UserDefaults).
 /// Pour en ajouter une : une ligne ici, une ligne dans SettingsWindow.swift.
 final class Settings: ObservableObject {
-    static let shared = Settings()
+    static let shared: Settings = { migrate(); return Settings() }()
+
+    /// Les fonctions « expérimentales » (docs/DECOUPAGE.md) : éteintes par défaut, et remises à zéro une fois
+    /// pour tout le monde au passage au socle « lecteur + télécommande ». Rien ne demande de droit tant qu'elles sont éteintes.
+    static let experimental = ["notifications", "closeBanners", "calendar", "replaceHud", "oneAtATime", "pauseOnMic"]
+    private static func migrate() {
+        let defaults = UserDefaults.standard
+        guard defaults.integer(forKey: "edition.reset") < 1 else { return }
+        for key in experimental { defaults.set(false, forKey: key) }
+        defaults.set(1, forKey: "edition.reset")
+    }
 
     private static func bool(_ key: String, _ fallback: Bool) -> Bool {
         UserDefaults.standard.object(forKey: key) as? Bool ?? fallback
@@ -27,8 +37,8 @@ final class Settings: ObservableObject {
     @Published var showInDock = bool("showInDock", true) { didSet { save(showInDock, "showInDock"); applyDock() } }
     func applyDock() { NSApp.setActivationPolicy(showInDock ? .regular : .accessory) }
     @Published var autoResume = bool("autoResume", true) { didSet { save(autoResume, "autoResume") } }
-    @Published var oneAtATime = bool("oneAtATime", true) { didSet { save(oneAtATime, "oneAtATime") } }
-    @Published var pauseOnMic = bool("pauseOnMic", true) { didSet { save(pauseOnMic, "pauseOnMic") } }
+    @Published var oneAtATime = bool("oneAtATime", false) { didSet { save(oneAtATime, "oneAtATime") } }
+    @Published var pauseOnMic = bool("pauseOnMic", false) { didSet { save(pauseOnMic, "pauseOnMic") } }
     @Published var deezerLink = bool("deezerLink", true) { didSet { save(deezerLink, "deezerLink") } }
     @Published var display = text("display", "main") { didSet { save(display, "display") } }
     /// « playing » : la musique reste affichée en pause ; « none » : elle se range.
@@ -59,8 +69,8 @@ final class Settings: ObservableObject {
     @Published var peekDuration = number("peekDuration", 2) { didSet { save(peekDuration, "peekDuration") } }
 
     // Alertes
-    @Published var notifications = bool("notifications", true) { didSet { save(notifications, "notifications") } }
-    @Published var closeBanners = bool("closeBanners", true) { didSet { save(closeBanners, "closeBanners") } }
+    @Published var notifications = bool("notifications", false) { didSet { save(notifications, "notifications") } }
+    @Published var closeBanners = bool("closeBanners", false) { didSet { save(closeBanners, "closeBanners") } }
     @Published var battery = bool("battery", true) { didSet { save(battery, "battery") } }
     @Published var batteryDuration = number("batteryDuration", 3) { didSet { save(batteryDuration, "batteryDuration") } }
     @Published var lowPowerNotice = bool("lowPowerNotice", true) { didSet { save(lowPowerNotice, "lowPowerNotice") } }
@@ -89,12 +99,12 @@ final class Settings: ObservableObject {
     @Published var brightnessHideLabel = bool("brightnessHideLabel", false) { didSet { save(brightnessHideLabel, "brightnessHideLabel") } }
     @Published var brightnessSpeed = text("brightnessSpeed", "fast") { didSet { save(brightnessSpeed, "brightnessSpeed") } }
     /// Remplacer les barres de volume et de luminosité de macOS (demande l'Accessibilité).
-    @Published var replaceHud = bool("replaceHud", true) { didSet { save(replaceHud, "replaceHud") } }
+    @Published var replaceHud = bool("replaceHud", false) { didSet { save(replaceHud, "replaceHud") } }
 
     // Calendrier
     @Published var hourlyChime = bool("hourlyChime", false) { didSet { save(hourlyChime, "hourlyChime") } }
     @Published var calendarColor = bool("calendarColor", false) { didSet { save(calendarColor, "calendarColor") } }
-    @Published var calendar = bool("calendar", true) { didSet { save(calendar, "calendar") } }
+    @Published var calendar = bool("calendar", false) { didSet { save(calendar, "calendar") } }
     @Published var calendarLead = number("calendarLead", 30) { didSet { save(calendarLead, "calendarLead") } }
     @Published var calendarSound = bool("calendarSound", false) { didSet { save(calendarSound, "calendarSound") } }
     @Published var hiddenCalendars = UserDefaults.standard.stringArray(forKey: "hiddenCalendars") ?? [] {

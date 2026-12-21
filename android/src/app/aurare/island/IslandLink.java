@@ -34,10 +34,10 @@ abstract class IslandLink extends IslandBase {
     /** Le calibrage a changé (réglages) : on relit et on replace. */
     void recalibrate() {
         android.content.SharedPreferences prefs = ctx.getSharedPreferences("island", Context.MODE_PRIVATE);
-        nudgeX = prefs.getFloat("nudge.x", 0);
-        nudgeY = prefs.getFloat("nudge.y", 0);
-        nudgeW = prefs.getFloat("nudge.w", 0);
-        nudgeH = prefs.getFloat("nudge.h", 0);
+        nudgeX = prefs.getFloat("nudge.x", Experiments.nudge("x"));
+        nudgeY = prefs.getFloat("nudge.y", Experiments.nudge("y"));
+        nudgeW = prefs.getFloat("nudge.w", Experiments.nudge("w"));
+        nudgeH = prefs.getFloat("nudge.h", Experiments.nudge("h"));
         if (shown) { if (!expanded) fixWindow(false); setOpen(open); }
     }
 

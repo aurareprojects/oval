@@ -75,6 +75,7 @@ struct BatteryPage: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
+        Note(text: "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.")
         Card {
             SwitchRow("Notifications dans l'îlot", isOn: $settings.notifications, symbol: "bell.fill", first: true)
             SwitchRow("Fermer la bannière de macOS", isOn: $settings.closeBanners)
@@ -138,6 +139,7 @@ struct HudAccess: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
+        Note(text: "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.")
         Card {
             SwitchRow("Remplacer les barres de macOS", isOn: Binding(get: { settings.replaceHud }, set: {
                 settings.replaceHud = $0
@@ -278,6 +280,7 @@ struct CalendarPage: View {
     private var agenda: Agenda? { (NSApp.delegate as? AppDelegate)?.model?.agenda }
 
     var body: some View {
+        Note(text: "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.")
         Card {
             SwitchRow("Calendrier", isOn: Binding(get: { settings.calendar }, set: {
                 settings.calendar = $0

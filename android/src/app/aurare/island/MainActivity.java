@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
             prefs.edit().putFloat("nudge.y", getIntent().getFloatExtra("nudgeY", 0)).apply();
             new android.os.Handler(getMainLooper()).postDelayed(RemoteService::recalibrate, 2500);
         }
+        Experiments.resetOnce(this);
         askPermissions();
         show();
     }
@@ -62,9 +63,21 @@ public class MainActivity extends Activity {
     private void askPermissions() {
         java.util.List<String> wanted = new java.util.ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33) wanted.add(Manifest.permission.POST_NOTIFICATIONS);
-        if (Build.VERSION.SDK_INT >= 31 && Edition.full(this)) wanted.add(Manifest.permission.BLUETOOTH_CONNECT);
+        if (Build.VERSION.SDK_INT >= 31 && Edition.full(this) && prefs.getBoolean("live.island", false)) wanted.add(Manifest.permission.BLUETOOTH_CONNECT);
         if (Build.VERSION.SDK_INT >= 37) wanted.add("android.permission.ACCESS_LOCAL_NETWORK");
-        if (!wanted.isEmpty()) requestPermissions(wanted.toArray(new String[0]), 1);
+        wanted.removeIf(p -> checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED);
+        if (wanted.isEmpty()) return;
+        // Première ouverture : on dit d'abord, en deux phrases, ce que Mirror demande et pourquoi (et ce qu'il ne demande pas).
+        if (prefs.getBoolean("onboard.seen", false)) { requestPermissions(wanted.toArray(new String[0]), 1); return; }
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Tr.t("Mirror, la télécommande de ton Mac"))
+                .setMessage(Tr.t("Pour parler à ton Mac, Android va te demander deux autorisations : le réseau local (c'est le Wi-Fi de la maison) et les notifications (celle qui garde le lien ouvert).\n\nMirror ne lit ni tes messages, ni tes photos, ni ton écran. Les fonctions qui en ont besoin sont dans Réglages › Expérimental, éteintes tant que tu ne les allumes pas."))
+                .setCancelable(false)
+                .setPositiveButton(Tr.t("Continuer"), (d, w) -> {
+                    prefs.edit().putBoolean("onboard.seen", true).apply();
+                    requestPermissions(wanted.toArray(new String[0]), 1);
+                })
+                .show();
     }
 
     private String linkKey;                       // empreinte du Mac, donnée par le QR code
@@ -309,10 +322,13 @@ public class MainActivity extends Activity {
                         .put("access", IslandService.instance != null)
                         // Le service a déjà tourné et ne tourne plus (Samsung le coupe tout seul) : la page propose de le réactiver.
                         .put("accessLost", IslandService.instance == null && prefs.getBoolean("access.was", false) && !prefs.getBoolean("access.mute", false))
+                        .put("full", Edition.full(MainActivity.this))
                         .put("notifIsland", NotifCard.enabled(MainActivity.this))
+                        .put("live", Live.enabled(MainActivity.this))
+                        .put("media", Experiments.otherMedia(MainActivity.this))
                         .put("replace", OneUi.on(MainActivity.this))
-                        .put("nudgeX", prefs.getFloat("nudge.x", 0)).put("nudgeY", prefs.getFloat("nudge.y", 0))
-                        .put("nudgeW", prefs.getFloat("nudge.w", 0)).put("nudgeH", prefs.getFloat("nudge.h", 0))
+                        .put("nudgeX", prefs.getFloat("nudge.x", Experiments.nudge("x"))).put("nudgeY", prefs.getFloat("nudge.y", Experiments.nudge("y")))
+                        .put("nudgeW", prefs.getFloat("nudge.w", Experiments.nudge("w"))).put("nudgeH", prefs.getFloat("nudge.h", Experiments.nudge("h")))
                         .put("updateNote", prefs.getString("update.note", ""))
                         .put("crashNote", prefs.getString("crash.note", ""))
                         .put("maker", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT))
@@ -353,6 +369,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void toggleReplace() { OneUi.toggle(MainActivity.this); }
 
         @JavascriptInterface public void setNotifIsland(boolean on) { prefs.edit().putBoolean("notifs.island", on).apply(); }
+        @JavascriptInterface public void setLive(boolean on) {
+            prefs.edit().putBoolean("live.island", on).apply();
+            // Batterie des écouteurs : l'autorisation « appareils à proximité » se demande ici, pas à l'installation.
+            if (on && Build.VERSION.SDK_INT >= 31 && Edition.full(MainActivity.this))
+                runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, 2));
+        }
+        @JavascriptInterface public void setMedia(boolean on) { prefs.edit().putBoolean("exp.media", on).apply(); PhoneWatch.refollow(); }
 
         /** La notification d'essai, deux secondes après le toucher. */
         @JavascriptInterface public void testNotif() {
@@ -377,7 +400,7 @@ public class MainActivity extends Activity {
             else if ("x".equals(axis) || "y".equals(axis) || "w".equals(axis) || "h".equals(axis)) {
                 String key = "nudge." + axis;
                 boolean tall = "h".equals(axis);
-                edit.putFloat(key, Math.max(tall ? -10 : -80, Math.min(tall ? 14 : 80, prefs.getFloat(key, 0) + delta)));
+                edit.putFloat(key, Math.max(tall ? -10 : -80, Math.min(tall ? 14 : 80, prefs.getFloat(key, Experiments.nudge(axis)) + delta)));
             }
             edit.apply();
             RemoteService.recalibrate();

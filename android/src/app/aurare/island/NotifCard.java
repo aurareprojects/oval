@@ -63,7 +63,7 @@ final class NotifCard {
     private static long lastSeenAt;
 
     static boolean enabled(Context ctx) {
-        return ctx.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("notifs.island", true);
+        return ctx.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("notifs.island", false);
     }
 
     /** Ce qu'une notification dit, d'où qu'elle vienne : l'app, la conversation, ses derniers messages. */

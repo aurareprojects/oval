@@ -19,7 +19,7 @@ extension Tr {
         "Cacher pendant un jeu": "Hide while gaming", "Cacher des captures d'écran": "Hide from screenshots",
         "Afficher sur": "Show on", "Tous les écrans": "All displays", "L'écran à encoche": "The notched display",
         "L'écran principal": "The main display", "Sans encoche": "Without a notch", "Pilule": "Pill",
-        "Encoche dessinée": "Drawn notch", "Une seule musique à la fois": "One music source at a time",
+        "Encoche dessinée": "Drawn notch", "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.": "Experimental, off by default: macOS only asks for its permission when you turn it on.", "Une seule musique à la fois": "One music source at a time",
         "Reprendre la musique après une vidéo": "Resume music after a video", "Pause quand le micro s'ouvre": "Pause when the mic opens",
         "Activité au repos": "Idle activity", "Aucune": "None", "Aucun": "None", "Lecture": "Playback", "Duo": "Duo",
         "Comportement": "Behavior", "Contour contrasté": "High-contrast outline", "Flou progressif": "Progressive blur",

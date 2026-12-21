@@ -90,6 +90,7 @@
     <button data-tab="notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6H6zM10.500 20h3"/></svg><span>Notifications</span></button>
     <button data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><span>Calendrier</span></button>
     <button data-tab="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M10.500 17.500h3"/></svg><span>Appareils</span></button>
+    <button data-tab="experimental" data-full><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.500L5 19a1.500 1.500 0 0 0 1.300 2.200h11.400A1.500 1.500 0 0 0 19 19l-5-9.500V3"/></svg><span>Expérimental</span></button>
     <button data-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.800v.2"/></svg><span>À propos</span></button>
   </nav>
   <!-- Les mêmes sept pages, dans le même ordre, que sur le Mac (SettingsWindow.swift). -->
@@ -98,33 +99,14 @@
     <div class="group">
       <button class="line" id="langRow"><span id="langState"></span><em>▾</em></button>
     </div>
-    <h3 data-app>Position de l'îlot</h3>
-    <div class="group" data-app>
-      <div class="line"><span>Monter / descendre</span><span class="nudge"><button data-nudge="y" data-delta="-1" aria-label="Plus haut">−</button><em id="nudgeY"></em><button data-nudge="y" data-delta="1" aria-label="Plus bas">+</button></span></div>
-      <div class="line"><span>Gauche / droite</span><span class="nudge"><button data-nudge="x" data-delta="-1" aria-label="À gauche">‹</button><em id="nudgeX"></em><button data-nudge="x" data-delta="1" aria-label="À droite">›</button></span></div>
-      <div class="line"><span>Largeur de la pilule</span><span class="nudge"><button data-nudge="w" data-delta="-2" aria-label="Plus étroit">−</button><em id="nudgeW"></em><button data-nudge="w" data-delta="2" aria-label="Plus large">+</button></span></div>
-      <div class="line"><span>Hauteur de la pilule</span><span class="nudge"><button data-nudge="h" data-delta="-1" aria-label="Moins haute">−</button><em id="nudgeH"></em><button data-nudge="h" data-delta="1" aria-label="Plus haute">+</button></span></div>
-      <button class="line" id="nudgeReset"><span>Remettre par défaut</span></button>
-    </div>
-    <p class="hint" data-app>Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.</p>
   </div>
   <div data-page="playing" hidden>
-    <h3 data-app>Lecteur du téléphone</h3>
+    <h3 data-app>Pont avec le téléphone</h3>
     <div class="group" data-app>
-      <button class="line" id="listenerRow"><span>Lire ce que joue le téléphone</span><em id="listenerState"></em></button>
+      <button class="line" id="listenerRow"><span>Passer la musique du téléphone au Mac</span><em id="listenerState"></em></button>
       <button class="line" id="diagBtn"><span>Voir ce que permet l'app qui joue</span><em>Diagnostic ›</em></button>
     </div>
     <p class="hint" id="diag" data-app style="white-space:pre-wrap;word-break:break-word;user-select:text"></p>
-    <h3 data-app>Îlot du système</h3>
-    <div class="group" data-app id="replaceBox">
-      <button class="line" id="replaceRow"><span>Remplacer l'affichage d'Android</span><em id="replaceState"></em></button>
-    </div>
-    <p class="hint" data-app id="replaceHint">Plus de doublon avec One UI pour la torche, le minuteur, le chrono, Maps et le lecteur. Mirror ouvre les Réglages quelques secondes pour le faire : ne touche pas l'écran. Désactive pour tout remettre comme avant (à faire avant de désinstaller Mirror).</p>
-    <div class="group" data-app>
-      <button class="line" id="sysNotif"><span>Notifications en direct</span><em>Ouvrir ›</em></button>
-      <button class="line" id="sysLock" data-samsung><span>Écran de verrouillage</span><em>Ouvrir ›</em></button>
-    </div>
-    <p class="hint" id="sysHint" data-app></p>
   </div>
   <div data-page="sound" hidden>
     <h3>Musique sur l'ordinateur</h3>
@@ -136,11 +118,6 @@
     <p class="hint">Ce sont les réglages de ton ordinateur : ils changent là-bas aussi.</p>
   </div>
   <div data-page="notifications" hidden>
-    <h3 data-app>Sur ce téléphone</h3>
-    <div class="group" data-app>
-      <button class="line" id="notifIslandRow"><span>Notifications dans l'îlot</span><em id="notifIslandState"></em></button>
-      <button class="line" id="notifTest"><span>M'envoyer une notif test</span><em>›</em></button>
-    </div>
     <h3>Sur l'ordinateur</h3>
     <div class="group">
     <button class="line pref" data-pref="notifications"><span>Notifications dans l'îlot</span><i class="sw"><u></u></i></button>
@@ -164,11 +141,45 @@
     </div>
     <h3 data-app>Autorisations</h3>
     <div class="group" data-app>
-      <button class="line" id="accessRow"><span>Îlot au-dessus de la barre d'état</span><em id="accessState"></em></button>
-      <button class="line" id="overlayRow"><span>Îlot par-dessus les applis</span><em id="overlayState"></em></button>
       <button class="line" id="notifRow"><span>Notifications</span><em id="notifState"></em></button>
       <button class="line" id="networkRow"><span>Réseau local</span><em id="networkState"></em></button>
     </div>
+  </div>
+  <div data-page="experimental" hidden>
+    <p class="hint" data-app>Ces fonctions sont en test. Elles sont éteintes tant que tu ne les allumes pas, et Android ne te demande leur autorisation qu'ici, au moment de les allumer.</p>
+    <h3 data-app>Ce que lit Mirror sur le téléphone</h3>
+    <div class="group" data-app>
+      <button class="line" id="notifIslandRow"><span>Notifications dans l'îlot</span><em id="notifIslandState"></em></button>
+      <button class="line" id="liveRow"><span>Appel, minuteur, torche, trajet…</span><em id="liveState"></em></button>
+      <button class="line" id="mediaRow"><span>Vidéos, vocaux et autres apps</span><em id="mediaState"></em></button>
+    </div>
+    <p class="hint" data-app>Demandent l'accès aux notifications d'Android : Mirror lit alors les notifications pour les montrer dans l'îlot. Rien n'est enregistré ni envoyé, hors ce qui part vers ton Mac.</p>
+    <h3 data-app>Îlot sur le téléphone</h3>
+    <div class="group" data-app>
+      <button class="line" id="accessRow"><span>Îlot au-dessus de la barre d'état</span><em id="accessState"></em></button>
+      <button class="line" id="overlayRow"><span>Îlot par-dessus les applis</span><em id="overlayState"></em></button>
+      <button class="line" id="notifTest"><span>M'envoyer une notif test</span><em>›</em></button>
+    </div>
+    <p class="hint" data-app>Le service d'accessibilité sert uniquement à poser l'îlot au-dessus de la barre d'état et à prendre les touches de volume. Il ne lit pas ton écran.</p>
+    <h3 data-app>Position de l'îlot</h3>
+    <div class="group" data-app>
+      <div class="line"><span>Monter / descendre</span><span class="nudge"><button data-nudge="y" data-delta="-1" aria-label="Plus haut">−</button><em id="nudgeY"></em><button data-nudge="y" data-delta="1" aria-label="Plus bas">+</button></span></div>
+      <div class="line"><span>Gauche / droite</span><span class="nudge"><button data-nudge="x" data-delta="-1" aria-label="À gauche">‹</button><em id="nudgeX"></em><button data-nudge="x" data-delta="1" aria-label="À droite">›</button></span></div>
+      <div class="line"><span>Largeur de la pilule</span><span class="nudge"><button data-nudge="w" data-delta="-2" aria-label="Plus étroit">−</button><em id="nudgeW"></em><button data-nudge="w" data-delta="2" aria-label="Plus large">+</button></span></div>
+      <div class="line"><span>Hauteur de la pilule</span><span class="nudge"><button data-nudge="h" data-delta="-1" aria-label="Moins haute">−</button><em id="nudgeH"></em><button data-nudge="h" data-delta="1" aria-label="Plus haute">+</button></span></div>
+      <button class="line" id="nudgeReset"><span>Remettre par défaut</span></button>
+    </div>
+    <p class="hint" data-app>Une pilule d'essai s'affiche en haut pendant que cet écran est ouvert : cale-la sur la caméra.</p>
+    <h3 data-app>Samsung</h3>
+    <div class="group" data-app id="replaceBox">
+      <button class="line" id="replaceRow"><span>Remplacer l'affichage d'Android</span><em id="replaceState"></em></button>
+    </div>
+    <p class="hint" data-app id="replaceHint">Plus de doublon avec One UI pour la torche, le minuteur, le chrono, Maps et le lecteur. Mirror ouvre les Réglages quelques secondes pour le faire : ne touche pas l'écran. Désactive pour tout remettre comme avant (à faire avant de désinstaller Mirror).</p>
+    <div class="group" data-app>
+      <button class="line" id="sysNotif"><span>Notifications en direct</span><em>Ouvrir ›</em></button>
+      <button class="line" id="sysLock" data-samsung><span>Écran de verrouillage</span><em>Ouvrir ›</em></button>
+    </div>
+    <p class="hint" id="sysHint" data-app></p>
   </div>
   <div data-page="about" hidden>
     <h3>Mises à jour</h3>

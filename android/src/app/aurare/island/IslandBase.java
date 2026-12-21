@@ -88,10 +88,10 @@ abstract class IslandBase {
         showRepeat = prefs.getBoolean("look.repeat", true);
         showCopy = prefs.getBoolean("look.copy", false);
         wave = prefs.getBoolean("look.wave", true);
-        nudgeX = prefs.getFloat("nudge.x", 0);
-        nudgeY = prefs.getFloat("nudge.y", 0);
-        nudgeW = prefs.getFloat("nudge.w", 0);
-        nudgeH = prefs.getFloat("nudge.h", 0);
+        nudgeX = prefs.getFloat("nudge.x", Experiments.nudge("x"));
+        nudgeY = prefs.getFloat("nudge.y", Experiments.nudge("y"));
+        nudgeW = prefs.getFloat("nudge.w", Experiments.nudge("w"));
+        nudgeH = prefs.getFloat("nudge.h", Experiments.nudge("h"));
     }
 
     Now calibration;

@@ -11,7 +11,10 @@ Dernière version : **1.2.110** (21/12). Ce que fait l'app : `FONCTIONNALITES.md
 
 **Fait aujourd'hui** (1.2.103 → 1.2.110) : pochette agrandie en morphing (Mac + Android), historique avec premier / dernier / mix / album, logos des plateformes (YouTube, Apple Music, Deezer dessinés, pareils partout), nom de l'appareil, sites inconnus des navigateurs ignorés, notifications : plus hautes sur Mac (3-4 lignes), **plus de page « Notifications » sur le téléphone** (le volet d'Android garde l'historique, comme sur iPhone), photo de la personne + logo de l'app dans son coin (Mac), Instagram : la personne en titre. Cause trouvée de « HiFi absent » et « îlot pas cliquable » : Samsung coupe le service d'accessibilité.
 
-### Avancé le 21/12 (rien d'essayé sur un téléphone, rien publié : pas de version)
+### Découpage « de base / expérimental » (21/12 après-midi, Android 189) : voir `docs/DECOUPAGE.md`, section « Fait »
+Édition Play minimale + édition complète avec onglet Expérimental, tout éteint par défaut sur Android et Mac, pilule d'Andy en réglage par défaut. **À tester par Andy** : installer `android/island-play.apk` sur l'autre téléphone (installation neuve, appairage, onboarding), activer une fonction expérimentale avec `island.apk`, relancer le Mac avec la nouvelle version. Pas de release faite.
+
+### Avancé plus tôt le 21/12 (rien publié)
 - Point 1 : permissions triées (14 → 10, `docs/PERMISSIONS.md` avec le guide d'installation d'un testeur). **Reste** : page d'accueil qui explique chaque droit avant de le demander (à faire avec le téléphone), décider des deux permissions d'installation, sauvegarder la clé de signature, Google Play / vérification des développeurs (dates à confirmer).
 - Point 2 : avertissement « Android a coupé l'îlot » + bouton « Réactiver » en haut du lecteur du téléphone (`accessLost`, `muteAccessWarn`). À essayer sur le S25 en coupant le service.
 - Point 4 : audit lu (`docs/SECURITE.md`), une faille corrigée (extra `url` ouvert à toute appli), huit points à trancher. Pas lus : `Certificate.swift`, mise à jour du Mac.

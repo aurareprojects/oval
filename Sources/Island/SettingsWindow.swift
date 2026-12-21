@@ -112,6 +112,7 @@ struct SettingsView: View {
                         PlayingPage(settings: settings)
                         Card(title: "Deezer") { SwitchRow("Deezer : file d’attente et ajout", isOn: $settings.deezerLink, first: true) }
                     case "sound":
+                        Note(text: "Expérimental, éteint par défaut : macOS ne te demande son autorisation qu’au moment où tu l’allumes.")
                         Card(title: "Musique") {
                             SwitchRow("Une seule musique à la fois", isOn: $settings.oneAtATime, first: true)
                             SwitchRow("Reprendre la musique après une vidéo", isOn: $settings.autoResume)

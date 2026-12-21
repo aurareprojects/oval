@@ -68,7 +68,7 @@ final class Live {
     };
 
     static boolean enabled(Context c) {
-        return c.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("live.island", true);
+        return c.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("live.island", false);
     }
 
     /** Ce que la pilule doit montrer maintenant, ou `null`. */

@@ -2,6 +2,11 @@
 
 Du point de vue de la personne qui s'en sert. À mettre à jour à chaque fonctionnalité ajoutée, changée ou retirée (dans le même commit). État au 17/12/2026, version 1.2.85.
 
+## De base et expérimental (depuis le 21/12)
+- De base, Mirror est un lecteur et une télécommande : le lecteur de l'îlot du Mac, la télécommande sur le téléphone, le pont entre la musique du Mac et celle du téléphone (Apple Music, Deezer, puis les autres services), les fichiers entre les deux. Aucun accès spécial n'est demandé : sur Android seulement le réseau local et les notifications du service, sur Mac l'Automatisation et le Réseau local. — En test
+- Expérimental, éteint au départ, chaque droit n'étant demandé qu'au moment d'allumer la fonction (Mac : pages Notifications, Calendrier, Barres de macOS, Son ; Android : Réglages › Expérimental) : notifications dans l'îlot, agenda, activités du téléphone (appel, minuteur, torche, trajet, écouteurs), vidéos / vocaux / autres apps, îlot flottant sur le téléphone, remplacer volume et luminosité du Mac, une seule musique à la fois. — En test
+- Deux éditions Android : « Play » (sans service d'accessibilité ni installation de mises à jour) et complète (avec l'onglet Expérimental). — En test
+
 ## Sur le Mac
 - Un îlot par écran : autour de l'encoche du MacBook, en pilule sur les autres écrans.
 - Fermé : pochette et barres audio. Au survol : le lecteur (lecture, pause, suivant, précédent, barre de temps, favori, mélange, répétition).

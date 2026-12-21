@@ -39,6 +39,13 @@ public class PhoneWatch extends NotificationListenerService {
     /** L'accès aux notifications, quand Android nous l'a ouvert (voir OneUi). */
     static NotificationListenerService listener() { return instance; }
 
+    /** Les réglages ont changé (autres lecteurs permis ou non) : on relit les lecteurs ouverts. */
+    static void refollow() {
+        PhoneWatch watch = instance;
+        if (watch == null || watch.manager == null) return;
+        try { watch.follow(watch.manager.getActiveSessions(new ComponentName(watch, PhoneWatch.class))); } catch (RuntimeException ignored) { }
+    }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, MediaController.Callback> watching = new HashMap<>();
     private final Map<String, MediaController> controllers = new HashMap<>();
@@ -79,7 +86,7 @@ public class PhoneWatch extends NotificationListenerService {
     @Override public void onListenerConnected() {
         instance = this;
         watchNetwork(true);
-        main.post(PhoneWatch::scanLive);
+        if (Experiments.live(this)) main.post(PhoneWatch::scanLive);
         manager = getSystemService(MediaSessionManager.class);
         ComponentName me = new ComponentName(this, PhoneWatch.class);
         manager.addOnActiveSessionsChangedListener(this::follow, me, main);
@@ -102,15 +109,15 @@ public class PhoneWatch extends NotificationListenerService {
 
     // Les notifications des autres apps, montrées dans l'îlot (voir NotifCard).
     @Override public void onNotificationPosted(android.service.notification.StatusBarNotification sbn, RankingMap map) {
-        if (sbn != null) main.post(() -> { OneUi.posted(this, sbn); Live.posted(sbn); NotifCard.posted(this, sbn, map); });
+        if (sbn != null && Experiments.anyNotificationUse(this)) main.post(() -> { OneUi.posted(this, sbn); Live.posted(sbn); NotifCard.posted(this, sbn, map); });
     }
 
     @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification sbn) {
-        main.post(() -> { Live.removed(sbn); NotifCard.removed(sbn); });
+        if (Experiments.anyNotificationUse(this)) main.post(() -> { Live.removed(sbn); NotifCard.removed(sbn); });
     }
 
     @Override public void onNotificationRemoved(android.service.notification.StatusBarNotification sbn, RankingMap map, int reason) {
-        if (sbn != null) main.post(() -> NotifCard.gone(this, sbn, reason));
+        if (sbn != null && Experiments.notifications(this)) main.post(() -> NotifCard.gone(this, sbn, reason));
         super.onNotificationRemoved(sbn, map, reason);
     }
 
@@ -134,6 +141,7 @@ public class PhoneWatch extends NotificationListenerService {
         if (list != null) {
             for (MediaController controller : list) {
                 if (getPackageName().equals(controller.getPackageName())) continue;
+                if (!Experiments.followed(this, controller.getPackageName())) continue;   // socle : les lecteurs de musique seulement
                 sessions.add(controller);
                 MediaController.Callback callback = new MediaController.Callback() {
                     @Override public void onPlaybackStateChanged(PlaybackState state) {

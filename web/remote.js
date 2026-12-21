@@ -805,13 +805,23 @@ function drawSettings() {
   $("appState").textContent = latestApp > app.build ? "Installer la nouvelle version" : latestApp ? "À jour · " + app.build : "";
   for (const axis of ["X", "Y", "W", "H"]) $("nudge" + axis).textContent = String(app["nudge" + axis] ?? 0);
   $("accessState").textContent = app.access ? "Activé ›" : "À activer ›";
+  for (const element of document.querySelectorAll("#settings [data-full]")) element.hidden = !app.full;
   $("notifIslandState").textContent = app.notifIsland ? "Activé" : "Désactivé";
+  $("liveState").textContent = app.live ? "Activé" : "Désactivé";
+  $("mediaState").textContent = app.media ? "Activé" : "Désactivé";
   $("notifTest").onclick = () => OvalApp.testNotif();
-  $("notifIslandRow").onclick = () => {
-    const on = !appInfo().notifIsland;
-    OvalApp.setNotifIsland(on);
-    $("notifIslandState").textContent = on ? "Activé" : "Désactivé";
+  // Une fonction expérimentale : on l'allume, et seulement alors Android demande l'accès aux notifications.
+  const experiment = (id, key, setter, stateId) => {
+    $(id).onclick = () => {
+      const on = !appInfo()[key];
+      OvalApp[setter](on);
+      if (on && !appInfo().listener) OvalApp.openListenerSettings();
+      $(stateId).textContent = on ? "Activé" : "Désactivé";
+    };
   };
+  experiment("notifIslandRow", "notifIsland", "setNotifIsland", "notifIslandState");
+  experiment("liveRow", "live", "setLive", "liveState");
+  experiment("mediaRow", "media", "setMedia", "mediaState");
   $("overlayState").textContent = app.overlay ? "Autorisé ›" : "Refusé ›";
   $("listenerState").textContent = app.listener ? "Autorisé ›" : "Refusé ›";
   $("notifState").textContent = app.notifications ? "Autorisées ›" : "Refusées ›";
@@ -1182,6 +1192,18 @@ connect();
 // --- Langue : Automatique (celle du téléphone), Français ou English ----------------------------
 // Les textes de la page sont écrits en français ; en anglais, chaque texte connu est remplacé (et remis si on revient au français).
 const EN = {
+  "À activer ›": "Turn on ›", "Activé ›": "On ›", "Autorisé ›": "Allowed ›", "Autorisée ›": "Allowed ›", "Autorisées ›": "Allowed ›",
+  "Refusé ›": "Denied ›", "Refusées ›": "Denied ›",
+  "Expérimental": "Experimental",
+  "Ces fonctions sont en test. Elles sont éteintes tant que tu ne les allumes pas, et Android ne te demande leur autorisation qu'ici, au moment de les allumer.": "These features are in testing. They stay off until you turn them on, and Android only asks for their permission here, when you do.",
+  "Ce que lit Mirror sur le téléphone": "What Mirror reads on the phone",
+  "Appel, minuteur, torche, trajet…": "Call, timer, flashlight, route…",
+  "Vidéos, vocaux et autres apps": "Videos, voice messages and other apps",
+  "Demandent l'accès aux notifications d'Android : Mirror lit alors les notifications pour les montrer dans l'îlot. Rien n'est enregistré ni envoyé, hors ce qui part vers ton Mac.": "These need Android's notification access: Mirror then reads notifications to show them in the island. Nothing is recorded or sent, except what goes to your Mac.",
+  "Îlot sur le téléphone": "Island on the phone",
+  "Le service d'accessibilité sert uniquement à poser l'îlot au-dessus de la barre d'état et à prendre les touches de volume. Il ne lit pas ton écran.": "The accessibility service is only used to place the island above the status bar and to catch the volume keys. It does not read your screen.",
+  "Pont avec le téléphone": "Phone bridge",
+  "Passer la musique du téléphone au Mac": "Hand music from the phone to the Mac",
   "Android a coupé l'îlot de Mirror.": "Android turned off Mirror's island.",
   "Réactiver": "Turn back on",
   "Pour couper aussi Now brief ou le Now Bar entier, ouvre « Écran de verrouillage ».":
