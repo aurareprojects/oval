@@ -21,17 +21,19 @@ struct UpNextPanel: View {
         let searching = model.searching
         let rows = searching ? [] : Array(model.queue.prefix(Self.maxRows))
         let found = searching ? Array(model.searchHits.prefix(Self.maxRows)) : []
-        let albums = found.filter { Search.isAlbum($0.key) }
+        let people = found.filter { Search.isArtist($0.key) }
+        let albums = found.filter { Search.isAlbum($0.key) && !Search.isArtist($0.key) }
+        let strips = (people.isEmpty ? 0 : 1) + (albums.isEmpty ? 0 : 1)
         let hits = found.filter { !Search.isAlbum($0.key) }
         let waiting = searching ? model.searchLoading : model.queueLaunching
         let past = searching || waiting ? [] : model.historyHere
-        let base = waiting || !albums.isEmpty ? Self.visibleRows : searching ? max(3, min(hits.count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
+        let base = waiting || strips > 0 ? Self.visibleRows : searching ? max(3, min(hits.count, Self.visibleRows)) : min(max(rows.count, 1), Self.visibleRows)
         let body = !searching && !waiting ? max(Self.row * CGFloat(base), model.queueExtra) : Self.row * CGFloat(base)
-        let viewport = Tokens.sectionHeight + body
+        let viewport = Tokens.sectionHeight + body + (strips == 2 && searching && !waiting ? AlbumCards.height : 0)
         // Ce qu'il y a au-dessus de « À suivre » : les titres déjà écoutés, qu'on découvre en remontant.
         let home = past.isEmpty ? 0 : Tokens.sectionHeight + Self.row * CGFloat(past.count)
-        let cards = albums.isEmpty ? 0 : AlbumCards.height
-        let list = waiting ? Self.row * CGFloat(Self.visibleRows) : searching ? cards + Self.row * CGFloat(max(hits.count, albums.isEmpty ? 1 : 0)) : Self.row * CGFloat(max(rows.count, 1))
+        let cards = CGFloat(strips) * AlbumCards.height
+        let list = waiting ? Self.row * CGFloat(Self.visibleRows) : searching ? cards + Self.row * CGFloat(max(hits.count, strips == 0 ? 1 : 0)) : Self.row * CGFloat(max(rows.count, 1))
         let block = max(Tokens.sectionHeight + list, viewport)
         let scroll = model.queueScroll
         let atTop = scroll < 2
@@ -57,7 +59,10 @@ struct UpNextPanel: View {
                         Text(tr(searching ? Tokens.searchEmpty : Tokens.queueEmpty)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                             .frame(maxWidth: .infinity, minHeight: Self.row)
                     }
-                    if !albums.isEmpty { AlbumCards(model: model, albums: albums) }
+                    VStack(spacing: 0) {      // les artistes (en rond) au-dessus des albums
+                        if !people.isEmpty { AlbumCards(model: model, albums: people) }
+                        if !albums.isEmpty { AlbumCards(model: model, albums: albums) }
+                    }
                     ForEach(hits, id: \.key) { hit in
                         SearchRow(model: model, hit: hit)
                             .offset(y: cards + CGFloat(hits.firstIndex { $0.key == hit.key } ?? 0) * Self.row)

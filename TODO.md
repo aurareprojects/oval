@@ -398,3 +398,5 @@ Validé par Andy le 17/12 : titre en premier dans la file, Mix et Album avec App
 
 - CPU (suite) : pics à 20-30 % venaient de la lecture des entrées audio (micro) à chaque rafale d'événements du son : regroupée en une par seconde, propriétaires des processus gardés en mémoire, filet de sécurité toutes les 5 s. Mesuré 40 s : 1,1-1,5 % sans pic.
 - « Précédemment » agrandit aussi la fenêtre sur Android (206), à vérifier.
+
+- Recherche d'artiste (21/12 nuit) : les artistes (ronds) ont leur propre rangée AU-DESSUS des albums, Mac + Android 209 ; la fenêtre grandit d'une rangée quand les deux sont là. Flèche « revenir » du téléphone : pleine dès 6 dp de défilement (elle était semi-transparente en début de course). À vérifier.

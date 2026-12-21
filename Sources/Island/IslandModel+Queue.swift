@@ -24,7 +24,8 @@ extension IslandModel {
         // La fenêtre épouse la file : 3 titres, 3 lignes (« Précédemment » agrandit la fenêtre au moment où on remonte).
         let rows = waiting || albums ? 5 : searching ? max(3, min(searchHits.count, 5)) : max(1, min(queue.count, 5))
         // En remontant vers « Précédemment », la fenêtre s'agrandit pour montrer jusqu'à 5 de ces titres.
-        let body = !searching && !waiting ? max(CGFloat(rows) * UpNextPanel.row, queueExtra) : CGFloat(rows) * UpNextPanel.row      // « Précédemment » : au pixel, pendant le défilement
+        let twoStrips = searching && !waiting && searchHits.contains { Search.isArtist($0.key) } && searchHits.contains { Search.isAlbum($0.key) && !Search.isArtist($0.key) }
+        let body = (twoStrips ? AlbumCards.height : 0) + (!searching && !waiting ? max(CGFloat(rows) * UpNextPanel.row, queueExtra) : CGFloat(rows) * UpNextPanel.row)      // « Précédemment » : au pixel, pendant le défilement
         return Tokens.sectionHeight + UpNextPanel.field + Tokens.fieldGap + body + 10
     }
 

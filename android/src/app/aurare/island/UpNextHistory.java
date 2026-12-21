@@ -75,7 +75,7 @@ abstract class UpNextHistory extends UpNextBase {
         int room = y < home() ? Math.max(0, home() - y - dp(Tokens.SECTION_HEIGHT)) : dp(Tokens.FADE_TOP);
         fadeTop.setClipBounds(new android.graphics.Rect(0, 0, scroll.getWidth(), Math.min(room, dp(Tokens.FADE_TOP))));
         fadeBottom.setAlpha(Math.min(Math.max(max - y, 0) / edge, 1f));
-        float top = Math.min(away / edge, 1f);
+        float top = Math.min(away / (float) dp(6), 1f);      // pleine presque tout de suite : à moitié transparente, elle laissait voir la liste derrière
         toTop.setRotation(y < home() ? 180 : 0);
         toTop.setVisibility(top > 0.02f ? View.VISIBLE : View.INVISIBLE);
         toTop.setAlpha(top);

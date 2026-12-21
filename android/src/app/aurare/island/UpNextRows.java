@@ -44,6 +44,12 @@ abstract class UpNextRows extends UpNextData {
     boolean searching() { return !query().isEmpty(); }
 
     /** Hauteur de la liste : celle de ses lignes (jusqu'à 5), plus le titre et le champ de recherche. */
+    private boolean twoStrips() {
+        boolean people = false, albums = false;
+        for (Song s : found) { if (s.key.startsWith("album:a")) people = true; else if (s.key.startsWith("album:")) albums = true; }
+        return people && albums;
+    }
+
     int heightPx() {
         List<Song> list = searching() ? found : queue;
         int shown = list.isEmpty() ? 0 : Math.min(list.size(), MAX_ROWS);
@@ -53,6 +59,7 @@ abstract class UpNextRows extends UpNextData {
         if (searching() ? loading : launching) body = 5 * (int) ROW;
         if (searching() && !loading && !found.isEmpty() && found.get(0).key.startsWith("album:")) body = 5 * (int) ROW;
         float bodyDp = body;
+        if (searching() && !loading && twoStrips()) bodyDp += CARDS;      // deux rangées (artistes + albums) : la fenêtre en tient une de plus
         if (!searching() && !launching) bodyDp = Math.max(body, extraDp);
         return dp(Tokens.SECTION_HEIGHT + (canAdd ? FIELD + Tokens.FIELD_GAP : 0) + bodyDp);
     }
@@ -93,8 +100,10 @@ abstract class UpNextRows extends UpNextData {
         drawnKeys = new ArrayList<>();
         int index = 0;
         if (searching()) {
-            List<Song> albums = new ArrayList<>(), songs = new ArrayList<>();
-            for (Song s : list) (s.key.startsWith("album:") ? albums : songs).add(s);
+            List<Song> albums = new ArrayList<>(), people = new ArrayList<>(), songs = new ArrayList<>();
+            for (Song s : list) (s.key.startsWith("album:a") ? people : s.key.startsWith("album:") ? albums : songs).add(s);
+            // Les artistes (en rond) forment leur propre rangée, au-dessus des albums.
+            if (!people.isEmpty()) rows.addView(albumCards(people), new LinearLayout.LayoutParams(-1, dp(CARDS)));
             if (!albums.isEmpty()) rows.addView(albumCards(albums), new LinearLayout.LayoutParams(-1, dp(CARDS)));
             list = songs;
         }
