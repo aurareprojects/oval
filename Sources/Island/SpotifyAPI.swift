@@ -73,8 +73,14 @@ final class SpotifyAPI: ObservableObject {
             let items = URLComponents(string: "http://127.0.0.1" + path)?.queryItems ?? []
             func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
             let good = path.hasPrefix("/callback") && value("code") != nil && value("state") == self?.state
-            let page = "<html><meta charset=utf-8><body style='font:16px -apple-system;text-align:center;margin-top:20vh'>"
-                + (good ? "Mirror est connecté à Spotify. Tu peux fermer cet onglet." : "Connexion refusée. Reviens dans Mirror et réessaie.") + "</body></html>"
+            let mark = good ? "✓" : "✕"
+            let title = good ? "Mirror est connecté à Spotify" : "Connexion refusée"
+            let text = good ? "Tu peux fermer cet onglet et retourner dans Mirror." : "Reviens dans Mirror et réessaie."
+            let page = """
+            <html><head><meta charset=utf-8><title>Mirror</title></head><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#000;color:#fff;font:16px -apple-system,BlinkMacSystemFont,sans-serif;text-align:center">
+            <div><div style="width:72px;height:72px;margin:0 auto 24px;border-radius:50%;background:\(good ? "#1db954" : "#444");font-size:36px;line-height:72px">\(mark)</div>
+            <div style="font-size:22px;font-weight:600;margin-bottom:8px">\(title)</div><div style="opacity:.6">\(text)</div></div></body></html>
+            """
             let reply = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(page.utf8.count)\r\nConnection: close\r\n\r\n" + page
             connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
             guard path.hasPrefix("/callback") else { return }
@@ -192,7 +198,14 @@ final class SpotifyAPI: ObservableObject {
     }
 
     /// Joue un titre, un album ou un artiste (`id` : un « spotify:… »).
-    func play(_ id: String, then: @escaping (Bool) -> Void) {
+    func play(_ id: String, album: Bool = false, then: @escaping (Bool) -> Void) {
+        // « Lancer l'album » depuis un titre : on cherche l'album du titre, et on le joue à partir de lui.
+        if album, id.hasPrefix("spotify:track:") {
+            return call("GET", "/tracks/" + id.components(separatedBy: ":").last!, cacheFor: 600) { [weak self] json in
+                guard let uri = ((json as? [String: Any])?["album"] as? [String: Any])?["uri"] as? String else { return self?.play(id, then: then) ?? () }
+                self?.call("PUT", "/me/player/play", body: ["context_uri": uri, "offset": ["uri": id]]) { then($0 != nil) }
+            }
+        }
         let body: [String: Any] = id.hasPrefix("spotify:track:") ? ["uris": [id]] : ["context_uri": id]
         call("PUT", "/me/player/play", body: body) { then($0 != nil) }
     }

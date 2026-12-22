@@ -108,11 +108,11 @@ extension IslandModel {
         Search.withAlbums(query, deezer: searchPiloted, songs: { findSongs(query, then: $0) }, then: then)
     }
     func launch(_ hit: Search.Hit, kind: String, deezer: Bool? = nil, then: @escaping (Bool) -> Void) {
-        if spotified { return SpotifyAPI.shared.play(SpotifyAPI.uri(of: hit.storeID), then: then) }
+        if spotified { return SpotifyAPI.shared.play(SpotifyAPI.uri(of: hit.storeID), album: kind == "album", then: then) }
         if deezer ?? searchPiloted { players.deezer.launch(hit.storeID, kind: kind, then: then) } else { MusicLaunch.run(hit, kind: kind, then: then) }
     }
     func launch(_ item: NowQueue.Item, kind: String, then: @escaping (Bool) -> Void) {
-        if spotified { SpotifyAPI.shared.play(item.key, then: then) }
+        if spotified { SpotifyAPI.shared.play(item.key, album: kind == "album", then: then) }
         else if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: then) }
         else { MusicLaunch.run(item, kind: kind, then: then) }
     }

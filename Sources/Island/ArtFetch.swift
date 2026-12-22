@@ -68,7 +68,7 @@ enum ArtFetch {
     static func data(_ address: String) -> Data? {
         // La démo du site donne ses pochettes en fichiers.
         if Parts.on, let url = URL(string: address), url.isFileURL { return try? Data(contentsOf: url) }
-        guard let host = URL(string: address)?.host, host.hasSuffix("dzcdn.net") || host.hasSuffix("mzstatic.com") else { return nil }
+        guard let host = URL(string: address)?.host, host.hasSuffix("dzcdn.net") || host.hasSuffix("mzstatic.com") || host.hasSuffix("scdn.co") else { return nil }
         if let data = cache[address] { return data }
         guard !pending.contains(address), attempts[address, default: 0] < 3, let url = URL(string: address) else { return nil }
         pending.insert(address)
