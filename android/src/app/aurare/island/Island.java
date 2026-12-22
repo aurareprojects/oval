@@ -70,6 +70,15 @@ final class Island extends IslandMotion {
         handoffStart(false);
     }
 
+    /** Spotify Connect : la lecture passe à l'autre appareil, même titre, même seconde. */
+    void connectTo(Now now, boolean toPhone) {
+        handoffStart(!toPhone);
+        SpotifyWeb.transfer(toPhone, now.playing, ok -> {
+            main.postDelayed(this::handoffDone, 1500);
+            if (!ok) toast(Tr.t(toPhone ? "Spotify ne voit pas ce téléphone : ouvre Spotify dessus" : "Spotify ne voit pas le Mac : ouvre Spotify dessus"));
+        });
+    }
+
     /** Le Mac réclame ce que joue ce téléphone. */
     void pullToMac() {
         Now now = PhoneWatch.phoneNow();
@@ -99,8 +108,15 @@ final class Island extends IslandMotion {
         card.setBackground(bg);
         card.setClickable(true);
         String playing = now.title + " · " + Tr.t("en cours"), here = Tr.t("Continuer ici, à") + " " + format(now.now());
-        card.addView(deviceRow("sym_laptopcomputer", "Ce Mac", now.mac ? playing : here, now.mac, () -> { if (!now.mac) toMac(now); }));
-        card.addView(deviceRow("sym_iphone", "Ce téléphone", now.mac ? here : playing, !now.mac, () -> {
+        // Spotify relié : la bascule passe par Spotify Connect, et l'appareil qui joue est celui que Spotify annonce.
+        final boolean spotify = SpotifyWeb.connected() && (SpotifyWeb.PKG.equals(now.app) || "com.spotify.client".equals(now.appBundle));
+        if (spotify) SpotifyWeb.refresh();
+        final boolean known = spotify && !SpotifyWeb.deviceType.isEmpty();
+        card.addView(deviceRow("sym_laptopcomputer", "Ce Mac", now.mac ? playing : here, known ? "Computer".equals(SpotifyWeb.deviceType) : now.mac, () -> {
+            if (spotify) connectTo(now, false); else if (!now.mac) toMac(now);
+        }));
+        card.addView(deviceRow("sym_iphone", "Ce téléphone", now.mac ? here : playing, known ? "Smartphone".equals(SpotifyWeb.deviceType) : !now.mac, () -> {
+            if (spotify) { connectTo(now, true); return; }
             // C'est le Mac qui mène : il se tait, identifie le titre, puis répond par `handoff_to_phone`.
             if (now.mac) { RemoteService.sendMac("handoff_ask", new JSONObject()); handoffStart(true); }
         }));

@@ -14,6 +14,14 @@ final class SpotifyAPI: ObservableObject {
     @Published private(set) var connected: Bool
     @Published private(set) var connecting = false
     @Published private(set) var failure = ""
+    /// Où Spotify joue vraiment : « Computer » ou « Smartphone » (vide : on ne sait pas). Android montre une session « en lecture »
+    /// même quand le son sort du Mac (Spotify Connect) : seul Spotify sait quel appareil joue.
+    @Published private(set) var activeType = ""
+    func refreshActive() {
+        call("GET", "/me/player") { [weak self] json in
+            self?.activeType = ((json as? [String: Any])?["device"] as? [String: Any])?["type"] as? String ?? ""
+        }
+    }
 
     /// Prévient l'autre appareil quand le compte change (jeton de renouvellement ; vide : déconnecté). Posé par RemoteServer.
     var onChange: ((String) -> Void)?
@@ -242,7 +250,10 @@ final class SpotifyAPI: ObservableObject {
         call("GET", "/me/player/devices") { [weak self] json in
             let devices = (json as? [String: Any])?["devices"] as? [[String: Any]] ?? []
             guard let id = devices.first(where: { $0["type"] as? String == (toPhone ? "Smartphone" : "Computer") })?["id"] as? String else { return then(false) }
-            self?.call("PUT", "/me/player", body: ["device_ids": [id], "play": play]) { then($0 != nil) }
+            self?.call("PUT", "/me/player", body: ["device_ids": [id], "play": play]) { [weak self] json in
+                if json != nil { self?.activeType = toPhone ? "Smartphone" : "Computer" }
+                then(json != nil)
+            }
         }
     }
 

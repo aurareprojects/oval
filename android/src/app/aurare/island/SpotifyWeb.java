@@ -34,6 +34,8 @@ final class SpotifyWeb {
     /** La suite de la file (sans le titre en cours), et l'appareil qui joue. */
     static volatile List<String[]> rows = new ArrayList<>();      // clé, titre, artiste, pochette
     static volatile String device = "";
+    /** Où Spotify joue vraiment (« Computer » ou « Smartphone ») : la session du téléphone dit « en lecture » même quand le son sort du Mac. */
+    static volatile String deviceType = "";
     static volatile String failure = "";
     /** Ce que tu as ajouté depuis ce téléphone (adresse, heure) : la pastille reste tant que c'est dans la file. */
     private static final List<Object[]> added = new ArrayList<>();
@@ -224,7 +226,7 @@ final class SpotifyWeb {
                     android.util.Log.d("MirrorSpotify", "file lue (" + next.size() + ") : " + log);
                     rows = next;
                 }
-                if (player != null && player.optJSONObject("device") != null) device = player.optJSONObject("device").optString("name");
+                if (player != null && player.optJSONObject("device") != null) { device = player.optJSONObject("device").optString("name"); deviceType = player.optJSONObject("device").optString("type"); }
                 queueAt = System.currentTimeMillis();
             } finally {
                 reading = false;
@@ -322,6 +324,7 @@ final class SpotifyWeb {
                     if ((toPhone ? "Smartphone" : "Computer").equals(d.optString("type"))) id = d.optString("id");
                 }
                 if (!id.isEmpty()) ok = call("PUT", "/me/player", "", new JSONObject().put("device_ids", new JSONArray().put(id)).put("play", play)) != null;
+                if (ok) deviceType = toPhone ? "Smartphone" : "Computer";
             } catch (Exception ignored) {
             }
             final boolean result = ok;

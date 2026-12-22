@@ -5,7 +5,7 @@ extension Tr {
     /// la forme de SwiftUI (`%@` pour un texte, `%lld` pour un nombre).
     static let english: [String: String] = [
         // Bascule entre appareils, quand elle rate
-        "Introuvable sur le téléphone": "Not found on the phone", "Spotify ne voit pas le téléphone : ouvre Spotify dessus": "Spotify can’t see the phone: open Spotify on it", "Introuvable dans Deezer": "Not found in Deezer",
+        "Introuvable sur le téléphone": "Not found on the phone", "Spotify ne voit pas le téléphone : ouvre Spotify dessus": "Spotify can’t see the phone: open Spotify on it", "Spotify ne voit pas le Mac : ouvre Spotify dessus": "Spotify can’t see the Mac: open Spotify on it", "Introuvable dans Deezer": "Not found in Deezer",
         "Introuvable dans Apple Music": "Not found in Apple Music", "Apple Music n'a pas pris le titre": "Apple Music didn't take the song",
         // Réglages : pages
         "Général": "General", "Batterie": "Battery", "Connectivité": "Connectivity", "Concentration": "Focus",

@@ -132,13 +132,26 @@ struct EarbudsMenu: View {
 
 struct DeviceMenu: View {
     @ObservedObject var model: IslandModel
+    @ObservedObject private var spotify = SpotifyAPI.shared
     let track: NowPlaying
+
+    /// Spotify relié : la bascule passe par Spotify Connect, et l'appareil qui joue est celui que Spotify annonce.
+    private var viaSpotify: Bool { spotify.connected && (track.bundleID == Player.spotify.rawValue || track.bundleID == "phone:com.spotify.music") }
+
+    private func connect(toPhone: Bool) {
+        model.handoffStarted()
+        SpotifyAPI.shared.transfer(toPhone: toPhone, play: track.isPlaying) { ok in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { model.handoffDone() }
+            if !ok { model.show(Notice(symbol: "exclamationmark.triangle", title: track.title, detail: tr(toPhone ? "Spotify ne voit pas le téléphone : ouvre Spotify dessus" : "Spotify ne voit pas le Mac : ouvre Spotify dessus"), tint: .red), for: 4, sound: false) }
+        }
+    }
 
     var body: some View {
         VStack(spacing: 2) {
             row("laptopcomputer", tr("Ce Mac"),
                 detail: model.showsPhone ? tr("Continuer ici") : track.isPlaying ? "\(track.title) · \(tr("en cours"))" : track.title,
-                on: !model.showsPhone) {
+                on: viaSpotify && !spotify.activeType.isEmpty ? spotify.activeType == "Computer" : !model.showsPhone) {
+                if viaSpotify { return connect(toPhone: false) }
                 // En lecture ou en pause sur le téléphone, c'est le même geste : ça vient ici.
                 if model.showsPhone, let shown = model.phoneTrack { model.handoffStarted(); model.takeFromPhone?(shown.sourceName) }
             }
@@ -148,12 +161,14 @@ struct DeviceMenu: View {
                 let here = model.showsPhone && model.phoneTrack?.sourceName == phone.name
                 row("iphone", phone.name,
                     detail: playing ? "\(model.phoneNow?.title ?? "") · \(tr("en cours"))" : here ? track.title : "\(tr("Continuer ici, à")) \(clock)",
-                    on: here) {
+                    on: viaSpotify && !spotify.activeType.isEmpty ? spotify.activeType == "Smartphone" : here) {
+                    if viaSpotify { return connect(toPhone: true) }
                     if !playing, !model.showsPhone { model.handoffStarted(); model.sendToPhone?(phone) }
                 }
             }
         }
         .padding(6)
+        .onAppear { if viaSpotify { SpotifyAPI.shared.refreshActive() } }
         .frame(width: 236)
         .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
