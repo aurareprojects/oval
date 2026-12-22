@@ -328,7 +328,7 @@ final class IslandModel: ObservableObject {
     var searchLeft: Date?
     /// Qui a répondu à la recherche affichée. Les numéros d'Apple Music ne veulent rien dire chez Deezer, et inversement.
     var searchFrom = ""
-    var searchService: String { showsPhone ? phoneTrack?.bundleID ?? "phone" : searchPiloted ? "deezer" : "music" }
+    var searchService: String { showsPhone ? phoneTrack?.bundleID ?? "phone" : searchPiloted ? "deezer" : spotified ? "spotify" : "music" }
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged(); searchTyped() } } }
     /// La recherche est la même sur le Mac et sur le téléphone : on prévient quand elle change ici.
     var onSearchText: ((String) -> Void)?
@@ -375,7 +375,12 @@ final class IslandModel: ObservableObject {
     var searchPiloted: Bool {
         piloted || !showsPhone && searching && searchFrom == "deezer" && players.deezer.connected && track?.bundleID != "com.apple.Music"
     }
-    var canShowQueue: Bool { designMode || (showsPhone ? ["phone:deezer.android.app", "phone:com.apple.android.music"].contains(phoneTrack?.bundleID) : searchPiloted) || !showsPhone && (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
+    /// Spotify relié à ton compte : file, recherche et lancement passent par son API (lecture seule de la file).
+    var spotified: Bool {
+        guard !showsPhone, SpotifyAPI.shared.connected, !piloted else { return false }
+        return track?.bundleID == Player.spotify.rawValue || (searching && searchFrom == "spotify" && track?.bundleID != "com.apple.Music")
+    }
+    var canShowQueue: Bool { designMode || spotified || (showsPhone ? ["phone:deezer.android.app", "phone:com.apple.android.music"].contains(phoneTrack?.bundleID) : searchPiloted) || !showsPhone && (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
     /// « --snapshot » : l'îlot est dessiné avec de fausses données, sans lecteur ni réseau (voir Snapshot.swift).
     var designMode = false
     @Published var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {

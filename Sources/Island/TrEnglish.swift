@@ -89,6 +89,10 @@ extension Tr {
         "Rechercher une mise à jour": "Check for updates",
         "La lecture du média système utilise mediaremote-adapter (Jonas van den Berg, licence BSD-3).":
             "System media playback uses mediaremote-adapter (Jonas van den Berg, BSD-3 license).",
+        // Spotify (carte)
+        "Compte relié": "Account linked", "Connexion dans le navigateur…": "Signing in in your browser…", "Pas relié": "Not linked",
+        "Déconnecter": "Disconnect", "Connecter Spotify": "Connect Spotify",
+        "Relie ton compte Spotify (Premium) pour voir la file, chercher et ajouter des titres comme avec Apple Music. Rien n’est demandé à Spotify tant que l’îlot est fermé. La file de Spotify se lit seulement : on ne peut pas la réordonner.": "Link your Spotify account (Premium) to see the queue, search and add songs like with Apple Music. Nothing is requested from Spotify while the island is closed. Spotify’s queue is read-only: it can’t be reordered.",
         // Fichiers (carte)
         "Déposer pour envoyer": "Drop to send", "Aucun téléphone branché": "No phone connected", "Déposer sur un téléphone": "Drop on a phone",
         "Dépose sur un téléphone": "Drop on a phone", "Annuler ": "Cancel", "Fermer": "Close", "Afficher dans le Finder": "Show in Finder",

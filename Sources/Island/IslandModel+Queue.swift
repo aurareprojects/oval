@@ -98,17 +98,22 @@ extension IslandModel {
 
     /// Les titres seuls.
     func findSongs(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
-        if searchPiloted { players.deezer.search(query, then: then) } else { Search.run(query, then: then) }
+        if searchPiloted { players.deezer.search(query, then: then) }
+        else if spotified { SpotifyAPI.shared.search(query) { hits in then(hits.filter { !Search.isAlbum($0.key) }) } }
+        else { Search.run(query, then: then) }
     }
     /// Les titres, avec les albums (et les playlists) devant.
     func findAll(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
+        if spotified { return SpotifyAPI.shared.search(query, then: then) }
         Search.withAlbums(query, deezer: searchPiloted, songs: { findSongs(query, then: $0) }, then: then)
     }
     func launch(_ hit: Search.Hit, kind: String, deezer: Bool? = nil, then: @escaping (Bool) -> Void) {
+        if spotified { return SpotifyAPI.shared.play(SpotifyAPI.uri(of: hit.storeID), then: then) }
         if deezer ?? searchPiloted { players.deezer.launch(hit.storeID, kind: kind, then: then) } else { MusicLaunch.run(hit, kind: kind, then: then) }
     }
     func launch(_ item: NowQueue.Item, kind: String, then: @escaping (Bool) -> Void) {
-        if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: then) }
+        if spotified { SpotifyAPI.shared.play(item.key, then: then) }
+        else if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: then) }
         else { MusicLaunch.run(item, kind: kind, then: then) }
     }
 
@@ -207,6 +212,13 @@ extension IslandModel {
         guard searchAdded.insert(hit.key).inserted else { return }
         expectInQueue(hit.title, hit.artist, art: hit.art, last: last)
         if showsPhone { phoneQueue?("queue_add", last ? ["key": hit.storeID, "last": true] : ["key": hit.storeID]); return }
+        if spotified {
+            return SpotifyAPI.shared.add(hit.storeID) { [weak self] ok in
+                guard let self else { return }
+                if !ok { self.searchAdded.remove(hit.key); self.unexpectInQueue(hit.title) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.loadQueue() }
+            }
+        }
         let insert = { [weak self] (id: String) in
             let before = Set(self?.queue.map(\.key) ?? []) .union(self?.queueCurrentKey.map { [$0] } ?? [])
             NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
@@ -263,7 +275,9 @@ extension IslandModel {
         guard !queueLoading else { return }
         queueLoading = true
         let read: (@escaping (NowQueue.State) -> Void) -> Void = { [weak self] done in
-            if self?.piloted == true { self?.players.deezer.queue(failed: { self?.queueLoading = false }, then: done) } else { NowQueue.run("list", then: done) }
+            if self?.spotified == true { SpotifyAPI.shared.queue { state in
+                if let state { done(state) } else { self?.queueLoading = false }
+            } } else if self?.piloted == true { self?.players.deezer.queue(failed: { self?.queueLoading = false }, then: done) } else { NowQueue.run("list", then: done) }
         }
         read { [weak self] state in
             guard let self else { return }
@@ -284,7 +298,7 @@ extension IslandModel {
 
     /// Retire un titre de la file (balayé vers la gauche).
     func queueRemove(_ item: NowQueue.Item) {
-        guard canShowQueue, !item.key.hasPrefix("pending:") else { return }
+        guard canShowQueue, !spotified, !item.key.hasPrefix("pending:") else { return }
         withAnimation(Theme.open) { queue.removeAll { $0.key == item.key } }
         if showsPhone { phoneQueue?("queue_remove", ["key": item.key]); return }
         if piloted { return players.deezer.remove(item.key) { [weak self] in self?.loadQueue() } }
@@ -292,7 +306,7 @@ extension IslandModel {
     }
 
     func queueClear() {
-        guard canShowQueue else { return }
+        guard canShowQueue, !spotified else { return }
         // D'abord les titres ajoutés ou remontés (le reste continue de jouer après) ; s'il n'y en a plus, toute la suite.
         let marked = queue.filter(isMarked).map(\.key)
         let ours = marked.isEmpty ? queue.map(\.key) : marked

@@ -452,3 +452,8 @@ Mac : MediaPlayers (602 → 483, micro et source du système en extensions), Isl
 ## 21/12 soir — « Dernière étape » (autorisations guidées, Android)
 - Fait (non vu à l'écran) : après l'appairage, écran `SetupScreen` : notifications, rester actif en arrière-plan (batterie), accessibilité (îlot). Un seul bouton « Continuer » ouvre la bonne page ; au retour, on enchaîne ; à la fin la télécommande s'ouvre. « Plus tard » le saute.
 - À vérifier sur l'Oppo : la page d'accessibilité s'ouvre-t-elle directement sur Mirror (`ACCESSIBILITY_DETAILS_SETTINGS`) ou sur la liste ?
+
+## Spotify par l'API officielle (22/12)
+- Fait (pas encore essayé) : `SpotifyAPI.swift` (connexion PKCE, Client ID `c4c5781a…`, redirection `http://127.0.0.1:8888/callback`, jeton dans le Trousseau, 429 respecté), carte « Spotify » dans Expérimental, file en lecture seule, recherche, ajout à la fin, lancement d'album / artiste / titre. Éteint tant que le compte n'est pas relié.
+- À essayer par Andy : installer, Réglages → Expérimental → Connecter Spotify, jouer un titre Spotify, ouvrir « À suivre » et chercher. Compte Premium requis ; mode « Personal » : lui + 5 personnes max.
+- Pas fait : téléphone (RemoteServer+Queue), « Précédemment » pour Spotify, YouTube Music, Tidal.

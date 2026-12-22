@@ -47,7 +47,7 @@ extension IslandModel {
         let start: CGFloat = queueRevealed == key ? width : queueRevealed == Self.bin(key) ? -Self.removeStop : 0
         // Vers la gauche (la corbeille) : seulement pour un titre de la file, pas pour un résultat de recherche.
         // Une ligne ouverte d'un côté se referme d'abord : elle ne passe pas de l'autre dans le même geste.
-        let removable = canShowQueue && !searching && queue.contains { $0.key == key }
+        let removable = canShowQueue && !spotified && !searching && queue.contains { $0.key == key }
         var x = start + drag
         if start > 0 || !removable { x = max(x, 0) }
         if start < 0 { x = min(x, 0) }

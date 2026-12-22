@@ -14,6 +14,8 @@ struct ExperimentalPage: View {
             SwitchRow("Vidéos et sites (YouTube, navigateurs…)", isOn: $settings.otherSources, first: true)
         }
         Note(text: "De base, l’îlot ne montre et ne coupe que les apps de musique (Music, Spotify, Deezer…) : ta vidéo YouTube n’est jamais mise en pause. Allumé, il suit aussi ce qui joue dans un navigateur.")
+        SpotifyCard()
+        Note(text: "Relie ton compte Spotify (Premium) pour voir la file, chercher et ajouter des titres comme avec Apple Music. Rien n’est demandé à Spotify tant que l’îlot est fermé. La file de Spotify se lit seulement : on ne peut pas la réordonner.")
         Card(title: "Fichiers") {
             SwitchRow("Envoyer et recevoir des fichiers", isOn: $settings.files, symbol: "doc.on.doc", first: true)
         }
@@ -30,5 +32,21 @@ struct ExperimentalPage: View {
         }
         if settings.calendar { CalendarPage(settings: settings) }      // ses réglages, seulement quand il est allumé
         HudAccess(settings: settings)
+    }
+}
+
+private struct SpotifyCard: View {
+    @ObservedObject private var spotify = SpotifyAPI.shared
+    var body: some View {
+        Card(title: "Spotify") {
+            HStack {
+                Text(spotify.connected ? "Compte relié" : spotify.connecting ? "Connexion dans le navigateur…" : spotify.failure.isEmpty ? "Pas relié" : spotify.failure)
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                Spacer()
+                Button(spotify.connected ? "Déconnecter" : "Connecter Spotify") {
+                    if spotify.connected { spotify.disconnect() } else { spotify.connect() }
+                }.disabled(spotify.connecting)
+            }.padding(.horizontal, 14).padding(.vertical, 10)
+        }
     }
 }
