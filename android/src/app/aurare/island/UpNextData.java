@@ -123,6 +123,7 @@ abstract class UpNextData extends UpNextHistory {
         canPlay = m.optBoolean("canPlay");
         canLaunch = m.optBoolean("canLaunch");
         canRemove = m.optBoolean("canRemove");
+        canFirst = !m.has("canFirst") || m.optBoolean("canFirst");
         queue.clear();
         queue.addAll(next);
         marks.retainAll(keysOf(queue));

@@ -71,6 +71,8 @@ abstract class UpNextBase {
     final List<Song> queue = new ArrayList<>(), found = new ArrayList<>();
     String current = "";
     boolean canAdd, canMove, canPlay, canLaunch, canRemove;
+    /** Faux (Spotify) : pas de « En premier » ; la file se lit et on ajoute à la fin. */
+    boolean canFirst = true;
     final TextView empties;          // « Vider », à droite du titre
     final Runnable disarm = this::disarmClear;
     String app = "";

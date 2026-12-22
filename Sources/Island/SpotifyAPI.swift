@@ -170,7 +170,11 @@ final class SpotifyAPI: ObservableObject {
         call("GET", "/me/player/queue", cacheFor: 2) { json in
             guard let root = json as? [String: Any] else { return then(nil) }
             let rows = ([root["currently_playing"]] as [Any?]).compactMap { $0 } + (root["queue"] as? [Any] ?? [])
-            then(NowQueue.State(items: rows.compactMap { Self.item($0 as? [String: Any]) }, canMove: false, canPlay: true))
+            // Une clé par place (« 3:spotify:track:… ») : le même titre deux fois dans la file reste deux lignes distinctes.
+            let items = rows.compactMap { Self.item($0 as? [String: Any]) }.enumerated().map { place, item in
+                NowQueue.Item(key: "\(place):" + item.key, title: item.title, artist: item.artist, art: nil, manual: false, artURL: item.artURL, album: item.album)
+            }
+            then(NowQueue.State(items: items, canMove: false, canPlay: true))
         }
     }
 

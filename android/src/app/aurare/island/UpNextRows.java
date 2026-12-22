@@ -214,9 +214,9 @@ abstract class UpNextRows extends UpNextData {
             row.addView(grip, new LinearLayout.LayoutParams(dp(Tokens.GRIP), -1));
         }
 
-        final boolean swipeable = result ? !album && !added.contains(s.key) : canMove;
+        final boolean swipeable = result ? !album && !added.contains(s.key) : canMove || (!canFirst && canLaunch);
         // La place des boutons découverts : deux dans la file, quatre sur un résultat Deezer.
-        final int buttons = canLaunch ? 4 : 2;
+        final int buttons = (canLaunch ? 4 : 2) - (canFirst ? 0 : 1);
         final float reach = buttons * Tokens.ACTION + (buttons - 1) * Tokens.ACTION_GAP + 8;
         if (swipeable) {
             // Derrière la ligne : « En premier » et « En dernier », découverts en balayant vers la droite.
@@ -228,10 +228,10 @@ abstract class UpNextRows extends UpNextData {
             final boolean top = !result && !queue.isEmpty() && queue.get(0) == s && marked(s);      // en tête ET épinglé ; sans pastille, « En premier » la valide
             View firstB = glyphButton(true, !top, v -> { if (top) return; closeRow(); if (old) pick(s, "first"); else if (result) add(s, false); else glide(s, 0); });
             if (top) firstB.setAlpha(.4f);
-            actions.addView(firstB, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
+            if (canFirst) actions.addView(firstB, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
-            second.leftMargin = dp(Tokens.ACTION_GAP);
-            actions.addView(glyphButton(false, top, v -> { closeRow(); if (old) pick(s, "last"); else if (result) add(s, true); else glide(s, lastIndexFor(s)); }), second);
+            second.leftMargin = dp(canFirst ? Tokens.ACTION_GAP : 0);
+            actions.addView(glyphButton(false, top, v -> { closeRow(); if (old) pick(s, "last"); else if (result || !canFirst) add(s, true); else glide(s, lastIndexFor(s)); }), second);
             if (canLaunch) {
                 for (String kind : new String[]{"mix", "album"}) {
                     LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
@@ -305,7 +305,7 @@ abstract class UpNextRows extends UpNextData {
                             if (x > open) {
                                 // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
                                 float over = (x - open) * dp(66) / need;
-                                boolean armable = result || (!queue.isEmpty() && !(queue.get(0).key.equals(s.key) && marked(s)));
+                                boolean armable = canFirst && (result || (!queue.isEmpty() && !(queue.get(0).key.equals(s.key) && marked(s))));
                                 // Elle bute vite : 50 dp de plus au maximum, « En premier » s'allume avant.
                                 x = open + (armable ? dp(50) * over / (over + dp(38)) : dp(19) * over / (over + dp(50)));
                             }

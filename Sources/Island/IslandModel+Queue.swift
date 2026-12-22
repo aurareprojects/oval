@@ -112,7 +112,7 @@ extension IslandModel {
         if deezer ?? searchPiloted { players.deezer.launch(hit.storeID, kind: kind, then: then) } else { MusicLaunch.run(hit, kind: kind, then: then) }
     }
     func launch(_ item: NowQueue.Item, kind: String, then: @escaping (Bool) -> Void) {
-        if spotified { SpotifyAPI.shared.play(item.key, album: kind == "album", then: then) }
+        if spotified { SpotifyAPI.shared.play(item.track, album: kind == "album", then: then) }
         else if piloted { players.deezer.launch(item.key.components(separatedBy: ":").last ?? "", kind: kind, then: then) }
         else { MusicLaunch.run(item, kind: kind, then: then) }
     }
@@ -411,7 +411,7 @@ extension IslandModel {
     /// « En dernier » : après les titres déjà remontés à la main (avant le reste de la file).
     func queueMoveLast(_ item: NowQueue.Item) {
         // Spotify ne range pas sa file : « En dernier » remet le titre à la fin.
-        if spotified { return SpotifyAPI.shared.add(item.key) { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.loadQueue() } } }
+        if spotified { return SpotifyAPI.shared.add(item.track) { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.loadQueue() } } }
         let others = queue.filter { $0.key != item.key }
         let block = others.prefix { isMarked($0) }.count
         // Déjà au bout du bloc : rien à faire.

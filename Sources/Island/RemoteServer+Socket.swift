@@ -235,6 +235,10 @@ extension RemoteServer {
             guard !query.isEmpty, canAdd else { return }
             search(query, for: connection)
         case "queue_add":
+            // Spotify : une ligne de la file peut être remise à la fin.
+            if canAdd, model.spotified, let key = message["key"] as? String, let row = upNext.items.first(where: { $0.key == key }) {
+                return add(Search.Hit(storeID: row.track, title: row.title, artist: row.artist, art: row.artURL), last: true, for: connection)
+            }
             guard canAdd, hitsFrom == model.searchService, let key = message["key"] as? String, !Search.isAlbum(key), let hit = hits[key] else { return }
             add(hit, last: message["last"] as? Bool ?? false, for: connection)
         case "queue_launch":
