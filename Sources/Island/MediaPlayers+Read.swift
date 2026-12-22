@@ -99,6 +99,11 @@ extension MediaPlayers {
             track.badge = model.outputRate > 48_000 ? "hires" : "lossless"
         }
 
+        // Spotify ne dit pas la qualité : on suit son réglage « Qualité de lecture » (valeur 5 : sans perte), relu à chaque titre.
+        if track.badge == nil, player == .spotify, SpotifyQuality.lossless {
+            track.badge = model.outputRate > 48_000 ? "hires" : "lossless"
+        }
+
         let key = "\(player.rawValue)|\(f[11])|\(f[3])"
         if key != artworkKey {
             artworkKey = key

@@ -50,7 +50,7 @@ extension IslandModel {
         withAnimation(Theme.open) { searchHits = [] }
         guard !query.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in
-            if self?.showsPhone == true { self?.phoneQueue?("search", ["q": query]); return }
+            if self?.showsPhone == true, self?.spotified != true { self?.phoneQueue?("search", ["q": query]); return }
             self?.findAll(query) { hits in
                 guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query else { return }
                 withAnimation(Theme.open) { self.searchLoading = false; self.searchHits = hits }
@@ -188,14 +188,14 @@ extension IslandModel {
         guard searchFrom == searchService else { return searchChanged() }
         let deezer = searchPiloted          // avant d'effacer la recherche
         beginLaunch()
-        if showsPhone { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": kind]); return }
+        if showsPhone, !spotified { phoneQueue?("queue_launch", ["key": hit.storeID, "kind": kind]); return }
         launch(hit, kind: kind, deezer: deezer, then: launched)
     }
 
     /// Pareil depuis une ligne de la file (repère « place:numéro »).
     func queueLaunch(_ item: NowQueue.Item, kind: String) {
         beginLaunch()
-        if showsPhone { phoneQueue?("queue_launch", ["key": item.key, "kind": kind]); return }
+        if showsPhone, !spotified { phoneQueue?("queue_launch", ["key": item.key, "kind": kind]); return }
         launch(item, kind: kind, then: launched)
     }
 
@@ -211,7 +211,7 @@ extension IslandModel {
         // Coché dès le clic, sans attendre la réponse : un second clic ne doit pas l'ajouter deux fois.
         guard searchAdded.insert(hit.key).inserted else { return }
         expectInQueue(hit.title, hit.artist, art: hit.art, last: last)
-        if showsPhone { phoneQueue?("queue_add", last ? ["key": hit.storeID, "last": true] : ["key": hit.storeID]); return }
+        if showsPhone, !spotified { phoneQueue?("queue_add", last ? ["key": hit.storeID, "last": true] : ["key": hit.storeID]); return }
         if spotified {
             return SpotifyAPI.shared.add(hit.storeID) { [weak self] ok in
                 guard let self else { return }
@@ -264,15 +264,16 @@ extension IslandModel {
         queuePoll = nil
         if value {
             queuePoll = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-                guard let self, self.queueOpen, self.piloted || self.showsPhone, self.queueDrag == nil else { return }
+                guard let self, self.queueOpen, (self.piloted || self.showsPhone) && !self.spotified, self.queueDrag == nil else { return }
                 self.loadQueue()
             }
         }
     }
 
     func loadQueue() {
-        if showsPhone { phoneQueue?("queue_get", ["force": queue.isEmpty]); return }
+        if showsPhone, !spotified { phoneQueue?("queue_get", ["force": queue.isEmpty]); return }
         guard !queueLoading else { return }
+        if spotified, showsPhone, !queueOpen { return }       // Spotify : rien tant que la liste est fermée
         queueLoading = true
         let read: (@escaping (NowQueue.State) -> Void) -> Void = { [weak self] done in
             if self?.spotified == true { SpotifyAPI.shared.queue { state in
@@ -300,7 +301,7 @@ extension IslandModel {
     func queueRemove(_ item: NowQueue.Item) {
         guard canShowQueue, !spotified, !item.key.hasPrefix("pending:") else { return }
         withAnimation(Theme.open) { queue.removeAll { $0.key == item.key } }
-        if showsPhone { phoneQueue?("queue_remove", ["key": item.key]); return }
+        if showsPhone, !spotified { phoneQueue?("queue_remove", ["key": item.key]); return }
         if piloted { return players.deezer.remove(item.key) { [weak self] in self?.loadQueue() } }
         NowQueue.run("remove", item: item.key) { [weak self] _ in self?.loadQueue() }
     }
@@ -320,7 +321,7 @@ extension IslandModel {
 
     func queuePlay(_ item: NowQueue.Item) {
         guard !item.key.hasPrefix("pending:") else { return }
-        if showsPhone { phoneQueue?("queue_play", ["key": item.key]); return }
+        if showsPhone, !spotified { phoneQueue?("queue_play", ["key": item.key]); return }
         makeAudible()
         softStart()
         if spotified {

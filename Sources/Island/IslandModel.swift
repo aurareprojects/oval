@@ -328,7 +328,7 @@ final class IslandModel: ObservableObject {
     var searchLeft: Date?
     /// Qui a répondu à la recherche affichée. Les numéros d'Apple Music ne veulent rien dire chez Deezer, et inversement.
     var searchFrom = ""
-    var searchService: String { showsPhone ? phoneTrack?.bundleID ?? "phone" : searchPiloted ? "deezer" : spotified ? "spotify" : "music" }
+    var searchService: String { spotified ? "spotify" : showsPhone ? phoneTrack?.bundleID ?? "phone" : searchPiloted ? "deezer" : spotified ? "spotify" : "music" }
     @Published var searchText = "" { didSet { if searchText != oldValue { searchChanged(); searchTyped() } } }
     /// La recherche est la même sur le Mac et sur le téléphone : on prévient quand elle change ici.
     var onSearchText: ((String) -> Void)?
@@ -377,14 +377,16 @@ final class IslandModel: ObservableObject {
     }
     /// Spotify relié à ton compte : file, recherche et lancement passent par son API (lecture seule de la file).
     var spotified: Bool {
-        guard !showsPhone, SpotifyAPI.shared.connected, !piloted else { return false }
+        guard SpotifyAPI.shared.connected, !piloted else { return false }
+        // Le téléphone joue Spotify : l'API commande l'appareil actif, donc la même file et la même recherche.
+        if showsPhone { return phoneTrack?.bundleID == "phone:com.spotify.music" }
         return track?.bundleID == Player.spotify.rawValue || (searching && searchFrom == "spotify" && track?.bundleID != "com.apple.Music")
     }
     /// Les gestes de balayage d'une ligne de la file : Spotify les a (ajout, lancement) sans pouvoir ranger.
     var queueCanSwipe: Bool { queueCanMove || spotified }
     /// Les boutons découverts par le balayage (Spotify n'a pas « En premier »).
     var swipeButtons: CGFloat { canShowQueue ? (spotified ? 3 : 4) : 2 }
-    var canShowQueue: Bool { designMode || spotified || (showsPhone ? ["phone:deezer.android.app", "phone:com.apple.android.music"].contains(phoneTrack?.bundleID) : searchPiloted) || !showsPhone && (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
+    var canShowQueue: Bool { designMode || spotified || (showsPhone ? spotified || ["phone:deezer.android.app", "phone:com.apple.android.music"].contains(phoneTrack?.bundleID) : searchPiloted) || !showsPhone && (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
     /// « --snapshot » : l'îlot est dessiné avec de fausses données, sans lecteur ni réseau (voir Snapshot.swift).
     var designMode = false
     @Published var queueMarked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "queueMarked") ?? []) {
