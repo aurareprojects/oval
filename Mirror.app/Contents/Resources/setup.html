@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirror : installation</title>
+<style>
+  /* Même image que l'écran de connexion de l'appli (voir design/). */
+  html { background: #08080a; }
+  body { margin: 0 auto; max-width: 460px; min-height: 100vh; box-sizing: border-box; padding: 92px 28px 40px;
+    background: url(/halo.png) top center / 100% auto no-repeat; color: #f4f1ff; text-align: center;
+    font-family: system-ui, Roboto, sans-serif; line-height: 1.5; }
+  .pill { width: 168px; height: 64px; margin: 0 auto 34px; border-radius: 99px; background: #050507; }
+  h1 { margin: 0; line-height: 0; } h1 img { height: 58px; }
+  .sub { margin: 14px 0 0; color: #b4b1c2; }
+  .actions { margin-top: 110px; }
+  a { display: block; margin-top: 14px; padding: 16px; border-radius: 18px; background: #ffffff17; color: #fff;
+    font-weight: 600; text-decoration: none; }
+  a.main { background: #8b5cf6; }
+  details { margin-top: 34px; text-align: left; color: #8a8793; font-size: 14px; }
+  summary { text-align: center; }
+  li { margin-bottom: 18px; color: #c7c7cc; }
+</style>
+</head>
+<body>
+<div class="pill"></div>
+<h1><img src="/wordmark.png" alt="Mirror"></h1>
+<p class="sub">La télécommande de ton Mac</p>
+<div class="actions">
+  <a id="apk" class="main">Télécharger l'appli</a>
+  <a id="app">C'est installé : la connecter</a>
+</div>
+<details>
+  <summary>Sans l'appli (version navigateur)</summary>
+  <ol>
+    <li>Télécharge le certificat de ton Mac.<a href="/island.crt" download="island.crt">Télécharger le certificat</a></li>
+    <li>Réglages Android → cherche « certificat » → <b>Installer un certificat</b> →
+      <b>Certificat CA</b> → « Installer quand même » → choisis <b>island.crt</b>.</li>
+    <li>Reviens ici et ouvre l'application.<a id="open">Ouvrir Mirror</a></li>
+    <li>Dans Chrome : menu ⋮ → <b>Ajouter à l'écran d'accueil</b> → Installer.</li>
+  </ol>
+  <p>Android affichera ensuite que « le réseau peut être surveillé » : c'est son message pour tout
+  certificat ajouté à la main. Celui-ci ne vaut que pour des adresses de réseau local.</p>
+</details>
+<script>
+  const secure = `https://${location.hostname}:${Number(location.port) + 1}/`;
+  document.getElementById("open").href = secure + location.hash;
+  // Le premier téléchargement passe en http : le certificat n'est pas encore connu.
+  document.getElementById("apk").href = "/island.apk";
+  const pin = location.hash.match(/pin=(\d{6})/)?.[1] || "";
+  const key = location.hash.match(/key=([0-9a-f]{64})/)?.[1] || "";     // l'empreinte du Mac
+  document.getElementById("app").href = `island://pair?host=${location.hostname}&pin=${pin}&key=${key}`;
+</script>
+</body>
+</html>

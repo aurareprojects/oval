@@ -187,6 +187,7 @@ final class SpotifyAPI: ObservableObject {
             let items = rows.compactMap { Self.item($0 as? [String: Any]) }.enumerated().map { place, item in
                 NowQueue.Item(key: "\(place):" + item.key, title: item.title, artist: item.artist, art: nil, manual: false, artURL: item.artURL, album: item.album)
             }
+            OneAtATime.log("Spotify : file lue (\(items.count)) : " + items.prefix(8).map { $0.title }.joined(separator: " | "))
             then(NowQueue.State(items: items, canMove: false, canPlay: true))
         }
     }
@@ -237,7 +238,8 @@ final class SpotifyAPI: ObservableObject {
     }
 
     func add(_ uri: String, then: @escaping (Bool) -> Void) {
-        call("POST", "/me/player/queue", query: ["uri": uri]) { then($0 != nil) }
+        OneAtATime.log("Spotify : ajout à la file \(uri)")
+        call("POST", "/me/player/queue", query: ["uri": uri]) { OneAtATime.log("Spotify : ajout \($0 != nil ? "accepté" : "refusé")"); then($0 != nil) }
     }
 
     /// « album:spotify:album:x » → « spotify:album:x » ; « album:aspotify:artist:x » → « spotify:artist:x ».

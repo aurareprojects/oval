@@ -219,6 +219,9 @@ final class SpotifyWeb {
                         }
                         if (!next.isEmpty()) added.removeIf(a -> !present.contains((String) a[0]) && System.currentTimeMillis() - (Long) a[1] > 12000);
                     }
+                    StringBuilder log = new StringBuilder();
+                    for (int i = 0; i < Math.min(8, next.size()); i++) log.append(next.get(i)[1]).append(" | ");
+                    android.util.Log.d("MirrorSpotify", "file lue (" + next.size() + ") : " + log);
                     rows = next;
                 }
                 if (player != null && player.optJSONObject("device") != null) device = player.optJSONObject("device").optString("name");
@@ -309,7 +312,7 @@ final class SpotifyWeb {
     static void add(String uri) {
         synchronized (added) { added.add(new Object[]{uri, System.currentTimeMillis()}); }
         PhoneQueue.net.execute(() -> {
-            call("POST", "/me/player/queue", "uri=" + Uri.encode(uri), null);
+            android.util.Log.d("MirrorSpotify", "ajout " + uri + " -> " + (call("POST", "/me/player/queue", "uri=" + Uri.encode(uri), null) != null));
             queueAt = 0;
             PhoneQueue.main.postDelayed(SpotifyWeb::refresh, 900);
         });
