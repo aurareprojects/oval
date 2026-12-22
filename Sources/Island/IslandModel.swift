@@ -28,6 +28,8 @@ final class IslandModel: ObservableObject {
             for delay in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.loadQueue() } }
         }
         if track?.isPlaying == true, old?.isPlaying != true, phoneTrack != nil { phoneTrack = nil }
+        // Une lecture qui démarre depuis n'importe où (l'app elle-même, un raccourci, notre bouton) avec le son à zéro : il remonte à 10 %.
+        if track?.isPlaying == true, old?.isPlaying != true, !showsPhone { makeAudible() }
         if old?.isPlaying != track?.isPlaying { playbackChanged(to: track?.isPlaying) }
         if let old, let track, old.title != track.title, settings.quickPeek, settings.nowPlaying {
             peekWork?.cancel()
