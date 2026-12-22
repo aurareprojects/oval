@@ -231,7 +231,7 @@ abstract class UpNextRows extends UpNextData {
             if (canFirst) actions.addView(firstB, new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION)));
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
             second.leftMargin = dp(canFirst ? Tokens.ACTION_GAP : 0);
-            actions.addView(glyphButton(false, top, v -> { closeRow(); if (old) pick(s, "last"); else if (result || !canFirst) add(s, true); else glide(s, lastIndexFor(s)); }), second);
+            actions.addView(glyphButton(false, top || !canFirst, v -> { closeRow(); if (old) pick(s, "last"); else if (result || !canFirst) add(s, true); else glide(s, lastIndexFor(s)); }), second);
             if (canLaunch) {
                 for (String kind : new String[]{"mix", "album"}) {
                     LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(dp(Tokens.ACTION), dp(Tokens.ACTION));
@@ -305,7 +305,7 @@ abstract class UpNextRows extends UpNextData {
                             if (x > open) {
                                 // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
                                 float over = (x - open) * dp(66) / need;
-                                boolean armable = canFirst && (result || (!queue.isEmpty() && !(queue.get(0).key.equals(s.key) && marked(s))));
+                                boolean armable = !canFirst ? !(result && added.contains(s.key)) : (result || (!queue.isEmpty() && !(queue.get(0).key.equals(s.key) && marked(s))));
                                 // Elle bute vite : 50 dp de plus au maximum, « En premier » s'allume avant.
                                 x = open + (armable ? dp(50) * over / (over + dp(38)) : dp(19) * over / (over + dp(50)));
                             }
@@ -340,7 +340,7 @@ abstract class UpNextRows extends UpNextData {
                                     slide(row, 0);
                                     revealed = null;
                                     revealedTrack = null;
-                                    main.postDelayed(() -> { if (old) pick(s, "first"); else if (result) add(s, false); else glide(s, 0); }, 380);
+                                    main.postDelayed(() -> { if (old) pick(s, "first"); else if (!canFirst) add(s, true); else if (result) add(s, false); else glide(s, 0); }, 380);
                                     if (drawLater) main.postDelayed(UpNextRows.this::draw, 800);
                                     return true;
                                 }

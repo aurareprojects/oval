@@ -38,7 +38,7 @@ struct UpNextRow: View {
                     QueueAction(next: true, primary: !first, armed: !first && x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
                         .opacity(first ? 0.4 : 1).allowsHitTesting(!first)
                 }
-                QueueAction(next: false, primary: first || model.spotified, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
+                QueueAction(next: false, primary: first || model.spotified, armed: model.spotified && x >= width + Tokens.armPull, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
                 if model.canShowQueue {
                     LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "mix") }
                     LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "album") }
@@ -201,7 +201,7 @@ struct SearchRow: View {
                 if !model.spotified {
                     QueueAction(next: true, armed: x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.searchAdd(hit, last: false); model.queueCloseReveal() }
                 }
-                QueueAction(next: false, help: tr(Tokens.last)) { model.searchAdd(hit, last: true); model.queueCloseReveal() }
+                QueueAction(next: false, primary: model.spotified ? true : nil, armed: model.spotified && x >= width + Tokens.armPull, help: tr(Tokens.last)) { model.searchAdd(hit, last: true); model.queueCloseReveal() }
                 if model.canShowQueue {
                     LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.searchLaunch(hit, kind: "mix") }
                     LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.searchLaunch(hit, kind: "album") }

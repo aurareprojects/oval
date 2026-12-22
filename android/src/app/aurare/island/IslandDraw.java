@@ -142,7 +142,8 @@ abstract class IslandDraw extends IslandViews {
             if (now.badge.startsWith("kbps:")) tag.setCompoundDrawablesRelative(null, null, null, null);
         }
         // Qualité connue : la vague Apple Lossless remplace l'icône de l'app, à gauche du texte (comme sur le Mac).
-        if (!grade.isEmpty() && !now.badge.equals("hifi") && !now.badge.startsWith("kbps:")) {
+        boolean spotify = now.mac ? "com.spotify.client".equals(now.appBundle) : SpotifyWeb.PKG.equals(now.app);      // le logo est celui d'Apple : Spotify n'a que le mot
+        if (!grade.isEmpty() && !now.badge.equals("hifi") && !now.badge.startsWith("kbps:") && !spotify) {
             Drawable wave = ctx.getDrawable(R.drawable.lossless_wave);
             wave.setBounds(0, 0, dp(15), dp(9));
             tag.setCompoundDrawablesRelative(wave, null, null, null);
