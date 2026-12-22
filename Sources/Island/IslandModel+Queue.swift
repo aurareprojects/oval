@@ -213,6 +213,7 @@ extension IslandModel {
         expectInQueue(hit.title, hit.artist, art: hit.art, last: last)
         if showsPhone, !spotified { phoneQueue?("queue_add", last ? ["key": hit.storeID, "last": true] : ["key": hit.storeID]); return }
         if spotified {
+            spotifyAdded.append((hit.storeID, Date()))
             return SpotifyAPI.shared.add(hit.storeID) { [weak self] ok in
                 guard let self else { return }
                 if !ok { self.searchAdded.remove(hit.key); self.unexpectInQueue(hit.title) }
@@ -270,6 +271,19 @@ extension IslandModel {
         }
     }
 
+    /// Les titres ajoutés à la main portent la pastille (le premier exemplaire seulement : la file de Spotify met les ajouts en tête).
+    func markSpotifyAdded(_ items: [NowQueue.Item]) -> [NowQueue.Item] {
+        var left = spotifyAdded.map(\.uri)
+        var out = items
+        for index in out.indices {
+            if let at = left.firstIndex(of: out[index].track) { left.remove(at: at); out[index].manual = true }
+        }
+        // Absent depuis un moment : il a été joué.
+        let present = Set(items.map(\.track))
+        if !items.isEmpty { spotifyAdded.removeAll { !present.contains($0.uri) && -$0.at.timeIntervalSinceNow > 12 } }
+        return out
+    }
+
     func loadQueue() {
         if showsPhone, !spotified { phoneQueue?("queue_get", ["force": queue.isEmpty]); return }
         guard !queueLoading else { return }
@@ -287,13 +301,14 @@ extension IslandModel {
             queueCanMove = state.canMove
             // Le titre en cours : le premier, sauf juste après un changement.
             queueCurrentKey = state.items.isEmpty ? nil : state.items[NowQueue.playing(state.items, current: track?.title)].key
-            let next = NowQueue.upcoming(state.items, current: track?.title)
+            var next = NowQueue.upcoming(state.items, current: track?.title)
+            if spotified { next = markSpotifyAdded(next) }
             // Un titre joué ou retiré perd sa pastille (mais une liste vide, pas encore lue, ne doit rien effacer).
-            if !next.isEmpty { queueMarked.formIntersection(next.map(\.key)) }
+            if !next.isEmpty, !spotified { queueMarked.formIntersection(next.map(\.key)) }
             if queueLaunching, !next.isEmpty, next.map(\.track) != queueBeforeLaunch { queueLaunching = false }
             guard queueDrag == nil, accepts(next) else { return }
             let shown = withPending(next)
-            if shown.map(\.key) != self.queue.map(\.key) { withAnimation(Theme.open) { self.queue = shown } }
+            if shown.map({ $0.key + ($0.manual ? "*" : "") }) != self.queue.map({ $0.key + ($0.manual ? "*" : "") }) { withAnimation(Theme.open) { self.queue = shown } }
         }
     }
 
@@ -411,7 +426,7 @@ extension IslandModel {
     /// « En dernier » : après les titres déjà remontés à la main (avant le reste de la file).
     func queueMoveLast(_ item: NowQueue.Item) {
         // Spotify ne range pas sa file : « En dernier » remet le titre à la fin.
-        if spotified { return SpotifyAPI.shared.add(item.track) { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.loadQueue() } } }
+        if spotified { spotifyAdded.append((item.track, Date())); return SpotifyAPI.shared.add(item.track) { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.loadQueue() } } }
         let others = queue.filter { $0.key != item.key }
         let block = others.prefix { isMarked($0) }.count
         // Déjà au bout du bloc : rien à faire.

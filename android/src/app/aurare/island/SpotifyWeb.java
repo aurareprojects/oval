@@ -35,6 +35,8 @@ final class SpotifyWeb {
     static volatile List<String[]> rows = new ArrayList<>();      // clé, titre, artiste, pochette
     static volatile String device = "";
     static volatile String failure = "";
+    /** Ce que tu as ajouté depuis ce téléphone (adresse, heure) : la pastille reste tant que c'est dans la file. */
+    private static final List<Object[]> added = new ArrayList<>();
 
     static void init(Context c) { if (prefs == null) prefs = c.getApplicationContext().getSharedPreferences("spotify", Context.MODE_PRIVATE); }
     static boolean connected() { return prefs != null && !prefs.getString("refresh", "").isEmpty(); }
@@ -205,7 +207,17 @@ final class SpotifyWeb {
                         if (t == null) continue;
                         JSONArray images = t.optJSONObject("album") == null ? null : t.optJSONObject("album").optJSONArray("images");
                         String cover = images == null || images.length() == 0 ? "" : images.optJSONObject(images.length() - 1).optString("url");
-                        next.add(new String[]{i + ":" + t.optString("uri"), t.optString("name"), artists(t), cover});
+                        next.add(new String[]{i + ":" + t.optString("uri"), t.optString("name"), artists(t), cover, ""});
+                    }
+                    List<String> left = new ArrayList<>();
+                    synchronized (added) {
+                        for (Object[] a : added) left.add((String) a[0]);
+                        Set<String> present = new HashSet<>();
+                        for (String[] r : next) {
+                            present.add(uri(r[0]));
+                            if (left.remove(uri(r[0]))) r[4] = "1";
+                        }
+                        if (!next.isEmpty()) added.removeIf(a -> !present.contains((String) a[0]) && System.currentTimeMillis() - (Long) a[1] > 12000);
                     }
                     rows = next;
                 }
@@ -295,6 +307,7 @@ final class SpotifyWeb {
     }
 
     static void add(String uri) {
+        synchronized (added) { added.add(new Object[]{uri, System.currentTimeMillis()}); }
         PhoneQueue.net.execute(() -> {
             call("POST", "/me/player/queue", "uri=" + Uri.encode(uri), null);
             queueAt = 0;

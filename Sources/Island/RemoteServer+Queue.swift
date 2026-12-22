@@ -82,7 +82,7 @@ extension RemoteServer {
 
     func readQueue() {
         guard !clients.isEmpty else { return }
-        if model.spotified { return SpotifyAPI.shared.queue { [weak self] in if let state = $0 { self?.show(state) } } }
+        if model.spotified { return SpotifyAPI.shared.queue { [weak self] in if var state = $0 { state.items = self?.model.markSpotifyAdded(state.items) ?? state.items; self?.show(state) } } }
         if piloted { return model.players.deezer.queue { [weak self] in self?.show($0) } }
         NowQueue.run("list") { [weak self] in self?.show($0) }
     }

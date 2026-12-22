@@ -153,7 +153,7 @@ final class PhoneQueue {
                 // Spotify relié : sa vraie file (lecture seule), la recherche, l'ajout à la fin et le lancement.
                 items = new JSONArray();
                 for (String[] r : SpotifyWeb.rows) {
-                    items.put(new JSONObject().put("key", r[0]).put("title", r[1]).put("artist", r[2]).put("art", r[3]).put("manual", false));
+                    items.put(new JSONObject().put("key", r[0]).put("title", r[1]).put("artist", r[2]).put("art", r[3]).put("manual", "1".equals(r[4])));
                 }
                 out.put("app", pkg).put("current", "").put("items", items).put("canPlay", true).put("canAdd", true).put("canLaunch", true)
                         .put("canMove", false).put("canRemove", false).put("canFirst", false);
