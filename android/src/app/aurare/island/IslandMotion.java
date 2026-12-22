@@ -87,6 +87,7 @@ abstract class IslandMotion extends IslandDraw {
         if (value && last != null && last.mac) {
             RemoteService.sendMac("queue_get", new JSONObject());
         }
+        if (value && last != null && !last.mac && SpotifyWeb.PKG.equals(last.app)) SpotifyWeb.refresh();
         if (value) RemoteService.nudge();      // on va s'en servir : la liaison est-elle bien vivante ?
         Now now = current();
         if (value) {
@@ -324,6 +325,7 @@ abstract class IslandMotion extends IslandDraw {
         if (value == 0) upNext.hideKeyboard();
         queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, this::settle);
         if (value == 1 && last != null && last.mac) RemoteService.sendMac("queue_get", new JSONObject());
+        if (value == 1 && last != null && !last.mac && SpotifyWeb.PKG.equals(last.app)) SpotifyWeb.refresh();
     }
 
     /** Le clavier : la fenêtre prend le focus le temps de taper, puis le rend. */

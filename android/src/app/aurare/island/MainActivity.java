@@ -217,6 +217,7 @@ public class MainActivity extends Activity {
                         .put("live", Live.enabled(MainActivity.this))
                         .put("media", Experiments.otherMedia(MainActivity.this))
                         .put("files", Experiments.files(MainActivity.this))
+                        .put("spotifyLossless", prefs.getBoolean("spotifyLossless", false)).put("spotify", SpotifyWeb.connected()).put("spotifyFailure", SpotifyWeb.failure)
                         .put("replace", OneUi.on(MainActivity.this))
                         .put("nudgeX", prefs.getFloat("nudge.x", Experiments.nudge("x"))).put("nudgeY", prefs.getFloat("nudge.y", Experiments.nudge("y")))
                         .put("nudgeW", prefs.getFloat("nudge.w", Experiments.nudge("w"))).put("nudgeH", prefs.getFloat("nudge.h", Experiments.nudge("h")))
@@ -267,6 +268,9 @@ public class MainActivity extends Activity {
             if (on && Build.VERSION.SDK_INT >= 31 && Edition.full(MainActivity.this))
                 runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, 2));
         }
+        @JavascriptInterface public void setSpotifyLossless(boolean on) { prefs.edit().putBoolean("spotifyLossless", on).apply(); }
+        @JavascriptInterface public void connectSpotify() { SpotifyWeb.connect(MainActivity.this); }
+        @JavascriptInterface public void disconnectSpotify() { SpotifyWeb.init(MainActivity.this); SpotifyWeb.disconnect(); }
         @JavascriptInterface public void setFiles(boolean on) { prefs.edit().putBoolean("exp.files", on).apply(); Experiments.syncShareTarget(MainActivity.this); }
         @JavascriptInterface public void setMedia(boolean on) { prefs.edit().putBoolean("exp.media", on).apply(); PhoneWatch.refollow(); }
 

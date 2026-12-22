@@ -149,6 +149,16 @@ final class PhoneQueue {
                 items.put(new JSONObject().put("key", r.key).put("title", r.title).put("artist", r.artist)
                         .put("art", art).put("manual", mine.contains(r.key)));
             }
+            if (SpotifyWeb.PKG.equals(pkg) && SpotifyWeb.connected()) {
+                // Spotify relié : sa vraie file (lecture seule), la recherche, l'ajout à la fin et le lancement.
+                items = new JSONArray();
+                for (String[] r : SpotifyWeb.rows) {
+                    items.put(new JSONObject().put("key", r[0]).put("title", r[1]).put("artist", r[2]).put("art", r[3]).put("manual", false));
+                }
+                out.put("app", pkg).put("current", "").put("items", items).put("canPlay", true).put("canAdd", true).put("canLaunch", true)
+                        .put("canMove", false).put("canRemove", false).put("canFirst", false);
+                return out;
+            }
             PlaybackState st = c == null ? null : c.getPlaybackState();
             long actions = st == null ? 0 : st.getActions();
             boolean isApple = APPLE.equals(pkg), isDeezer = DEEZER.equals(pkg);
@@ -173,6 +183,10 @@ final class PhoneQueue {
         if (c == null) return;
         String pkg = c.getPackageName(), key = m.optString("key");
         boolean isApple = APPLE.equals(pkg);
+        if (SpotifyWeb.PKG.equals(pkg) && SpotifyWeb.connected()) {
+            spotify(type, m, found);
+            return;
+        }
         try {
             switch (type) {
                 case "queue_play": PhoneVolume.fade(PhoneVolume.app, false, () -> play(c, key)); break;
@@ -205,6 +219,23 @@ final class PhoneQueue {
                 default: break;
             }
         } catch (RuntimeException ignored) {
+        }
+    }
+
+    private static void spotify(String type, JSONObject m, Consumer<JSONObject> found) {
+        String key = m.optString("key");
+        switch (type) {
+            case "queue_get": SpotifyWeb.refresh(); break;
+            case "search": SpotifyWeb.search(m.optString("q"), found); break;
+            case "queue_add": if (!key.startsWith("album:")) SpotifyWeb.add(SpotifyWeb.uri(key)); break;
+            case "queue_launch": SpotifyWeb.play(SpotifyWeb.uri(key), "album".equals(m.optString("kind")), null); break;
+            case "queue_play": {
+                int at = 0, i = 0;
+                for (String[] r : SpotifyWeb.rows) { i++; if (r[0].equals(key)) at = i; }
+                if (at > 0) SpotifyWeb.skip(at);
+                break;
+            }
+            default: break;
         }
     }
 

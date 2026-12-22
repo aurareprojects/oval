@@ -102,7 +102,7 @@ abstract class IslandDraw extends IslandViews {
         tag.setText(line.isEmpty() && now.mac ? Tr.t("Sur le Mac") : line);
         handoffB.setVisibility(View.GONE);
         // D'où sort le son : la sortie du Mac, ou celle de ce téléphone. La qualité garde sa place, la mention suit.
-        String out = now.file || now.remembered ? "" : now.mac ? now.output : Output.device(ctx);      // le nom de l'appareil, pas la sortie audio
+        String out = now.file || now.remembered ? "" : now.mac ? now.output : SpotifyWeb.PKG.equals(now.app) && SpotifyWeb.connected() && !SpotifyWeb.device.isEmpty() ? SpotifyWeb.device : Output.device(ctx);      // le nom de l'appareil, pas la sortie audio
         outTag.setText(out);
         outTag.setVisibility(out.isEmpty() ? View.GONE : View.VISIBLE);
         // Le même écart de chaque côté du point (6 dp), seulement quand une qualité le précède.

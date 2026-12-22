@@ -562,6 +562,8 @@ public class PhoneWatch extends NotificationListenerService {
         if (seenActions.contains(pkgName + "#shuffle")) now.shuffle = guess.getOrDefault(pkgName + "#shuffle", 0) == 1;
         if (seenActions.contains(pkgName + "#repeat")) now.repeat = guess.getOrDefault(pkgName + "#repeat", 0);
         now.badge = badge(c);
+        // Spotify ne dit pas sa qualité à Android : si tu l'as réglée en sans perte, un réglage de Mirror affiche le mot.
+        if (now.badge.isEmpty() && SpotifyWeb.PKG.equals(c.getPackageName()) && PhoneVolume.app != null && Experiments.prefs(PhoneVolume.app).getBoolean("spotifyLossless", false)) now.badge = "lossless";
         android.graphics.Bitmap art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);

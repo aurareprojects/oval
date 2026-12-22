@@ -298,6 +298,7 @@ public class RemoteService extends Service {
     @Override public void onCreate() {
         PhoneVolume.app = getApplicationContext();
         super.onCreate();
+        SpotifyWeb.init(this);
         instance = this;
         main.postDelayed(updates, 20_000);
         Updater.watchCrashes(this);

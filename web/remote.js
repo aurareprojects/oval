@@ -810,6 +810,8 @@ function drawSettings() {
   $("liveState").textContent = app.live ? "Activé" : "Désactivé";
   $("mediaState").textContent = app.media ? "Activé" : "Désactivé";
   $("filesState").textContent = app.files ? "Activé" : "Désactivé";
+  $("spotifyLosslessState").textContent = app.spotifyLossless ? "Activé" : "Désactivé";
+  $("spotifyState").textContent = app.spotify ? "Relié ›" : app.spotifyFailure || "Non relié ›";
   $("notifTest").onclick = () => OvalApp.testNotif();
   // Une fonction expérimentale : on l'allume, et seulement alors Android demande l'accès aux notifications.
   const experiment = (id, key, setter, stateId) => {
@@ -823,6 +825,15 @@ function drawSettings() {
   experiment("notifIslandRow", "notifIsland", "setNotifIsland", "notifIslandState");
   experiment("liveRow", "live", "setLive", "liveState");
   experiment("mediaRow", "media", "setMedia", "mediaState");
+  $("spotifyLosslessRow").onclick = () => {
+    const on = !appInfo().spotifyLossless;
+    OvalApp.setSpotifyLossless(on);
+    $("spotifyLosslessState").textContent = on ? "Activé" : "Désactivé";
+  };
+  $("spotifyRow").onclick = () => {
+    if (appInfo().spotify) { OvalApp.disconnectSpotify(); $("spotifyState").textContent = "Non relié ›"; }
+    else { OvalApp.connectSpotify(); $("spotifyState").textContent = "Connexion dans le navigateur…"; }
+  };
   $("filesRow").onclick = () => {      // pas d'accès aux notifications à demander : seulement l'entrée du menu Partager
     const on = !appInfo().files;
     OvalApp.setFiles(on);
