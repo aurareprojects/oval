@@ -242,7 +242,8 @@ struct SourceRow: View {
                 // Qualité (le logo officiel d'Apple Music) à gauche, sortie du son à droite, qu'on change d'un clic.
                 if let badge = track.badge {
                     HStack(spacing: 4) {
-                        QualityBadge(kind: badge)
+                        // Le logo est celui d'Apple : Spotify (comme Deezer) n'a que le mot.
+                        if !["com.spotify.client", "phone:com.spotify.music"].contains(track.bundleID) || badge == "atmos" { QualityBadge(kind: badge) }
                         if badge != "hifi" && !badge.hasPrefix("kbps:") {      // Deezer : le cadre « HiFi » suffit
                         Text(badge == "hires" ? "Hi-Res Lossless" : badge == "atmos" ? "Dolby Atmos" : "Lossless")
                             .font(.system(size: 10, weight: .semibold)).lineLimit(1).help(model.outputFormat)
