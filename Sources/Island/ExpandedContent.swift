@@ -274,7 +274,7 @@ enum AppIcons {
 
     /// Une app du téléphone (« phone:deezer.android.app ») : le logo de la même app sur le Mac, si elle y est installée.
     private static let phoneApps = ["deezer.android.app": "com.deezer.deezer-desktop", "com.apple.android.music": "com.apple.Music",
-                                    "com.spotify.music": "com.spotify.client"]
+                                    "com.spotify.music": "com.spotify.client", "com.aspiro.tidal": "com.tidal.desktop"]
 
     static func of(_ bundle: String) -> NSImage? {
         if let icon = cache[bundle] { return icon }

@@ -305,6 +305,9 @@ public class PhoneWatch extends NotificationListenerService {
     private static final java.util.Set<String> seenActions = new java.util.HashSet<>();
     private static final java.util.regex.Pattern SHUFFLE = java.util.regex.Pattern.compile("shuffle|m[eé]lang|al[eé]atoire", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern REPEAT = java.util.regex.Pattern.compile("repeat|r[eé]p[eé]t|boucle|loop", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** Spotify (et Apple Music) : le « like » n'est pas une note cœur mais un bouton spécial (« Ajouter à la collection » / « Supprimer de la collection »), dont le NOM dit l'état. */
+    private static final java.util.regex.Pattern LIKE = java.util.regex.Pattern.compile("favori|favorite|collection|librar|biblioth|\\blike|j'aime|enregistr|\\bsave", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern UNLIKE = java.util.regex.Pattern.compile("supprim|remove|retir|unlike|ne plus|enlev|delete", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final Map<String, Integer> guess = new HashMap<>();   // état supposé du mélange / de la répétition
 
     private static PlaybackState.CustomAction customAction(PlaybackState st, java.util.regex.Pattern p) {
@@ -325,7 +328,9 @@ public class PhoneWatch extends NotificationListenerService {
                 case "favorite": {
                     MediaMetadata m = c.getMetadata();
                     android.media.Rating r = m == null ? null : m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);
-                    t.setRating(android.media.Rating.newHeartRating(r == null || !r.hasHeart()));
+                    PlaybackState.CustomAction like = r != null && r.getRatingStyle() == android.media.Rating.RATING_HEART ? null : customAction(c.getPlaybackState(), LIKE);
+                    if (like != null) t.sendCustomAction(like, null);      // Spotify : le bouton de sa notification
+                    else t.setRating(android.media.Rating.newHeartRating(r == null || !r.hasHeart()));
                     break;
                 }
                 case "shuffle": {
@@ -545,6 +550,10 @@ public class PhoneWatch extends NotificationListenerService {
         // Coeur (favori) : seulement si l'app le déclare comme une note « cœur ».
         android.media.Rating rating = m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);
         if (rating != null && rating.getRatingStyle() == android.media.Rating.RATING_HEART) now.favorite = rating.hasHeart();
+        else {
+            PlaybackState.CustomAction like = customAction(state, LIKE);
+            if (like != null) now.favorite = UNLIKE.matcher(String.valueOf(like.getName())).find() || UNLIKE.matcher(String.valueOf(like.getAction())).find();
+        }
         // Mélange et répétition : des boutons spéciaux de l'app, dont Android ne dit pas l'état (on le suit à la main).
         // Deezer ne déclare ces actions qu'en lecture : une fois vues, on les garde affichées en pause (la commande, elle, attend la lecture).
         String pkgName = c.getPackageName();
