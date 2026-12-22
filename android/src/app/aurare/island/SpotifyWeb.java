@@ -309,6 +309,26 @@ final class SpotifyWeb {
         });
     }
 
+    /** Spotify Connect : la lecture passe à l'autre appareil (le Mac ou ce téléphone), même titre, même seconde. */
+    static void transfer(boolean toPhone, boolean play, Consumer<Boolean> done) {
+        PhoneQueue.net.execute(() -> {
+            boolean ok = false;
+            try {
+                JSONObject r = call("GET", "/me/player/devices", "", null);
+                JSONArray devices = r == null ? null : r.optJSONArray("devices");
+                String id = "";
+                for (int i = 0; devices != null && i < devices.length() && id.isEmpty(); i++) {
+                    JSONObject d = devices.getJSONObject(i);
+                    if ((toPhone ? "Smartphone" : "Computer").equals(d.optString("type"))) id = d.optString("id");
+                }
+                if (!id.isEmpty()) ok = call("PUT", "/me/player", "", new JSONObject().put("device_ids", new JSONArray().put(id)).put("play", play)) != null;
+            } catch (Exception ignored) {
+            }
+            final boolean result = ok;
+            PhoneQueue.main.post(() -> done.accept(result));
+        });
+    }
+
     static void add(String uri) {
         synchronized (added) { added.add(new Object[]{uri, System.currentTimeMillis()}); }
         PhoneQueue.net.execute(() -> {

@@ -53,6 +53,12 @@ final class Island extends IslandMotion {
     /** Le titre du téléphone continue sur le Mac, à la même seconde ; le téléphone se met en pause. */
     void toMac(Now now) {
         if (!RemoteService.linked()) { toast(Tr.t("Ordinateur injoignable")); return; }     // sinon on se tairait pour rien
+        if (SpotifyWeb.PKG.equals(now.app) && SpotifyWeb.connected()) {
+            // Spotify Connect : la lecture passe au Mac toute seule (même titre, même seconde).
+            handoffStart(false);
+            SpotifyWeb.transfer(false, now.playing, ok -> { if (!ok) { handoffDone(); toast(Tr.t("Spotify ne voit pas le Mac : ouvre Spotify dessus")); } });
+            return;
+        }
         if (now.playing) PhoneWatch.control(ctx, "", "toggle", true);     // se taire d'abord : un seul appareil par compte
         try {
             RemoteService.sendMac("handoff_to_mac", new JSONObject().put("title", now.title).put("artist", now.artist)

@@ -20,7 +20,7 @@ final class Tr {
         add("Ce Mac", "This Mac"); add("Ce téléphone", "This phone"); add("en cours", "playing");
         add("Continuer ici, à", "Continue here, at"); add("Le titre n'a pas pu être lancé ici", "Couldn't play this song here");
         add("Sur le Mac", "On the Mac"); add("Sur ce téléphone", "On this phone"); add("Sur le téléphone", "On the phone"); add("Reprendre ici", "Play here");
-        add("Reprendre sur le Mac", "Play on Mac"); add("Le Mac cherche le titre…", "The Mac is looking for it…"); add("Agenda", "Agenda"); add("Ordinateur injoignable", "Computer unreachable"); add("Rien aujourd'hui", "Nothing today"); add("Haut-parleur", "Speaker"); add("Écouteurs Bluetooth", "Bluetooth headphones"); add("Écouteurs", "Headphones");
+        add("Reprendre sur le Mac", "Play on Mac"); add("Le Mac cherche le titre…", "The Mac is looking for it…"); add("Agenda", "Agenda"); add("Ordinateur injoignable", "Computer unreachable"); add("Spotify ne voit pas le Mac : ouvre Spotify dessus", "Spotify can’t see the Mac: open Spotify on it"); add("Rien aujourd'hui", "Nothing today"); add("Haut-parleur", "Speaker"); add("Écouteurs Bluetooth", "Bluetooth headphones"); add("Écouteurs", "Headphones");
         add("Notifications", "Notifications"); add("Tout effacer", "Clear all"); add("Rien de neuf", "Nothing new"); add("1 autre message", "1 more message"); add("%d autres messages", "%d more messages"); add("Effacer", "Clear");
         add("Précédemment", "Earlier");
         add("Envoyer au Mac", "Send to Mac"); add("Galerie", "Photos"); add("Fichiers", "Files");

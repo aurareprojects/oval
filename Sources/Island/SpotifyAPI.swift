@@ -237,6 +237,15 @@ final class SpotifyAPI: ObservableObject {
         }
     }
 
+    /// Spotify Connect : la lecture passe à l'autre appareil (même titre, même seconde, rien à chercher).
+    func transfer(toPhone: Bool, play: Bool, then: @escaping (Bool) -> Void) {
+        call("GET", "/me/player/devices") { [weak self] json in
+            let devices = (json as? [String: Any])?["devices"] as? [[String: Any]] ?? []
+            guard let id = devices.first(where: { $0["type"] as? String == (toPhone ? "Smartphone" : "Computer") })?["id"] as? String else { return then(false) }
+            self?.call("PUT", "/me/player", body: ["device_ids": [id], "play": play]) { then($0 != nil) }
+        }
+    }
+
     func add(_ uri: String, then: @escaping (Bool) -> Void) {
         OneAtATime.log("Spotify : ajout à la file \(uri)")
         call("POST", "/me/player/queue", query: ["uri": uri]) { OneAtATime.log("Spotify : ajout \($0 != nil ? "accepté" : "refusé")"); then($0 != nil) }

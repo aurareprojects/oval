@@ -185,6 +185,14 @@ extension RemoteServer {
 
     func handoffToPhone(_ client: NWConnection) {
         guard let track = model.track, !track.title.isEmpty, !handoffBusy("phone") else { return }
+        // Spotify : Spotify Connect passe la lecture au téléphone tout seul (pas de recherche, pas de silence à gérer).
+        if track.bundleID == Player.spotify.rawValue, SpotifyAPI.shared.connected {
+            OneAtATime.log("Spotify Connect vers le téléphone : « \(track.title) »")
+            SpotifyAPI.shared.transfer(toPhone: true, play: track.isPlaying) { [weak self] ok in
+                if !ok { self?.handoffFailed(track.title, tr("Spotify ne voit pas le téléphone : ouvre Spotify dessus")) }
+            }
+            return
+        }
         let deezer = track.bundleID == DeezerPilot.bundle
         // Une vidéo YouTube dans un navigateur : le téléphone l'ouvre dans YouTube, à la même seconde.
         let video = deezer || track.bundleID == Player.music.rawValue ? nil : YouTubeCover.video(title: track.title, channel: track.artist)
