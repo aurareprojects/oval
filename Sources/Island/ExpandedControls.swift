@@ -139,6 +139,7 @@ struct DeviceMenu: View {
     private var viaSpotify: Bool { spotify.connected && (track.bundleID == Player.spotify.rawValue || track.bundleID == "phone:com.spotify.music") }
 
     private func connect(toPhone: Bool) {
+        OneAtATime.log("Spotify Connect : demande vers \(toPhone ? "le téléphone" : "le Mac") (actif : \(spotify.activeType))")
         model.handoffStarted()
         SpotifyAPI.shared.transfer(toPhone: toPhone, play: track.isPlaying) { ok in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { model.handoffDone() }

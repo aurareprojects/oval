@@ -168,7 +168,7 @@ final class SpotifyAPI: ObservableObject {
                         OneAtATime.log("Spotify : trop de requêtes, pause de \(Int(quota ? 3600 : wait)) s")
                         return then(nil)
                     }
-                    guard (200..<300).contains(status) else { OneAtATime.log("Spotify : \(method) \(path) → \(status)"); return then(nil) }
+                    guard (200..<300).contains(status) else { OneAtATime.log("Spotify : \(method) \(path) → \(status) \((json as? [String: Any])?["error"] ?? "")"); return then(nil) }
                     let value: Any = json ?? [String: Any]()
                     if method == "GET", cacheFor > 0 { self.cache[id] = (Date(), value) }
                     if method != "GET" { self.cache = [:] }
@@ -249,6 +249,7 @@ final class SpotifyAPI: ObservableObject {
     func transfer(toPhone: Bool, play: Bool, then: @escaping (Bool) -> Void) {
         call("GET", "/me/player/devices") { [weak self] json in
             let devices = (json as? [String: Any])?["devices"] as? [[String: Any]] ?? []
+            OneAtATime.log("Spotify Connect : appareils vus : " + devices.map { "\($0["name"] ?? "?") (\($0["type"] ?? "?"), actif \($0["is_active"] ?? "?"))" }.joined(separator: " ; "))
             guard let id = devices.first(where: { $0["type"] as? String == (toPhone ? "Smartphone" : "Computer") })?["id"] as? String else { return then(false) }
             self?.call("PUT", "/me/player", body: ["device_ids": [id], "play": play]) { [weak self] json in
                 if json != nil { self?.activeType = toPhone ? "Smartphone" : "Computer" }
