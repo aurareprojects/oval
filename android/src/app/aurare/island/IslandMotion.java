@@ -88,6 +88,7 @@ abstract class IslandMotion extends IslandDraw {
             RemoteService.sendMac("queue_get", new JSONObject());
         }
         if (value && last != null && !last.mac && SpotifyWeb.PKG.equals(last.app)) SpotifyWeb.refresh();
+        queueWatch(value);
         if (value) RemoteService.nudge();      // on va s'en servir : la liaison est-elle bien vivante ?
         Now now = current();
         if (value) {
@@ -326,6 +327,24 @@ abstract class IslandMotion extends IslandDraw {
         queueSpring.to(value, value == 1 ? .42f : .36f, value == 1 ? .76f : .9f, this::settle);
         if (value == 1 && last != null && last.mac) RemoteService.sendMac("queue_get", new JSONObject());
         if (value == 1 && last != null && !last.mac && SpotifyWeb.PKG.equals(last.app)) SpotifyWeb.refresh();
+    }
+
+    private boolean queueWatching;
+    private final Runnable queueTick = new Runnable() {
+        @Override public void run() {
+            Now n = last;
+            if (!queueWatching || n == null) return;
+            // Spotify : la file change ailleurs (Mac, app Spotify) ; relue toutes les 8 s tant que l'îlot est ouvert, jamais fermé (quota).
+            if (n.mac && "com.spotify.client".equals(n.appBundle)) RemoteService.sendMac("queue_get", new JSONObject());
+            else if (!n.mac && SpotifyWeb.PKG.equals(n.app)) SpotifyWeb.refresh();
+            host.postDelayed(this, 8000);
+        }
+    };
+
+    void queueWatch(boolean on) {
+        host.removeCallbacks(queueTick);
+        queueWatching = on;
+        if (on) host.postDelayed(queueTick, 8000);
     }
 
     /** Le clavier : la fenêtre prend le focus le temps de taper, puis le rend. */

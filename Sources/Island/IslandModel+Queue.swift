@@ -265,7 +265,12 @@ extension IslandModel {
         queuePoll = nil
         if value {
             queuePoll = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-                guard let self, self.queueOpen, (self.piloted || self.showsPhone) && !self.spotified, self.queueDrag == nil else { return }
+                guard let self, self.queueOpen, self.queueDrag == nil else { return }
+                if self.spotified {
+                    // Spotify : relue toutes les 8 s tant que la liste est ouverte (la file change ailleurs ; jamais fermée : quota).
+                    guard -self.spotifyLoaded.timeIntervalSinceNow > 8 else { return }
+                    self.spotifyLoaded = Date()
+                } else if !(self.piloted || self.showsPhone) { return }
                 self.loadQueue()
             }
         }

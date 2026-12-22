@@ -57,8 +57,10 @@ extension IslandModel {
         shown.isPlaying = false
         track = shown                       // le bouton change tout de suite
         audio.holding.insert(bundle)
+        let fadeStart = Date()
         audio.fade(bundle, to: 0, over: fadeOut) { [weak self] in
             guard let self else { return }
+            OneAtATime.log("fondu fini, pause envoyée à \(bundle) (\(Int(-fadeStart.timeIntervalSinceNow * 1000)) ms après la demande)")
             if let player = t.player { players.send("pause", to: player) } else { send(1, for: t) }
             // La pause est partie : on rend le son, pour la prochaine lecture.
             let work = DispatchWorkItem {

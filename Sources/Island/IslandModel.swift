@@ -312,6 +312,7 @@ final class IslandModel: ObservableObject {
     /// Titres ajoutés à la file, montrés dès le geste en attendant que l'app de musique les ait.
     var queuePending: [QueuePending] = []
     /// Spotify : les titres que tu as ajoutés (leur adresse, et quand) : ils gardent la pastille tant qu'ils sont dans la file.
+    var spotifyLoaded = Date.distantPast
     var spotifyAdded: [(uri: String, at: Date)] = []
     var heardNow: (title: String, artist: String, source: String, since: Date)?
     var historyAsk: (query: String, item: NowQueue.Item, pick: HistoryPick)?
