@@ -194,6 +194,12 @@
       "fields": "key, value",
       "role": "changer un de ces réglages (liste fermée, côté hôte)",
       "android": "settings"
+    },
+    {
+      "type": "spotify_auth",
+      "fields": "refresh, force?",
+      "role": "le compte Spotify relié sur le téléphone (jeton de renouvellement) : le Mac l'adopte s'il n'a pas le sien, ou toujours si force ; vide + force : déconnecté",
+      "android": "send"
     }
   ],
   "from_host": [
@@ -340,6 +346,12 @@
       "fields": "values",
       "role": "ces réglages et leur valeur",
       "android": "settings"
+    },
+    {
+      "type": "spotify_auth",
+      "fields": "refresh",
+      "role": "le compte Spotify relié sur le Mac : le téléphone l'adopte (vide : déconnecté), une seule connexion pour les deux appareils",
+      "android": "handle"
     }
   ],
   "actions": [

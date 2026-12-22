@@ -15,6 +15,18 @@ final class SpotifyAPI: ObservableObject {
     @Published private(set) var connecting = false
     @Published private(set) var failure = ""
 
+    /// Prévient l'autre appareil quand le compte change (jeton de renouvellement ; vide : déconnecté). Posé par RemoteServer.
+    var onChange: ((String) -> Void)?
+    var shared: String { refresh }
+    /// Le compte relié sur l'autre appareil : on le prend (sans le lui renvoyer).
+    func adopt(_ token: String) {
+        guard token != refresh else { return }
+        if token.isEmpty { return disconnect(echo: false) }
+        refresh = token; access = ""; expires = .distantPast; cache = [:]
+        Self.keychain(set: token)
+        connected = true
+    }
+
     private var access = "", expires = Date.distantPast
     private var refresh: String
     private var verifier = "", state = ""
@@ -54,10 +66,11 @@ final class SpotifyAPI: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in if self?.connecting == true { self?.fail("Connexion abandonnée.") } }
     }
 
-    func disconnect() {
+    func disconnect(echo: Bool = true) {
         refresh = ""; access = ""; expires = .distantPast; cache = [:]
         Self.forget()
         connected = false
+        if echo { onChange?("") }
     }
 
     private func fail(_ message: String) {
@@ -108,7 +121,7 @@ final class SpotifyAPI: ObservableObject {
                 if let token = json?["access_token"] as? String {
                     self.access = token
                     self.expires = Date().addingTimeInterval((json?["expires_in"] as? Double ?? 3600) - 60)
-                    if let renewed = json?["refresh_token"] as? String { self.refresh = renewed; Self.keychain(set: renewed) }
+                    if let renewed = json?["refresh_token"] as? String { self.refresh = renewed; Self.keychain(set: renewed); self.onChange?(renewed) }
                     self.connected = true
                     return then(true)
                 }

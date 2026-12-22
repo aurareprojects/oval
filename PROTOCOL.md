@@ -223,6 +223,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `file_status` | `id, state, bytes?` | où en est la réception d'un fichier : receiving, done, failed, cancelled |
 | `prefs_get` |  | demander les quelques réglages de l'ordinateur modifiables depuis le téléphone |
 | `prefs_set` | `key, value` | changer un de ces réglages (liste fermée, côté hôte) |
+| `spotify_auth` | `refresh, force?` | le compte Spotify relié sur le téléphone (jeton de renouvellement) : le Mac l'adopte s'il n'a pas le sien, ou toujours si force ; vide + force : déconnecté |
 
 ### Hôte → télécommande
 
@@ -252,6 +253,7 @@ retiré du code. Il reste dans la branche git `archive-deezer-spotify` (étiquet
 | `file_offer` | `id, name, size, mime` | un fichier à télécharger (GET /file/<id>?k=<jeton>) |
 | `file_cancel` | `id` | l'hôte annule l'envoi d'un fichier |
 | `prefs` | `values` | ces réglages et leur valeur |
+| `spotify_auth` | `refresh` | le compte Spotify relié sur le Mac : le téléphone l'adopte (vide : déconnecté), une seule connexion pour les deux appareils |
 
 `command.action` : `play`, `pause`, `toggle`, `next`, `previous`, `back`, `seek`, `volume`, `shuffle`, `repeat`, `favorite`
 <!-- MESSAGES:END -->

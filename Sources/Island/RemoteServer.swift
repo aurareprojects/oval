@@ -191,6 +191,11 @@ final class RemoteServer: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
         }
         // Pareil pour notre volume général (carte son à molette), que macOS ne connaît pas.
+        SpotifyAPI.shared.onChange = { [weak self] token in
+            guard let self else { return }
+            let message: [String: Any] = ["type": "spotify_auth", "refresh": token]
+            self.clients.values.forEach { self.send(message, to: $0) }
+        }
         masterWatch = NotificationCenter.default.addObserver(forName: AppVolume.masterChanged, object: nil, queue: .main) { [weak self] _ in
             guard let self, !clients.isEmpty else { return }
             readVolume()

@@ -65,8 +65,30 @@ final class SpotifyWeb {
         }
     }
 
-    static void disconnect() {
+    /** Le compte relié sur le Mac : on le prend (sans le lui renvoyer). Vide : déconnecté. */
+    static void adopt(String token) {
+        if (prefs == null || token.equals(prefs.getString("refresh", ""))) return;
+        if (token.isEmpty()) { disconnect(false); return; }
+        prefs.edit().putString("refresh", token).apply();
+        access = ""; expires = 0; queueAt = 0;
+    }
+
+    /** Dit au Mac que le compte a changé (relié, renouvelé, ou déconnecté). */
+    private static void tell(String token, boolean force) {
+        try {
+            RemoteService.sendMac("spotify_auth", new JSONObject().put("refresh", token).put("force", force));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Au branchement : si le Mac n'a pas de compte, il prendra le nôtre. */
+    static void offer() { if (connected()) tell(prefs.getString("refresh", ""), false); }
+
+    static void disconnect() { disconnect(true); }
+
+    static void disconnect(boolean echo) {
         if (prefs != null) prefs.edit().remove("refresh").apply();
+        if (echo) tell("", true);
         access = ""; expires = 0; rows = new ArrayList<>(); device = "";
     }
 
@@ -112,7 +134,7 @@ final class SpotifyWeb {
             if (status == 200 && json.has("access_token")) {
                 access = json.getString("access_token");
                 expires = System.currentTimeMillis() + json.optLong("expires_in", 3600) * 1000 - 60000;
-                if (json.has("refresh_token")) prefs.edit().putString("refresh", json.getString("refresh_token")).apply();
+                if (json.has("refresh_token")) { prefs.edit().putString("refresh", json.getString("refresh_token")).apply(); tell(json.getString("refresh_token"), true); }
                 return true;
             }
             if (status == 400 && "invalid_grant".equals(json.optString("error"))) disconnect();

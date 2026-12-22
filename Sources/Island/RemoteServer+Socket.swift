@@ -130,6 +130,8 @@ extension RemoteServer {
             send(state(), to: connection)
             send(agendaMessage(), to: connection)
             send(queueMessage(), to: connection)
+            // Un seul compte Spotify pour les deux appareils : on donne le nôtre au téléphone qui se branche.
+            if SpotifyAPI.shared.connected { send(["type": "spotify_auth", "refresh": SpotifyAPI.shared.shared], to: connection) }
             if model.searching, -(model.searchLeft ?? Date()).timeIntervalSinceNow < 600 {
                 send(["type": "search_text", "q": model.searchText], to: connection)
             }
@@ -234,6 +236,10 @@ extension RemoteServer {
             let query = String((message["q"] as? String ?? "").prefix(100)).trimmingCharacters(in: .whitespaces)
             guard !query.isEmpty, canAdd else { return }
             search(query, for: connection)
+        case "spotify_auth":
+            // Relié sur le téléphone : le Mac prend ce compte s'il n'a pas le sien (ou si le téléphone vient de le changer).
+            let token = message["refresh"] as? String ?? ""
+            if message["force"] as? Bool == true || (!SpotifyAPI.shared.connected && !token.isEmpty) { SpotifyAPI.shared.adopt(token) }
         case "queue_add":
             // Spotify : une ligne de la file peut être remise à la fin.
             if canAdd, model.spotified, let key = message["key"] as? String, let row = upNext.items.first(where: { $0.key == key }) {

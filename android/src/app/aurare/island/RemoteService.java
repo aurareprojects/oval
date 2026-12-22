@@ -264,6 +264,7 @@ public class RemoteService extends Service {
     }
 
     /** Relié au Mac ? */
+    private boolean spotifyOffered;      // une fois par branchement : si le Mac n'a pas de compte Spotify, il prend le nôtre
     static boolean demoOn;      // essai sans Mac (voir demo)
 
     static boolean linked() {
@@ -408,7 +409,7 @@ public class RemoteService extends Service {
             Pin trust = new Pin(prefs.getString("key", ""));
             final boolean[] announced = new boolean[1];
             try (Link l = new Link(host, trust)) {
-                link = l;
+                link = l; spotifyOffered = false;
                 // Appairé avant les empreintes : on retient celle de ce Mac.
                 if (!prefs.contains("key")) prefs.edit().putString("key", trust.seen).apply();
                 l.send(new JSONObject().put("type", "auth").put("token", token).put("name", deviceName(this)));
@@ -534,6 +535,7 @@ public class RemoteService extends Service {
     private void receive(JSONObject message) {
         switch (message.optString("type")) {
             case "state": {
+                if (!spotifyOffered) { spotifyOffered = true; SpotifyWeb.offer(); }
                 // Juste après un réglage d'ici, le Mac peut encore annoncer l'ancienne valeur : on ne recule pas.
                 if (!message.isNull("volume") && SystemClock.elapsedRealtime() - volumeSetAt > 1200) volume.setCurrentVolume((int) Math.round(message.optDouble("volume") * STEPS));
                 // Le volume bougé sur le Mac lui-même : l'îlot du téléphone le montre aussi.
@@ -600,6 +602,7 @@ public class RemoteService extends Service {
             case "phone_command": island.macAsks(message.optString("action"), message.optDouble("value", 0)); break;
             case "file_offer": receiveFile(message); break;
             case "file_cancel": FileReceiver.cancel(message.optString("id")); break;
+            case "spotify_auth": SpotifyWeb.adopt(message.optString("refresh")); break;
             case "queue": island.queueMessage(message); break;
             case "agenda": island.agendaMessage(message); break;
             case "mac_notif": NotifCard.fromMac(this, message); break;
