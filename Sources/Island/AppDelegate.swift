@@ -73,7 +73,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // « pkill Island » (build.sh) doit quitter proprement, comme le menu.
         signal(SIGTERM, SIG_IGN)
         signalSource = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-        signalSource?.setEventHandler { NSApp.terminate(nil) }
+        // Pas `terminate` directement : appelé dans ce bloc de la file principale, la fermeture douce (qui attend
+        // des blocs de cette même file pour répondre) ne reprenait jamais la main et Mirror restait coincé à la fermeture.
+        signalSource?.setEventHandler { RunLoop.main.perform { NSApp.terminate(nil) } }
         signalSource?.resume()
 
         // Petite icône dans la barre des menus : sert surtout à quitter.
