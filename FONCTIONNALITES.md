@@ -55,7 +55,7 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 ## Apps de musique
 - Ouvrir Deezer ou Apple Music quand rien ne joue : l'îlot passe sur cette app (Mac et Android).
 - Apple Music et Deezer : tout.
-- Spotify : lecture de base, like, « Lecture depuis » sur le Mac. Pas de « À suivre ».
+- Spotify (en test, compte Premium relié dans Réglages → Expérimental → Connecter Spotify ; une seule connexion, partagée entre le Mac et le téléphone) : lecture, like, « À suivre » (lue de Spotify, rafraîchie toutes les 8 s liste ouverte), toucher une ligne pour la jouer (saute jusque-là), recherche titres / albums / artistes / listes de lecture, « En dernier » (blanc, irisé au bout du tirage) avec pastille des titres ajoutés, lancer un album / une liste / un mix (même sans appareil actif), bouton des appareils = bascule Spotify Connect Mac ↔ téléphone, Lossless sans logo Apple (réglage manuel sur Android). Impossible avec l'API de Spotify : « En premier », retirer, réordonner, vider la file (boutons masqués).
 - Tidal, YouTube Music : à venir.
 
 ## Site
