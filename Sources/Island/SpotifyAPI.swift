@@ -202,9 +202,9 @@ final class SpotifyAPI: ObservableObject {
 
     /// Titres, albums et artistes en une seule requête (10 résultats par sorte : le maximum de Spotify).
     func search(_ query: String, then: @escaping ([Search.Hit]) -> Void) {
-        call("GET", "/search", query: ["q": query, "type": "track,album,artist", "limit": "10"], cacheFor: 60) { json in
+        call("GET", "/search", query: ["q": query, "type": "track,album,artist,playlist", "limit": "10"], cacheFor: 60) { json in
             guard let root = json as? [String: Any] else { return then([]) }
-            func rows(_ kind: String) -> [[String: Any]] { (root[kind] as? [String: Any])?["items"] as? [[String: Any]] ?? [] }
+            func rows(_ kind: String) -> [[String: Any]] { ((root[kind] as? [String: Any])?["items"] as? [Any] ?? []).compactMap { $0 as? [String: Any] } }      // Spotify met parfois des « null » dans la liste
             func art(_ row: [String: Any]) -> String { ((row["images"] as? [[String: Any]])?.last?["url"] as? String) ?? "" }
             let albums = rows("albums").compactMap { row -> Search.Hit? in
                 guard let uri = row["uri"] as? String, let name = row["name"] as? String, row["album_type"] as? String != "single" else { return nil }
@@ -219,7 +219,12 @@ final class SpotifyAPI: ObservableObject {
                 let album = row["album"] as? [String: Any] ?? [:]
                 return Search.Hit(storeID: uri, title: name, artist: Self.artists(row), art: art(album), album: album["name"] as? String ?? "")
             }
-            then(albums + Array(people) + tracks)
+            let lists = rows("playlists").prefix(4).compactMap { row -> Search.Hit? in
+                guard let uri = row["uri"] as? String, let name = row["name"] as? String else { return nil }
+                let owner = (row["owner"] as? [String: Any])?["display_name"] as? String ?? ""
+                return Search.Hit(storeID: "album:" + uri, title: name, artist: "Playlist" + (owner.isEmpty ? "" : " · " + owner), art: art(row))
+            }
+            then(albums + Array(people) + Array(lists) + tracks)
         }
     }
 
@@ -229,11 +234,23 @@ final class SpotifyAPI: ObservableObject {
         if album, id.hasPrefix("spotify:track:") {
             return call("GET", "/tracks/" + id.components(separatedBy: ":").last!, cacheFor: 600) { [weak self] json in
                 guard let uri = ((json as? [String: Any])?["album"] as? [String: Any])?["uri"] as? String else { return self?.play(id, then: then) ?? () }
-                self?.call("PUT", "/me/player/play", body: ["context_uri": uri, "offset": ["uri": id]]) { then($0 != nil) }
+                self?.start(["context_uri": uri, "offset": ["uri": id]], then: then)
             }
         }
         let body: [String: Any] = id.hasPrefix("spotify:track:") ? ["uris": [id]] : ["context_uri": id]
-        call("PUT", "/me/player/play", body: body) { then($0 != nil) }
+        start(body, then: then)
+    }
+
+    /// Lance la lecture ; si aucun appareil n'est actif (Spotify au repos : « 404 »), on la lance sur le Mac.
+    private func start(_ body: [String: Any], then: @escaping (Bool) -> Void) {
+        call("PUT", "/me/player/play", body: body) { [weak self] json in
+            if json != nil { return then(true) }
+            self?.call("GET", "/me/player/devices") { list in
+                let devices = (list as? [String: Any])?["devices"] as? [[String: Any]] ?? []
+                guard let id = (devices.first { $0["type"] as? String == "Computer" } ?? devices.first)?["id"] as? String else { return then(false) }
+                self?.call("PUT", "/me/player/play", query: ["device_id": id], body: body) { then($0 != nil) }
+            }
+        }
     }
 
     /// Passe `count` titres (Spotify ne sait pas jouer un titre de sa file : on le rejoint en les sautant).

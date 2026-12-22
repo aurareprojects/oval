@@ -244,24 +244,34 @@ final class SpotifyWeb {
 
     static void search(String q, Consumer<JSONObject> found) {
         PhoneQueue.searches.execute(() -> {
-            JSONObject r = call("GET", "/search", "q=" + Uri.encode(q) + "&type=track,album,artist&limit=10", null);
+            JSONObject r = call("GET", "/search", "q=" + Uri.encode(q) + "&type=track,album,artist,playlist&limit=10", null);
             JSONArray items = new JSONArray();
             try {
                 if (r != null) {
-                    JSONArray albums = items(r, "albums"), people = items(r, "artists"), tracks = items(r, "tracks");
+                    JSONArray albums = items(r, "albums"), people = items(r, "artists"), tracks = items(r, "tracks"), lists = items(r, "playlists");
                     for (int i = 0; i < albums.length(); i++) {
-                        JSONObject o = albums.getJSONObject(i);
-                        if ("single".equals(o.optString("album_type"))) continue;
+                        JSONObject o = albums.optJSONObject(i);
+                        if (o == null || "single".equals(o.optString("album_type"))) continue;
                         items.put(new JSONObject().put("key", "album:" + o.optString("uri")).put("title", o.optString("name"))
                                 .put("artist", "Album · " + artists(o)).put("art", cover(o)));
                     }
                     for (int i = 0; i < Math.min(2, people.length()); i++) {
-                        JSONObject o = people.getJSONObject(i);
+                        JSONObject o = people.optJSONObject(i);
+                        if (o == null) continue;
                         items.put(new JSONObject().put("key", "album:a" + o.optString("uri")).put("title", o.optString("name"))
                                 .put("artist", "Artiste").put("art", cover(o)));
                     }
+                    for (int i = 0; i < Math.min(4, lists.length()); i++) {
+                        JSONObject o = lists.optJSONObject(i);
+                        if (o == null) continue;
+                        JSONObject owner = o.optJSONObject("owner");
+                        String by = owner == null ? "" : owner.optString("display_name");
+                        items.put(new JSONObject().put("key", "album:" + o.optString("uri")).put("title", o.optString("name"))
+                                .put("artist", "Playlist" + (by.isEmpty() ? "" : " · " + by)).put("art", cover(o)));
+                    }
                     for (int i = 0; i < tracks.length(); i++) {
-                        JSONObject o = tracks.getJSONObject(i);
+                        JSONObject o = tracks.optJSONObject(i);
+                        if (o == null) continue;
                         items.put(new JSONObject().put("key", o.optString("uri")).put("title", o.optString("name"))
                                 .put("artist", artists(o)).put("art", cover(o.optJSONObject("album") == null ? o : o.optJSONObject("album"))));
                     }
@@ -303,7 +313,18 @@ final class SpotifyWeb {
                     else body.put("uris", new JSONArray().put(id));
                 } else if (id.startsWith("spotify:track:")) body.put("uris", new JSONArray().put(id));
                 else body.put("context_uri", id);
-                call("PUT", "/me/player/play", "", body);
+                if (call("PUT", "/me/player/play", "", body) == null) {
+                    // Aucun appareil actif (Spotify au repos) : on lance sur le téléphone, sinon sur le premier appareil vu.
+                    JSONObject r = call("GET", "/me/player/devices", "", null);
+                    JSONArray devices = r == null ? null : r.optJSONArray("devices");
+                    String dev = "";
+                    for (int i = 0; devices != null && i < devices.length(); i++) {
+                        JSONObject d = devices.optJSONObject(i);
+                        if (d == null) continue;
+                        if (dev.isEmpty() || "Smartphone".equals(d.optString("type"))) dev = d.optString("id");
+                    }
+                    if (!dev.isEmpty()) call("PUT", "/me/player/play", "device_id=" + Uri.encode(dev), body);
+                }
             } catch (Exception ignored) {
             }
             queueAt = 0;

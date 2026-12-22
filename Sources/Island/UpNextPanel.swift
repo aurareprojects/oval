@@ -139,7 +139,7 @@ struct UpNextPanel: View {
         HStack {
             header(tr(searching ? Tokens.searchTitle : Tokens.queueTitle))
             Spacer()
-            if !searching, model.canShowQueue, !rows.isEmpty { ClearQueue { model.queueClear() }.padding(.trailing, Self.rowPad) }
+            if !searching, model.canShowQueue, !model.spotified, !rows.isEmpty { ClearQueue { model.queueClear() }.padding(.trailing, Self.rowPad) }
         }
         .background(Color.black)
     }
