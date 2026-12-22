@@ -170,7 +170,7 @@ final class SpotifyAPI: ObservableObject {
         call("GET", "/me/player/queue", cacheFor: 2) { json in
             guard let root = json as? [String: Any] else { return then(nil) }
             let rows = ([root["currently_playing"]] as [Any?]).compactMap { $0 } + (root["queue"] as? [Any] ?? [])
-            then(NowQueue.State(items: rows.compactMap { Self.item($0 as? [String: Any]) }, canMove: false, canPlay: false))
+            then(NowQueue.State(items: rows.compactMap { Self.item($0 as? [String: Any]) }, canMove: false, canPlay: true))
         }
     }
 
@@ -208,6 +208,15 @@ final class SpotifyAPI: ObservableObject {
         }
         let body: [String: Any] = id.hasPrefix("spotify:track:") ? ["uris": [id]] : ["context_uri": id]
         call("PUT", "/me/player/play", body: body) { then($0 != nil) }
+    }
+
+    /// Passe `count` titres (Spotify ne sait pas jouer un titre de sa file : on le rejoint en les sautant).
+    func skip(_ count: Int, then: @escaping () -> Void) {
+        guard count > 0 else { return then() }
+        call("POST", "/me/player/next") { [weak self] ok in
+            guard ok != nil else { return then() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self?.skip(count - 1, then: then) }
+        }
     }
 
     func add(_ uri: String, then: @escaping (Bool) -> Void) {

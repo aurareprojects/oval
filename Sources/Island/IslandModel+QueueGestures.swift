@@ -56,7 +56,7 @@ extension IslandModel {
         if x > width {
             let over = x - width
             // Tirée bien au-delà : « En premier » s'allume, lâcher suffit. Pas pour le titre qui est déjà en haut.
-            let armable = key.hasPrefix("history:") ? true : searching ? !searchAdded.contains(key) : queueCanMove && !(queue.first?.key == key && queue.first.map(isMarked) == true)
+            let armable = key.hasPrefix("history:") ? true : spotified ? false : searching ? !searchAdded.contains(key) : queueCanMove && !(queue.first?.key == key && queue.first.map(isMarked) == true)
             // Elle bute vite : 42 points de plus au maximum, « En premier » s'allume à 26.
             x = width + (armable ? 42 * over / (over + 38) : 16 * over / (over + 50))
         }

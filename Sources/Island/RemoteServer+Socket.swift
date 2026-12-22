@@ -248,11 +248,11 @@ extension RemoteServer {
             if let row { model.launch(row, kind: kind, then: done) }
             else if let hit = hits[key], hitsFrom == model.searchService { model.launch(hit, kind: kind, then: done) }
         case "queue_remove":
-            guard canAdd, let key = message["key"] as? String, upNext.items.contains(where: { $0.key == key }) else { return }
+            guard canAdd, !model.spotified, let key = message["key"] as? String, upNext.items.contains(where: { $0.key == key }) else { return }
             if piloted { return model.players.deezer.remove(key) { [weak self] in self?.readQueue() } }
             NowQueue.run("remove", item: key) { [weak self] _ in self?.readQueue() }
         case "queue_clear":
-            guard canAdd else { return }
+            guard canAdd, !model.spotified else { return }
             // D'abord les titres ajoutés ou remontés ; s'il n'y en a plus, toute la suite.
             let next = NowQueue.upcoming(upNext.items, current: model.track?.title)
             let marked = next.filter { model.isMarked($0) || $0.manual || movedKeys.contains($0.key) }
@@ -264,7 +264,11 @@ extension RemoteServer {
             // On n'accepte que des repères de la file qu'on vient d'envoyer.
             let keys = Set(upNext.items.map(\.key))
             guard let key = message["key"] as? String, keys.contains(key) else { return }
-            if piloted {
+            if model.spotified {
+                guard type == "queue_play" else { return }
+                let index = (NowQueue.upcoming(upNext.items, current: model.track?.title).firstIndex { $0.key == key } ?? 0) + 1
+                SpotifyAPI.shared.skip(index) { [weak self] in self?.readQueue() }
+            } else if piloted {
                 if type == "queue_play" {
                     model.players.deezer.play(key)
                 } else {

@@ -323,6 +323,11 @@ extension IslandModel {
         if showsPhone { phoneQueue?("queue_play", ["key": item.key]); return }
         makeAudible()
         softStart()
+        if spotified {
+            let index = (queue.firstIndex { $0.key == item.key } ?? 0) + 1
+            SpotifyAPI.shared.skip(index) { [weak self] in self?.loadQueue() }
+            return
+        }
         if piloted {
             players.deezer.play(item.key)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.loadQueue() }
@@ -404,6 +409,8 @@ extension IslandModel {
 
     /// « En dernier » : après les titres déjà remontés à la main (avant le reste de la file).
     func queueMoveLast(_ item: NowQueue.Item) {
+        // Spotify ne range pas sa file : « En dernier » remet le titre à la fin.
+        if spotified { return SpotifyAPI.shared.add(item.key) { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.loadQueue() } } }
         let others = queue.filter { $0.key != item.key }
         let block = others.prefix { isMarked($0) }.count
         // Déjà au bout du bloc : rien à faire.

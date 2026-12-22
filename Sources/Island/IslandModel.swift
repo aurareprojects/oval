@@ -380,6 +380,10 @@ final class IslandModel: ObservableObject {
         guard !showsPhone, SpotifyAPI.shared.connected, !piloted else { return false }
         return track?.bundleID == Player.spotify.rawValue || (searching && searchFrom == "spotify" && track?.bundleID != "com.apple.Music")
     }
+    /// Les gestes de balayage d'une ligne de la file : Spotify les a (ajout, lancement) sans pouvoir ranger.
+    var queueCanSwipe: Bool { queueCanMove || spotified }
+    /// Les boutons découverts par le balayage (Spotify n'a pas « En premier »).
+    var swipeButtons: CGFloat { canShowQueue ? (spotified ? 3 : 4) : 2 }
     var canShowQueue: Bool { designMode || spotified || (showsPhone ? ["phone:deezer.android.app", "phone:com.apple.android.music"].contains(phoneTrack?.bundleID) : searchPiloted) || !showsPhone && (track?.bundleID == "com.apple.Music" && players.elected == "com.apple.Music") }
     /// « --snapshot » : l'îlot est dessiné avec de fausses données, sans lecteur ni réseau (voir Snapshot.swift).
     var designMode = false

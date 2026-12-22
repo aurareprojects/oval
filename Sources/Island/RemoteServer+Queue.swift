@@ -13,7 +13,7 @@ extension RemoteServer {
     /// Seul Music sait recevoir un titre.
 
     var canAdd: Bool {
-        piloted || (model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music")
+        piloted || model.spotified || (model.track?.bundleID == "com.apple.Music" && model.players.elected == "com.apple.Music")
     }
 
     func search(_ query: String, for connection: NWConnection) {
@@ -52,6 +52,12 @@ extension RemoteServer {
         let answer = { [weak self] (ok: Bool) in
             self?.send(["type": "added", "title": hit.title, "last": last, "ok": ok], to: connection)
         }
+        if model.spotified {
+            return SpotifyAPI.shared.add(hit.storeID) { [weak self] ok in
+                answer(ok)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.readQueue() }
+            }
+        }
         let insert = { [weak self] (id: String) in
             let before = Set(self?.upNext.items.map(\.key) ?? [])
             NowQueue.run("add", item: id, after: last ? "1" : "0") { state in
@@ -76,6 +82,7 @@ extension RemoteServer {
 
     func readQueue() {
         guard !clients.isEmpty else { return }
+        if model.spotified { return SpotifyAPI.shared.queue { [weak self] in if let state = $0 { self?.show(state) } } }
         if piloted { return model.players.deezer.queue { [weak self] in self?.show($0) } }
         NowQueue.run("list") { [weak self] in self?.show($0) }
     }
@@ -89,6 +96,7 @@ extension RemoteServer {
                 if state.items.map(\.key) != self?.upNext.items.map(\.key) { self?.show(state) }
             }
         }
+        if model.spotified { return }      // Spotify : on ne relit qu'à la demande (quota)
         checkingQueue = true
         NowQueue.run("list", pictures: false) { [weak self] state in
             guard let self else { return }
@@ -105,7 +113,7 @@ extension RemoteServer {
     /// Le premier élément est le titre en cours : la suite est ce qui vient après.
     func queueMessage() -> [String: Any] {
         queueArt = [:]
-        let mine = model.piloted || (model.track.map { $0.bundleID == model.players.elected } ?? false)
+        let mine = model.piloted || model.spotified || (model.track.map { $0.bundleID == model.players.elected } ?? false)
         let items: [[String: Any]] = (mine ? NowQueue.upcoming(upNext.items, current: model.track?.title) : []).map { item in
             var art = ""
             if let data = ArtFetch.data(for: item) {
@@ -125,7 +133,7 @@ extension RemoteServer {
             previous = ["title": last.title, "artist": last.artist, "art": art]
         }
         return ["type": "queue", "previous": previous, "current": upNext.items.isEmpty ? "" : upNext.items[NowQueue.playing(upNext.items, current: model.track?.title)].key, "items": items,
-                "app": model.track?.sourceName ?? "", "canAdd": canAdd, "canLaunch": canAdd, "canRemove": canAdd, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
+                "app": model.track?.sourceName ?? "", "canAdd": canAdd, "canLaunch": canAdd, "canRemove": canAdd && !model.spotified, "canMove": upNext.canMove, "canPlay": upNext.canPlay]
     }
 
     func remember() {

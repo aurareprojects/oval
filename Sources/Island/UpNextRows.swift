@@ -23,7 +23,7 @@ struct UpNextRow: View {
 
     var body: some View {
         let dragging = model.queueDrag?.key == item.key
-        let buttons: CGFloat = model.canShowQueue ? 4 : 2
+        let buttons: CGFloat = model.swipeButtons
         let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap + UpNextPanel.rowPad
         let x = model.queueRowX(item.key, width: width)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
@@ -34,9 +34,11 @@ struct UpNextRow: View {
                 // Déjà en premier : c'est « En dernier » qui devient le bouton blanc.
                 // Déjà en tête ET épinglé (pastille) : plus haut est impossible. Juste à la suite sans pastille, « En premier » la valide.
                 let first = model.queue.first?.key == item.key && model.isMarked(item)
-                QueueAction(next: true, primary: !first, armed: !first && x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
-                    .opacity(first ? 0.4 : 1).allowsHitTesting(!first)
-                QueueAction(next: false, primary: first, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
+                if !model.spotified {
+                    QueueAction(next: true, primary: !first, armed: !first && x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.queueMoveFirst(item); model.queueCloseReveal() }
+                        .opacity(first ? 0.4 : 1).allowsHitTesting(!first)
+                }
+                QueueAction(next: false, primary: first || model.spotified, help: tr(Tokens.last)) { model.queueMoveLast(item); model.queueCloseReveal() }
                 if model.canShowQueue {
                     LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "mix") }
                     LaunchAction(kind: "album", help: tr("Lancer l’album")) { model.queueCloseReveal(); model.queueLaunch(item, kind: "album") }
@@ -95,7 +97,7 @@ struct UpNextRow: View {
             }
             .gesture(DragGesture(minimumDistance: 10)
                 .onChanged { drag in
-                    guard model.queueCanMove, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
+                    guard model.queueCanSwipe, abs(drag.translation.width) > abs(drag.translation.height) || model.queueSwipe != nil else { return }
                     model.queueSwipeChanged(item.key, drag: drag.translation.width, width: width)
                 }
                 .onEnded { _ in model.queueSwipeEnded() })
@@ -190,13 +192,15 @@ struct SearchRow: View {
         let added = model.searchAdded.contains(hit.key)
         let album = Search.isAlbum(hit.key)
         let tint = model.track?.tint.map(Color.init(nsColor:)) ?? .white
-        let buttons: CGFloat = model.canShowQueue ? 4 : 2
+        let buttons: CGFloat = model.swipeButtons
         let width = buttons * Tokens.action + (buttons - 1) * Tokens.actionGap + UpNextPanel.rowPad
         let x = model.queueRowX(hit.key, width: width)
 
         ZStack(alignment: .leading) {
             HStack(spacing: Tokens.actionGap) {
-                QueueAction(next: true, armed: x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.searchAdd(hit, last: false); model.queueCloseReveal() }
+                if !model.spotified {
+                    QueueAction(next: true, armed: x >= width + Tokens.armPull, help: tr(Tokens.first)) { model.searchAdd(hit, last: false); model.queueCloseReveal() }
+                }
                 QueueAction(next: false, help: tr(Tokens.last)) { model.searchAdd(hit, last: true); model.queueCloseReveal() }
                 if model.canShowQueue {
                     LaunchAction(kind: "mix", help: tr("Lancer le mix")) { model.queueCloseReveal(); model.searchLaunch(hit, kind: "mix") }
