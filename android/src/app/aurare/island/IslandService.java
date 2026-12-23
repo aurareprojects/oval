@@ -48,6 +48,7 @@ public class IslandService extends AccessibilityService {
         } catch (RuntimeException ignored) {
         }
         RemoteService.islandContextChanged();
+        AccessAlert.sync(this);      // il est revenu : la notification « îlot coupé » s'efface
         // L'utilisateur vient d'allumer Mirror depuis « Dernière étape » : Android le laisse dans ses réglages, on le ramène dans l'appli.
         android.content.SharedPreferences prefs = getSharedPreferences("island", MODE_PRIVATE);
         if (prefs.getBoolean("setup.pending", false)) {

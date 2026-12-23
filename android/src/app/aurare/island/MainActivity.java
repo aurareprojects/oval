@@ -438,6 +438,7 @@ public class MainActivity extends Activity {
         // Jeton refusé ou oublié par le Mac : retour à l'appairage.
         if (web != null && prefs.getString("token", null) == null) show();
         Updater.check(this, prefs.getString("host", ""), prefs.getString("key", ""));
+        if (prefs.getString("token", null) != null) AccessAlert.ask(this);     // service d'accessibilité coupé par Android : on le dit
     }
 
     @Override protected void onPause() {

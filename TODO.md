@@ -5,6 +5,12 @@ Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non 
 
 
 
+## 📍 Où on en est (23/12 midi)
+
+- **Liaison Mac ↔ téléphone perdue quand l'IP du Mac change** (cause du bouton « appareils » absent, Spotify compris) : le téléphone gardait l'ancienne adresse sans rien dire. Corrigé : `MacFinder` cherche le Mac en Bonjour (`_island._tcp`) et ne retient l'adresse que si l'empreinte de la clé est celle de l'appairage. Vu sur le S25 (reconnecté tout seul), Android 206+.
+- **Service d'accessibilité coupé** (cause de « pas d'îlot sur l'écran verrouillé », il retombe en fenêtre ordinaire) : le « Forcer l'arrêt » d'Andy le tue, Android le laisse « crashed » sans le relancer. Ajouté `AccessAlert` : message « L'îlot est coupé » à l'ouverture de Mirror (Réactiver / Plus tard / Plus me le dire) + notification toutes les 3 min tant qu'il est coupé. Vu sur le S25 après un `am force-stop`.
+- Pas fait : barres vues bouger avec Spotify mais écran verrouillé et Mac pas revus par Andy ; la bascule Spotify Connect marche d'après lui. Le bouton « Fermer » de la notification ne coupe que la liaison (jamais l'accessibilité) : bon à garder.
+
 ## 📍 Où on en est (21/12 nuit), reprendre ici d'abord
 
 Tout est **poussé et installé** (Mac + S25, Android ~205) ; rien publié (pas de `release.sh`). L'Oppo (Reno 6, ColorOS 13) a l'ancien APK, à remettre à jour quand il est branché.

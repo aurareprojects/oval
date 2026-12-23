@@ -277,6 +277,7 @@ public class RemoteService extends Service {
         @Override public void run() {
             android.content.SharedPreferences p = getSharedPreferences("island", MODE_PRIVATE);
             Updater.check(getApplicationContext(), p.getString("host", ""), p.getString("key", ""));
+            AccessAlert.sync(getApplicationContext());
             main.postDelayed(this, 3 * 60_000);
         }
     };
