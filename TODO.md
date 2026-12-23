@@ -1,6 +1,6 @@
 # TODO — Mirror (ex-Oval, ex-Island)
 
-Dernière version publiée : **1.2.110** (21/12) ; Android 191 et Mac local non publiés, voir « Où on en est (21/12 soir) ». Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
+Dernière version publiée : **1.2.111** (23/12, Android 205) : tout est publié. Ce que fait l'app : `FONCTIONNALITES.md`. Cette to-do est celle de Mirror seulement ; celle de RAW et du site est dans `../raw/TODO.md`.
 
 
 
