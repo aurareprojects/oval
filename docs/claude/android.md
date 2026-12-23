@@ -31,7 +31,8 @@ Dessins à la main : `GlyphDrawable`, `SearchGlyph`, `ChevronDrawable`.
 | Sujet | Fichiers |
 |---|---|
 | Services Android | `IslandService` (accessibilité : la fenêtre), `RemoteService` (liaison avec le Mac), `SystemReceiver`, `MainActivity` (réglages, appairage, démos) |
-| Liaison | `Link`, `Tunnel`, `Pin` |
+| Liaison | `Link`, `Tunnel`, `Pin`, `MacFinder` (retrouve le Mac par Bonjour si son IP change, accepté seulement avec la même empreinte) |
+| Service d'accessibilité coupé | `AccessAlert` (message à l'ouverture + notification) ; cause et diagnostic : mémoire `project-mirror-link-access-2312`, `dumpsys accessibility` (Bound / Crashed) |
 | Lecteurs du téléphone | `PhoneWatch` (qui joue, commandes), `PhoneQueue` (file, recherche, lancer, Apple Music et Deezer), `QueueStart`, `AlbumStart`, `LastPlayed`, `CoverFind`, `Output`, `MicWatch` |
 | Quelle source montrer | `SourceChooser` (règles pures, testées) |
 | Fichiers | `DropZone`, `Shake`, `FileSender`, `FileReceiver`, `FilePreview`, `ShareActivity`, `SendActivity` |

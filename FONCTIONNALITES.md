@@ -50,6 +50,8 @@ Du point de vue de la personne qui s'en sert. À mettre à jour à chaque foncti
 - Passer la lecture du Mac au téléphone ou l'inverse montre la même lumière d'attente qu'un mix qui se prépare. En test.
 - Samsung : « Remplacer l'affichage d'Android », un interrupteur qui enlève les pastilles de One UI en double avec l'îlot (torche, minuteur, chrono, Maps, lecteur) et remet tout comme avant quand on le désactive. En test.
 - Téléphone : si Android (Samsung surtout) coupe tout seul le service d'accessibilité, un avertissement « Android a coupé l'îlot de Mirror » avec un bouton « Réactiver » apparaît en haut du lecteur. — En test
+- Téléphone : si le service d'accessibilité est coupé (Samsung, ou « Forcer l'arrêt »), un message « L'îlot est coupé » (Réactiver / Plus tard / Plus me le dire) s'affiche à l'ouverture de Mirror, et une notification le rappelle toutes les 3 minutes. — En test
+- Téléphone : si le Mac change d'adresse sur le Wi-Fi (la box en redonne une autre), le téléphone le retrouve tout seul par Bonjour, sans réappairer ; seul le Mac appairé est accepté (même clé). — En test
 - Appairage avec le Mac sur le Wi-Fi ; mise à jour automatique de l'appli depuis le Mac.
 
 ## Apps de musique
