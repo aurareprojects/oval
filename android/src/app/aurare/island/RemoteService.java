@@ -437,6 +437,8 @@ public class RemoteService extends Service {
                 }
             } catch (Exception e) {
                 if (!running) break;
+                // L'adresse du Mac a peut-être changé (la box en redonne une autre) : on le cherche sur le Wi-Fi par Bonjour.
+                MacFinder.search(getApplicationContext(), prefs, () -> { synchronized (retry) { retryNow = true; retry.notifyAll(); } });
                 main.post(() -> {
                     if (losing) return;      // le compte à rebours court déjà
                     losing = true;
